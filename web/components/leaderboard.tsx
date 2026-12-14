@@ -126,12 +126,12 @@ export function LoadingLeaderboard(props: {
                 <td className="py-3">
                   <div className="flex items-center gap-2">
                     <EmptyAvatar />
-                    <div className="bg-ink-200 h-4 w-24 animate-pulse rounded" />
+                    <div className="bg-ink-200 h-4 w-24 animate-pulse rounded-sm" />
                   </div>
                 </td>
                 {columns.map((_, index) => (
                   <td key={index} className="py-3">
-                    <div className="bg-ink-200 ml-auto h-4 w-16 animate-pulse rounded" />
+                    <div className="bg-ink-200 ml-auto h-4 w-16 animate-pulse rounded-sm" />
                   </td>
                 ))}
               </tr>

@@ -77,7 +77,7 @@ export function QuestionField(props: {
         aria-invalid={!!invalid}
         aria-describedby={invalid ? 'question-error' : 'question-hint'}
         placeholder="What's your question?"
-        className={inputStyle + ' min-h-20 text-lg font-semibold [field-sizing:content] sm:text-xl'}
+        className={inputStyle + ' min-h-20 text-lg font-semibold field-sizing-content sm:text-xl'}
         rows={2}
         maxLength={MAX_QUESTION_LENGTH}
         // eslint-disable-next-line jsx-a11y/no-autofocus
@@ -110,7 +110,7 @@ export function QuestionField(props: {
           <button
             type="button"
             onClick={() => setDismissedDate(true)}
-            className="rounded p-1"
+            className="rounded-sm p-1"
             aria-label="Dismiss date suggestion"
           >
             <XIcon className="h-5 w-5" />

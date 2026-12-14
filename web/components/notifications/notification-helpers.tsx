@@ -57,7 +57,7 @@ export function NotificationUserLink(props: {
     <UserHovercard userId={userId ?? ''}>
       <UserLink
         user={{ id: userId || '', name: name || '', username: username || '' }}
-        className={clsx(className ?? 'hover:text-primary-500 relative flex-shrink-0')}
+        className={clsx(className ?? 'hover:text-primary-500 relative shrink-0')}
         hideBadge={hideBadge}
       />
     </UserHovercard>
@@ -330,7 +330,7 @@ export function NotificationFrame(props: {
           ]
             .filter(Boolean)
             .join(' about ')}
-          className="focus-visible:outline-primary-500 absolute inset-0 z-0 cursor-pointer focus-visible:outline focus-visible:outline-2"
+          className="focus-visible:outline-primary-500 absolute inset-0 z-0 cursor-pointer focus-visible:outline-solid focus-visible:outline-2"
           onClick={handleOverlayLinkClick}
         />
       )}
@@ -341,7 +341,7 @@ export function NotificationFrame(props: {
           // pass through to the sibling overlay <Link>, while real nested
           // controls keep their own pointer handling.
           link &&
-            'pointer-events-none [&_[data-stop-notification-click]]:pointer-events-auto [&_[role=button]]:pointer-events-auto [&_[role=link]]:pointer-events-auto [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_select]:pointer-events-auto [&_summary]:pointer-events-auto [&_textarea]:pointer-events-auto'
+            'pointer-events-none **:data-stop-notification-click:pointer-events-auto **:[[role=button]]:pointer-events-auto **:[[role=link]]:pointer-events-auto [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_select]:pointer-events-auto [&_summary]:pointer-events-auto [&_textarea]:pointer-events-auto'
         )}
       >
         {frameObject}

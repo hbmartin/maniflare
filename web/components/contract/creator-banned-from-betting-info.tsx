@@ -32,7 +32,7 @@ export function CreatorBannedFromBettingInfo(props: { contract: Contract; creato
   return (
     <div className="mt-2 rounded-md border border-green-200 bg-green-50 p-3">
       <Row className="items-start gap-2">
-        <InformationCircleIcon className="h-5 w-5 flex-shrink-0 text-green-600" />
+        <InformationCircleIcon className="h-5 w-5 shrink-0 text-green-600" />
         <Col className="items-start gap-1">
           <span className="text-sm font-medium text-green-800">
             The creator has blocked themselves from betting in this market.

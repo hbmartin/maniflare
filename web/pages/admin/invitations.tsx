@@ -162,7 +162,7 @@ function AdminInviteForm(props: { onInvited: () => void }) {
 
   return (
     <form onSubmit={invite}>
-      <Col className="@container bg-canvas-0 gap-3 rounded-lg p-4 shadow-sm">
+      <Col className="@container bg-canvas-0 gap-3 rounded-lg p-4 shadow-xs">
         <div className="@xl:grid-cols-[minmax(0,1fr)_8rem_7rem_auto] grid grid-cols-1 items-end gap-3">
           <label className="text-ink-700 flex min-w-0 flex-col gap-1 text-sm">
             Email

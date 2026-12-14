@@ -84,7 +84,7 @@ function MyApp({
       <ThemeProvider>
         <a
           href="#main-content"
-          className="focus:bg-primary-500 focus:text-white sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[9999] focus:rounded focus:px-4 focus:py-2"
+          className="focus:bg-primary-500 focus:text-white sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-9999 focus:rounded-sm focus:px-4 focus:py-2"
         >
           Skip to main content
         </a>

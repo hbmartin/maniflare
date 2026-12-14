@@ -60,7 +60,7 @@ export function SelectMarkets(props: {
             excludeGroupSlugs: privateUser?.blockedGroupSlugs,
             excludeUserIds: privateUser?.blockedUserIds,
           }}
-          headerClassName={'!bg-canvas-0'}
+          headerClassName={'bg-canvas-0!'}
           contractsOnly
           defaultFilter="all"
         />

@@ -15,7 +15,7 @@ export function DropdownPill(props: {
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
       className={clsx(
-        'flex cursor-pointer select-none flex-row items-center whitespace-nowrap rounded-full py-0.5 pl-3 pr-1 text-sm outline-none transition-colors',
+        'flex cursor-pointer select-none flex-row items-center whitespace-nowrap rounded-full py-0.5 pl-3 pr-1 text-sm outline-hidden transition-colors',
         color === 'indigo'
           ? 'hover:bg-primary-600 focus-visible:bg-primary-600 bg-primary-500 text-white'
           : color === 'light-gray'

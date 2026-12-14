@@ -692,7 +692,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
             </label>
             <select
               id="market-audience"
-              className={inputStyle + ' !pr-9'}
+              className={inputStyle + ' pr-9!'}
               value={formState.visibility}
               onChange={(e) => updateField('visibility', e.target.value)}
             >

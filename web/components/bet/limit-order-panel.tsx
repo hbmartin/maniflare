@@ -402,7 +402,7 @@ export default function LimitOrderPanel(props: {
               min={isPseudoNumeric ? contract.min : 1}
               max={isPseudoNumeric ? contract.max : 99}
               step={1}
-              className={clsx('w-full !text-xl', compact ? 'h-12' : 'h-[60px]')}
+              className={clsx('w-full text-xl!', compact ? 'h-12' : 'h-[60px]')}
               value={limitProbInt ?? ''}
               onChange={(e) => {
                 const val = e.target.value === '' ? undefined : Number(e.target.value)
@@ -692,7 +692,7 @@ export default function LimitOrderPanel(props: {
               onClick={withTracking(() => goToSignIn(), 'login from bet panel', {
                 token: contract.token,
               })}
-              className="mb-2 flex-grow"
+              className="mb-2 grow"
             >
               Sign in to {TRADE_TERM}
             </Button>

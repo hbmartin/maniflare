@@ -14,7 +14,7 @@ export function InfoTip(props: { title: string; children: ReactNode; className?:
         type="button"
         popoverTarget={id}
         aria-label={'About ' + title}
-        className="text-ink-600 hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-primary-500 inline-grid h-8 w-8 place-items-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2"
+        className="text-ink-600 hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-primary-500 inline-grid h-8 w-8 place-items-center rounded-full transition-colors focus-visible:outline-solid focus-visible:outline-2"
         onClick={(event) => {
           event.stopPropagation()
           if (!('popover' in HTMLElement.prototype)) panel.current?.showModal()

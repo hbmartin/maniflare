@@ -34,7 +34,7 @@ export function FilterPill(props: {
       role={props.role as any}
       aria-checked={props.role === 'radio' ? selected : undefined}
       className={clsx(
-        'flex shrink-0 select-none flex-row items-center whitespace-nowrap rounded-full px-3 py-0.5 text-sm outline-none transition-colors',
+        'flex shrink-0 select-none flex-row items-center whitespace-nowrap rounded-full px-3 py-0.5 text-sm outline-hidden transition-colors',
         disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
         color === 'gray' && selected
           ? 'bg-ink-300 hover:bg-ink-400 text-ink-600 dark:text-ink-800 dark:bg-ink-500 dark:hover:bg-ink-500'
@@ -62,7 +62,7 @@ export function AdditionalFilterPill(props: {
   return (
     <Row
       className={clsx(
-        'relative select-none items-center gap-1 whitespace-nowrap rounded-full py-0.5 pl-2 pr-1 text-sm outline-none transition-colors',
+        'relative select-none items-center gap-1 whitespace-nowrap rounded-full py-0.5 pl-2 pr-1 text-sm outline-hidden transition-colors',
         'bg-primary-500 text-white',
         className
       )}
@@ -71,7 +71,7 @@ export function AdditionalFilterPill(props: {
       <button
         type="button"
         aria-label="Remove filter"
-        className="text-ink-200 dark:text-ink-800 cursor-pointer rounded-full transition-colors hover:text-white hover:dark:text-white"
+        className="text-ink-200 dark:text-ink-800 cursor-pointer rounded-full transition-colors hover:text-white dark:hover:text-white"
         onClick={onXClick}
       >
         <XCircleIcon className="h-4 w-4 " />

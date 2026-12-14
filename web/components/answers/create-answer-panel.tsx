@@ -148,7 +148,7 @@ export function SearchCreateAnswerPanel(props: {
                   setIsAddingAnswer(false)
                 }
               }}
-              className="!bg-canvas-50 !h-8 w-full flex-grow !rounded-full !pl-7 text-sm"
+              className="bg-canvas-50! h-8! w-full grow rounded-full! pl-7! text-sm"
               placeholder={
                 isAddingAnswer
                   ? 'Enter new answer'
@@ -180,7 +180,7 @@ export function SearchCreateAnswerPanel(props: {
 
                 {canAddAnswer && (
                   <Button
-                    className="!rounded-full !px-3"
+                    className="rounded-full! px-3!"
                     size="2xs"
                     color={text ? 'indigo' : 'indigo-outline'}
                     loading={isSubmitting}
@@ -212,7 +212,7 @@ export function SearchCreateAnswerPanel(props: {
       {showDefaultSort && (
         <Row
           className={clsx(
-            'flex-grow items-center justify-end gap-0.5 text-xs font-semibold',
+            'grow items-center justify-end gap-0.5 text-xs font-semibold',
             defaultSortModAction ? MOD_ACTION_TEXT_CLASS : 'text-primary-700'
           )}
         >

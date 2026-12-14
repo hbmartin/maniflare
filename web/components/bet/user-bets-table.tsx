@@ -300,7 +300,7 @@ export function UserBetsTable(props: { user: User }) {
               {/* Filter Dropdown */}
               <Col className="relative">
                 <Menu>
-                  <MenuButton className="bg-canvas-0 border-ink-200 hover:bg-canvas-50 inline-flex h-full w-32 items-center justify-between rounded-md border px-3 py-1.5 text-sm shadow-sm">
+                  <MenuButton className="bg-canvas-0 border-ink-200 hover:bg-canvas-50 inline-flex h-full w-32 items-center justify-between rounded-md border px-3 py-1.5 text-sm shadow-xs">
                     <span>
                       {showLimitOrders
                         ? 'Limit Orders'
@@ -335,7 +335,7 @@ export function UserBetsTable(props: { user: User }) {
               {showLimitOrders && isYou && (
                 <Col className="relative">
                   <Menu>
-                    <MenuButton className="bg-canvas-0 border-ink-200 hover:bg-canvas-50 inline-flex h-full w-28 items-center justify-between rounded-md border px-3 py-1.5 text-sm shadow-sm">
+                    <MenuButton className="bg-canvas-0 border-ink-200 hover:bg-canvas-50 inline-flex h-full w-28 items-center justify-between rounded-md border px-3 py-1.5 text-sm shadow-xs">
                       <span>
                         {limitOrderFilterOptions.find((opt) => opt.value === orderFilter)?.label ||
                           'Open'}
@@ -367,7 +367,7 @@ export function UserBetsTable(props: { user: User }) {
               {!showLimitOrders && (
                 <Col className="relative">
                   <Menu>
-                    <MenuButton className="bg-canvas-0 border-ink-200 hover:bg-canvas-50 inline-flex h-full w-44 items-center justify-between rounded-md border px-3 py-1.5 text-sm shadow-sm">
+                    <MenuButton className="bg-canvas-0 border-ink-200 hover:bg-canvas-50 inline-flex h-full w-44 items-center justify-between rounded-md border px-3 py-1.5 text-sm shadow-xs">
                       <span>
                         {sortOptions.find(
                           (opt) =>
@@ -724,7 +724,7 @@ function BetsTable(props: {
                                   answerText={resolvedAnswer.text}
                                   resolution={contract.resolution ?? ''}
                                   truncate="long"
-                                  answerClassName={'font-semibold text-base-400 !break-normal'}
+                                  answerClassName={'font-semibold text-base-400 break-normal!'}
                                 />
                               ) : null
                             ) : (
@@ -759,14 +759,14 @@ function BetsTable(props: {
                     </div>
 
                     {/* Data cells container */}
-                    <div className={clsx('flex justify-end', !isDesktop && 'flex-grow')}>
+                    <div className={clsx('flex justify-end', !isDesktop && 'grow')}>
                       {availableColumns
                         .filter((column) => visibleColumns.includes(column.value))
                         .map(({ value }) => (
                           <div
                             key={value}
                             className={clsx(
-                              'w-[90px] flex-shrink-0 py-3 text-right',
+                              'w-[90px] shrink-0 py-3 text-right',
                               'border-ink-200 group-hover:bg-canvas-50 border-b'
                             )}
                           >
@@ -1179,7 +1179,7 @@ function BetsTableHeaders(props: {
       </div>
 
       {/* Data columns headers container */}
-      <div className={clsx('flex items-center justify-end', !isDesktop && 'flex-grow')}>
+      <div className={clsx('flex items-center justify-end', !isDesktop && 'grow')}>
         {availableColumns
           .filter((column) => visibleColumns.includes(column.value))
           .map((column) => {
@@ -1190,7 +1190,7 @@ function BetsTableHeaders(props: {
               <div
                 key={column.value}
                 className={clsx(
-                  'text-ink-500 w-[90px] flex-shrink-0 cursor-pointer py-2 text-right text-sm',
+                  'text-ink-500 w-[90px] shrink-0 cursor-pointer py-2 text-right text-sm',
                   'border-ink-200 border-b'
                 )}
                 role="button"
@@ -1226,7 +1226,7 @@ function BetsTableHeaders(props: {
           })}
 
         {/* Empty space for chevron */}
-        <div className="w-[28px] flex-shrink-0 py-2"></div>
+        <div className="w-[28px] shrink-0 py-2"></div>
       </div>
     </div>
   )

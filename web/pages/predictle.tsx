@@ -428,7 +428,7 @@ function PredictleGame(props: {
       {/* Header */}
       <Col className="items-center gap-2 text-center">
         <img src="/predictle-logo.png" alt="" className="h-14 w-14" />
-        <h1 className="inline-block bg-gradient-to-r from-violet-600 via-fuchsia-500 to-pink-500 bg-clip-text text-4xl font-black tracking-tight text-transparent [-webkit-background-clip:text]">
+        <h1 className="inline-block bg-linear-to-r from-violet-600 via-fuchsia-500 to-pink-500 bg-clip-text text-4xl font-black tracking-tight text-transparent [-webkit-background-clip:text]">
           Predictle
         </h1>
         <div className="text-ink-700 max-w-sm text-sm">
@@ -452,7 +452,7 @@ function PredictleGame(props: {
                 className={clsx(
                   'h-3 w-3 rounded-full motion-safe:transition-all',
                   i <= attemptNumber
-                    ? 'bg-gradient-to-br from-violet-500 to-fuchsia-500 shadow-md shadow-violet-200 dark:shadow-violet-500/50'
+                    ? 'bg-linear-to-br from-violet-500 to-fuchsia-500 shadow-md shadow-violet-200 dark:shadow-violet-500/50'
                     : 'bg-slate-300 dark:bg-slate-600'
                 )}
               />
@@ -570,7 +570,7 @@ function PredictleGame(props: {
             'relative w-full overflow-hidden rounded-xl py-4 text-lg font-bold text-white shadow-lg motion-safe:transition-all',
             attemptNumber >= GUESS_LIMIT
               ? 'cursor-not-allowed bg-gray-400 dark:bg-slate-600'
-              : 'bg-gradient-to-r from-violet-600 via-fuchsia-500 to-pink-500 shadow-fuchsia-200 motion-safe:hover:scale-[1.02] hover:shadow-xl hover:shadow-fuchsia-200 motion-safe:active:scale-[0.98] dark:shadow-fuchsia-500/30 dark:hover:shadow-fuchsia-500/40'
+              : 'bg-linear-to-r from-violet-600 via-fuchsia-500 to-pink-500 shadow-fuchsia-200 motion-safe:hover:scale-[1.02] hover:shadow-xl hover:shadow-fuchsia-200 motion-safe:active:scale-[0.98] dark:shadow-fuchsia-500/30 dark:hover:shadow-fuchsia-500/40'
           )}
         >
           <span className="relative z-10">Submit Guess</span>
@@ -581,8 +581,8 @@ function PredictleGame(props: {
             className={clsx(
               'rounded-2xl p-6 text-center shadow-lg',
               gameState.won
-                ? 'bg-gradient-to-br from-emerald-400 to-teal-500 text-white shadow-emerald-200 dark:from-emerald-600 dark:to-teal-600 dark:shadow-emerald-500/30'
-                : 'bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-amber-200 dark:from-amber-600 dark:to-orange-600 dark:shadow-amber-500/30'
+                ? 'bg-linear-to-br from-emerald-400 to-teal-500 text-white shadow-emerald-200 dark:from-emerald-600 dark:to-teal-600 dark:shadow-emerald-500/30'
+                : 'bg-linear-to-br from-amber-400 to-orange-500 text-white shadow-amber-200 dark:from-amber-600 dark:to-orange-600 dark:shadow-amber-500/30'
             )}
           >
             <div className="mb-2 text-4xl">{gameState.won ? '🎉' : '😅'}</div>
@@ -675,7 +675,7 @@ function MarketCard(props: {
           </div>
         )}
 
-        <Col className="min-w-0 flex-1 gap-1 [overflow-wrap:anywhere]">
+        <Col className="min-w-0 flex-1 gap-1 wrap-anywhere">
           {gameOver ? (
             <Link
               href={contractPath({
@@ -718,8 +718,8 @@ function MarketCard(props: {
                   className={clsx(
                     'h-full rounded-full motion-safe:transition-all',
                     isCorrect
-                      ? 'bg-gradient-to-r from-emerald-400 to-teal-400 dark:from-emerald-500 dark:to-teal-500'
-                      : 'bg-gradient-to-r from-violet-400 to-fuchsia-400 dark:from-violet-500 dark:to-fuchsia-500'
+                      ? 'bg-linear-to-r from-emerald-400 to-teal-400 dark:from-emerald-500 dark:to-teal-500'
+                      : 'bg-linear-to-r from-violet-400 to-fuchsia-400 dark:from-violet-500 dark:to-fuchsia-500'
                   )}
                   style={{ width: `${Math.round(market.prob * 100)}%` }}
                 />

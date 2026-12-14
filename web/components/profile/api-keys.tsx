@@ -77,7 +77,7 @@ export function ApiKeys() {
 function NewKey(props: { apiKey: string; onDone: () => void }) {
   const { apiKey, onDone } = props
   return (
-    <Col className="bg-canvas-50 gap-2 rounded p-3">
+    <Col className="bg-canvas-50 gap-2 rounded-sm p-3">
       <div className="text-sm">Copy your new key now: it won&apos;t be shown again.</div>
       <Row className="items-stretch gap-3">
         <Input

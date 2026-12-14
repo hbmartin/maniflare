@@ -24,8 +24,8 @@ const SpoilerComponent = (props: { children: ReactNode }) => {
       }}
       className={
         open
-          ? 'bg-ink-200 cursor-text rounded-sm'
-          : 'bg-ink-600 cursor-pointer select-none rounded-sm text-transparent [&_*]:invisible'
+          ? 'bg-ink-200 cursor-text rounded-xs'
+          : 'bg-ink-600 cursor-pointer select-none rounded-xs text-transparent **:invisible'
       }
     >
       {children}

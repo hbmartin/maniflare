@@ -91,7 +91,7 @@ export function LinkedMarketField(props: {
                   That market wasn't found. Remove the link or pick another.
                 </span>
               ) : (
-                <div className="bg-ink-100 h-5 w-2/3 animate-pulse rounded" />
+                <div className="bg-ink-100 h-5 w-2/3 animate-pulse rounded-sm" />
               )}
               {parent?.closeTime && (
                 <span className="text-ink-500 text-xs">
@@ -102,7 +102,7 @@ export function LinkedMarketField(props: {
             <button
               type="button"
               onClick={() => setPicking(true)}
-              className="text-primary-700 hover:bg-primary-50 shrink-0 rounded px-1.5 py-0.5 text-xs font-medium"
+              className="text-primary-700 hover:bg-primary-50 shrink-0 rounded-sm px-1.5 py-0.5 text-xs font-medium"
             >
               Change
             </button>
@@ -110,7 +110,7 @@ export function LinkedMarketField(props: {
               type="button"
               aria-label="Remove the link"
               onClick={() => onChange(undefined)}
-              className="text-ink-400 hover:text-ink-700 shrink-0 rounded p-0.5"
+              className="text-ink-400 hover:text-ink-700 shrink-0 rounded-sm p-0.5"
             >
               <XIcon className="h-4 w-4" />
             </button>
@@ -128,7 +128,7 @@ export function LinkedMarketField(props: {
                   relation: value as MarketLinkRelation,
                 })
               }
-              toggleClassName="!px-2 !py-0.5 text-xs"
+              toggleClassName="px-2! py-0.5! text-xs"
             />
           </Row>
         </Col>

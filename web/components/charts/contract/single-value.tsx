@@ -71,7 +71,7 @@ const MultiBinaryTooltipRow = (props: { label: string; color: string; value: str
       className="flex items-center justify-between gap-3 text-base font-semibold"
       style={{ color }}
     >
-      <span className="max-w-[8rem] truncate">{label}</span>
+      <span className="max-w-32 truncate">{label}</span>
       <span>{value}</span>
     </div>
   )

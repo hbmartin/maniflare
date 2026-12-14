@@ -333,7 +333,7 @@ export const NumericBetPanel = (props: {
           <QuickBetAmountsRow onAmountChange={updateBetAmount} betAmount={betAmount} />
           <Row className={' flex-wrap gap-2'}>
             <BuyAmountInput
-              parentClassName={isAdvancedTrader ? '' : '!w-64'}
+              parentClassName={isAdvancedTrader ? '' : 'w-64!'}
               amount={betAmount}
               onChange={updateBetAmount}
               error={error}

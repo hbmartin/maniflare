@@ -66,9 +66,9 @@ export function Carousel(props: CarouselProps) {
       <div
         className={clsx(
           fadeEdges && {
-            'before:from-canvas-0 before:pointer-events-none before:absolute before:left-0 before:top-0 before:z-10 before:h-full before:w-10 before:bg-gradient-to-r before:to-transparent':
+            'before:from-canvas-0 before:pointer-events-none before:absolute before:left-0 before:top-0 before:z-10 before:h-full before:w-10 before:bg-linear-to-r before:to-transparent':
               !atFront,
-            'after:from-canvas-0 after:pointer-events-none after:absolute after:right-0 after:top-0 after:z-10 after:h-full after:w-10 after:bg-gradient-to-l after:to-transparent':
+            'after:from-canvas-0 after:pointer-events-none after:absolute after:right-0 after:top-0 after:z-10 after:h-full after:w-10 after:bg-linear-to-l after:to-transparent':
               !atBack,
           }
         )}
@@ -148,9 +148,9 @@ export const ControlledCarousel = forwardRef(function (
       <div
         className={clsx(
           fadeEdges && {
-            'before:from-canvas-50 before:absolute before:left-0 before:top-0 before:z-10 before:h-full before:w-8 before:bg-gradient-to-r before:to-transparent':
+            'before:from-canvas-50 before:absolute before:left-0 before:top-0 before:z-10 before:h-full before:w-8 before:bg-linear-to-r before:to-transparent':
               !atFront,
-            'after:from-canvas-50 after:absolute after:right-0 after:top-0 after:z-10 after:h-full after:w-8 after:bg-gradient-to-l after:to-transparent':
+            'after:from-canvas-50 after:absolute after:right-0 after:top-0 after:z-10 after:h-full after:w-8 after:bg-linear-to-l after:to-transparent':
               !atBack,
           }
         )}

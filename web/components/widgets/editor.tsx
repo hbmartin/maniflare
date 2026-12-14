@@ -54,7 +54,7 @@ const editorExtensions = (simple = false, priorityUserIds?: string[]): Extension
     Iframe,
     LinkPreviewExtension,
     DisplayTweet,
-    TiptapSpoiler.configure({ class: 'rounded-sm bg-ink-200' }),
+    TiptapSpoiler.configure({ class: 'rounded-xs bg-ink-200' }),
     Upload,
   ])
 
@@ -86,9 +86,9 @@ export function useTextEditor(props: {
     attributes: {
       class: clsx(
         proseClass(size),
-        'outline-none py-[.5em] px-4',
+        'outline-hidden py-[.5em] px-4',
         'prose-img:select-auto',
-        '[&_.ProseMirror-selectednode]:outline-dotted [&_*]:outline-primary-300', // selected img, embeds
+        '[&_.ProseMirror-selectednode]:outline-dotted **:outline-primary-300', // selected img, embeds
         'dark:[&_.ProseMirror-gapcursor]:after:border-white', // gap cursor
         className
       ),
@@ -225,7 +225,7 @@ export function TextEditor(props: {
     // matches input styling
     <div
       className={clsx(
-        'border-ink-300 bg-canvas-0 focus-within:border-primary-500 focus-within:ring-primary-500 w-full overflow-hidden rounded-lg border shadow-sm transition-colors focus-within:ring-1',
+        'border-ink-300 bg-canvas-0 focus-within:border-primary-500 focus-within:ring-primary-500 w-full overflow-hidden rounded-lg border shadow-xs transition-colors focus-within:ring-1',
         className
       )}
     >

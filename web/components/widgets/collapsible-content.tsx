@@ -86,7 +86,7 @@ function ActuallyCollapsibleContent(props: {
         )}
         <Content size={mediaSize} content={content} />
         {isCollapsed && (
-          <Col className="from-canvas-0 via-canvas-0 absolute bottom-0 left-0 right-0 h-12 justify-end bg-gradient-to-t via-20% to-transparent" />
+          <Col className="from-canvas-0 via-canvas-0 absolute bottom-0 left-0 right-0 h-12 justify-end bg-linear-to-t via-20% to-transparent" />
         )}
       </div>
       {isCollapsed && showMorePlacement === 'bottom' && (

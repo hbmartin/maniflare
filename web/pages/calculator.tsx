@@ -97,7 +97,7 @@ function BetSimulator() {
               {(['YES', 'NO'] as const).map((outcome) => (
                 <label
                   key={outcome}
-                  className="border-ink-300 text-ink-800 has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50 has-[:checked]:text-primary-700 flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border font-semibold"
+                  className="border-ink-300 text-ink-800 has-checked:border-primary-500 has-checked:bg-primary-50 has-checked:text-primary-700 flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border font-semibold"
                 >
                   <input
                     type="radio"
@@ -147,7 +147,7 @@ function BetSimulator() {
             {result.message}
           </p>
         ) : (
-          <section className="bg-primary-50 text-ink-900 min-w-0 rounded-xl p-4 [overflow-wrap:anywhere]">
+          <section className="bg-primary-50 text-ink-900 min-w-0 rounded-xl p-4 wrap-anywhere">
             <div className="flex items-center gap-1">
               <h2 className="font-semibold">Chance of Yes</h2>
               <InfoTip title="Market impact">

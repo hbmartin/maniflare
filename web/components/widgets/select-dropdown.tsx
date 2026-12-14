@@ -68,7 +68,7 @@ export function SelectDropdown<T extends string | number>(props: {
             aria-label={ariaLabel}
             className={clsx(
               'bg-canvas-0 border-ink-200 text-ink-700 hover:bg-canvas-50 hover:border-ink-300',
-              'focus:border-primary-500 focus:ring-primary-500/30 focus:outline-none focus:ring-2',
+              'focus:border-primary-500 focus:ring-primary-500/30 focus:outline-hidden focus:ring-2',
               'flex w-full items-center gap-2 rounded-md border px-3 py-1.5 text-sm transition-colors',
               'disabled:cursor-not-allowed disabled:opacity-60',
               buttonClassName
@@ -78,7 +78,7 @@ export function SelectDropdown<T extends string | number>(props: {
             <span className="min-w-0 flex-1 truncate text-left">{label}</span>
             <SelectorIcon
               className={clsx(
-                'text-ink-400 h-4 w-4 flex-shrink-0 transition-transform',
+                'text-ink-400 h-4 w-4 shrink-0 transition-transform',
                 open && 'text-ink-600'
               )}
               aria-hidden
@@ -89,7 +89,7 @@ export function SelectDropdown<T extends string | number>(props: {
               anchor={anchor ?? { to: 'bottom start', gap: 4, padding: 4 }}
               className={clsx(
                 'bg-canvas-0 ring-ink-1000/10 dark:ring-ink-1000/20',
-                'z-30 min-w-[var(--button-width)] overflow-auto rounded-md py-1 shadow-lg ring-1 focus:outline-none',
+                'z-30 min-w-(--button-width) overflow-auto rounded-md py-1 shadow-lg ring-1 focus:outline-hidden',
                 'max-h-80',
                 menuClassName
               )}
@@ -109,7 +109,7 @@ export function SelectDropdown<T extends string | number>(props: {
                       disabled={opt.disabled}
                       className={clsx(
                         'flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm',
-                        'data-[focus]:bg-ink-100 data-[focus]:text-ink-900',
+                        'data-focus:bg-ink-100 data-focus:text-ink-900',
                         'disabled:cursor-not-allowed disabled:opacity-50',
                         isSelected ? 'text-ink-900 font-medium' : 'text-ink-700',
                         opt.buttonClassName
@@ -117,7 +117,7 @@ export function SelectDropdown<T extends string | number>(props: {
                     >
                       <CheckIcon
                         className={clsx(
-                          'h-4 w-4 flex-shrink-0',
+                          'h-4 w-4 shrink-0',
                           isSelected ? 'text-primary-600' : 'opacity-0'
                         )}
                         aria-hidden

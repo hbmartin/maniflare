@@ -136,7 +136,7 @@ export const ActivityCard = memo(function ActivityCard(props: {
                   name: contract.creatorName,
                   username: contract.creatorUsername,
                 }}
-                className={'w-full max-w-[10rem] text-ellipsis sm:max-w-[12rem]'}
+                className={'w-full max-w-40 text-ellipsis sm:max-w-48'}
               />
             </Row>
           </UserHovercard>

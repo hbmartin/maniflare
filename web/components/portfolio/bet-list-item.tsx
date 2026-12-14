@@ -23,7 +23,7 @@ export function BetListItem(props: {
   const { row, userId, now, onCancelled } = props
   const needsResult = row.type === 'market' && row.canResolve && !row.resolved && isClosed(row, now)
   return (
-    <li data-market-id={row.id} className="py-4 [overflow-wrap:anywhere]">
+    <li data-market-id={row.id} className="py-4 wrap-anywhere">
       <div className="text-ink-600 mb-1 flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
         <Status row={row} now={now} />
         {'username' in row && <span>@{row.username}</span>}

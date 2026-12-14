@@ -235,7 +235,7 @@ export function BuyAmountInput(props: {
         />
         <AmountInput
           className={className}
-          inputClassName={clsx('w-full !text-xl', compact ? 'h-12' : 'h-[60px]', inputClassName)}
+          inputClassName={clsx('w-full text-xl!', compact ? 'h-12' : 'h-[60px]', inputClassName)}
           label={<ManaCoin />}
           amount={amount}
           onChangeAmount={onChange}

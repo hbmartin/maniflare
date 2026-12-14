@@ -70,14 +70,14 @@ function UploadButton(props: { upload: UploadMutation }) {
   return (
     <FileUploadButton
       onFiles={(files) => upload?.mutate(files)}
-      className="data-[focus]:bg-ink-100 data-[focus]:text-ink-900 text-ink-700 relative flex items-center px-4 py-2 text-sm"
+      className="data-focus:bg-ink-100 data-focus:text-ink-900 text-ink-700 relative flex items-center px-4 py-2 text-sm"
     >
       <Row className={'items-center justify-start gap-2'}>
         <PhotographIcon className="h-5 w-5" aria-hidden="true" />
         {upload?.isLoading ? (
           <LoadingIndicator
             className="absolute bottom-0 left-0 right-0 top-0"
-            spinnerClassName="!h-6 !w-6 !border-2"
+            spinnerClassName="h-6! w-6! border-2!"
           />
         ) : (
           <span>Upload image</span>

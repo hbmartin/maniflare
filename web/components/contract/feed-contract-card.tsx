@@ -168,7 +168,7 @@ export function FeedContractCard(props: {
                   name: creator?.name ?? creatorName,
                   username: creator?.username ?? creatorUsername,
                 }}
-                className={'w-full max-w-[10rem] text-ellipsis sm:max-w-[12rem]'}
+                className={'w-full max-w-40 text-ellipsis sm:max-w-48'}
               />
             </Row>
           </UserHovercard>
@@ -290,7 +290,7 @@ const BottomActionRow = (props: {
     <Row
       className={clsx(
         'justify-between pt-2',
-        underline ? 'border-1 border-ink-200 border-b pb-3' : 'pb-2'
+        underline ? 'border border-ink-200 border-b pb-3' : 'pb-2'
       )}
     >
       <BottomRowButtonWrapper>
@@ -424,15 +424,15 @@ export const LoadingCards = (props: { rows?: number }) => {
         >
           <Row className="mb-2 items-center gap-2">
             <div className="h-8 w-8 animate-pulse rounded-full bg-gray-200" />
-            <div className="h-4 w-1/4 animate-pulse rounded bg-gray-200" />
+            <div className="h-4 w-1/4 animate-pulse rounded-sm bg-gray-200" />
           </Row>
-          <div className="mb-2 h-4 w-3/4 animate-pulse rounded bg-gray-200" />
-          <div className="mb-4 h-4 w-1/2 animate-pulse rounded bg-gray-200" />
+          <div className="mb-2 h-4 w-3/4 animate-pulse rounded-sm bg-gray-200" />
+          <div className="mb-4 h-4 w-1/2 animate-pulse rounded-sm bg-gray-200" />
           <Row className="justify-between">
-            <div className="h-6 w-1/12 animate-pulse rounded bg-gray-200" />
-            <div className="h-6 w-1/12 animate-pulse rounded bg-gray-200" />
-            <div className="h-6 w-1/12 animate-pulse rounded bg-gray-200" />
-            <div className="h-6 w-1/12 animate-pulse rounded bg-gray-200" />
+            <div className="h-6 w-1/12 animate-pulse rounded-sm bg-gray-200" />
+            <div className="h-6 w-1/12 animate-pulse rounded-sm bg-gray-200" />
+            <div className="h-6 w-1/12 animate-pulse rounded-sm bg-gray-200" />
+            <div className="h-6 w-1/12 animate-pulse rounded-sm bg-gray-200" />
           </Row>
         </Col>
       ))}

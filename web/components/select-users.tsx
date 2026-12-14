@@ -88,7 +88,7 @@ export function SelectUsers(props: {
                 'focus-within:border-primary-500 focus-within:ring-primary-500/20 focus-within:ring-2'
               )}
             >
-              <SearchIcon className="text-ink-400 h-5 w-5 flex-shrink-0" />
+              <SearchIcon className="text-ink-400 h-5 w-5 shrink-0" />
               <input
                 ref={inputRef}
                 type="text"
@@ -97,7 +97,7 @@ export function SelectUsers(props: {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search for people..."
-                className="text-ink-900 placeholder:text-ink-400 w-full border-0 bg-transparent p-0 text-sm focus:outline-none focus:ring-0"
+                className="text-ink-900 placeholder:text-ink-400 w-full border-0 bg-transparent p-0 text-sm focus:outline-hidden focus:ring-0"
               />
             </div>
           </Col>
@@ -122,7 +122,7 @@ export function SelectUsers(props: {
               >
                 <MenuItems
                   static
-                  className="bg-canvas-0 ring-ink-200 dark:ring-ink-300 absolute right-0 mt-2 max-h-[220px] w-full origin-top-right overflow-auto rounded-lg py-1 shadow-lg ring-1 focus:outline-none"
+                  className="bg-canvas-0 ring-ink-200 dark:ring-ink-300 absolute right-0 mt-2 max-h-[220px] w-full origin-top-right overflow-auto rounded-lg py-1 shadow-lg ring-1 focus:outline-hidden"
                 >
                   {isSearching ? (
                     <div className="flex items-center justify-center py-8">
@@ -132,7 +132,7 @@ export function SelectUsers(props: {
                     filteredUsers.map((user) => (
                       <MenuItem key={user.id}>
                         <button
-                          className="hover:bg-primary-50 dark:hover:bg-primary-900/20 data-[focus]:bg-primary-50 dark:data-[focus]:bg-primary-900/20 flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors"
+                          className="hover:bg-primary-50 dark:hover:bg-primary-900/20 data-focus:bg-primary-50 dark:data-focus:bg-primary-900/20 flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors"
                           onClick={() => addUser(user)}
                         >
                           <Avatar
@@ -175,7 +175,7 @@ export function SelectUsers(props: {
                   size="2xs"
                   className="ring-primary-200 dark:ring-ink-800 ring-1"
                 />
-                <UserLink user={user} className="!text-current" />
+                <UserLink user={user} className="text-current!" />
                 <button
                   onClick={() => removeUser(user.id)}
                   className="hover:bg-primary-200 -mr-0.5 rounded-full p-0.5 transition-colors"

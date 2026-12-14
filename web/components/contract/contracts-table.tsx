@@ -72,7 +72,7 @@ export function ContractsTable(props: {
           {/* Desktop Header: Shows all position headers + spacer for action columns */}
           <Row className="border-ink-300 text-ink-700 bg-canvas-0 sticky top-[7.8rem] z-10 hidden items-center pb-1 sm:flex">
             {/* Position Headers */}
-            <Row className="grid flex-grow grid-cols-4 text-right">
+            <Row className="grid grow grid-cols-4 text-right">
               <Col className="col-span-1">Value</Col>
               <Col className="col-span-1">Profit</Col>
               <Col className="col-span-1">1d Profit</Col>
@@ -119,7 +119,7 @@ function PositionRow(props: {
   return (
     <Row className="flex items-center pb-1">
       {/* Position Info */}
-      <Row className="text-ink-700 grid flex-grow grid-cols-4 text-right">
+      <Row className="text-ink-700 grid grow grid-cols-4 text-right">
         <Col className="col-span-1">{formatMoney(payout)}</Col>
         <Col className="col-span-1">
           {(profit >= 1 ? '+' : profit <= -1 ? '-' : '') +
@@ -212,7 +212,7 @@ export function ContractRow(props: {
           e.preventDefault()
         }}
         className={clsx(
-          'group/market-row flex w-full flex-col p-2 outline-none transition-colors sm:rounded-md',
+          'group/market-row flex w-full flex-col p-2 outline-hidden transition-colors sm:rounded-md',
           compactMobile ? 'text-sm sm:text-base' : 'text-base',
           highlighted
             ? 'bg-primary-100'

@@ -304,7 +304,7 @@ function UserReactedPopup(props: {
 
   if (displayInfos == null) {
     return (
-      <Col className="min-w-[6rem] items-start">
+      <Col className="min-w-24 items-start">
         <div className="mb-1 font-bold">{capitalize(reactionType)}</div>
         <LoadingIndicator className="mx-auto my-2" size="sm" />
       </Col>
@@ -316,7 +316,7 @@ function UserReactedPopup(props: {
     displayInfos.length <= LIKES_SHOWN + 1 ? displayInfos : displayInfos.slice(0, LIKES_SHOWN)
 
   return (
-    <Col className="min-w-[6rem] items-start">
+    <Col className="min-w-24 items-start">
       <div className="mb-1 font-bold">{capitalize(reactionType)}</div>
       {shown.map((u, i) => {
         return <UserReactedItem key={i} userInfo={u} />

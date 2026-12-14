@@ -114,7 +114,7 @@ export function CommentActions(props: {
           open={showBetModal}
           setOpen={setShowBetModal}
           ariaLabel={`Reply with a ${TRADE_TERM}`}
-          className={clsx(MODAL_CLASS, 'pointer-events-auto max-h-[32rem] overflow-auto')}
+          className={clsx(MODAL_CLASS, 'pointer-events-auto max-h-128 overflow-auto')}
         >
           <Col>
             <span className={'text-primary-700 mb-4 line-clamp-2 text-lg'}>

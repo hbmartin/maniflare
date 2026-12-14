@@ -8,7 +8,7 @@ export function AlertBox(props: { title: string; className?: string; children?: 
   const { title, children, className } = props
   return (
     <Col className={clsx('border-warning bg-warning/10 w-full rounded-md border p-4', className)}>
-      <Row className="flex-shrink-0">
+      <Row className="shrink-0">
         <ExclamationIcon className="fill-warning h-5 w-5" aria-hidden />
 
         <div className="ml-3">

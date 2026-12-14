@@ -60,7 +60,7 @@ export const UserWatchedContractsButton = memo(function UserLikedContractsButton
         <span className="font-semibold">{watchedContractsCount ?? ''}</span> Followed markets
       </TextButton>
       <Modal open={isOpen} setOpen={setIsOpen} size="lg" className={SCROLLABLE_MODAL_CLASS}>
-        <Col className="bg-canvas-0 w-full rounded p-6">
+        <Col className="bg-canvas-0 w-full rounded-sm p-6">
           <Row className={'mb-4 ml-2 items-center justify-between gap-4 '}>
             <span className={'text-xl'}>Followed markets</span>
             <Input

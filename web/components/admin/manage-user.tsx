@@ -49,7 +49,7 @@ export function ManageUser(props: {
   }
 
   return (
-    <Col className="border-ink-200 mb-4 gap-4 rounded border p-4">
+    <Col className="border-ink-200 mb-4 gap-4 rounded-sm border p-4">
       <h3 className="font-semibold">Manage</h3>
 
       <Row className="flex-wrap items-center gap-2">

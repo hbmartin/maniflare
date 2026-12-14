@@ -373,9 +373,9 @@ function LoadingProfitRow({ delay }: { delay: number }) {
     <div className="animate-pulse rounded-lg p-3" style={{ animationDelay: `${delay}ms` }}>
       <Row className="items-center justify-between gap-4">
         <div className="flex-1">
-          <div className="bg-ink-200 h-4 w-3/4 rounded" />
+          <div className="bg-ink-200 h-4 w-3/4 rounded-sm" />
         </div>
-        <div className="bg-ink-200 h-4 w-16 rounded" />
+        <div className="bg-ink-200 h-4 w-16 rounded-sm" />
       </Row>
     </div>
   )
@@ -493,8 +493,8 @@ function ProfitRow(props: {
         <ContractMention
           contract={contract}
           probChange={change}
-          className="!inline"
-          textClassName="!text-sm"
+          className="inline!"
+          textClassName="text-sm!"
         />
       </div>
 

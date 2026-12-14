@@ -32,7 +32,7 @@ export function ManalinkCard(props: {
       <Col
         className={clsx(
           className,
-          'min-h-20 group rounded-lg bg-gradient-to-br drop-shadow-sm transition-all',
+          'min-h-20 group rounded-lg bg-linear-to-br drop-shadow-xs transition-all',
           getManalinkGradient(info, numClaims)
         )}
       >
@@ -87,14 +87,14 @@ export function ManalinkCardFromView(props: {
     <Col>
       <Col
         className={clsx(
-          'group z-10 rounded-lg drop-shadow-sm transition-all hover:drop-shadow-lg',
+          'group z-10 rounded-lg drop-shadow-xs transition-all hover:drop-shadow-lg',
           className,
           info.slug === highlightedSlug ? 'shadow-primary-400 shadow-md' : ''
         )}
       >
         <Col
           className={clsx(
-            'relative rounded-t-lg bg-gradient-to-br transition-all',
+            'relative rounded-t-lg bg-linear-to-br transition-all',
             getManalinkGradient(info, claims.length)
           )}
           onClick={() => setShowDetails(!showDetails)}

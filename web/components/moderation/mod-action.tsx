@@ -28,7 +28,7 @@ export function ModActionTag(props: { admin?: boolean; className?: string }) {
   return (
     <span
       className={clsx(
-        'inline-flex items-center gap-0.5 rounded bg-purple-100 p-1 align-baseline text-xs uppercase text-purple-600 dark:bg-purple-900 dark:text-purple-300',
+        'inline-flex items-center gap-0.5 rounded-sm bg-purple-100 p-1 align-baseline text-xs uppercase text-purple-600 dark:bg-purple-900 dark:text-purple-300',
         className
       )}
     >

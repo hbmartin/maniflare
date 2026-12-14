@@ -70,7 +70,7 @@ export function InviteForm(props: {
 
   return (
     <form onSubmit={submit}>
-      <Col className="bg-canvas-0 gap-3 rounded-lg p-4 shadow-sm">
+      <Col className="bg-canvas-0 gap-3 rounded-lg p-4 shadow-xs">
         <p className="text-ink-600 text-sm">
           {nominate
             ? `Nominate someone by email. If an Admin approves, they get an invitation and receive the starting Mana set at approval. The current amount is ${amount}.`

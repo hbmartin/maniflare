@@ -137,7 +137,7 @@ export const ContractHistoryButton = (props: { contract: Contract; className?: s
         History
       </Button>
       <Modal size={'lg'} open={showEditHistory} setOpen={setShowEditHistory}>
-        <div className={'bg-canvas-50 rounded p-4'}>
+        <div className={'bg-canvas-50 rounded-sm p-4'}>
           <Title>Question History</Title>
 
           <Col className="gap-4 px-2">

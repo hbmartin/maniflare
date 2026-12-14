@@ -45,7 +45,7 @@ export function ProbabilityHistory(props: {
   return (
     <figure className="min-w-0">
       <figcaption className="text-ink-700 mb-4 flex flex-wrap items-center justify-between gap-x-3 text-sm">
-        <span className="font-semibold [overflow-wrap:anywhere]">{summary}</span>
+        <span className="font-semibold wrap-anywhere">{summary}</span>
         {openingOnly && <span>{isResolved ? 'No bets placed' : 'No bets yet'}</span>}
         {!single && isResolved && <span>Before resolution</span>}
       </figcaption>

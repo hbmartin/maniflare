@@ -359,7 +359,7 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
                   >
                     <MenuItems
                       static
-                      className="divide-ink-100 bg-canvas-0 ring-ink-200 absolute left-0 mt-1 w-52 origin-top-left cursor-pointer divide-y rounded-lg shadow-lg ring-1 focus:outline-none"
+                      className="divide-ink-100 bg-canvas-0 ring-ink-200 absolute left-0 mt-1 w-52 origin-top-left cursor-pointer divide-y rounded-lg shadow-lg ring-1 focus:outline-hidden"
                     >
                       <div className="py-1">
                         {searchedUsers.map((user, index) => (
@@ -458,7 +458,7 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
           ) : (
             <div
               key={item.id}
-              className="rounded-lg border border-purple-200 bg-gradient-to-r from-pink-100 via-purple-100 to-indigo-100 px-3 py-2.5 dark:border-purple-800/50 dark:from-pink-900/30 dark:via-purple-900/30 dark:to-indigo-900/30 sm:px-4 sm:py-3"
+              className="rounded-lg border border-purple-200 bg-linear-to-r from-pink-100 via-purple-100 to-indigo-100 px-3 py-2.5 dark:border-purple-800/50 dark:from-pink-900/30 dark:via-purple-900/30 dark:to-indigo-900/30 sm:px-4 sm:py-3"
             >
               <FeedLiquidity liquidity={item.lp} />
             </div>
@@ -485,8 +485,8 @@ function LoadingBetRow() {
       {/* Avatar skeleton */}
       <div className="bg-ink-200 h-8 w-8 shrink-0 rounded-full" />
       <Col className="flex-1 justify-center gap-2">
-        <div className="bg-ink-200 h-4 w-3/4 rounded" />
-        <div className="bg-ink-100 h-3 w-1/2 rounded" />
+        <div className="bg-ink-200 h-4 w-3/4 rounded-sm" />
+        <div className="bg-ink-100 h-3 w-1/2 rounded-sm" />
       </Col>
     </div>
   )

@@ -65,7 +65,7 @@ const Tooltip = (props: { prob: number; label: string; color: string }) => {
       )}
     >
       <div
-        className="bg-canvas-0 border-canvas-100 mt-1 flex max-w-full gap-1 rounded border p-1 text-xs"
+        className="bg-canvas-0 border-canvas-100 mt-1 flex max-w-full gap-1 rounded-sm border p-1 text-xs"
         style={{ borderColor: color }}
       >
         <div className="font-semibold">{formatPercent(prob)}</div>

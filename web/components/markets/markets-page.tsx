@@ -161,7 +161,7 @@ function Markets({ memberId }: { memberId: string }) {
                     key={g.id}
                     href={groupPath(g.slug)}
                     prefetch={false}
-                    className="text-primary-700 bg-primary-50 hover:bg-primary-100 inline-flex min-h-10 items-center rounded-full px-3 font-semibold [overflow-wrap:anywhere]"
+                    className="text-primary-700 bg-primary-50 hover:bg-primary-100 inline-flex min-h-10 items-center rounded-full px-3 font-semibold wrap-anywhere"
                   >
                     # {g.name}
                   </Link>
@@ -171,7 +171,7 @@ function Markets({ memberId }: { memberId: string }) {
                     key={u.id}
                     href={'/' + u.username}
                     prefetch={false}
-                    className="bg-canvas-0 border-ink-200 hover:bg-primary-50 inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 font-semibold [overflow-wrap:anywhere]"
+                    className="bg-canvas-0 border-ink-200 hover:bg-primary-50 inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 font-semibold wrap-anywhere"
                   >
                     <MemberAvatar name={u.name || u.username} url={u.avatarUrl} />
                     {u.name || u.username}
@@ -241,8 +241,8 @@ function MarketSkeleton() {
       {[1, 2, 3, 4, 5].map((n) => (
         <div key={n} className="flex h-[106px] items-center gap-4 px-4 sm:px-6">
           <div className="flex-1">
-            <div className="bg-ink-100 h-4 w-5/6 rounded" />
-            <div className="bg-ink-100 mt-3 h-3 w-1/2 rounded" />
+            <div className="bg-ink-100 h-4 w-5/6 rounded-sm" />
+            <div className="bg-ink-100 mt-3 h-3 w-1/2 rounded-sm" />
           </div>
           <div className="border-ink-100 h-14 w-14 rounded-full border-4" />
         </div>

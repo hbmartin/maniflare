@@ -83,7 +83,7 @@ export function BanBanner({ bans }: { bans: UserBan[] }) {
           </Row>
           <button
             onClick={() => setShowDetailsModal(true)}
-            className="rounded bg-white/20 px-3 py-1 text-xs font-medium hover:bg-white/30"
+            className="rounded-sm bg-white/20 px-3 py-1 text-xs font-medium hover:bg-white/30"
           >
             View Details
           </button>
@@ -132,13 +132,13 @@ export function BanBanner({ bans }: { bans: UserBan[] }) {
               {modAlerts.map((alert) => (
                 <div
                   key={alert.id}
-                  className="rounded-lg border border-yellow-300 bg-yellow-50 p-4 shadow-sm"
+                  className="rounded-lg border border-yellow-300 bg-yellow-50 p-4 shadow-xs"
                 >
                   <Row className="items-start justify-between gap-3">
                     <p className="text-yellow-900">{alert.reason}</p>
                     <button
                       onClick={() => handleDismissAlert(alert.id)}
-                      className="shrink-0 rounded px-2 py-1 text-xs font-medium text-yellow-700 transition-colors hover:bg-yellow-200 hover:text-yellow-800"
+                      className="shrink-0 rounded-sm px-2 py-1 text-xs font-medium text-yellow-700 transition-colors hover:bg-yellow-200 hover:text-yellow-800"
                     >
                       Dismiss
                     </button>

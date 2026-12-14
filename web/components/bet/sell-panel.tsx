@@ -237,7 +237,7 @@ export function SellPanel(props: {
         label="Shares"
         error={!!error}
         disabled={isSubmitting}
-        inputClassName="w-full !pl-[69px]"
+        inputClassName="w-full pl-[69px]!"
         quickAddMoreButton={
           <button
             className={clsx(

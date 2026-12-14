@@ -352,7 +352,7 @@ export function ActivityLog(props: {
                   {items.map((item) =>
                     'amount' in item ? (
                       <FeedBet
-                        className="!pt-0"
+                        className="pt-0!"
                         key={item.id}
                         contract={contract as MarketContract}
                         bet={item}
@@ -450,7 +450,7 @@ const LiveTopicFilter = (props: {
       <TopicSelector
         addingToContract={false}
         setSelectedGroup={onSelectTopic}
-        className="!w-44 shrink-0 sm:!w-56"
+        className="w-44! shrink-0 sm:w-56!"
         placeholder={selectedTopic ? 'Change topic' : 'Filter by topic'}
       />
     </Row>
@@ -613,7 +613,7 @@ const LiveTradeFilters = (props: {
                 >
                   <MenuItems
                     static
-                    className="divide-ink-100 bg-canvas-0 ring-ink-200 absolute left-0 mt-1 w-52 origin-top-left cursor-pointer divide-y rounded-lg shadow-lg ring-1 focus:outline-none"
+                    className="divide-ink-100 bg-canvas-0 ring-ink-200 absolute left-0 mt-1 w-52 origin-top-left cursor-pointer divide-y rounded-lg shadow-lg ring-1 focus:outline-hidden"
                   >
                     <div className="py-1">
                       {searchedUsers.map((user, index) => (

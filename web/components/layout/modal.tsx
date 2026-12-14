@@ -6,7 +6,7 @@ import { useVisualViewport } from 'web/hooks/use-visual-viewport'
 
 export const MODAL_CLASS = // card color and spacing
   'items-center gap-4 rounded-md bg-canvas-0 sm:px-8 px-4 py-6 text-ink-1000'
-export const SCROLLABLE_MODAL_CLASS = 'max-h-[70vh] min-h-[20rem] !overflow-auto'
+export const SCROLLABLE_MODAL_CLASS = 'max-h-[70vh] min-h-80 overflow-auto!'
 
 // From https://tailwindui.com/components/application-ui/overlays/modals
 export function Modal(props: {
@@ -83,7 +83,7 @@ export function Modal(props: {
 
   return (
     <Dialog
-      className="text-ink-1000 relative z-50 focus:outline-none"
+      className="text-ink-1000 relative z-50 focus:outline-hidden"
       open={open}
       onClose={setOpen ?? (() => {})}
       aria-label={ariaLabel}
@@ -99,13 +99,13 @@ export function Modal(props: {
     >
       <DialogBackdrop
         transition
-        className="bg-canvas-100/75 fixed inset-0 transition-opacity data-[closed]:opacity-0 data-[enter]:duration-300 data-[leave]:duration-200 data-[enter]:ease-out data-[leave]:ease-in"
+        className="bg-canvas-100/75 fixed inset-0 transition-opacity data-closed:opacity-0 data-enter:duration-300 data-leave:duration-200 data-enter:ease-out data-leave:ease-in"
       />
 
       <div
         className={clsx(
           'fixed inset-0 z-10 w-screen overflow-y-auto sm:p-0',
-          adaptToKeyboard ? 'pt-[var(--modal-top-spacing)]' : 'pt-20'
+          adaptToKeyboard ? 'pt-(--modal-top-spacing)' : 'pt-20'
         )}
         style={viewportStyle}
       >
@@ -113,7 +113,7 @@ export function Modal(props: {
           <DialogPanel
             transition
             className={clsx(
-              'transition-opacity data-[closed]:opacity-0 data-[enter]:duration-300 data-[leave]:duration-200 data-[enter]:ease-out data-[leave]:ease-in',
+              'transition-opacity data-closed:opacity-0 data-enter:duration-300 data-leave:duration-200 data-enter:ease-out data-leave:ease-in',
               'relative',
               sizeClass,
               positionClass,
@@ -127,7 +127,7 @@ export function Modal(props: {
                 onClick={() => setOpen(false)}
                 aria-label="Close dialog"
                 className={clsx(
-                  'text-ink-700 hover:text-primary-400 focus:text-primary-400 absolute cursor-pointer outline-none',
+                  'text-ink-700 hover:text-primary-400 focus:text-primary-400 absolute cursor-pointer outline-hidden',
                   closeButtonPosition === 'inside'
                     ? 'focus-visible:ring-primary-500 right-2 top-2 rounded-md p-1 focus-visible:ring-2'
                     : '-top-4 right-4 -translate-y-full sm:right-0',

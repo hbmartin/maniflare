@@ -438,7 +438,7 @@ function BinaryHistory(props: BinaryOverviewProps) {
 
       <SizedBinaryChart
         showZoomer={showZoomer}
-        className="!h-[200px] sm:!h-[260px]"
+        className="h-[200px]! sm:h-[260px]!"
         noWatermark
         showAnnotations={true}
         zoomParams={zoomParams}
@@ -1336,7 +1336,7 @@ const BountyPanel = (props: { contract: BountiedQuestionContract }) => {
   const payoutPerHour = getAutoBountyPayoutPerHour(contract)
 
   return (
-    <Col className="border-ink-200 self-start rounded border px-3 py-2">
+    <Col className="border-ink-200 self-start rounded-sm border px-3 py-2">
       <div className="text-ink-700 text-sm">Auto-award enabled</div>
       <Row className="items-baseline gap-1">
         <div className="font-semibold text-teal-700">{formatMoney(payoutPerHour)} per hour</div>

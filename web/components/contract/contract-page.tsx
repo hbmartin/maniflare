@@ -226,13 +226,13 @@ export function ContractPageContent(props: ContractParams) {
           className={clsx(
             'sticky top-0 z-20 h-14 w-full items-center justify-between px-2 sm:px-5',
             headerStuck
-              ? 'border-ink-200 bg-canvas-0/95 border-b backdrop-blur-sm'
+              ? 'border-ink-200 bg-canvas-0/95 border-b backdrop-blur-xs'
               : 'bg-canvas-0 sm:rounded-t-2xl',
             user === null && 'hidden md:flex'
           )}
         >
           <Row className="min-w-0 items-center gap-2">
-            <BackButton className="h-11 min-w-11 !px-2" />
+            <BackButton className="h-11 min-w-11 px-2!" />
             {headerStuck && (
               <button
                 type="button"

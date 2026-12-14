@@ -506,7 +506,7 @@ export const MultiValueHistoryChart = <P extends HistoryPoint>(props: {
                   curve={curve}
                   className={clsx(
                     'stroke-canvas-0 transition-[stroke-width]',
-                    hoveringId && hoveringId !== id ? 'stroke-[0px] opacity-50' : 'stroke-[4px]'
+                    hoveringId && hoveringId !== id ? 'stroke-0 opacity-50' : 'stroke-[4px]'
                   )}
                 />
                 <LinePath

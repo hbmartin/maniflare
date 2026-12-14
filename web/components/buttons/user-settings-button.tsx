@@ -79,15 +79,15 @@ export function UserSettingButton(props: { user: User }) {
         onClick={() => setIsModalOpen(true)}
       >
         {isYou ? (
-          <CogIcon className={clsx('h-5 w-5 flex-shrink-0')} aria-hidden="true" />
+          <CogIcon className={clsx('h-5 w-5 shrink-0')} aria-hidden="true" />
         ) : (
-          <DotsHorizontalIcon className={clsx('h-5 w-5 flex-shrink-0')} aria-hidden="true" />
+          <DotsHorizontalIcon className={clsx('h-5 w-5 shrink-0')} aria-hidden="true" />
         )}
       </Button>
       <Modal open={isModalOpen} setOpen={setIsModalOpen} size="md">
         <Col className="bg-canvas-0 max-h-[85vh] overflow-hidden rounded-xl shadow-xl">
           {/* Header */}
-          <div className="from-primary-600 to-primary-500 bg-gradient-to-r px-6 py-5">
+          <div className="from-primary-600 to-primary-500 bg-linear-to-r px-6 py-5">
             <Row className="items-center justify-between gap-4">
               <div>
                 <h2 className="text-xl font-semibold text-white">{name}</h2>
@@ -148,7 +148,7 @@ export function UserSettingButton(props: { user: User }) {
                 <SimpleCopyTextButton
                   text={user.id}
                   tooltip="Copy user id"
-                  className="!px-1 !py-px !text-white/70 hover:!text-white"
+                  className="px-1! py-px! text-white/70! hover:text-white!"
                   eventTrackingName={'admin copy user id'}
                 />
               </Row>

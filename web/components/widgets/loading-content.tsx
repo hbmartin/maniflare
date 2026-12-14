@@ -15,7 +15,7 @@ export function LoadingContent({
       role="status"
       className={
         floating
-          ? 'bg-canvas-0 text-ink-900 border-ink-200 fixed left-1/2 top-4 z-[60] -translate-x-1/2 rounded-xl border px-4 py-3 text-sm shadow-lg'
+          ? 'bg-canvas-0 text-ink-900 border-ink-200 fixed left-1/2 top-4 z-60 -translate-x-1/2 rounded-xl border px-4 py-3 text-sm shadow-lg'
           : 'text-ink-600 text-sm'
       }
     >

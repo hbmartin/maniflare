@@ -13,7 +13,7 @@ export function PillButton(props: {
   return (
     <button
       className={clsx(
-        'flex h-6 cursor-pointer select-none flex-row items-center whitespace-nowrap rounded-full px-2 outline-none',
+        'flex h-6 cursor-pointer select-none flex-row items-center whitespace-nowrap rounded-full px-2 outline-hidden',
         xs ? 'text-xs' : 'text-sm',
         selected
           ? 'bg-primary-500 hover:bg-primary-solid-hover focus-visible:bg-primary-solid-hover text-white'

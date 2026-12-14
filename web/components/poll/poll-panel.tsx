@@ -248,7 +248,7 @@ export function PollPanel(props: {
                   <Button
                     size="2xs"
                     color={isSelected ? 'indigo' : 'indigo-outline'}
-                    className="!ring-1"
+                    className="ring-1!"
                     onClick={(e) => {
                       e.preventDefault()
                       toggleSelection(option.id)
@@ -403,7 +403,7 @@ function VoteButton(props: { loading: boolean; onClick: () => void; disabled: bo
       size="2xs"
       loading={loading}
       color="indigo-outline"
-      className="!ring-1"
+      className="ring-1!"
       disabled={disabled}
     >
       Vote

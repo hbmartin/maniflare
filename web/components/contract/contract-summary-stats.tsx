@@ -56,7 +56,7 @@ export function ContractSummaryStats(props: {
           </span>
         )
       )}
-      <div className="order-last flex w-full flex-wrap items-center gap-x-1.5 gap-y-1 sm:order-none sm:w-auto">
+      <div className="order-last flex w-full flex-wrap items-center gap-x-1.5 gap-y-1 sm:order-0 sm:w-auto">
         <ClockIcon className="h-4 w-4 shrink-0" aria-hidden />
         <span className={clsx(isClosed && !isResolved && 'font-semibold')}>{label}</span>
         {time != null && (
@@ -84,7 +84,7 @@ export function ContractSummaryStats(props: {
             user={user}
             size="xs"
             className="min-h-11 min-w-11"
-            heartClassName="!h-5 !w-5"
+            heartClassName="h-5! w-5!"
             contentId={contract.id}
             contentType="contract"
             contentCreatorId={contract.creatorId}

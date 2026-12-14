@@ -148,7 +148,7 @@ export function ContractFilters(props: {
             aria-checked={sort == 'score'}
             key="score"
             className={clsx(
-              'flex cursor-pointer select-none flex-row items-center whitespace-nowrap rounded-full px-3 py-0.5 text-sm outline-none transition-colors',
+              'flex cursor-pointer select-none flex-row items-center whitespace-nowrap rounded-full px-3 py-0.5 text-sm outline-hidden transition-colors',
               sort == 'score' ? minimalistIndigoSelectedClass : unselectedClass,
               className
             )}
@@ -170,7 +170,7 @@ export function ContractFilters(props: {
             aria-checked={sort == 'freshness-score'}
             key="freshness-score"
             className={clsx(
-              'flex cursor-pointer select-none flex-row items-center whitespace-nowrap rounded-full px-3 py-0.5 text-sm outline-none transition-colors',
+              'flex cursor-pointer select-none flex-row items-center whitespace-nowrap rounded-full px-3 py-0.5 text-sm outline-hidden transition-colors',
               sort == 'freshness-score' ? minimalistIndigoSelectedClass : unselectedClass,
               className
             )}
@@ -192,7 +192,7 @@ export function ContractFilters(props: {
             aria-checked={sort == 'newest'}
             key="newest"
             className={clsx(
-              'flex cursor-pointer select-none flex-row items-center whitespace-nowrap rounded-full px-3 py-0.5 text-sm outline-none transition-colors',
+              'flex cursor-pointer select-none flex-row items-center whitespace-nowrap rounded-full px-3 py-0.5 text-sm outline-hidden transition-colors',
               sort == 'newest' ? minimalistIndigoSelectedClass : unselectedClass,
               className
             )}
@@ -347,7 +347,7 @@ function FilterModal(props: {
 
   return (
     <Modal open={open} setOpen={setOpen} ariaLabel="Filter options">
-      <Col className={clsx(MODAL_CLASS, 'text-ink-600 !items-stretch text-sm')}>
+      <Col className={clsx(MODAL_CLASS, 'text-ink-600 items-stretch! text-sm')}>
         {!hideFilter && (
           <Col role="group" aria-labelledby="filter-section-filters" className="gap-2">
             <Row id="filter-section-filters" className="items-center gap-1 font-semibold">

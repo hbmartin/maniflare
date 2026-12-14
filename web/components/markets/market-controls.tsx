@@ -105,7 +105,7 @@ export function MarketControls({ title, params, update, reset }: Controls & { ti
               inputMode="search"
               value={params.q}
               onChange={(e) => update({ q: e.target.value })}
-              className="text-ink-1000 placeholder:text-ink-600 min-w-0 flex-1 border-0 bg-transparent p-0 text-base outline-none focus:ring-0"
+              className="text-ink-1000 placeholder:text-ink-600 min-w-0 flex-1 border-0 bg-transparent p-0 text-base outline-hidden focus:ring-0"
             />
           </label>
           {!directory && !following && (
@@ -161,7 +161,7 @@ export function MarketControls({ title, params, update, reset }: Controls & { ti
           {topic && (
             <button
               aria-label={'Remove topic ' + topic}
-              className="text-primary-700 inline-flex min-h-10 items-center gap-1 font-semibold [overflow-wrap:anywhere]"
+              className="text-primary-700 inline-flex min-h-10 items-center gap-1 font-semibold wrap-anywhere"
               onClick={() => {
                 update({ gids: '', tf: '' })
                 search.current?.focus()
@@ -281,7 +281,7 @@ function Filters({ params, update, reset, close: onClose }: Controls & { close: 
         <label className="flex min-h-10 items-center gap-2 font-semibold">
           <input
             type="checkbox"
-            className="text-primary-500 h-5 w-5 rounded"
+            className="text-primary-500 h-5 w-5 rounded-sm"
             checked={draft.hb === '1'}
             onChange={(e) => setDraft({ ...draft, hb: e.target.checked ? '1' : '0' })}
           />

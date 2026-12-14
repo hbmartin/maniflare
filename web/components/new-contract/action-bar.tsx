@@ -28,7 +28,7 @@ export function ActionBar(props: {
       <h2 className="text-ink-700 text-sm font-semibold">Preview</h2>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-ink-1000 break-words text-lg font-bold">
+          <p className="text-ink-1000 wrap-break-word text-lg font-bold">
             {question.trim() || 'Your question will appear here'}
           </p>
           <p className="text-ink-700 mt-1 text-sm">
@@ -44,7 +44,7 @@ export function ActionBar(props: {
         )}
       </div>
       {submitError && (
-        <p role="alert" className="text-scarlet-600 break-words font-semibold">
+        <p role="alert" className="text-scarlet-600 wrap-break-word font-semibold">
           {submitError}
         </p>
       )}

@@ -35,7 +35,7 @@ export const LinkPreviewNodeView = (props: LinkPreviewProps) => {
   }
   return (
     <div
-      className="border-ink-300 not-prose relative w-full max-w-[25rem] overflow-hidden rounded-lg border"
+      className="border-ink-300 not-prose relative w-full max-w-100 overflow-hidden rounded-lg border"
       key={id}
     >
       {!hideCloseButton && (

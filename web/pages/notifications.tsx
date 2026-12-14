@@ -185,7 +185,7 @@ function NotificationsContent(props: { privateUser: PrivateUser; user: User }) {
           </p>
           <ControlledTabs
             trackingName="notification tabs"
-            labelClassName="!mr-0 !text-base !font-semibold aria-[selected=false]:!text-ink-700"
+            labelClassName="mr-0! text-base! font-semibold! aria-[selected=false]:text-ink-700!"
             labelsParentClassName="gap-3 sm:gap-5"
             activeIndex={activeIndex}
             onClick={changeTab}
@@ -345,7 +345,7 @@ function NotificationsList(props: {
           <h2 className="text-ink-700 mb-2 font-semibold">{heading}</h2>
           <ul className="bg-canvas-0 border-ink-200 divide-ink-200 divide-y rounded-xl border">
             {items.map((group) => (
-              <li key={group.groupedById} className="isolate break-words [overflow-wrap:anywhere]">
+              <li key={group.groupedById} className="isolate wrap-break-word wrap-anywhere">
                 {group.notifications.length === 1 &&
                 group.notifications[0].reason !== 'market_movements' ? (
                   <NotificationItem notification={group.notifications[0]} />
@@ -453,7 +453,7 @@ function NotificationGroupItemComponent(props: {
   return (
     <div>
       {header}
-      <div className="relative whitespace-pre-line last:[&>*]:pb-6 sm:last:[&>*]:pb-4">
+      <div className="relative whitespace-pre-line *:last:pb-6 sm:*:last:pb-4">
         {needsExpanding && (
           // z-20 keeps this expander above a link-backed notification's full-row
           // overlay <Link> (z-0) and content layer (z-10).

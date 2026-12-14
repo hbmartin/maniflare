@@ -238,7 +238,7 @@ function TwombaPortfolioValueSkeleton(props: {
                 'cursor-pointer select-none transition-opacity',
                 portfolioFocus == 'all'
                   ? 'text-violet-600 opacity-100 dark:text-violet-400'
-                  : 'text-ink-1000 opacity-50 hover:opacity-[85%]'
+                  : 'text-ink-1000 opacity-50 hover:opacity-85'
               )}
               onClick={() => togglePortfolioFocus('all')}
             >
@@ -246,7 +246,7 @@ function TwombaPortfolioValueSkeleton(props: {
                 amount={displayAmounts(graphValues.net, portfolioValues?.net)}
                 className={clsx('text-3xl font-bold transition-all sm:text-4xl')}
                 isInline
-                coinClassName="top-[0.25rem] sm:top-[0.1rem]"
+                coinClassName="top-1 sm:top-[0.1rem]"
               />
               <span
                 className={clsx(
@@ -298,7 +298,7 @@ function TwombaPortfolioValueSkeleton(props: {
                 <DailyLeagueStat
                   userId={userId}
                   className={clsx(
-                    'group cursor-pointer select-none rounded px-2 py-1 transition-colors',
+                    'group cursor-pointer select-none rounded-sm px-2 py-1 transition-colors',
                     'bg-canvas-50 text-ink-1000 opacity-[0.75] hover:opacity-100'
                   )}
                 />

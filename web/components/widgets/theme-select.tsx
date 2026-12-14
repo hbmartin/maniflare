@@ -12,7 +12,7 @@ export function ThemeSelect() {
       <label htmlFor={id}>Theme</label>
       <Select
         id={id}
-        className="!h-9"
+        className="h-9!"
         value={theme}
         onChange={(event) => setTheme(event.currentTarget.value as typeof theme)}
       >

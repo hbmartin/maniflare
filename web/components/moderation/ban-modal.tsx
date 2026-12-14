@@ -244,7 +244,7 @@ export function BanModal({
 
         {/* Current Bans/Alerts Section */}
         {hasCurrentBansOrAlerts && (
-          <div className="border-ink-200 rounded border">
+          <div className="border-ink-200 rounded-sm border">
             <div className="flex w-full items-center gap-2 p-3">
               <button
                 className="flex flex-1 items-center gap-2 text-left"
@@ -286,7 +286,7 @@ export function BanModal({
                     ? modNames[ban.created_by] || ban.created_by
                     : 'Unknown'
                   return (
-                    <div key={ban.id} className="rounded border border-red-300 bg-red-50 p-2">
+                    <div key={ban.id} className="rounded-sm border border-red-300 bg-red-50 p-2">
                       <Row className="items-center justify-between">
                         <span className="font-medium text-red-900">
                           {getBanTypeDisplayName(ban.ban_type)}
@@ -322,7 +322,7 @@ export function BanModal({
                   return (
                     <div
                       key={alert.id}
-                      className="rounded border border-yellow-300 bg-yellow-50 p-2"
+                      className="rounded-sm border border-yellow-300 bg-yellow-50 p-2"
                     >
                       <Row className="items-center justify-between">
                         <span className="font-medium text-yellow-900">Active Mod Alert</span>
@@ -343,7 +343,7 @@ export function BanModal({
                   )
                 })}
                 {isUsernameChangeRestricted && (
-                  <div className="rounded border border-orange-300 bg-orange-50 p-2">
+                  <div className="rounded-sm border border-orange-300 bg-orange-50 p-2">
                     <Row className="items-center justify-between">
                       <span className="font-medium text-orange-900">
                         @username Changes Restricted
@@ -381,7 +381,7 @@ export function BanModal({
         {!modAlertOnly && (
           <>
             {/* Ban Type Toggles */}
-            <div className="border-ink-200 space-y-3 rounded border p-4">
+            <div className="border-ink-200 space-y-3 rounded-sm border p-4">
               <Row className="items-center gap-1">
                 <h3 className="font-semibold">Ban Types</h3>
                 <Tooltip
@@ -431,7 +431,7 @@ export function BanModal({
 
             {/* Username Change Restriction Notice */}
             {anyBanSelected && !isUsernameChangeRestricted && (
-              <div className="border-ink-200 rounded border bg-orange-50 p-3">
+              <div className="border-ink-200 rounded-sm border bg-orange-50 p-3">
                 <Row className="items-center gap-2">
                   <input
                     type="checkbox"
@@ -466,7 +466,7 @@ export function BanModal({
                 ? 'Enter message to show user...'
                 : 'Explain why this user is being banned...'
             }
-            className="bg-canvas-0 text-ink-1000 placeholder-ink-400 border-ink-300 min-h-[100px] rounded border p-2"
+            className="bg-canvas-0 text-ink-1000 placeholder-ink-400 border-ink-300 min-h-[100px] rounded-sm border p-2"
           />
         </Col>
 
@@ -474,7 +474,7 @@ export function BanModal({
         {(anyBanSelected || modAlertOnly) && reason.trim() && (
           <Col className="gap-2">
             <h4 className="text-ink-700 font-semibold">Preview (User will see):</h4>
-            <div className="bg-canvas-50 rounded border p-3">
+            <div className="bg-canvas-50 rounded-sm border p-3">
               <BanBannerPreview
                 banTypes={banTypes}
                 tempBanDays={tempBanDays}
@@ -487,7 +487,7 @@ export function BanModal({
         )}
 
         {/* Ban History Section */}
-        <div className="border-ink-200 rounded border">
+        <div className="border-ink-200 rounded-sm border">
           <button
             className="flex w-full items-center justify-between p-3 text-left"
             onClick={() => setShowBanHistory(!showBanHistory)}
@@ -798,7 +798,7 @@ function BanBannerPreview({
           {existingModAlerts.map((alert) => (
             <div
               key={alert.id}
-              className="rounded-lg border border-yellow-300 bg-yellow-50 p-4 shadow-sm"
+              className="rounded-lg border border-yellow-300 bg-yellow-50 p-4 shadow-xs"
             >
               <Row className="items-start justify-between gap-3">
                 <Col className="flex-1 gap-1">
@@ -829,7 +829,7 @@ function BanBannerPreview({
 
           {/* New mod alert being added */}
           {modAlertOnly && reason.trim() && (
-            <div className="rounded-lg border border-yellow-300 bg-yellow-50 p-4 shadow-sm">
+            <div className="rounded-lg border border-yellow-300 bg-yellow-50 p-4 shadow-xs">
               <Row className="items-start justify-between gap-3">
                 <Col className="flex-1 gap-1">
                   <Row className="items-center gap-2">
@@ -894,7 +894,7 @@ function BanHistoryRecord({
   }
 
   return (
-    <div className="bg-canvas-50 rounded border p-2">
+    <div className="bg-canvas-50 rounded-sm border p-2">
       <Row className="items-center justify-between">
         <span className="font-medium">{getBanTypeDisplayName(record.ban_type)}</span>
         <span className="text-ink-500 text-xs">{durationText}</span>

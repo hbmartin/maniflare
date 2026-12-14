@@ -54,7 +54,7 @@ const baseButtonClasses =
 const solid = 'disabled:bg-ink-300 text-white'
 const outline =
   'ring-1 ring-current hover:ring-transparent disabled:ring-ink-300 disabled:text-ink-300 hover:text-ink-0 disabled:bg-inherit'
-const gradient = [solid, 'bg-gradient-to-r hover:saturate-150 disabled:bg-none']
+const gradient = [solid, 'bg-linear-to-r hover:saturate-150 disabled:bg-none']
 
 export function buttonClass(size: SizeType, color: ColorType) {
   return clsx(
@@ -90,7 +90,7 @@ export function buttonClass(size: SizeType, color: ColorType) {
       'text-primary-600 hover:bg-primary-200 disabled:text-primary-300 disabled:bg-transparent',
     color === 'gold' && [
       gradient,
-      'enabled:!bg-gradient-to-br from-yellow-400 via-yellow-100 to-yellow-300 dark:from-yellow-600 dark:via-yellow-200 dark:to-yellow-400 !text-gray-900',
+      'enabled:bg-linear-to-br! from-yellow-400 via-yellow-100 to-yellow-300 dark:from-yellow-600 dark:via-yellow-200 dark:to-yellow-400 text-gray-900!',
     ],
     color === 'white-outline' && [outline, 'text-white hover:bg-white'],
     color === 'azure' && [solid, 'bg-azure-500 hover:bg-azure-700'],
@@ -136,7 +136,7 @@ export const Button = forwardRef(function Button(
         <LoadingIndicator
           className="mr-2 w-fit self-stretch"
           size={size === '2xs' || size === 'xs' || size === 'sm' || size === 'md' ? 'sm' : 'md'}
-          spinnerClassName="!w-[unset] aspect-square"
+          spinnerClassName="w-[unset]! aspect-square"
         />
       )}
       {children}

@@ -17,7 +17,7 @@ const ContractMention = (attrs: any) => {
       {contract ? (
         <LoadedContractMention contract={contract} />
       ) : isLocalPath(label) ? (
-        <Link href={label} className="!text-primary-700 hover:bg-primary-100 rounded-sm">
+        <Link href={label} className="text-primary-700! hover:bg-primary-100 rounded-xs">
           {label}
         </Link>
       ) : (

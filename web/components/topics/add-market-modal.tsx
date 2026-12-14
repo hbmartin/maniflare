@@ -77,7 +77,7 @@ export function AddMarketToGroupModal(props: {
                       additionalFilter={{
                         excludeContractIds: groupContractIds,
                       }}
-                      className={clsx(SCROLLABLE_MODAL_CLASS, 'w-full !px-4')}
+                      className={clsx(SCROLLABLE_MODAL_CLASS, 'w-full px-4!')}
                     />
                   ),
                 },

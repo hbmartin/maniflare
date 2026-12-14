@@ -178,7 +178,7 @@ function UserCalibrationContent({ user }: { user: User }) {
 
       {/* Calibration Chart */}
       <Card className="overflow-hidden">
-        <div className="border-ink-200 border-b bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-pink-500/10 p-5 dark:from-indigo-500/5 dark:via-purple-500/5 dark:to-pink-500/5">
+        <div className="border-ink-200 border-b bg-linear-to-r from-indigo-500/10 via-purple-500/10 to-pink-500/10 p-5 dark:from-indigo-500/5 dark:via-purple-500/5 dark:to-pink-500/5">
           <div className="flex flex-wrap items-center gap-1">
             <h2 className="text-ink-900 text-xl font-bold">Calibration</h2>
             <InfoTip title="Calibration">
@@ -201,7 +201,7 @@ function UserCalibrationContent({ user }: { user: User }) {
             <>
               <div className="relative mx-auto max-w-[560px]">
                 {/* Chart container - light/dark mode */}
-                <div className="rounded-2xl bg-gradient-to-br from-slate-100 via-slate-50 to-slate-100 p-6 shadow-lg dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 dark:shadow-xl">
+                <div className="rounded-2xl bg-linear-to-br from-slate-100 via-slate-50 to-slate-100 p-6 shadow-lg dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 dark:shadow-xl">
                   {/* Y-axis label */}
                   <div className="absolute -left-2 top-1/2 -translate-y-1/2 -rotate-90">
                     <span className="text-ink-500 whitespace-nowrap text-xs font-medium uppercase tracking-wider">
@@ -231,17 +231,17 @@ function UserCalibrationContent({ user }: { user: User }) {
                 {/* Legend */}
                 <div className="mt-5 flex justify-center gap-8">
                   <Row className="items-center gap-2.5">
-                    <div className="h-4 w-4 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 shadow-lg shadow-emerald-500/30" />
+                    <div className="h-4 w-4 rounded-full bg-linear-to-br from-emerald-400 to-teal-500 shadow-lg shadow-emerald-500/30" />
                     <span className="text-ink-700 text-sm font-medium">YES {TRADE_TERM}s</span>
                   </Row>
                   <Row className="items-center gap-2.5">
-                    <div className="h-4 w-4 rounded-full bg-gradient-to-br from-rose-400 to-red-500 shadow-lg shadow-rose-500/30" />
+                    <div className="h-4 w-4 rounded-full bg-linear-to-br from-rose-400 to-red-500 shadow-lg shadow-rose-500/30" />
                     <span className="text-ink-700 text-sm font-medium">NO {TRADE_TERM}s</span>
                   </Row>
                 </div>
               </div>
 
-              <div className="mt-6 space-y-3 rounded-xl border border-indigo-200/50 bg-gradient-to-r from-indigo-50 to-purple-50 p-4 dark:border-indigo-800/30 dark:from-indigo-950/30 dark:to-purple-950/30">
+              <div className="mt-6 space-y-3 rounded-xl border border-indigo-200/50 bg-linear-to-r from-indigo-50 to-purple-50 p-4 dark:border-indigo-800/30 dark:from-indigo-950/30 dark:to-purple-950/30">
                 <p className="text-sm font-semibold text-indigo-700 dark:text-indigo-300">
                   How to read this chart
                 </p>

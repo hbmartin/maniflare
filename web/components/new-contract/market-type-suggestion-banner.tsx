@@ -51,7 +51,7 @@ export function MarketTypeSuggestionBanner(props: {
           <div className="mb-1 flex items-center gap-2">
             <span className="font-semibold">Suggested format</span>
             {suggestion.confidence === 'high' && (
-              <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900 dark:text-amber-200">
+              <span className="rounded-sm bg-amber-200 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900 dark:text-amber-200">
                 Strong match
               </span>
             )}
@@ -91,7 +91,7 @@ export function MarketTypeSuggestionBanner(props: {
         <button
           type="button"
           onClick={handleDismiss}
-          className="hover:bg-ink-100 -mr-1 -mt-1 rounded p-1 transition-colors"
+          className="hover:bg-ink-100 -mr-1 -mt-1 rounded-sm p-1 transition-colors"
           aria-label="Dismiss suggestion"
         >
           <XIcon className="h-4 w-4" />

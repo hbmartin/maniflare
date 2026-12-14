@@ -90,12 +90,12 @@ export function BetDialog(props: {
         alwaysShowOutcomeSwitcher
         pseudonym={pseudonym}
         compact
-        className="!m-0 !p-0"
+        className="m-0! p-0!"
       >
         {(selectedOutcome) => (
           <Col className="mb-2 gap-1">
             <Link
-              className="line-clamp-3 pr-8 text-lg font-semibold leading-snug hover:underline [overflow-wrap:anywhere]"
+              className="line-clamp-3 pr-8 text-lg font-semibold leading-snug hover:underline wrap-anywhere"
               href={contractPath(contract)}
             >
               {questionPseudonym ?? question}
@@ -323,7 +323,7 @@ function MultiChoiceTradeDialog(props: {
                   prob={prob}
                   label={
                     // Break long words so the label shrinks, not the buttons.
-                    <span className="line-clamp-2 text-sm leading-tight [overflow-wrap:anywhere]">
+                    <span className="line-clamp-2 text-sm leading-tight wrap-anywhere">
                       {a.text}
                     </span>
                   }
@@ -443,7 +443,7 @@ export function MultiBetDialog(props: {
       setOpen={setOpen}
       ariaLabel={`Bet on ${question}`}
       size={'lg'}
-      className={clsx(MODAL_CLASS, 'pointer-events-auto max-h-[32rem] overflow-auto')}
+      className={clsx(MODAL_CLASS, 'pointer-events-auto max-h-128 overflow-auto')}
     >
       <AnswerBetTrackingLocationContext.Provider value={trackingLocation ?? 'contract table'}>
         <Col>

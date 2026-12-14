@@ -96,9 +96,9 @@ function CalibrationCard(props: {
   const { points, score, n, isMethodologyOpen, setIsMethodologyOpen } = props
 
   return (
-    <div className="border-ink-200 dark:border-ink-300 bg-canvas-0 hover:shadow-ink-900/5 relative overflow-hidden rounded-2xl border shadow-sm transition-shadow duration-300 hover:shadow-lg">
+    <div className="border-ink-200 dark:border-ink-300 bg-canvas-0 hover:shadow-ink-900/5 relative overflow-hidden rounded-2xl border shadow-xs transition-shadow duration-300 hover:shadow-lg">
       {/* Card Header */}
-      <div className="border-ink-100 dark:border-ink-200 from-canvas-0 via-canvas-0 to-primary-50/30 dark:to-primary-900/10 border-b bg-gradient-to-r px-6 py-5">
+      <div className="border-ink-100 dark:border-ink-200 from-canvas-0 via-canvas-0 to-primary-50/30 dark:to-primary-900/10 border-b bg-linear-to-r px-6 py-5">
         <Row className="flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-ink-900 text-xl font-semibold tracking-tight">
@@ -124,7 +124,7 @@ function CalibrationCard(props: {
         </div>
 
         {/* Chart Container */}
-        <div className="border-ink-100 dark:border-ink-200 from-canvas-50/50 to-canvas-0 relative rounded-xl border bg-gradient-to-br p-4 sm:p-6">
+        <div className="border-ink-100 dark:border-ink-200 from-canvas-50/50 to-canvas-0 relative rounded-xl border bg-linear-to-br p-4 sm:p-6">
           {/* Y-axis label */}
           <div className="absolute -left-2 top-1/2 -translate-y-1/2 -rotate-90">
             <span className="text-ink-500 whitespace-nowrap text-xs font-medium uppercase tracking-wider">
@@ -134,7 +134,7 @@ function CalibrationCard(props: {
 
           {/* Chart */}
           <div className="ml-4">
-            <SizedContainer className="aspect-[4/3] w-full sm:aspect-video">
+            <SizedContainer className="aspect-4/3 w-full sm:aspect-video">
               {(w, h) => <CalibrationChart points={points} width={w} height={h} />}
             </SizedContainer>
           </div>
@@ -218,7 +218,7 @@ function CalibrationCard(props: {
 function MethodologyStep(props: { number: number; children: React.ReactNode }) {
   return (
     <li className="flex gap-3">
-      <span className="bg-primary-100 text-primary-700 dark:bg-primary-900/50 dark:text-primary-300 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-xs font-semibold">
+      <span className="bg-primary-100 text-primary-700 dark:bg-primary-900/50 dark:text-primary-300 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
         {props.number}
       </span>
       <span className="pt-0.5">{props.children}</span>

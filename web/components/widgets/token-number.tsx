@@ -32,7 +32,7 @@ export function TokenNumber(props: {
       <ManaCoin
         className={clsx(
           isInline &&
-            'absolute -left-[var(--coin-offset)] top-[var(--coin-top-offset)] min-h-[1em] min-w-[1em]',
+            'absolute -left-(--coin-offset) top-(--coin-top-offset) min-h-[1em] min-w-[1em]',
           coinClassName
         )}
       />

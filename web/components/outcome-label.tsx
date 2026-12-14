@@ -78,7 +78,7 @@ export function OutcomeLabel(props: {
             answerText={answerText}
             resolution={outcome}
             truncate={truncate}
-            answerClassName={'font-bold text-base-400 !break-normal'}
+            answerClassName={'font-bold text-base-400 break-normal!'}
           />
         )}{' '}
         <BinaryOutcomeLabel outcome={outcome as any} />
@@ -94,7 +94,7 @@ export function OutcomeLabel(props: {
             answerText={answerText}
             resolution={outcome}
             truncate={truncate}
-            answerClassName={'font-bold text-base-400 !break-normal'}
+            answerClassName={'font-bold text-base-400 break-normal!'}
           />
         )}{' '}
         <BinaryOutcomeLabel outcome={outcome as any} />

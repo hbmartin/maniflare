@@ -27,7 +27,7 @@ function EditUserField(props: {
       <label className="text-ink-600 text-sm font-medium">{label}</label>
       {field === 'bio' ? (
         <ExpandingInput
-          className="min-h-[80px] w-full !py-3 text-sm"
+          className="min-h-[80px] w-full py-3! text-sm"
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder={placeholder}

@@ -34,8 +34,8 @@ export const Input = forwardRef(
             className={clsx(
               `invalid:border-error invalid:text-error disabled:bg-canvas-50
                disabled:border-ink-200 disabled:text-ink-500 bg-canvas-0 h-12 rounded-md
-                border px-4 shadow-sm transition-colors invalid:placeholder-rose-700
-                focus:outline-none focus:ring-1 disabled:cursor-not-allowed md:text-sm`,
+                border px-4 shadow-xs transition-colors invalid:placeholder-rose-700
+                focus:outline-hidden focus:ring-1 disabled:cursor-not-allowed md:text-sm`,
               showSearchIcon && 'pl-10',
               error
                 ? 'border-error text-error focus:border-error focus:ring-error placeholder-rose-700' // matches invalid: styles

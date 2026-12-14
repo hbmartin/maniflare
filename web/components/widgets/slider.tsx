@@ -197,7 +197,7 @@ const Thumb = (props: { className: string; style?: React.CSSProperties }) => (
   <RxSlider.Thumb
     className={clsx(
       props.className,
-      'block h-5 w-5 cursor-col-resize rounded-full outline outline-4 outline-transparent transition-colors'
+      'block h-5 w-5 cursor-col-resize rounded-full outline-solid outline-4 outline-transparent transition-colors'
     )}
     style={props.style}
   />

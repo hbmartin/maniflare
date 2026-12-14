@@ -43,7 +43,7 @@ export function FloatingFormatMenu(props: {
   return (
     <BubbleMenu
       editor={editor}
-      className="text-ink-0 bg-ink-700 flex gap-2 rounded-sm p-1"
+      className="text-ink-0 bg-ink-700 flex gap-2 rounded-xs p-1"
       tippyOptions={tippyOptions}
     >
       {url === null ? (
@@ -61,7 +61,7 @@ export function FloatingFormatMenu(props: {
                 label="Toggle heading level 2"
                 onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
                 isActive={editor.isActive('heading', { level: 2 })}
-                className="!h-4"
+                className="h-4!"
               />
               <Divider />
             </>
@@ -96,7 +96,7 @@ export function FloatingFormatMenu(props: {
           <input
             type="text"
             inputMode="url"
-            className="h-5 border-0 bg-inherit text-sm !shadow-none !ring-0"
+            className="h-5 border-0 bg-inherit text-sm shadow-none! ring-0!"
             placeholder="Type or paste a link"
             onChange={(e) => setUrl(e.target.value)}
           />
@@ -131,4 +131,4 @@ const IconButton = (props: {
   )
 }
 
-const Divider = () => <div className="bg-ink-400 mx-0.5 w-[1px]" />
+const Divider = () => <div className="bg-ink-400 mx-0.5 w-px" />

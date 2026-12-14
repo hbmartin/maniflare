@@ -218,7 +218,7 @@ export function SiteActivity(props: { className?: string }) {
                       M$
                       <Input
                         type="number"
-                        className="!h-8 w-32"
+                        className="h-8! w-32"
                         placeholder="Custom"
                         min={1}
                         value={customAmountString}
@@ -432,7 +432,7 @@ const MarketCreatedLog = memo((props: { contract: Contract; showDescription?: bo
       {showDescription && props.contract.description && (
         <div className="relative max-h-[120px] max-w-xs overflow-hidden sm:max-w-none">
           <Content size="sm" content={props.contract.description} className="mt-2 text-left" />
-          <div className="dark:from-canvas-50 from-canvas-0 absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t to-transparent" />
+          <div className="dark:from-canvas-50 from-canvas-0 absolute bottom-0 left-0 right-0 h-12 bg-linear-to-t to-transparent" />
         </div>
       )}
     </Col>
@@ -496,7 +496,7 @@ const ActivityLog = memo(function ActivityLog(props: {
             )}
             <ContractMention
               className={
-                displayItems.length === 1 && 'question' in displayItems[0] ? '' : '!opacity-70'
+                displayItems.length === 1 && 'question' in displayItems[0] ? '' : 'opacity-70!'
               }
               contract={contract}
               trackingLocation={'site-activity'}
@@ -542,7 +542,7 @@ const ActivityLog = memo(function ActivityLog(props: {
 
                     {hiddenRepliesCount > 0 && childReplies.length > 0 && (
                       <Row className="text-ink-400 ml-6 items-center gap-1 pb-2 pl-2 text-xs">
-                        <div className="border-ink-400 w-5 border-b-[1px] border-l-[1px]" />
+                        <div className="border-ink-400 w-5 border-b border-l" />
                         <button
                           onClick={(e) => {
                             e.stopPropagation()
@@ -554,7 +554,7 @@ const ActivityLog = memo(function ActivityLog(props: {
                         >
                           {hiddenRepliesCount} more {hiddenRepliesCount === 1 ? 'reply' : 'replies'}
                         </button>
-                        <div className="border-ink-400 w-5 border-b-[1px] border-l-[1px]" />
+                        <div className="border-ink-400 w-5 border-b border-l" />
                       </Row>
                     )}
 
@@ -580,7 +580,7 @@ const ActivityLog = memo(function ActivityLog(props: {
         </Col>
       </Row>
       {contract.outcomeType === 'BINARY' && position && position.hasShares && (
-        <YourMetricsFooter metrics={position} className="dark:!bg-canvas-50 !bg-canvas-0" />
+        <YourMetricsFooter metrics={position} className="dark:bg-canvas-50! bg-canvas-0!" />
       )}
     </Col>
   )

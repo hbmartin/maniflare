@@ -146,7 +146,7 @@ export default function Leaderboards() {
           <TopicPillSelector topic={topic} setTopic={(next) => setTopicSlug(next?.slug ?? null)} />
           <button
             onClick={refresh}
-            className="text-ink-400 hover:text-ink-600 hover:bg-canvas-100 rounded p-1.5 transition-colors"
+            className="text-ink-400 hover:text-ink-600 hover:bg-canvas-100 rounded-sm p-1.5 transition-colors"
             title="Refresh"
           >
             <RefreshIcon className="h-4 w-4" />

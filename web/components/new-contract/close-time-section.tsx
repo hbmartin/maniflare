@@ -83,7 +83,7 @@ export const CloseTimeSection = (props: {
           ariaLabel="Close date presets"
           choicesMap={closeDateMap}
           disabled={submitState === 'LOADING'}
-          className={clsx('flex-wrap !gap-1', outcomeType == 'POLL' ? 'text-xs sm:text-sm' : '')}
+          className={clsx('flex-wrap gap-1!', outcomeType == 'POLL' ? 'text-xs sm:text-sm' : '')}
         />
       </Row>
       {!neverCloses && (
@@ -95,7 +95,7 @@ export const CloseTimeSection = (props: {
                 id="close-date"
                 step={1}
                 type="date"
-                className="dark:date-range-input-white mt-1 w-full min-w-36 !text-base"
+                className="dark:date-range-input-white mt-1 w-full min-w-36 text-base!"
                 onClick={(e) => e.stopPropagation()}
                 onChange={(e) => {
                   setCloseDate(e.target.value)
@@ -115,7 +115,7 @@ export const CloseTimeSection = (props: {
                 id="close-time"
                 step={60}
                 type="time"
-                className="dark:date-range-input-white mt-1 w-full min-w-36 !text-base"
+                className="dark:date-range-input-white mt-1 w-full min-w-36 text-base!"
                 onClick={(e) => e.stopPropagation()}
                 onChange={(e) => setCloseHoursMinutes(e.target.value)}
                 min={'00:00'}

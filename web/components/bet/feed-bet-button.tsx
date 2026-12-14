@@ -86,7 +86,7 @@ export function BetButton(props: {
           setOpen={(open) => {
             setDialogueThatIsOpen(open ? dialogueThatIsOpen : undefined)
           }}
-          className={clsx(MODAL_CLASS, 'pointer-events-auto max-h-[32rem] overflow-auto')}
+          className={clsx(MODAL_CLASS, 'pointer-events-auto max-h-128 overflow-auto')}
         >
           <Col>
             <h2 className="mb-4 mt-0 text-xl">{questionTitle ?? contract.question}</h2>

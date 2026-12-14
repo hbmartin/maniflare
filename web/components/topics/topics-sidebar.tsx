@@ -66,7 +66,7 @@ export const TopicsSidebar = (props: {
   return (
     <Col className={clsx(props.className, 'gap-4')}>
       {/* Main Topics Section */}
-      <Col className="bg-canvas-0 border-ink-200 overflow-hidden rounded-xl border shadow-sm">
+      <Col className="bg-canvas-0 border-ink-200 overflow-hidden rounded-xl border shadow-xs">
         <div className="border-ink-100 bg-canvas-50 border-b px-4 py-3">
           <h2 className="text-ink-700 text-sm font-semibold uppercase tracking-wide">
             {above.length > 0 ? 'Main topic' : 'Top-level topic'}
@@ -90,14 +90,14 @@ export const TopicsSidebar = (props: {
               selectedIds={above.map((g) => g.id)}
               onCreateTopic={(group) => setAbove((a) => [...a, group])}
               addingToContract={false}
-              className="[&_input]:bg-canvas-0 focus:[&_input]:bg-canvas-0 [&_input]:text-sm"
+              className="[&_input]:bg-canvas-0 [&_input]:focus:bg-canvas-0 [&_input]:text-sm"
             />
           </Row>
         )}
       </Col>
 
       {/* Subtopics Section */}
-      <Col className="bg-canvas-0 border-ink-200 overflow-hidden rounded-xl border shadow-sm">
+      <Col className="bg-canvas-0 border-ink-200 overflow-hidden rounded-xl border shadow-xs">
         <div className="border-ink-100 bg-canvas-50 border-b px-4 py-3">
           <h2 className="text-ink-700 text-sm font-semibold uppercase tracking-wide">Subtopics</h2>
         </div>
@@ -119,7 +119,7 @@ export const TopicsSidebar = (props: {
               selectedIds={below.map((g) => g.id)}
               onCreateTopic={(group) => setBelow((b) => [...b, group])}
               addingToContract={false}
-              className="[&_input]:bg-canvas-0 focus:[&_input]:bg-canvas-0 [&_input]:text-sm"
+              className="[&_input]:bg-canvas-0 [&_input]:focus:bg-canvas-0 [&_input]:text-sm"
             />
           </Row>
         )}
@@ -140,7 +140,7 @@ const TopicRow = (props: { topic: LiteGroup; onRemove?: (topic: LiteGroup) => vo
       <div className="text-ink-800 group-hover:text-primary-600 min-w-0 flex-1 truncate text-sm font-medium transition-colors">
         {topic.name}
       </div>
-      <Row className="text-ink-400 group-hover:text-ink-500 w-20 flex-shrink-0 items-center justify-start gap-1 text-xs tabular-nums transition-colors">
+      <Row className="text-ink-400 group-hover:text-ink-500 w-20 shrink-0 items-center justify-start gap-1 text-xs tabular-nums transition-colors">
         <BsPeopleFill className="h-3.5 w-3.5" />
         <span>{formatWithCommas(topic.totalMembers ?? 0)}</span>
       </Row>

@@ -118,7 +118,7 @@ export function ResolutionPanel(props: {
             <Col className="gap-2">
               <Col className=" gap-2">
                 <span>Pay out at this probability:</span>{' '}
-                <ProbabilityInput prob={prob} onChange={setProb} className="!h-11 w-28" />
+                <ProbabilityInput prob={prob} onChange={setProb} className="h-11! w-28" />
               </Col>
               <div className="text-ink-500">
                 Yes holders get this percent of the winnings and No holders get the rest.

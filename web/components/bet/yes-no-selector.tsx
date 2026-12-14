@@ -38,7 +38,7 @@ export function YesNoSelector(props: {
         className={clsx(
           btnClassName,
           selected === 'YES' && 'opacity-75',
-          selected !== undefined ? '!rounded-full' : ''
+          selected !== undefined ? 'rounded-full!' : ''
         )}
         disabled={disabled}
       >
@@ -53,7 +53,7 @@ export function YesNoSelector(props: {
         className={clsx(
           btnClassName,
           selected === 'NO' && 'opacity-75',
-          selected !== undefined ? '!rounded-full' : ''
+          selected !== undefined ? 'rounded-full!' : ''
         )}
         disabled={disabled}
       >
@@ -71,7 +71,7 @@ export function YesNoCancelSelector(props: {
 }) {
   const { selected, onSelect, className } = props
   const btnClassName = clsx(
-    '!py-2 flex-1 first:rounded-l-xl last:rounded-r-xl rounded-r-none rounded-l-none whitespace-nowrap',
+    'py-2! flex-1 first:rounded-l-xl last:rounded-r-xl rounded-r-none rounded-l-none whitespace-nowrap',
     className
   )
 
@@ -120,7 +120,7 @@ export function ChooseCancelSelector(props: {
   const { selected, onSelect } = props
 
   const btnClassName =
-    '!py-2 flex-1 sm:first:rounded-l-xl sm:last:rounded-r-xl sm:rounded-none whitespace-nowrap'
+    'py-2! flex-1 sm:first:rounded-l-xl sm:last:rounded-r-xl sm:rounded-none whitespace-nowrap'
 
   return (
     <div className="flex flex-col gap-1 sm:flex-row">

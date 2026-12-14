@@ -43,7 +43,7 @@ export function ContractDescription({ contract }: { contract: Contract }) {
           <Button
             color={isCreator ? 'gray-white' : 'purple-outline'}
             size="xs"
-            className="-my-1 gap-1 !bg-transparent !px-2"
+            className="-my-1 gap-1 bg-transparent! px-2!"
             aria-label={empty ? 'Add description' : 'Edit description'}
             onClick={() => setEditing(true)}
           >
