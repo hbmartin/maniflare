@@ -35,7 +35,6 @@ import { ExpandSection } from '../explainer-panel'
 import { Col } from '../layout/col'
 import { Modal } from '../layout/modal'
 import { Row } from '../layout/row'
-import { BOTTOM_NAV_BAR_HEIGHT } from '../nav/bottom-nav-bar'
 import { RelativeTimestamp } from '../relative-timestamp'
 import { ChoicesToggleGroup } from '../widgets/choices-toggle-group'
 import { InfoTooltip } from '../widgets/info-tooltip'
@@ -1057,10 +1056,9 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
       {/* Bottom Action Bar - Mobile */}
       <div
         className={clsx(
-          'bg-canvas-0 border-ink-200 fixed left-0 right-0 z-20 border-t px-3 py-2',
+          'bg-canvas-0 border-ink-200 fixed bottom-[var(--bottom-nav-height)] left-0 right-0 z-20 border-t px-3 py-2',
           'lg:hidden' // Hide on desktop, show only on mobile
         )}
-        style={{ bottom: `${BOTTOM_NAV_BAR_HEIGHT}px` }}
       >
         <div className="mx-auto w-full max-w-7xl">
           <ActionBar

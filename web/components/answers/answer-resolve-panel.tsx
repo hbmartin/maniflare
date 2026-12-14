@@ -301,7 +301,7 @@ export const AnswersResolvePanel = (props: {
               </div>
             )}
           </Col>
-          <div className="bg-canvas-0 border-ink-200 sticky -bottom-[58px] z-10 border-t pt-3 lg:bottom-0">
+          <div className="bg-canvas-0 border-ink-200 sticky -bottom-[var(--bottom-nav-height)] z-10 border-t pt-3 lg:bottom-0">
             <AnswersResolveOptions
               contract={contract}
               resolveOption={resolveOption}
@@ -731,7 +731,7 @@ export const IndependentAnswersResolvePanel = (props: {
         </Col>
         <ResolutionExplainer independentMulti />
 
-        <div className="bg-canvas-0 border-ink-200 sticky -bottom-[58px] z-10 border-t pt-3 lg:bottom-0">
+        <div className="bg-canvas-0 border-ink-200 sticky -bottom-[var(--bottom-nav-height)] z-10 border-t pt-3 lg:bottom-0">
           <Row className="bg-primary-50 items-center justify-between rounded p-3">
             <div>
               <span className="font-medium">{selectedCount}</span> answer
@@ -954,7 +954,7 @@ export const IndependentAnswersUnresolvePanel = (props: {
           )}
         </Col>
 
-        <div className="bg-canvas-0 border-ink-200 sticky -bottom-[58px] z-10 border-t pt-3 lg:bottom-0">
+        <div className="bg-canvas-0 border-ink-200 sticky -bottom-[var(--bottom-nav-height)] z-10 border-t pt-3 lg:bottom-0">
           <Row className="bg-primary-50 items-center justify-between rounded p-3">
             <div>
               <span className="font-medium">{selectedAnswerIds.length}</span> answer

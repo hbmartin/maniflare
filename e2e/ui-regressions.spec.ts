@@ -84,6 +84,9 @@ test('onboards and edits profiles with only a username', async ({ page }) => {
   await page.goto('/onboarding')
   await expect(onboardingUsername).toBeVisible()
   await expect(displayNameField).toHaveCount(0)
+  await expect(
+    page.locator('nav[aria-label="Sidebar"], nav[aria-label="Bottom navigation"]')
+  ).toHaveCount(0)
   await onboardingUsername.fill(username)
   await page.getByRole('button', { name: 'Join' }).click()
   await expect(page).toHaveURL('/home')
@@ -320,55 +323,100 @@ test('opens Account from a missing profile on desktop and mobile', async ({ page
   await expect(page).toHaveURL(/\/explore$/)
 })
 
-test('animates navigation on activation and puts the mobile More menu beside Home and Browse', async ({
+async function watchNavigationAnimation(link: Locator) {
+  return link.evaluateHandle((control) => {
+    const result = { endedOn: '' }
+    const finish = (event: Event) => {
+      if (!(event.target instanceof SVGElement || event.target instanceof HTMLImageElement)) return
+      result.endedOn = location.pathname
+      control.removeEventListener('animationend', finish)
+    }
+    control.addEventListener('animationend', finish)
+    return result
+  })
+}
+
+async function watchBottomBar(bar: Locator) {
+  return bar.evaluateHandle((nav) => {
+    const bounds = (element: Element) => {
+      const { x, y, width, height } = element.getBoundingClientRect()
+      return [x, y, width, height]
+    }
+    const measure = () =>
+      JSON.stringify({
+        bar: bounds(nav),
+        slots: Array.from(nav.querySelectorAll('li'), bounds),
+      })
+    const initial = measure()
+    let frames = 0
+    let changed = false
+    let frame = requestAnimationFrame(check)
+
+    function check() {
+      frames++
+      changed ||= !nav.isConnected || measure() !== initial
+      frame = requestAnimationFrame(check)
+    }
+
+    return {
+      stop: () => {
+        cancelAnimationFrame(frame)
+        return { frames, changed: changed || !nav.isConnected || measure() !== initial }
+      },
+    }
+  })
+}
+
+test('keeps navigation mounted and animating during desktop and mobile tab switches', async ({
   page,
   browser,
   baseURL,
 }) => {
   await signIn(page, 'nav')
-  await join(page, 'nav')
+  const { username } = await join(page, 'nav')
   await page.setViewportSize({ width: 1364, height: 844 })
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/home')
 
   const sidebar = page.getByRole('navigation', { name: 'Sidebar' })
   const home = sidebar.getByRole('link', { name: 'Home', exact: true })
+  const notifications = sidebar.getByRole('link', { name: 'Notifications' })
   const create = sidebar.getByRole('link', { name: 'Create a Bet', exact: true })
   const homeIcon = home.locator('[data-nav-icon="home"]')
   const activeAnimations = (control: Locator) =>
     control.evaluate((element) => element.getAnimations({ subtree: true }).length)
+  const sidebarNode = await sidebar.elementHandle()
+  const sidebarBox = (await sidebar.boundingBox())!
+  const mainBox = (await page.getByRole('main').boundingBox())!
 
+  expect(sidebarBox.x + sidebarBox.width).toBeCloseTo(mainBox.x, 1)
   await expect(home).toHaveAttribute('aria-current', 'page')
-  await expect(
-    sidebar.getByRole('link', { name: 'Notifications' }).locator('[data-nav-icon="bell"]')
-  ).toBeVisible()
+  await expect(notifications.locator('[data-nav-icon="bell"]')).toBeVisible()
   await expect(page.getByRole('button', { name: 'More menu' })).toHaveCount(0)
   await home.hover()
   await home.focus()
   expect(await activeAnimations(homeIcon)).toBe(0)
-  await home.evaluate((link) =>
-    link.addEventListener('click', (event) => event.preventDefault(), { once: true })
-  )
-  await home.press('Enter')
-  await expect.poll(() => activeAnimations(homeIcon)).toBeGreaterThan(0)
-  await expect.poll(() => activeAnimations(homeIcon)).toBe(0)
-  await expect(home).not.toHaveAttribute('data-nav-playing', '')
 
-  await create.hover()
-  expect(await activeAnimations(create)).toBe(0)
-  await create.evaluate((link) =>
-    link.addEventListener('click', (event) => event.preventDefault(), { once: true })
-  )
-  await create.click()
-  await expect.poll(() => activeAnimations(create)).toBeGreaterThan(0)
+  const bellAnimation = await watchNavigationAnimation(notifications)
+  await notifications.press('Enter')
+  await expect(page).toHaveURL(/\/notifications$/)
+  expect(await sidebar.evaluate((node, handle) => node === handle, sidebarNode)).toBe(true)
+  await expect.poll(() => bellAnimation.evaluate((motion) => motion.endedOn)).toBe('/notifications')
+  await expect(notifications).toHaveAttribute('aria-current', 'page')
+
+  const createAnimation = await watchNavigationAnimation(create)
   await create.click()
   await expect(page).toHaveURL(/\/create$/)
+  expect(await sidebar.evaluate((node, handle) => node === handle, sidebarNode)).toBe(true)
+  await expect.poll(() => createAnimation.evaluate((motion) => motion.endedOn)).toBe('/create')
+  await expect(page.getByPlaceholder("What's your question?")).toBeFocused()
 
+  const storageState = await page.context().storageState()
   const mobile = await browser.newPage({
     baseURL,
     hasTouch: true,
     viewport: { width: 320, height: 844 },
-    storageState: await page.context().storageState(),
+    storageState,
   })
   try {
     await mobile.emulateMedia({ reducedMotion: 'no-preference' })
@@ -378,10 +426,14 @@ test('animates navigation on activation and puts the mobile More menu beside Hom
     const more = mobile.getByRole('button', { name: 'More menu' })
     const menuIcon = mobile.locator('[data-nav-icon="hamburger-menu"]')
     const drawer = mobile.getByRole('dialog', { name: 'More menu' })
+    const mobileHome = bar.getByRole('link', { name: 'Home', exact: true })
+    const profile = bar.getByRole('link', { name: 'Profile', exact: true })
+    const inbox = bar.getByRole('link', { name: /Inbox/ })
     await expect(more).toBeVisible()
     const box = (await more.boundingBox())!
     expect(box.x + box.width).toBeGreaterThan(300)
     expect(box.y).toBeLessThan(100)
+    expect((await bar.boundingBox())!.height).toBe(59)
     await expect(bar.getByRole('button', { name: 'More menu' })).toHaveCount(0)
     await expect(newBet.locator('[data-nav-icon="plus-circled"]')).toBeVisible()
 
@@ -392,24 +444,99 @@ test('animates navigation on activation and puts the mobile More menu beside Hom
     await expect(drawer).toBeHidden()
     await expect(more).toBeFocused()
 
+    const frames = await watchBottomBar(bar)
+    const newBetAnimation = await watchNavigationAnimation(newBet)
+    await newBet.tap()
+    await expect(mobile).toHaveURL(/\/create$/)
+    await expect(mobile.getByPlaceholder("What's your question?")).toBeFocused()
+    await expect(more).toHaveCount(0)
+    await expect.poll(() => newBetAnimation.evaluate((motion) => motion.endedOn)).toBe('/create')
+
+    const profileAnimation = await watchNavigationAnimation(profile)
+    await profile.tap()
+    await expect(mobile).toHaveURL(new RegExp('/' + username + '$'))
+    await expect
+      .poll(() => profileAnimation.evaluate((motion) => motion.endedOn))
+      .toBe('/' + username)
+
+    await inbox.tap()
+    await expect(mobile).toHaveURL(/\/notifications$/)
+    await mobileHome.tap()
+    await expect(mobile).toHaveURL(/\/home$/)
+    const samples = await frames.evaluate((watch) => watch.stop())
+    expect(samples.frames).toBeGreaterThan(4)
+    expect(samples.changed).toBe(false)
+
+    const samePageAnimation = await watchNavigationAnimation(mobileHome)
+    await mobileHome.tap()
+    await expect.poll(() => samePageAnimation.evaluate((motion) => motion.endedOn)).toBe('/home')
+
     await mobile.emulateMedia({ reducedMotion: 'reduce' })
     await mobile.setViewportSize({ width: 390, height: 844 })
     await mobile.goto('/browse')
-    await expect(bar.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute(
-      'aria-current',
-      'page'
-    )
+    await expect(mobileHome).toHaveAttribute('aria-current', 'page')
     await more.tap()
     await expect(drawer).toBeVisible()
     expect(await activeAnimations(menuIcon)).toBe(0)
     await drawer.getByRole('button', { name: 'Close menu' }).tap()
     await expect(drawer).toBeHidden()
-
     await newBet.tap()
     await expect(mobile).toHaveURL(/\/create$/)
-    await expect(mobile.getByRole('button', { name: 'More menu' })).toHaveCount(0)
+    expect(await activeAnimations(newBet)).toBe(0)
+
+    await mobile.setViewportSize({ width: 768, height: 844 })
+    await mobileHome.tap()
+    await expect(mobile).toHaveURL(/\/home$/)
+    await expect(mobile.getByRole('combobox', { name: /Search/ })).not.toBeFocused()
+
+    await mobile.evaluate(() => {
+      const frame = document.createElement('iframe')
+      frame.title = 'Navigation embed'
+      frame.width = '390'
+      frame.src = '/home'
+      document.body.append(frame)
+    })
+    const embed = mobile.frameLocator('iframe[title="Navigation embed"]')
+    await expect(embed.getByRole('combobox', { name: /Search/ })).toBeVisible()
+    await expect(embed.getByRole('navigation', { name: 'Bottom navigation' })).toHaveCount(0)
+    await expect(embed.getByRole('button', { name: 'More menu' })).toHaveCount(0)
   } finally {
     await mobile.close()
+  }
+
+  for (const path of ['/notifications', '/' + username, '/create']) {
+    const cold = await browser.newPage({
+      baseURL,
+      storageState: { cookies: storageState.cookies, origins: [] },
+      viewport: { width: 390, height: 844 },
+    })
+    const auth = latch()
+    try {
+      await cold.route(
+        (url) => url.pathname === '/api/v0/me',
+        async (route) => {
+          await auth.ready
+          await route.continue()
+        }
+      )
+      await cold.goto(path)
+      const bar = cold.getByRole('navigation', { name: 'Bottom navigation' })
+      await expect(bar).toHaveAttribute('aria-busy', 'true')
+      await expect(bar.getByRole('link', { name: 'Home', exact: true })).toHaveCSS(
+        'width',
+        '97.5px'
+      )
+      await expect(bar.getByRole('link', { name: 'New Bet', exact: true })).toHaveCount(0)
+      const frames = await watchBottomBar(bar)
+      auth.release()
+      await expect(bar.getByRole('link', { name: 'New Bet', exact: true })).toBeVisible()
+      await expect(bar).not.toHaveAttribute('aria-busy', 'true')
+      const samples = await frames.evaluate((watch) => watch.stop())
+      expect(samples.changed, path).toBe(false)
+    } finally {
+      auth.release()
+      await cold.close()
+    }
   }
 })
 

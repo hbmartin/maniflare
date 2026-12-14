@@ -3,7 +3,6 @@ import clsx from 'clsx'
 
 import { Button, SizeType } from './button'
 import { useIsVisible } from 'web/hooks/use-is-visible'
-import { BOTTOM_NAV_BAR_HEIGHT } from 'web/components/nav/bottom-nav-bar'
 import { AlertBox } from '../widgets/alert-box'
 
 export function WarningConfirmationButton(props: {
@@ -45,8 +44,12 @@ export function WarningConfirmationButton(props: {
     const windowHeight = window.innerHeight
 
     if (buttonBottomPosition > windowHeight) {
+      const navHeight =
+        Number.parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue('--bottom-nav-height')
+        ) || 0
       window.scrollTo({
-        top: buttonBottomPosition - windowHeight + BOTTOM_NAV_BAR_HEIGHT,
+        top: buttonBottomPosition - windowHeight + navHeight,
         behavior: 'smooth',
       })
     }

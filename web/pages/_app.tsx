@@ -6,12 +6,14 @@ import Head from 'next/head'
 import Script from 'next/script'
 import { NuqsAdapter } from 'nuqs/adapters/next/pages'
 
+import { isAuthPage } from 'common/auth/auth-pages'
 import { ENV_CONFIG } from 'common/envs/constants'
 import { setInstanceTimezoneSource } from 'common/instance-timezone'
 import type { User } from 'common/user'
 import { AppErrorBoundary } from 'web/components/app-error-boundary'
 import { AuthProvider } from 'web/components/auth-context'
 import { GridCardsRenderer } from 'web/components/editor/grid-cards-renderer'
+import { AppNavigation } from 'web/components/nav/app-navigation'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { useHasLoaded } from 'web/hooks/use-has-loaded'
 import { useIOSBodyFix } from 'web/hooks/use-ios-body-fix'
@@ -49,6 +51,7 @@ function MyApp({
   useIOSBodyFix()
   useMobileScrollRestoration()
 
+  const page = <Component {...pageProps} />
   const title = instance.name
   const description =
     instance.description ?? `${instance.name}, a prediction market for its members.`
@@ -88,11 +91,11 @@ function MyApp({
         <AppErrorBoundary resetKey={router.asPath}>
           <GridCardsRenderer.Provider value={GridCards}>
             {router.pathname === '/sign-in' ? (
-              <Component {...pageProps} />
+              page
             ) : (
               <AuthProvider serverUser={pageProps.auth}>
                 <NuqsAdapter>
-                  <Component {...pageProps} />
+                  {isAuthPage(router.pathname) ? page : <AppNavigation>{page}</AppNavigation>}
                 </NuqsAdapter>
               </AuthProvider>
             )}

@@ -1,0 +1,37 @@
+.desktopSidebar,
+.bottomBar {
+  display: none;
+}
+
+/* Page marks the navigation it uses in the first render, including on the server. */
+@media (width < 1024px) {
+  .frame:has(> .content [data-page-bottom-navigation]) > .bottomBar {
+    display: block;
+  }
+}
+
+@media (min-width: 1024px) {
+  .frame:has(> .content [data-page-sidebar]) {
+    display: grid;
+    width: 100%;
+    max-width: 1440px;
+    margin-inline: auto;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .frame > .content {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .frame:has(> .content [data-page-sidebar]) > .desktopSidebar {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    align-self: start;
+    grid-column: 1 / span 2;
+    grid-row: 1;
+  }
+}

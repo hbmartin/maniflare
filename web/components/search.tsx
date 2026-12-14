@@ -68,7 +68,7 @@ type SearchProps = {
   isWholePage?: boolean
   // used to determine if search params should be updated in the URL
   useUrlParams?: boolean
-  autoFocus?: boolean
+  autoFocus?: boolean | 'desktop'
   emptyState?: ReactNode
   hideSearch?: boolean
   hideContractFilters?: boolean
@@ -575,7 +575,7 @@ function SearchContent(
                         ? 'Search'
                         : 'Search questions, users, and topics'
                 }
-                // eslint-disable-next-line jsx-a11y/no-autofocus -- intentional: only true when opening the search popover, where focusing the input is expected
+                // eslint-disable-next-line jsx-a11y/no-autofocus -- Search popovers and desktop Browse explicitly opt in to input focus.
                 autoFocus={autoFocus}
                 loading={loading}
                 inputId={searchInputId}

@@ -70,6 +70,20 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  :global([data-nav-playing]) .profileAvatar img {
+    animation: profile-avatar-lift 700ms ease-in-out;
+  }
+
+  @keyframes profile-avatar-lift {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-2px);
+    }
+  }
+
   :global([data-nav-playing]) .icon[data-nav-icon='avatar'] .head {
     animation: ai-avatar-motion-1 700ms ease-in-out;
   }
