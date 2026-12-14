@@ -3,7 +3,8 @@
   display: none;
 }
 
-/* Page marks the navigation it uses in the first render, including on the server. */
+/* Keep the active navigation mounted across route changes. Page opts in on
+   the server, so the shell is the right size even before hydration. */
 @media (width < 1024px) {
   .frame:has(> .content [data-page-bottom-navigation]) > .bottomBar {
     display: block;
@@ -13,26 +14,24 @@
 @media (min-width: 1024px) {
   .frame:has(> .content [data-page-sidebar]) {
     display: grid;
-    width: 100%;
-    max-width: 1440px;
+    grid-template-columns: 224px minmax(0, 1fr);
+    max-width: 1064px;
     margin-inline: auto;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
   }
 
-  .frame > .content {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    min-width: 0;
+  .frame:has(> .content [data-page-sidebar][data-page-aside]) {
+    max-width: 1400px;
   }
 
   .frame:has(> .content [data-page-sidebar]) > .desktopSidebar {
-    display: block;
+    display: flex;
     position: sticky;
     top: 0;
-    z-index: 10;
     align-self: start;
-    grid-column: 1 / span 2;
-    grid-row: 1;
+  }
+
+  .content {
+    min-width: 0;
   }
 }
 
@@ -51,20 +50,16 @@
   @media (min-width: 1024px) {
     .frame {
       display: grid;
-      width: 100%;
-      max-width: 1440px;
+      grid-template-columns: 224px minmax(0, 1fr);
+      max-width: 1064px;
       margin-inline: auto;
-      grid-template-columns: repeat(12, minmax(0, 1fr));
     }
 
     .frame > .desktopSidebar {
-      display: block;
+      display: flex;
       position: sticky;
       top: 0;
-      z-index: 10;
       align-self: start;
-      grid-column: 1 / span 2;
-      grid-row: 1;
     }
   }
 }

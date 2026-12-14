@@ -41,6 +41,7 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
 
   const hasTopicFilter = !!topicIds?.length
   const emptyReturn = {
+    hasMore: false,
     bets: [],
     comments: [],
     newContracts: [],
@@ -164,7 +165,7 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
   const results = await pg.multi(multiQuery, [
     blockedUserIds,
     blockedContractIds,
-    limit,
+    limit > 0 ? limit + 1 : 0,
     offset,
     blockedTopicIds,
     topicIds,
@@ -174,11 +175,14 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
     followedUserIds, // New parameter $10
   ])
 
-  const recentBets = results[0] || []
-  const limitOrders = results[1] || []
+  // Read one extra item per stream, before hiding comments or filtering out
+  // closed markets. A short visible page can still have older activity.
+  const hasMore = results.some((stream) => stream.length > limit)
+  const recentBets = results[0].slice(0, limit)
+  const limitOrders = results[1].slice(0, limit)
   // An aliased JSON column comes back as text.
   const recentCommentRecords = (
-    (results[2] || []) as {
+    results[2].slice(0, limit) as {
       contract_id: string
       comment_id: string
       data: CommentWithTotalReplies
@@ -190,7 +194,7 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
       ? (JSON.parse(rc.reply_to_data) as CommentWithTotalReplies)
       : undefined,
   }))
-  const newContracts = results[3] || []
+  const newContracts = results[3].slice(0, limit)
 
   const parentCommentIds = uniq(
     filterDefined(recentCommentRecords.map((rc) => rc.reply_to_data?.id))
@@ -269,6 +273,7 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
   })
 
   return {
+    hasMore,
     bets: recentBets
       .concat(limitOrders)
       .map(convertBet)

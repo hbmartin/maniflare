@@ -2,6 +2,8 @@ import type { Contract } from 'common/contract'
 import type { MarketDraft } from 'common/drafts'
 import { canInheritLinkedCloseTime } from 'common/market-links'
 import dayjs from 'dayjs'
+import { liquidityTiers } from 'common/tier'
+import { getRangeMidpoints } from './range-answers'
 import type { FormState } from '../contextual-editor-panel'
 
 export function getCreateMarketCloseParams(
@@ -159,8 +161,24 @@ export function restoreMarketDraft(state: FormState, data: MarketDraft['data']):
     question: data.question,
     description: data.description,
     outcomeType: data.outcomeType,
-    answers: data.answers,
-    answerProbs: undefined,
+    answers: data.answers ?? [],
+    // A saved draft is independent of the form it replaces. Old drafts did
+    // not retain these settings, so use safe defaults rather than inheriting
+    // the cost or probability of the last market in the editor.
+    liquidityTier: liquidityTiers.find((tier) => tier === data.liquidityTier) ?? liquidityTiers[0],
+    probability: data.probability ?? 50,
+    shouldAnswersSumToOne: data.shouldAnswersSumToOne ?? data.outcomeType !== 'DATE',
+    addAnswersMode: data.addAnswersMode ?? 'DISABLED',
+    answerProbs: data.answerProbs,
+    min: data.min,
+    max: data.max,
+    minString: data.minString,
+    maxString: data.maxString,
+    unit: data.unit ?? '',
+    midpoints: getRangeMidpoints(data.outcomeType, data.answers ?? [], data.max),
+    includeSeeResults: data.includeSeeResults ?? false,
+    pollType: data.pollType ?? 'single',
+    maxSelections: data.maxSelections,
     closeDate: data.closeDate,
     closeHoursMinutes: data.closeHoursMinutes,
     inheritedCloseTimeFrom: data.inheritedCloseTimeFrom,

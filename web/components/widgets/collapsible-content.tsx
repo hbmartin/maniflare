@@ -1,43 +1,12 @@
-import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/solid'
 import { JSONContent } from '@tiptap/react'
-import clsx from 'clsx'
-import { MouseEventHandler, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
 import { Row } from '../layout/row'
-import { Content } from './editor'
+import { ShowMoreLessButton } from './show-more-less-button'
+import { Content } from './read-content'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { Col } from 'web/components/layout/col' // line height is 26px
 const SHOW_COLLAPSE_TRESHOLD = 180
-
-export function ShowMoreLessButton(props: {
-  onClick?: MouseEventHandler<any> | undefined
-  isCollapsed: boolean
-  className?: string
-  howManyMore?: number
-  moreWhat?: string
-}) {
-  const { onClick, isCollapsed, className, howManyMore, moreWhat = '' } = props
-  const howManyMoreText = howManyMore ? howManyMore + ' ' : ''
-
-  return (
-    <button
-      className={clsx(
-        'text-primary-500 hover:text-primary-700 z-10 select-none text-sm',
-        className
-      )}
-      onClick={onClick}
-    >
-      <Row className="items-center gap-0.5">
-        {isCollapsed ? (
-          <ChevronDownIcon className="h-4 w-4" />
-        ) : (
-          <ChevronUpIcon className="h-4 w-4" />
-        )}
-        {isCollapsed ? `Show ${howManyMoreText}more ${moreWhat}` : `Show less ${moreWhat}`}
-      </Row>
-    </button>
-  )
-}
 
 export function CollapsibleContent(props: {
   content: JSONContent | string

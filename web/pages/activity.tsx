@@ -14,9 +14,11 @@ export default function ActivityPage() {
         url="/activity"
       />
 
-      <Col className="w-full max-w-3xl gap-4 self-center sm:pb-4">
+      <Col className="w-full max-w-3xl gap-4 self-center px-4 pb-6 pt-4 lg:pt-8">
         <Row className={'w-full items-center justify-between pt-1 sm:justify-start sm:gap-4'}>
-          <span className="text-primary-700 line-clamp-1 shrink px-1 text-2xl">Activity</span>
+          <h1 className="text-ink-1000 text-[28px] font-bold tracking-tight sm:text-4xl">
+            Activity
+          </h1>
         </Row>
         <SiteActivity className="w-full" />
       </Col>

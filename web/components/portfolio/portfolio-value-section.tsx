@@ -215,9 +215,9 @@ function TwombaPortfolioValueSkeleton(props: {
     setPortfolioFocus,
     userId,
   } = props
+  const signedInId = useUser()?.id
 
   function togglePortfolioFocus(toggleTo: PortfolioMode) {
-    setPortfolioFocus(portfolioFocus === toggleTo ? 'all' : toggleTo)
     setPortfolioFocus(portfolioFocus === toggleTo ? 'all' : toggleTo)
   }
 
@@ -256,7 +256,7 @@ function TwombaPortfolioValueSkeleton(props: {
                 net worth
               </span>
             </span>
-            <Row className="-mr-4 mt-2 gap-2">
+            <Row className="mt-2 flex-wrap gap-2">
               <PortfolioGraphNumber
                 numberType={'balance'}
                 descriptor="balance"
@@ -293,13 +293,16 @@ function TwombaPortfolioValueSkeleton(props: {
                 )}
                 onClick={() => togglePortfolioFocus('profit')}
               />
-              <DailyLeagueStat
-                userId={userId}
-                className={clsx(
-                  'group cursor-pointer select-none rounded px-2 py-1 transition-colors',
-                  'bg-canvas-50 text-ink-1000 opacity-[0.75] hover:opacity-100'
-                )}
-              />
+              {/* On your own Summary, DailyStats already shows your league. */}
+              {userId !== signedInId && (
+                <DailyLeagueStat
+                  userId={userId}
+                  className={clsx(
+                    'group cursor-pointer select-none rounded px-2 py-1 transition-colors',
+                    'bg-canvas-50 text-ink-1000 opacity-[0.75] hover:opacity-100'
+                  )}
+                />
+              )}
             </Row>
           </Col>
           {portfolioGraphElement && (

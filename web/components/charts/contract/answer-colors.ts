@@ -2,11 +2,11 @@ import { Answer } from 'common/answer'
 import { Contract, getMainBinaryMCAnswer, isBinaryMulti } from 'common/contract'
 
 const CHOICE_ANSWER_COLORS = [
-  '#99DDFF', // sky
-  '#FFDD99', // sand
-  '#FFAABB', // pink
-  '#77F299', // light green
-  '#CD46EA', // 🍆
+  '#356BC5', // cobalt
+  '#B86115', // amber
+  '#C34174', // berry
+  '#078477', // teal
+  '#8654D0', // violet
   '#F23542', // blood red
   '#FF8C00', // orange
   '#44BB99', // forest

@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { ArrowRightIcon } from '@heroicons/react/solid'
 
 import { Contract, contractPath } from 'common/contract'
-import { Content } from '../widgets/editor'
+import { Content } from '../widgets/read-content'
 import { Row } from '../layout/row'
 import { Col } from '../layout/col'
 import { useEffectCheckEquality } from 'web/hooks/use-effect-check-equality'

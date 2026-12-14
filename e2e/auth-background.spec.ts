@@ -27,9 +27,9 @@ test('keeps the themed sign-in background when WebGL is unavailable', async ({ p
     background.evaluate((element) =>
       getComputedStyle(element, '::after').getPropertyValue('background-image')
     )
-  expect(await topFade()).toContain('rgb(244, 243, 251)')
+  expect(await topFade()).toContain('rgb(244, 248, 253)')
   await page.emulateMedia({ colorScheme: 'dark' })
-  await expect.poll(topFade).toContain('rgb(30, 41, 59)')
+  await expect.poll(topFade).toContain('rgb(11, 23, 41)')
 
   const email = page.getByLabel('Email', { exact: true })
   await email.click()
@@ -49,6 +49,9 @@ test('keeps sign-in, code entry, and onboarding in the visual viewport', async (
     await expect(send).toBeEnabled({ timeout: 1000 })
   }).toPass()
   await expectKeyboardFit(page, email, send)
+  // Starting with reduced motion should use the static background throughout.
+  const canvas = page.getByTestId('auth-background').locator('canvas')
+  await expect(canvas).toHaveCount(0)
 
   const seen = codesSentTo(address)
   await send.click()
@@ -63,6 +66,7 @@ test('keeps sign-in, code entry, and onboarding in the visual viewport', async (
     page.getByLabel('Username'),
     page.getByRole('button', { name: 'Join' })
   )
+  await expect(canvas).toHaveCount(0)
 })
 
 async function expectKeyboardFit(page: Page, field: Locator, submit: Locator) {

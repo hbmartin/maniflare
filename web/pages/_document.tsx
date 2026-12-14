@@ -20,14 +20,14 @@ try {
 
 export default function Document() {
   return (
-    <Html lang="en" className="font-figtree font-normal">
+    <Html lang="en" className="font-main font-normal">
       <Head>
         {/* Prevent flash of light theme before stylesheet loads. See use-theme.ts */}
         <style>
           {`@media (prefers-color-scheme: dark) {
             :root {
               color-scheme: dark;
-              background-color: rgb(15 23 41);
+              background-color: rgb(16 30 50);
               color: white;
             }
           }`}

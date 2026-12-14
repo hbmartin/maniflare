@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
 import { TRADE_TERM } from 'common/envs/constants'
-import { richTextToString } from 'common/util/parse'
+import { commentExcerpt } from 'web/components/comments/comment-excerpt'
 import { useState } from 'react'
 import { FaArrowTrendDown, FaArrowTrendUp } from 'react-icons/fa6'
 import { isBlocked, usePrivateUser, useUser } from 'web/hooks/use-user'
@@ -118,7 +118,7 @@ export function CommentActions(props: {
         >
           <Col>
             <span className={'text-primary-700 mb-4 line-clamp-2 text-lg'}>
-              @{comment.userUsername}: {richTextToString(comment.content)}
+              @{comment.userUsername}: {commentExcerpt(comment)}
             </span>
             <BuyPanel
               contract={liveContract as any}
@@ -151,7 +151,7 @@ export function LikeAndDislikeComment(props: {
       user={user}
       contentType={'comment'}
       size={'xs'}
-      contentText={richTextToString(comment.content)}
+      contentText={commentExcerpt(comment)}
       disabled={isBlocked(privateUser, comment.userId)}
       trackingLocation={trackingLocation}
       reactionType={'like'}

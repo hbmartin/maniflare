@@ -5,7 +5,7 @@ export const getAnteAnswerCount = (
   addAnswersMode?: add_answers_mode,
   shouldAnswersSumToOne?: boolean
 ) => {
-  const baseCount = answers.length
+  const baseCount = answers.filter((answer) => answer.trim()).length
   const includeOther =
     (addAnswersMode === 'ONLY_CREATOR' || addAnswersMode === 'ANYONE') &&
     (shouldAnswersSumToOne ?? true)

@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { MultiSort } from 'common/answer'
 import { MultiContract, SORTS } from 'common/contract'
 import { getAnswerCostFromLiquidity } from 'common/tier'
+import { InfoTip } from 'web/components/widgets/info-tip'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { FaSearch } from 'react-icons/fa'
 import toast from 'react-hot-toast'
@@ -27,7 +28,7 @@ function MultiSortDropdown(props: { sort: MultiSort; setSort: (sort: MultiSort) 
       buttonContent={
         <Row className="text-ink-500 items-center gap-0.5">
           <span className="whitespace-nowrap text-sm font-medium">
-            {SORTS.find((s) => s.value === sort)?.label}
+            {sort === 'old' ? 'Original order' : SORTS.find((s) => s.value === sort)?.label}
           </span>
           <ChevronDownIcon className="h-4 w-4" />
         </Row>
@@ -72,6 +73,8 @@ export function SearchCreateAnswerPanel(props: {
   const [isAddingAnswer, setIsAddingAnswer] = useState(false)
   const [isInputFocused, setIsInputFocused] = useState(false)
   const shouldExpandSearch = isInputFocused || text.length > 0
+  const showSearch = canAddAnswer || text || contract.answers.length > 7
+  const isChoice = contract.outcomeType === 'MULTIPLE_CHOICE'
 
   const canSubmit = text && !isSubmitting
 
@@ -115,77 +118,93 @@ export function SearchCreateAnswerPanel(props: {
 
   return (
     <Col className={clsx(className)}>
-      <Row className={'w-full items-center gap-1 py-1 sm:gap-2'}>
-        <div className="relative min-w-0 flex-1">
-          <Input
-            value={text}
-            ref={inputRef}
-            onFocus={() => {
-              setIsInputFocused(true)
-              setIsSearchOpen?.(true)
-            }}
-            onChange={(e) => {
-              setText(e.target.value)
-              if (isAddingAnswer) {
-                setIsAddingAnswer(false)
+      <Row className="w-full flex-wrap items-center gap-1 py-1 sm:gap-2">
+        {isChoice && (
+          <Row className={clsx('items-center gap-1', showSearch ? 'w-full' : 'flex-1')}>
+            <h2 className="text-ink-700 text-sm font-semibold">
+              {contract.shouldAnswersSumToOne
+                ? 'One answer wins'
+                : 'Each answer resolves separately'}
+            </h2>
+            <InfoTip title="Multiple-choice markets">
+              {contract.shouldAnswersSumToOne
+                ? 'The chances add up to 100%, apart from rounding. Bet Yes if you expect that answer to win. Bet No if you expect another answer to win.'
+                : 'Each answer has its own Yes or No outcome. Several can win at once, so the chances need not add up to 100%.'}
+            </InfoTip>
+          </Row>
+        )}
+        {showSearch && (
+          <div className="relative min-w-0 flex-1">
+            <Input
+              value={text}
+              ref={inputRef}
+              onFocus={() => {
+                setIsInputFocused(true)
+                setIsSearchOpen?.(true)
+              }}
+              onChange={(e) => {
+                setText(e.target.value)
+                if (isAddingAnswer) {
+                  setIsAddingAnswer(false)
+                }
+              }}
+              className="!bg-canvas-50 !h-8 w-full flex-grow !rounded-full !pl-7 text-sm"
+              placeholder={
+                isAddingAnswer
+                  ? 'Enter new answer'
+                  : canAddAnswer
+                    ? 'Search or add answer'
+                    : 'Search answers'
               }
-            }}
-            className="!bg-canvas-50 !h-8 w-full flex-grow !rounded-full !pl-7 text-sm"
-            placeholder={
-              isAddingAnswer
-                ? 'Enter new answer'
-                : canAddAnswer
-                  ? 'Search or add answer'
-                  : 'Search answers'
-            }
-            onBlur={() => {
-              setIsInputFocused(false)
-              if (!text) {
-                setIsSearchOpen?.(false)
-                setIsAddingAnswer(false)
-              }
-            }}
-          />
-          <FaSearch className="text-ink-400 dark:text-ink-500 absolute left-2 top-2 h-4 w-4" />
-          {(text || canAddAnswer) && (
-            <Row ref={buttonsRef} className="absolute right-1 top-0.5 h-7 items-center gap-1.5">
-              {text && (
-                <button
-                  className={clsx('group h-full')}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onTouchStart={(e) => e.preventDefault()}
-                  onClick={() => setText('')}
-                >
-                  <XCircleIcon className="fill-ink-500 dark:fill-ink-500 group-hover:fill-ink-600 dark:group-hover:fill-ink-600 h-7 w-7 items-center transition-colors" />
-                </button>
-              )}
+              onBlur={() => {
+                setIsInputFocused(false)
+                if (!text) {
+                  setIsSearchOpen?.(false)
+                  setIsAddingAnswer(false)
+                }
+              }}
+            />
+            <FaSearch className="text-ink-400 dark:text-ink-500 absolute left-2 top-2 h-4 w-4" />
+            {(text || canAddAnswer) && (
+              <Row ref={buttonsRef} className="absolute right-1 top-0.5 h-7 items-center gap-1.5">
+                {text && (
+                  <button
+                    className={clsx('group h-full')}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onTouchStart={(e) => e.preventDefault()}
+                    onClick={() => setText('')}
+                  >
+                    <XCircleIcon className="fill-ink-500 dark:fill-ink-500 group-hover:fill-ink-600 dark:group-hover:fill-ink-600 h-7 w-7 items-center transition-colors" />
+                  </button>
+                )}
 
-              {canAddAnswer && (
-                <Button
-                  className="!rounded-full !px-3"
-                  size="2xs"
-                  color={text ? 'indigo' : 'indigo-outline'}
-                  loading={isSubmitting}
-                  onClick={withTracking(handleAddAnswerClick, 'submit answer')}
-                >
-                  <span className="">Add</span>
-                  {text ? (
-                    <span className="text-ink-200 dark:text-ink-800 ml-1">
-                      <MoneyDisplay
-                        amount={getAnswerCostFromLiquidity(
-                          contract.totalLiquidity,
-                          contract.answers.length
-                        )}
-                      />
-                    </span>
-                  ) : (
-                    <span className="ml-1">answer</span>
-                  )}
-                </Button>
-              )}
-            </Row>
-          )}
-        </div>
+                {canAddAnswer && (
+                  <Button
+                    className="!rounded-full !px-3"
+                    size="2xs"
+                    color={text ? 'indigo' : 'indigo-outline'}
+                    loading={isSubmitting}
+                    onClick={withTracking(handleAddAnswerClick, 'submit answer')}
+                  >
+                    <span className="">Add</span>
+                    {text ? (
+                      <span className="text-ink-200 dark:text-ink-800 ml-1">
+                        <MoneyDisplay
+                          amount={getAnswerCostFromLiquidity(
+                            contract.totalLiquidity,
+                            contract.answers.length
+                          )}
+                        />
+                      </span>
+                    ) : (
+                      <span className="ml-1">answer</span>
+                    )}
+                  </Button>
+                )}
+              </Row>
+            )}
+          </div>
+        )}
         <div className={clsx('shrink-0', shouldExpandSearch ? 'hidden sm:block' : 'block')}>
           <MultiSortDropdown sort={sort} setSort={setSort} />
         </div>

@@ -51,6 +51,7 @@ export function MarketTopics(props: TopicRowProps) {
         ))}
         {user && canEdit && (
           <button
+            aria-label="Edit topics"
             onClick={(e) => {
               e.preventDefault()
               e.stopPropagation()
@@ -72,16 +73,18 @@ export function MarketTopics(props: TopicRowProps) {
           </button>
         )}
       </div>
-      <Modal open={open} setOpen={setOpen} size={'md'}>
-        <Col className="bg-canvas-0 max-h-[70vh] min-h-[15rem] overflow-auto rounded-md px-4 py-5 sm:px-6 sm:py-6">
-          <ContractTopicsList
-            canEdit={!!canEdit}
-            canEditTopic={canEditGroup}
-            modAction={modAction}
-            {...topicPickerProps}
-          />
-        </Col>
-      </Modal>
+      {open && (
+        <Modal open={open} setOpen={setOpen} size={'md'}>
+          <Col className="bg-canvas-0 max-h-[70vh] min-h-[15rem] overflow-auto rounded-md px-4 py-5 sm:px-6 sm:py-6">
+            <ContractTopicsList
+              canEdit={!!canEdit}
+              canEditTopic={canEditGroup}
+              modAction={modAction}
+              {...topicPickerProps}
+            />
+          </Col>
+        </Modal>
+      )}
     </>
   )
 }

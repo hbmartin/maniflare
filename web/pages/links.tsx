@@ -61,15 +61,19 @@ export default function LinkPage(props: { user: User | null; userLinks: LinkAndC
           )}
         </Row>
         <p>
-          Manalinks send mana ({ENV_CONFIG.moneyMoniker}) to the members who open them. Only Admins
-          can create them.
+          Admins can create links to share mana ({ENV_CONFIG.moneyMoniker}). Open a link and select
+          Claim to add the mana to your balance.
         </p>
 
         <Row className="items-baseline justify-between">
           <Subtitle>Your Manalinks</Subtitle>
           <Row className="text-ink-500 items-center gap-4 text-sm">
-            Show claimed links
-            <ShortToggle on={showDisabled} setOn={setShowDisabled} />
+            Include claimed and expired links
+            <ShortToggle
+              ariaLabel="Include claimed and expired links"
+              on={showDisabled}
+              setOn={setShowDisabled}
+            />
           </Row>
         </Row>
         {canSend ? (

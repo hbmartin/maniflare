@@ -9,12 +9,16 @@ module.exports = {
     fontFamily: Object.assign(
       { ...defaultTheme.fontFamily },
       {
-        figtree: ['icomoon', 'var(--font-main)', 'emoji', 'sans-serif'],
+        main: ['icomoon', 'var(--font-main)', 'emoji', 'sans-serif'],
         'grenze-gotisch': ['var(--font-match-cards)', 'cursive'], // just for match card game
       }
     ),
     extend: {
+      minWidth: { 10: '2.5rem', 11: '2.75rem', 12: '3rem', 16: '4rem' },
       minHeight: {
+        10: '2.5rem',
+        11: '2.75rem',
+        12: '3rem',
         screen: ['100vh /* fallback for Opera, IE and etc. */', '100dvh'],
       },
       height: {

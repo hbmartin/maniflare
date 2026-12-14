@@ -288,6 +288,8 @@ export const getDemotionAndPromotionCountBySeason = (
   return getDemotionAndPromotionCount(division, usersInMastersForMasterCalculation)
 }
 
+export const BRONZE_PROMOTION_MIN_MANA = 100
+
 export const getDivisionChange = (
   division: number,
   rank: number,
@@ -300,7 +302,7 @@ export const getDivisionChange = (
   )
 
   // Require 100 mana earned to advance from Bronze.
-  if (division === 1 && manaEarned < 100) {
+  if (division === 1 && manaEarned < BRONZE_PROMOTION_MIN_MANA) {
     return 0
   }
 
@@ -337,7 +339,7 @@ export const capPromotionDemotion = (
   }
 }
 
-export const getMaxDivisionBySeason = (season: number) => {
+const getMaxDivisionBySeason = (season: number) => {
   if (season === 1) return 4
   if (season === 2) return 5
   return 6

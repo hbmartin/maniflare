@@ -12,7 +12,7 @@ import { Modal } from 'web/components/layout/modal'
 import { Col } from 'web/components/layout/col'
 import { useIsClient } from 'web/hooks/use-is-client'
 import { Input } from '../widgets/input'
-import { Avatar } from '../widgets/avatar'
+import { MemberAvatar } from 'web/components/markets/member-avatar'
 import { UserLink } from '../widgets/user-link'
 import { NO_CLOSE_TIME_TYPES } from 'common/contract'
 import { updateMarket } from 'web/lib/api/api'
@@ -42,9 +42,13 @@ export function AuthorInfo(props: {
   } = props
   const resolver = useDisplayUserById(resolverId)
   return (
-    <Row className="grow flex-wrap items-center gap-4">
+    <Row className="flex-wrap items-center gap-2">
       <UserHovercard userId={creatorId} className="flex items-center gap-2">
-        <Avatar username={creatorUsername} avatarUrl={creatorAvatarUrl} size={'xs'} />
+        <MemberAvatar
+          name={creatorName || creatorUsername}
+          url={creatorAvatarUrl}
+          className="h-7 w-7 text-sm"
+        />
 
         <UserLink
           user={{
@@ -53,7 +57,7 @@ export function AuthorInfo(props: {
             username: creatorUsername,
             createdTime: creatorCreatedTime,
           }}
-          className={'mr-1'}
+          className="text-ink-900 font-semibold"
         />
       </UserHovercard>
 
@@ -64,41 +68,6 @@ export function AuthorInfo(props: {
             <UserLink user={resolver} />
           </UserHovercard>
         </span>
-      )}
-    </Row>
-  )
-}
-
-export function CloseOrResolveTime(props: {
-  contract: Contract
-  editable?: boolean
-  // Can only edit because the user is a mod or admin
-  modAction?: boolean
-  className?: string
-}) {
-  const { contract, editable, modAction, className } = props
-  const { resolutionTime, closeTime, isResolved } = contract
-  if (contract.outcomeType === 'STONK') return null
-
-  return (
-    <Row className={clsx('select-none items-center', className)}>
-      {isResolved && resolutionTime && (
-        <DateTimeTooltip
-          className="whitespace-nowrap"
-          time={resolutionTime}
-          placement="bottom-start"
-        >
-          resolved {dayjs(resolutionTime).format('MMM D')}
-        </DateTimeTooltip>
-      )}
-
-      {!isResolved && (
-        <CloseDate
-          closeTime={closeTime}
-          contract={contract}
-          editable={!!editable}
-          modAction={modAction}
-        />
       )}
     </Row>
   )

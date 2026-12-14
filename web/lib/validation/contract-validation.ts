@@ -1,8 +1,9 @@
-import { OutcomeType } from 'common/contract'
+import { OutcomeType, PollType } from 'common/contract'
+import dayjs from 'dayjs'
 import { JSONContent } from '@tiptap/core'
 import { getAnswerProbsError } from 'common/new-contract'
 
-export type ContractFormState = {
+type ContractFormState = {
   question: string
   outcomeType: OutcomeType
   description?: JSONContent
@@ -26,6 +27,8 @@ export type ContractFormState = {
   initialValue?: number
   isLogScale?: boolean
   precision?: number
+  pollType?: PollType
+  maxSelections?: number
 }
 
 export type ValidationErrors = {
@@ -82,21 +85,17 @@ export function validateContractForm(
     }
   }
 
-  // Close date validation (POLLs don't require close dates)
-  if (
-    !neverCloses &&
-    outcomeType !== 'STONK' &&
-    outcomeType !== 'BOUNTIED_QUESTION' &&
-    outcomeType !== 'POLL'
-  ) {
-    if (!closeDate) {
-      errors.closeDate = 'Please select a close date'
-    } else {
-      const closeTime = new Date(closeDate + 'T23:59').getTime()
-      if (closeTime <= Date.now()) {
-        errors.closeDate = 'Close date must be in the future'
-      }
-    }
+  if (!neverCloses && outcomeType !== 'STONK' && outcomeType !== 'BOUNTIED_QUESTION') {
+    const deadlineError = validateDeadline(closeDate, state.closeHoursMinutes, outcomeType === 'POLL')
+    if (deadlineError) errors.closeDate = deadlineError
+  }
+
+  if (['MULTIPLE_CHOICE', 'POLL', 'DATE', 'MULTI_NUMERIC'].includes(outcomeType)) {
+    const named = answers.map((answer) => answer.trim().toLowerCase()).filter(Boolean)
+    if (new Set(named).size !== named.length) errors.answers = 'Give each answer a different name.'
+    if (outcomeType === 'POLL' && state.pollType === 'multi-select' && state.maxSelections !== undefined &&
+      (!Number.isInteger(state.maxSelections) || state.maxSelections < 1 || state.maxSelections > named.length)
+    ) errors.maxSelections = 'Choose a whole number from 1 to the number of poll options.'
   }
 
   // Type-specific validation
@@ -124,14 +123,6 @@ export function validateContractForm(
         const totalAnswers = nonEmptyAnswers.length + (hasOtherAnswer ? 1 : 0)
         if (totalAnswers < 1) {
           errors.answers = 'At least 1 answer is required'
-        }
-      }
-
-      // Check for duplicate answers
-      if (nonEmptyAnswers.length > 0) {
-        const uniqueAnswers = new Set(nonEmptyAnswers)
-        if (uniqueAnswers.size < nonEmptyAnswers.length) {
-          warnings.answers = 'Some answers are duplicates'
         }
       }
 
@@ -163,13 +154,6 @@ export function validateContractForm(
         }
       }
 
-      // Check for duplicate answers
-      const uniqueAnswers = new Set(answers.filter((a) => a.trim().length > 0))
-      if (
-        uniqueAnswers.size < answers.filter((a) => a.trim().length > 0).length
-      ) {
-        warnings.answers = 'Some answers are duplicates'
-      }
       break
 
     case 'MULTI_NUMERIC':
@@ -276,4 +260,16 @@ export function validateContractForm(
     warnings,
     isValid: Object.keys(errors).length === 0,
   }
+}
+
+// Compare the exact local minute that will be sent to the API. A local time in
+// a daylight-saving gap otherwise rolls forward silently in the Date constructor.
+export function validateDeadline(date?: string, time = '23:59', allowNever = false) {
+  if (!date) return allowNever ? undefined : 'Choose a close date.'
+  const local = date + 'T' + time
+  const instant = new Date(local)
+  if (!Number.isFinite(instant.getTime()) || dayjs(instant).format('YYYY-MM-DDTHH:mm') !== local)
+    return 'Choose a valid date and time in your time zone.'
+  if (instant.getTime() <= Date.now()) return 'Close date must be in the future'
+  return undefined
 }

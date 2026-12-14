@@ -18,19 +18,23 @@ export const useChartPositions = (
   const displayUser = externalSetDisplayUser ? externalDisplayUser : internalDisplayUser
   const setDisplayUser = externalSetDisplayUser ?? setInternalDisplayUser
 
-  const usersBets = useBetsOnce((params) => api('bets', params), {
-    contractId: contract.id,
-    userId: displayUser?.id,
-    minAmount: 0.001,
-    filterRedemptions: true,
-    includeZeroShareRedemptions: false,
-    beforeTime: displayUser?.id ? undefined : 1,
-    order: 'asc',
-  })
+  // No trader selected means there are no markers. Avoid a dummy market
+  // request on every chart mount and on clearing the selection.
+  const usersBets = useBetsOnce(
+    (params) => (params.userId ? api('bets', params) : Promise.resolve([])),
+    {
+      contractId: contract.id,
+      userId: displayUser?.id,
+      minAmount: 0.001,
+      filterRedemptions: true,
+      includeZeroShareRedemptions: false,
+      order: 'asc',
+    }
+  )
   const [hoveredChartPosition, setHoveredChartPosition] = useState<ChartPosition | null>(null)
 
   const chartPositions = useMemo(() => {
-    if (!usersBets?.length) return []
+    if (!displayUser || usersBets?.[0]?.userId !== displayUser.id) return []
     const answers = 'answers' in contract ? contract.answers : []
 
     return usersBets.map((bet) => {
@@ -63,7 +67,7 @@ export const useChartPositions = (
         contractMetric,
       } as ChartPosition
     })
-  }, [displayUser?.id, usersBets?.length])
+  }, [displayUser?.id, usersBets, contract])
 
   return {
     chartPositions,

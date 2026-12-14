@@ -1,52 +1,46 @@
 import clsx from 'clsx'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { User } from 'common/user'
+
+import type { User } from 'common/user'
+import { formatMoney } from 'common/util/format'
+import { MemberAvatar } from 'web/components/markets/member-avatar'
 import { track } from 'web/lib/service/analytics'
-import { Avatar } from '../widgets/avatar'
-import { TokenNumber } from '../widgets/token-number'
-import { playNavAnimation, ProfileNavIcon } from './nav-icons'
+import { playNavAnimation } from './nav-icons'
 import iconStyles from './nav-icons.module.css'
 
-export function ProfileSummary(props: { user: User; className?: string }) {
-  const { user, className } = props
-  const currentPage = usePathname() ?? ''
-  const url = `/${user.username}`
+export function ProfileSummary(props: { user: User; className?: string; showUsername?: boolean }) {
+  const { user, className, showUsername } = props
+  const currentPage = usePathname()
+  const url = '/' + user.username
   return (
     <Link
       href={url}
+      prefetch={false}
       onClick={(event) => {
         playNavAnimation(event)
         void track('sidebar: profile')
       }}
       className={clsx(
-        'text-ink-700 hover:bg-primary-100 hover:text-ink-900 group flex w-full shrink-0 flex-row items-center truncate rounded-md py-3',
-        className,
-        currentPage === url && 'bg-ink-100 text-primary-700'
+        'hover:bg-primary-50 flex w-full shrink-0 items-center gap-2.5 rounded-xl px-2 py-3',
+        currentPage === url && 'bg-ink-50',
+        className
       )}
     >
-      <div className="w-2 shrink" />
-      <div className={iconStyles.profileAvatar}>
-        <Avatar
-          avatarUrl={user.avatarUrl}
-          username={user.username}
-          noLink
-          size="md"
-          fallbackIcon={ProfileNavIcon}
-        />
-      </div>
-      <div className="mr-1 w-2 shrink-[2]" />
-      <div className="shrink-0 grow">
-        <div className="text-sm">{user.name}</div>
-        <div className="flex items-center text-sm">
-          <TokenNumber
-            amount={user?.balance}
-            numberType="animated"
-            className="mr-2 text-violet-600 dark:text-violet-400"
-          />
-        </div>
-      </div>
-      <div className="w-2 shrink" />
+      <span className={clsx('flex', iconStyles.profileAvatar)}>
+        <MemberAvatar name={user.name} url={user.avatarUrl} className="h-9 w-9 text-sm" />
+      </span>
+      <span className="min-w-0">
+        <span className="text-ink-900 block truncate font-semibold">{user.name}</span>
+        {showUsername ? (
+          <span className="text-ink-600 block truncate text-sm">@{user.username}</span>
+        ) : (
+          <span className="text-primary-700 block truncate text-sm font-semibold tabular-nums">
+            <span className="sr-only">Balance </span>
+            {formatMoney(user.balance)}
+          </span>
+        )}
+      </span>
     </Link>
   )
 }

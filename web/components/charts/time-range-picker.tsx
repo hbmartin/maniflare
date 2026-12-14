@@ -19,6 +19,7 @@ export const TimeRangePicker = (props: {
   className?: string
   toggleClassName?: string
   ignoreLabels?: string[]
+  availableOnly?: boolean
 }) => {
   const {
     currentTimePeriod,
@@ -46,16 +47,32 @@ export const TimeRangePicker = (props: {
         (period) => period !== 'allTime' && periodDurations[period] > maxRange
       )
 
+  if (props.availableOnly) {
+    for (const [label, period] of Object.entries(filteredLabels)) {
+      if (disabledOptions?.includes(period)) delete filteredLabels[label]
+    }
+    if (Object.keys(filteredLabels).length === 1 && currentTimePeriod === 'allTime') return null
+  }
+
   return (
     <ChoicesToggleGroup
+      ariaLabel="Chart time range"
       currentChoice={currentTimePeriod}
       choicesMap={filteredLabels}
       setChoice={setCurrentTimePeriod as any}
       disabled={disabled}
       disabledOptions={disabledOptions}
       color={color}
-      className={clsx('!shadow-none', className)}
-      toggleClassName={clsx('py-1 !px-1', toggleClassName)}
+      className={clsx(
+        '!shadow-none',
+        props.availableOnly && 'max-w-full flex-wrap !gap-1',
+        className
+      )}
+      toggleClassName={clsx(
+        'py-1 !px-1',
+        props.availableOnly && 'min-h-11 min-w-11 justify-center motion-reduce:transition-none',
+        toggleClassName
+      )}
     />
   )
 }

@@ -2,8 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Give JS consumers (including the bet confirmation scroll) a computed
+   pixel length, even when a phone reserves room for its home indicator. */
+@property --bottom-nav-height {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 64px;
+}
+
 :root {
-  --bottom-nav-height: 59px;
+  --bottom-nav-height: calc(64px + env(safe-area-inset-bottom, 0px));
 }
 
 /* iOS zooms on focus when an editable field's text is smaller than 16px.
@@ -48,7 +56,7 @@
     [role='tab'],
     [tabindex]:not([tabindex='-1'])
   ):focus-visible {
-    outline: 2px solid rgb(var(--color-primary-500));
+    outline: 2px solid rgb(var(--color-primary-600));
     outline-offset: 2px;
   }
   :where(
@@ -78,40 +86,40 @@
     --sports-draw-vibrant: #7a8ca0;
 
     --color-ink-0: 255 255 255;
-    --color-ink-50: 248 248 252;
-    --color-ink-100: 236 237 248;
-    --color-ink-200: 221 222 238;
-    --color-ink-300: 194 195 219;
-    --color-ink-400: 158 159 189;
-    --color-ink-500: 118 118 147;
-    --color-ink-600: 86 86 118;
-    --color-ink-700: 61 61 92;
-    --color-ink-800: 39 39 73;
-    --color-ink-900: 22 21 55;
-    --color-ink-950: 10 8 43;
-    --color-ink-1000: 0 0 0;
+    --color-ink-50: 247 249 252;
+    --color-ink-100: 236 241 248;
+    --color-ink-200: 220 228 240;
+    --color-ink-300: 193 204 223;
+    --color-ink-400: 138 154 179;
+    --color-ink-500: 94 112 137;
+    --color-ink-600: 75 94 121;
+    --color-ink-700: 51 72 100;
+    --color-ink-800: 34 54 80;
+    --color-ink-900: 20 40 66;
+    --color-ink-950: 15 32 55;
+    --color-ink-1000: 11 25 48;
 
-    --color-canvas-0: 253 254 255;
-    --color-canvas-50: 244 243 251;
-    --color-canvas-100: 210 212 224;
+    --color-canvas-0: 255 255 255;
+    --color-canvas-50: 244 248 253;
+    --color-canvas-100: 219 229 242;
 
-    --color-primary-50: 238 242 255;
-    --color-primary-100: 224 231 255;
-    --color-primary-200: 199 210 254;
-    --color-primary-300: 165 180 252;
-    --color-primary-400: 129 140 248;
-    --color-primary-500: 99 102 241;
-    --color-primary-600: 79 70 229;
-    --color-primary-700: 67 56 202;
-    --color-primary-800: 55 48 163;
-    --color-primary-900: 49 46 129;
-    --color-primary-950: 30 27 75;
-    --color-primary-solid-hover: var(--color-primary-600);
+    --color-primary-50: 236 245 255;
+    --color-primary-100: 217 235 255;
+    --color-primary-200: 182 216 255;
+    --color-primary-300: 133 189 255;
+    --color-primary-400: 82 141 247;
+    --color-primary-500: 37 92 221;
+    --color-primary-600: 30 78 196;
+    --color-primary-700: 23 67 171;
+    --color-primary-800: 18 55 137;
+    --color-primary-900: 16 45 108;
+    --color-primary-950: 11 32 81;
+    --color-primary-solid-hover: 27 73 187;
     /* A gradient behind white text, the same in light and dark mode, so these
        stay out of .dark. An instance accent sets its own (instance-accent.ts). */
-    --color-primary-solid-from: 30 64 175;
-    --color-primary-solid-via: 29 78 216;
-    --color-primary-solid-to: 109 40 217;
+    --color-primary-solid-from: 23 67 171;
+    --color-primary-solid-via: 37 92 221;
+    --color-primary-solid-to: 20 107 211;
 
     --color-no-50: 255 243 241;
     --color-no-100: 255 235 231;
@@ -146,34 +154,34 @@
     color-scheme: dark;
 
     --color-ink-1000: 255 255 255;
-    --color-ink-950: 248 248 252;
-    --color-ink-900: 236 237 248;
-    --color-ink-800: 221 222 238;
-    --color-ink-700: 194 195 219;
-    --color-ink-600: 158 159 189;
-    --color-ink-500: 118 118 147;
-    --color-ink-400: 86 86 118;
-    --color-ink-300: 61 61 92;
-    --color-ink-200: 39 39 73;
-    --color-ink-100: 22 21 55;
-    --color-ink-50: 10 8 43;
-    --color-ink-0: 0 0 0;
+    --color-ink-950: 243 247 255;
+    --color-ink-900: 231 239 251;
+    --color-ink-800: 216 230 248;
+    --color-ink-700: 194 210 233;
+    --color-ink-600: 170 189 216;
+    --color-ink-500: 147 168 198;
+    --color-ink-400: 102 126 159;
+    --color-ink-300: 64 86 115;
+    --color-ink-200: 43 64 91;
+    --color-ink-100: 29 46 69;
+    --color-ink-50: 20 34 54;
+    --color-ink-0: 8 18 36;
 
-    --color-canvas-0: 15 23 41;
-    --color-canvas-50: 30 41 59;
-    --color-canvas-100: 51 65 85;
+    --color-canvas-0: 16 30 50;
+    --color-canvas-50: 11 23 41;
+    --color-canvas-100: 42 59 84;
 
-    --color-primary-950: 238 242 255;
-    --color-primary-900: 224 231 255;
-    --color-primary-800: 199 210 254;
-    --color-primary-700: 165 180 252;
-    --color-primary-600: 129 140 248;
-    --color-primary-500: 99 102 241;
-    --color-primary-400: 79 70 229;
-    --color-primary-300: 67 56 202;
-    --color-primary-200: 55 48 163;
-    --color-primary-100: 49 46 129;
-    --color-primary-50: 30 27 75;
+    --color-primary-950: 237 246 255;
+    --color-primary-900: 220 236 255;
+    --color-primary-800: 189 220 255;
+    --color-primary-700: 160 206 255;
+    --color-primary-600: 132 182 255;
+    --color-primary-500: 37 92 221;
+    --color-primary-400: 52 110 211;
+    --color-primary-300: 41 92 171;
+    --color-primary-200: 35 77 137;
+    --color-primary-100: 27 60 105;
+    --color-primary-50: 20 47 83;
 
     --color-no-950: 255 243 241;
     --color-no-900: 255 235 231;
@@ -342,7 +350,7 @@ text {
 }
 
 /* Page container needs to be scrollable when body is fixed */
-@media (max-width: 1024px) {
+@media (width < 1024px) {
   .page-scroll-container {
     position: fixed;
     top: 0;
@@ -357,10 +365,46 @@ text {
 
   .page-scroll-container[data-page-bottom-navigation] {
     bottom: var(--bottom-nav-height);
+    padding-bottom: 0;
   }
 
   /* Ensure bottom nav stays on top */
   nav.fixed.bottom-0 {
     z-index: 50;
+  }
+}
+
+/* Keep the link still while its data responds to hover, focus and live odds. */
+.market-bar {
+  transform-origin: left;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .market-bar {
+    transition: transform 320ms ease-out;
+  }
+
+  .market-chance {
+    transition: transform 240ms cubic-bezier(0.2, 1.8, 0.4, 1);
+  }
+
+  a:focus-visible .market-chance {
+    transform: scale(1.08);
+  }
+
+  @media (hover: hover) {
+    a:hover .market-chance {
+      transform: scale(1.08);
+    }
+  }
+
+  button.action-button {
+    transition-property: color, background-color, border-color, scale;
+    transition-duration: 150ms;
+  }
+
+  button.action-button:enabled:active {
+    scale: 0.96;
+    transition-duration: 65ms;
   }
 }

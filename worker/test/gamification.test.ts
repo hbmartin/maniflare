@@ -193,6 +193,27 @@ describe('gamification', () => {
   describe('Predictle', () => {
     let puzzleNumber: number
 
+    it('returns an empty day when there are too few eligible or distinct markets', async () => {
+      const empty = async () => {
+        const response = await apiCall(bob, 'get-predictle-markets', {})
+        expect(response.status).toBe(200)
+        expect(await json(response)).toMatchObject({
+          markets: [],
+          correctOrder: {},
+          puzzleNumber: 0,
+        })
+      }
+      await empty()
+      for (let i = 0; i < 5; i++)
+        await seedMarket(creatorOf(carol, 'Carol'), `similar-${i}`, {
+          initialProb: 50,
+          closeTime: now + 30 * DAY_MS,
+          data: { createdTime: now - 2 * DAY_MS, uniqueBettorCount: 25, prob: 0.5 } as never,
+        })
+      await empty()
+      expect(await one('SELECT COUNT(*) AS count FROM predictle_daily')).toEqual({ count: 0 })
+    })
+
     it("picks the day's Markets once, spread out in probability", async () => {
       const byCarol = creatorOf(carol, 'Carol')
       for (const [i, prob] of [0.1, 0.3, 0.5, 0.7, 0.9, 0.52].entries())

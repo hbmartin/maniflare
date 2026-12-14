@@ -7,7 +7,8 @@ import { Page } from 'web/components/layout/page'
 import { SEO } from 'web/components/SEO'
 import { SVGChart, formatPct } from 'web/components/charts/helpers'
 import { formatLargeNumber } from 'common/util/format'
-import { InfoTooltip } from 'web/components/widgets/info-tooltip'
+import { InfoTip } from 'web/components/widgets/info-tip'
+import Link from 'next/link'
 import { SizedContainer } from 'web/components/sized-container'
 import { Row } from 'web/components/layout/row'
 import { withServerApi } from 'web/lib/api/server-api'
@@ -45,12 +46,24 @@ export default function CalibrationPage(props: {
 
       <Col className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-12">
-          <h1 className="text-ink-900 mb-4 text-4xl font-bold tracking-tight sm:text-5xl">
-            Calibration
-          </h1>
+          <div className="mb-3 flex items-center gap-1">
+            <h1 className="text-ink-1000 text-[28px] font-bold tracking-tight sm:text-4xl">
+              Club calibration
+            </h1>
+            <InfoTip title="Calibration">
+              If 10 events each had a 70% chance, you’d expect about 7 to happen. Calibration
+              compares those estimates with what actually happened across many questions.
+            </InfoTip>
+          </div>
           <p className="text-ink-600 max-w-2xl text-lg leading-relaxed">
             How {name}'s predictions compare with how its markets resolved.
           </p>
+          <Link
+            href="/my-calibration"
+            className="text-primary-700 mt-2 inline-flex min-h-11 items-center font-semibold hover:underline"
+          >
+            See my calibration
+          </Link>
         </div>
 
         <section className="mb-12">
@@ -64,7 +77,7 @@ export default function CalibrationPage(props: {
             />
           ) : (
             <p className="text-ink-600">
-              There's no calibration yet: it's worked out daily once markets have resolved.
+              There isn’t enough data yet. We check resolved markets once a day.
             </p>
           )}
         </section>
@@ -86,7 +99,7 @@ function CalibrationCard(props: {
     <div className="border-ink-200 dark:border-ink-300 bg-canvas-0 hover:shadow-ink-900/5 relative overflow-hidden rounded-2xl border shadow-sm transition-shadow duration-300 hover:shadow-lg">
       {/* Card Header */}
       <div className="border-ink-100 dark:border-ink-200 from-canvas-0 via-canvas-0 to-primary-50/30 dark:to-primary-900/10 border-b bg-gradient-to-r px-6 py-5">
-        <Row className="items-center justify-between">
+        <Row className="flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-ink-900 text-xl font-semibold tracking-tight">
               Overall Calibration
@@ -217,17 +230,13 @@ function BrierScoreBadge(props: { score: number }) {
   const displayScore = Math.round(props.score * 1e5) / 1e5
 
   return (
-    <div className="border-yes-200 dark:border-yes-800/50 bg-yes-50 dark:bg-yes-900/20 flex items-center gap-2 rounded-full border px-3 py-1.5">
-      <div className="bg-yes-500 h-2 w-2 animate-pulse rounded-full" />
-      <div className="flex items-center gap-1.5">
-        <span className="text-yes-700 dark:text-yes-300 text-sm font-semibold">{displayScore}</span>
-        <InfoTooltip
-          text="Brier score: Mean squared error of forecasted probability vs true outcome. Closer to 0 is better. A score between 0.1 and 0.2 is excellent."
-          className="text-yes-600 dark:text-yes-400"
-        >
-          <span className="text-yes-600 dark:text-yes-400 cursor-help text-xs">Brier</span>
-        </InfoTooltip>
-      </div>
+    <div className="bg-primary-50 text-primary-700 flex items-center gap-1 rounded-lg px-2 text-sm">
+      Brier score <strong>{displayScore}</strong>
+      <InfoTip title="Brier score">
+        Lower scores mean predictions were closer to the results. A perfect prediction scores zero.
+        A 70% prediction scores 0.09 if Yes happens and 0.49 if No happens. This is the average
+        across predictions.
+      </InfoTip>
     </div>
   )
 }

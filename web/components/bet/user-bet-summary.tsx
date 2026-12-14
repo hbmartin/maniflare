@@ -10,7 +10,6 @@ import {
   isMultiCpmm,
 } from 'common/contract'
 import { ContractMetric, getMaxSharesOutcome } from 'common/contract-metric'
-import { TRADE_TERM } from 'common/envs/constants'
 import { noFees } from 'common/fees'
 import { User } from 'common/user'
 import { formatPercent } from 'common/util/format'
@@ -20,10 +19,7 @@ import { getVersusAnswers, getVersusShares } from 'common/versus'
 import { MultiNumericSellPanel } from 'web/components/answers/numeric-sell-panel'
 import { SellRow } from 'web/components/bet/sell-row'
 import { useAdmin } from 'web/hooks/use-admin'
-import {
-  useAllSavedContractMetrics,
-  useSavedContractMetrics,
-} from 'web/hooks/use-saved-contract-metrics'
+import { useAllSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
 import { useUser } from 'web/hooks/use-user'
 import { useDisplayUserById } from 'web/hooks/use-users'
 import { Button } from '../buttons/button'
@@ -33,40 +29,36 @@ import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 import { NoLabel, YesLabel } from '../outcome-label'
 import { ProfitBadge } from '../profit-badge'
-import { InfoTooltip } from '../widgets/info-tooltip'
+import { InfoTip } from '../widgets/info-tip'
 import { ModActionBadge } from '../moderation/mod-action'
 import { MoneyDisplay } from './money-display'
 import { SellSharesModal } from './sell-row'
-import { ShareBetModal } from './share-bet'
+import { ShareBetModal } from '../contract/market-dialogs'
 
-export function UserBetsSummary(props: {
-  contract: Contract
-  initialMetrics?: ContractMetric
-  className?: string
-  includeSellButton?: User | null | undefined
-}) {
-  const { contract, className, includeSellButton } = props
-  const metrics = useSavedContractMetrics(contract) ?? props.initialMetrics
-
-  if (!metrics) return <></>
-  return (
-    <BetsSummary
-      contract={contract}
-      metric={metrics}
-      className={className}
-      includeSellButton={includeSellButton}
-      areYourBets
-    />
-  )
-}
-
-export function BetsSummary(props: {
+type BetsSummaryProps = {
+  answerMetrics?: ContractMetric[]
   contract: Contract
   metric: ContractMetric
   areYourBets: boolean
   className?: string
   includeSellButton?: User | null | undefined
-}) {
+}
+
+export function BetsSummary(props: BetsSummaryProps) {
+  if (props.metric.invested === 0 && props.metric.profit === 0) return null
+  // Profile rows only have summary metrics. A two-answer position may be
+  // stored against either answer so it needs both rows for a share receipt.
+  if (props.areYourBets && !props.answerMetrics && isBinaryMulti(props.contract))
+    return <VersusSummary {...props} />
+  return <PositionSummary {...props} />
+}
+
+function VersusSummary(props: BetsSummaryProps) {
+  const answerMetrics = useAllSavedContractMetrics(props.contract)
+  return <PositionSummary {...props} answerMetrics={answerMetrics} />
+}
+
+function PositionSummary(props: BetsSummaryProps) {
   const { contract, metric, className, includeSellButton, areYourBets } = props
   const { resolution, outcomeType } = contract
   const [showShareModal, setShowShareModal] = useState(false)
@@ -88,9 +80,8 @@ export function BetsSummary(props: {
   // which back opposite sides. Derive the position from the per-answer
   // metrics instead, relative to the main answer.
   const versusAnswers = getVersusAnswers(contract)
-  const myAnswerMetrics = useAllSavedContractMetrics(contract)
   const versusShares =
-    versusAnswers && areYourBets ? getVersusShares(contract, myAnswerMetrics) : undefined
+    versusAnswers && areYourBets ? getVersusShares(contract, props.answerMetrics) : undefined
   const versusWinAmount = versusShares
     ? versusShares.sharesOutcome === 'NO'
       ? versusShares.noShares
@@ -100,9 +91,8 @@ export function BetsSummary(props: {
   const expectation = prob * yesWinnings + (1 - prob) * noWinnings
   const user = useUser()
   const isAdmin = useAdmin()
-  const bettor = useDisplayUserById(metric.userId)
-
-  if (metric.invested === 0 && metric.profit === 0) return null
+  const otherUser = useDisplayUserById(areYourBets ? undefined : metric.userId)
+  const bettor = areYourBets ? user : otherUser
 
   const avgPrice = maxSharesOutcome ? metric.invested / metric.totalShares[maxSharesOutcome] : 0
 
@@ -123,11 +113,10 @@ export function BetsSummary(props: {
                 <Col>
                   <div className="text-ink-500 whitespace-nowrap text-sm">
                     Value
-                    <InfoTooltip
-                      text={`How much ${
-                        areYourBets ? 'your' : 'their'
-                      } position in the question is worth right now according to the current stock price.`}
-                    />
+                    <InfoTip title="Stock value" className="-my-1">
+                      What these shares are worth at the current stock price. Selling can move the
+                      price.
+                    </InfoTip>
                   </div>
                   <div className="whitespace-nowrap">
                     <MoneyDisplay amount={expectation} />
@@ -138,15 +127,11 @@ export function BetsSummary(props: {
               <Col>
                 <div className="text-ink-500 whitespace-nowrap text-sm">
                   Payout{' '}
-                  <InfoTooltip
-                    text={
-                      <>
-                        {areYourBets ? "You'll get " : "They'll get "}
-                        <MoneyDisplay amount={Math.abs(position)} /> if this question resolves{' '}
-                        {exampleOutcome} (and <MoneyDisplay amount={0} /> otherwise).
-                      </>
-                    }
-                  />
+                  <InfoTip title="Payout" className="-my-1">
+                    {areYourBets ? 'You’ll get ' : 'They’ll get '}
+                    <MoneyDisplay amount={Math.abs(position)} /> if the result is {exampleOutcome}{' '}
+                    and <MoneyDisplay amount={0} /> for the opposite result.
+                  </InfoTip>
                 </div>
                 <div className="whitespace-nowrap">
                   {position > 1e-7 ? (
@@ -166,11 +151,10 @@ export function BetsSummary(props: {
               <Col className="hidden sm:inline">
                 <div className="text-ink-500 whitespace-nowrap text-sm">
                   Expected value{' '}
-                  <InfoTooltip
-                    text={`How much ${
-                      areYourBets ? 'your' : 'their'
-                    } position in the question is worth right now according to the current probability.`}
-                  />
+                  <InfoTip title="Expected value" className="-my-1">
+                    An estimate based on today’s odds. For example, 10 Yes shares at a 70% chance
+                    are worth about Ṁ7. Selling can change the price.
+                  </InfoTip>
                 </div>
                 <div className="whitespace-nowrap">
                   <MoneyDisplay amount={payout} />
@@ -184,7 +168,10 @@ export function BetsSummary(props: {
           <Col>
             <div className="text-ink-500 whitespace-nowrap text-sm">
               Spent{' '}
-              <InfoTooltip text="Cost basis. Cash originally invested in this question, using average cost accounting." />
+              <InfoTip title="Spent" className="-my-1">
+                This is the average price paid for each share multiplied by the number of shares
+                still held.
+              </InfoTip>
             </div>
             <div className="whitespace-nowrap">
               <MoneyDisplay amount={invested} />
@@ -194,11 +181,10 @@ export function BetsSummary(props: {
           <Col>
             <div className="text-ink-500 whitespace-nowrap text-sm">
               Profit{' '}
-              <InfoTooltip
-                text={`How much ${
-                  areYourBets ? "you've" : "they've"
-                } made or lost on this question across all ${TRADE_TERM}s (includes both realized & unrealized profits).`}
-              />
+              <InfoTip title="Profit" className="-my-1">
+                This includes gains and losses from past sales and the estimated value of shares
+                still held. The total can change until the market settles.
+              </InfoTip>
             </div>
             <div className="whitespace-nowrap">
               <MoneyDisplay amount={profit} />
@@ -211,11 +197,10 @@ export function BetsSummary(props: {
           <Col className="hidden sm:inline">
             <div className="text-ink-500 whitespace-nowrap text-sm">
               Expected value{' '}
-              <InfoTooltip
-                text={`How much ${
-                  areYourBets ? 'your' : 'their'
-                } position in the question is worth right now according to the current probability.`}
-              />
+              <InfoTip title="Expected value" className="-my-1">
+                An estimate based on today’s odds. For example, 10 Yes shares at a 70% chance are
+                worth about Ṁ7. Selling can change the price.
+              </InfoTip>
             </div>
             <div className="whitespace-nowrap">
               <MoneyDisplay amount={expectation} />
@@ -229,6 +214,7 @@ export function BetsSummary(props: {
           (!isMultiCpmm(contract) || isBinaryMulti(contract)) && (
             <Row className="items-center gap-2">
               <SellRow
+                metric={metric}
                 contract={contract as CPMMContract}
                 user={includeSellButton}
                 hideStatus={true}

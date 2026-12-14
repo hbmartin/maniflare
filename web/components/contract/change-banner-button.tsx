@@ -37,6 +37,9 @@ export function ChangeBannerButton(props: { contract?: Contract; className?: str
         className={className}
       >
         <button
+          aria-label={
+            canEdit ? (hasCoverImage ? 'Change banner' : 'Add banner') : 'See full banner'
+          }
           className={clsx(
             hasCoverImage
               ? clsx(

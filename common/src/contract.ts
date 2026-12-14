@@ -562,6 +562,7 @@ export type ContractParams = {
 export type MaybeAuthedContractParams =
   | {
       state: 'authed'
+      seoDescription: string
       params: ContractParams
     }
   | {

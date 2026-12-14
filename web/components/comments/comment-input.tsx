@@ -1,6 +1,7 @@
 import { PaperAirplaneIcon, ShieldCheckIcon } from '@heroicons/react/solid'
 import { ShieldCheckIcon as ShieldCheckOutlineIcon } from '@heroicons/react/outline'
 import { Editor } from '@tiptap/react'
+import { celebrate } from 'web/lib/celebrate'
 import { useEvent } from 'client-common/hooks/use-event'
 import clsx from 'clsx'
 import { Answer } from 'common/answer'
@@ -337,6 +338,7 @@ export function ContractCommentInput(props: {
       })
       clearReply?.()
       onSubmit?.(comment)
+      celebrate('comment')
       await track(type, {
         location: trackingLocation,
         replyTo: isReplyToBet

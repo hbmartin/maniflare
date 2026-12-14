@@ -8,6 +8,8 @@ export const SwitchSetting = (props: {
   onChange: (checked: boolean) => void
   label: 'Web' | 'Email' | 'Mobile'
   disabled: boolean
+  context?: string
+  pending?: boolean
   colorMode?: ToggleColorMode
 }) => {
   const { colorMode, checked, onChange, label, disabled } = props
@@ -22,7 +24,12 @@ export const SwitchSetting = (props: {
               : ''
         }
       >
-        <ShortToggle colorMode={colorMode} on={checked} setOn={onChange} disabled={disabled} />
+        <ShortToggle
+          colorMode={colorMode}
+          on={checked}
+          setOn={onChange}
+          disabled={disabled || props.pending}
+        />
       </Tooltip>
       <Switch.Label
         className={clsx(
@@ -31,6 +38,7 @@ export const SwitchSetting = (props: {
         )}
       >
         {label}
+        {props.context && <span className="sr-only"> · {props.context}</span>}
       </Switch.Label>
     </Switch.Group>
   )

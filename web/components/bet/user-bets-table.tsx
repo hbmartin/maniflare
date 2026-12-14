@@ -13,7 +13,7 @@ import { Contract, contractPath, CPMMContract, isMultiCpmm, MarketContract } fro
 import { ContractMetric, getMaxSharesOutcome } from 'common/contract-metric'
 import { formatWithToken } from 'common/util/format'
 import { floatingEqual } from 'common/util/math'
-import { searchInAny } from 'common/util/parse'
+import { searchInAny } from 'common/util/search-text'
 import { Dictionary, mapValues, partition, sortBy, sum } from 'lodash'
 import Link from 'next/link'
 import { parseAsString, useQueryState } from 'nuqs'

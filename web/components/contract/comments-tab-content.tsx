@@ -14,7 +14,7 @@ import { MINUTE_MS } from 'common/util/time'
 import { groupBy, keyBy, mapValues, sortBy, sumBy, uniq, uniqBy } from 'lodash'
 import { memo, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { ParentFeedComment } from 'web/components/comments/comment'
-import { ContractCommentInput } from 'web/components/comments/comment-input'
+import { ContractCommentInput } from './market-editors'
 import { FeedCommentThread } from 'web/components/comments/comment-thread'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
@@ -25,7 +25,9 @@ import { Tooltip } from 'web/components/widgets/tooltip'
 import { VisibilityObserver } from 'web/components/widgets/visibility-observer'
 import { useCommentThreads } from 'web/hooks/use-comments'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
-import { useUser } from 'web/hooks/use-user'
+import { isBlocked, usePrivateUser, useUser } from 'web/hooks/use-user'
+import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
+import { MemberAvatar } from '../markets/member-avatar'
 import { api } from 'web/lib/api/api'
 import { track } from 'web/lib/service/analytics'
 
@@ -277,15 +279,11 @@ export const CommentsTabContent = memo(function CommentsTabContent(props: {
   return (
     <Col className={clsx(className, scrollToEnd && 'flex-col-reverse')}>
       <div ref={endOfMessagesRef} />
-      <ContractCommentInput
-        // eslint-disable-next-line jsx-a11y/no-autofocus -- explicitly off
-        autoFocus={false}
+      <DiscussionComposer
+        contract={staticContract}
+        resolved={liveContract.isResolved}
         replyTo={replyTo}
-        className="mb-4 mr-px mt-px"
-        playContract={staticContract}
         clearReply={clearReply}
-        trackingLocation={'contract page'}
-        commentTypes={['comment']}
         commenterUserIds={commenterUserIds}
       />
 
@@ -389,3 +387,58 @@ export const CommentsTabContent = memo(function CommentsTabContent(props: {
     </Col>
   )
 })
+
+// Mount the rich editor on first interaction. Existing drafts and replies open
+// directly, so coming back to a market never hides an unfinished comment.
+function DiscussionComposer(props: {
+  contract: Contract
+  resolved: boolean
+  replyTo?: Answer | Bet
+  clearReply?: () => void
+  commenterUserIds: string[]
+}) {
+  const { contract, resolved, replyTo, clearReply, commenterUserIds } = props
+  const user = useUser()
+  const privateUser = usePrivateUser()
+  const [active, setActive] = useState(false)
+  const [draft] = usePersistentLocalState<unknown>(undefined, `text comment ${contract.id}comment `)
+  if (user?.isBannedFromPosting) return null
+  if (isBlocked(privateUser, contract.creatorId))
+    return (
+      <p className="text-ink-600 mb-3 text-sm">Commenting is unavailable because of a block.</p>
+    )
+  if (active || replyTo || draft)
+    return (
+      <ContractCommentInput
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- the member selected the composer
+        autoFocus={active}
+        replyTo={replyTo}
+        className="mb-4 mr-px mt-px"
+        playContract={contract}
+        clearReply={clearReply}
+        trackingLocation="contract page"
+        commentTypes={['comment']}
+        commenterUserIds={commenterUserIds}
+      />
+    )
+  return (
+    <button
+      type="button"
+      onClick={() => setActive(true)}
+      className="text-ink-600 border-ink-200 hover:border-primary-500 bg-canvas-50 my-2 flex min-h-12 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left"
+    >
+      {user && (
+        <MemberAvatar
+          name={user.name || user.username}
+          url={user.avatarUrl}
+          className="h-7 w-7 text-sm"
+        />
+      )}
+      {resolved
+        ? 'Discuss the result'
+        : contract.outcomeType === 'BOUNTIED_QUESTION'
+          ? 'Write an answer or comment'
+          : 'Add a comment'}
+    </button>
+  )
+}

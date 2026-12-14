@@ -31,7 +31,7 @@ export const ExplainerPanel = (props: {
   )
 }
 
-export const ExpandSection = (props: {
+const ExpandSection = (props: {
   title: React.ReactNode
   children: React.ReactNode
   onClick?: () => void

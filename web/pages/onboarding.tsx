@@ -62,6 +62,10 @@ export default function OnboardingPage() {
               Use 1 to 25 letters, numbers or underscores. Your username is in your profile's link.
             </span>
           </label>
+          <p className="text-ink-700 text-sm [overflow-wrap:anywhere]">
+            {trimmedUsername ? `Members will see @${trimmedUsername} on your bets. ` : ''}
+            You’ll bet with mana (Ṁ), the club’s play money.
+          </p>
           <SignInSubmitButton loading={busy} disabled={!trimmedUsername || signingOut}>
             Join
           </SignInSubmitButton>

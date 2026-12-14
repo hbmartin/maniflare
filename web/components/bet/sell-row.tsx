@@ -6,7 +6,6 @@ import { User } from 'common/user'
 import { formatShares } from 'common/util/format'
 import { useState } from 'react'
 import { useAnswer } from 'web/hooks/use-answers'
-import { useSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
 import { Button } from '../buttons/button'
 import { Col } from '../layout/col'
 import { Modal } from '../layout/modal'
@@ -17,19 +16,16 @@ import { MoneyDisplay } from './money-display'
 import { SellPanel } from './sell-panel'
 
 export function SellRow(props: {
+  metric: ContractMetric
   contract: CPMMContract
   user: User | null | undefined
   className?: string
   hideStatus?: boolean
 }) {
-  const { className, contract, user, hideStatus } = props
+  const { className, contract, user, hideStatus, metric } = props
   const isStonk = contract.outcomeType === 'STONK'
 
-  const metric = useSavedContractMetrics(contract)
-  const { totalShares, maxSharesOutcome } = metric ?? {
-    totalShares: { YES: 0, NO: 0 },
-    maxSharesOutcome: 'YES',
-  }
+  const { totalShares, maxSharesOutcome } = metric
   const sharesOutcome = maxSharesOutcome as 'YES' | 'NO' | null
   const shares = totalShares[sharesOutcome ?? 'YES'] ?? 0
   const [showSellModal, setShowSellModal] = useState(false)

@@ -1,5 +1,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 
 import { instanceAccentStyles } from 'web/lib/instance-accent'
 
@@ -29,6 +30,29 @@ function contrastWithWhite(rgb: number[]) {
   })
   return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05)
 }
+
+test('navigation, labels and solid buttons are readable on both stock palettes', () => {
+  const css = readFileSync(new URL('../styles/globals.css', import.meta.url), 'utf8')
+  const { ':root': light, '.dark': dark } = blocks(css)
+  for (const theme of [light, dark]) {
+    const onWhite = (name: string) => {
+      const rgb = declared(theme, name) ?? declared(light, name)
+      assert.ok(rgb, name + ' is declared')
+      return contrastWithWhite(rgb)
+    }
+    for (const name of [...SOLID, '--color-primary-500']) {
+      assert.ok(onWhite(name) >= 4.5, name + ' with white button text')
+    }
+    for (const [foreground, background] of [
+      ['ink-600', 'canvas-0'],
+      ['ink-500', 'canvas-50'],
+      ['primary-700', 'primary-50'],
+    ]) {
+      const ratio = onWhite('--color-' + foreground) / onWhite('--color-' + background)
+      assert.ok(Math.max(ratio, 1 / ratio) >= 4.5, foreground + ' on ' + background)
+    }
+  }
+})
 
 for (const accent of ['#006c67', '#fde047', '#1e1b4b', '#ff0000']) {
   test(`accent ${accent} gives white text solid fills in both themes`, () => {

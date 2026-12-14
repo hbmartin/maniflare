@@ -1,7 +1,7 @@
 import { PencilIcon } from '@heroicons/react/solid'
 import clsx from 'clsx'
 import { Answer } from 'common/answer'
-import { CPMMMultiContract, getMainBinaryMCAnswer } from 'common/contract'
+import { CPMMMultiContract, getMainBinaryMCAnswer, tradingAllowed } from 'common/contract'
 import { formatPercent } from 'common/util/format'
 import { useState } from 'react'
 import { BuyPanelBody } from 'web/components/bet/bet-panel'
@@ -24,7 +24,7 @@ export function BinaryMultiAnswersPanel(props: {
 
   const [outcome, setOutcome] = useState<'YES' | 'NO'>()
 
-  if (contract.isResolved) {
+  if (!tradingAllowed(contract)) {
     return (
       <>
         {answers.map((answer) => (
