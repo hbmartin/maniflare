@@ -51,6 +51,15 @@ export type UnseenNotification = Pick<
   'id' | 'userId' | 'createdTime' | 'reason' | 'sourceContractId' | 'sourceTitle'
 >
 
+export const UNSEEN_NOTIFICATION_BADGE_LIMIT = 30
+
+export function unseenNotificationGroupKey(notification: UnseenNotification, day: string) {
+  const { reason, sourceContractId, sourceTitle } = notification
+  return reason === 'contract_from_followed_user' || reason === 'market_movements'
+    ? day
+    : day + sourceContractId + sourceTitle
+}
+
 export type NotificationReason = notification_reason_types | notification_preference
 
 export type notification_source_types =

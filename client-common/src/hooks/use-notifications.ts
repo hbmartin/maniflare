@@ -5,6 +5,8 @@ import {
   NotificationGroup,
   NotificationReason,
   UnseenNotification,
+  UNSEEN_NOTIFICATION_BADGE_LIMIT,
+  unseenNotificationGroupKey,
 } from 'common/notification'
 import { User } from 'common/user'
 import { Dictionary, first, groupBy, sortBy } from 'lodash'
@@ -152,85 +154,131 @@ function updateNotifications(
   return notifications.map((n) => (shouldUpdate(n) ? { ...n, ...update } : n))
 }
 
-export function useUnseenNotifications(
+type BadgeScope = { seenAfter: number; timeZone: string }
+type CachedBadgeCount = BadgeScope & { userId: string; count: number }
+
+const badgeRefreshIntervalMs = 500
+const badgeDeadlineMs = 10_000
+
+export function useUnseenNotificationCount(
   userId: string | undefined,
-  fetchSnapshot: () => Promise<UnseenNotification[]>,
+  fetchCount: (scope: BadgeScope, signal: AbortSignal) => Promise<number>,
   usePersistentLocalState: UsePersistentLocalState,
-  enabled: boolean,
-  refreshKey: string
+  options: BadgeScope & {
+    enabled: boolean
+    refreshKey: string
+    onInboxActivity?: () => void
+  }
 ) {
-  const [snapshot, setSnapshot, ready] = usePersistentLocalState<UnseenNotification[] | undefined>(
+  const { seenAfter, timeZone, enabled, refreshKey, onInboxActivity } = options
+  const [cached, setCached, ready] = usePersistentLocalState<CachedBadgeCount | undefined>(
+    undefined,
+    userId ? `unseen-notification-count-${userId}` : ''
+  )
+  const [previousBadge] = usePersistentLocalState<UnseenNotification[] | undefined>(
     undefined,
     userId ? `unseen-notifications-v2-${userId}` : ''
   )
-  const [legacyBadge, , badgeReady] = usePersistentLocalState<Notification[] | undefined>(
+  const [legacyBadge] = usePersistentLocalState<Notification[] | undefined>(
     undefined,
     userId ? `unseen-notifications-${userId}` : ''
   )
-  const [legacyInbox, , inboxReady] = usePersistentLocalState<Notification[] | undefined>(
+  const [legacyInbox] = usePersistentLocalState<Notification[] | undefined>(
     undefined,
     userId ? `notifications-${userId}` : ''
   )
-  const notifications = useMemo(() => {
-    if (!userId) return undefined
-    if (snapshot) return snapshot.filter((n) => n.userId === userId)
-    if (!badgeReady || !inboxReady) return undefined
-
-    const byId = new Map<string, UnseenNotification>()
-    const seen = new Set<string>()
-    for (const notification of [...(legacyBadge ?? []), ...(legacyInbox ?? [])]) {
-      if (notification.userId !== userId) continue
-      if (notification.isSeen) {
-        seen.add(notification.id)
-        byId.delete(notification.id)
-      } else if (!seen.has(notification.id)) {
-        byId.set(notification.id, toUnseenNotification(notification))
-      }
+  const viewingInbox = onInboxActivity !== undefined
+  const count = useMemo(() => {
+    if (!userId || !enabled || viewingInbox) return 0
+    if (cached) {
+      return cached.userId === userId &&
+        cached.seenAfter === seenAfter &&
+        cached.timeZone === timeZone
+        ? cached.count
+        : 0
     }
-    return [...byId.values()]
-  }, [userId, snapshot, badgeReady, inboxReady, legacyBadge, legacyInbox])
+    return countLegacyUnseenGroups(userId, seenAfter, previousBadge, legacyBadge, legacyInbox)
+  }, [
+    cached,
+    enabled,
+    legacyBadge,
+    legacyInbox,
+    previousBadge,
+    seenAfter,
+    timeZone,
+    userId,
+    viewingInbox,
+  ])
 
-  const active = !!userId && enabled && ready && badgeReady && inboxReady
-  const requestKey = JSON.stringify([userId, active])
+  const follow = !!userId && enabled && ready
+  const active = follow && !viewingInbox
+  const requestKey = JSON.stringify([userId, active, seenAfter, timeZone])
   const generation = useRequestGeneration(requestKey)
-  const load = useEvent(fetchSnapshot)
+  const load = useEvent(fetchCount)
   const refresh = useRef<() => void>(undefined)
   useEffect(() => {
-    if (!active) return
+    if (!active || !userId) return
     const request = generation.current
-    let loading = false
+    let inFlight: AbortController | undefined
+    let delayed: ReturnType<typeof setTimeout> | undefined
+    let nextStart = 0
     let queued = false
+
     const run = () => {
       if (request !== generation.current) return
-      if (loading) {
-        queued = true
+      queued = true
+      if (inFlight || delayed !== undefined) return
+      const wait = nextStart - performance.now()
+      if (wait > 0) {
+        delayed = setTimeout(() => {
+          delayed = undefined
+          run()
+        }, wait)
         return
       }
-      loading = true
-      load()
-        .then((rows) => {
-          if (request !== generation.current || queued || rows.some((n) => n.userId !== userId))
-            return
-          setSnapshot(rows)
+
+      queued = false
+      nextStart = performance.now() + badgeRefreshIntervalMs
+      const controller = new AbortController()
+      const { signal } = controller
+      inFlight = controller
+      const deadline = setTimeout(() => controller.abort(), badgeDeadlineMs)
+      // Sign-out can intentionally leave the API promise pending. The
+      // cancellation also releases this queue independently of the transport.
+      const cancelled = new Promise<never>((_, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+      })
+      Promise.race([load({ seenAfter, timeZone }, signal), cancelled])
+        .then((latest) => {
+          if (request === generation.current && !signal.aborted)
+            setCached((previous) =>
+              previous?.userId === userId &&
+              previous.seenAfter === seenAfter &&
+              previous.timeZone === timeZone &&
+              previous.count === latest
+                ? previous
+                : { userId, seenAfter, timeZone, count: latest }
+            )
         })
         .catch((error: unknown) => {
-          if (request !== generation.current) return
+          if (request !== generation.current || signal.aborted) return
           if (error instanceof APIError && error.code === 401) return
           console.error('Failed to load unseen notifications', error)
         })
         .finally(() => {
-          loading = false
-          if (queued) {
-            queued = false
-            run()
-          }
+          clearTimeout(deadline)
+          inFlight = undefined
+          if (queued) run()
         })
     }
+
     refresh.current = run
     return () => {
       refresh.current = undefined
+      clearTimeout(delayed)
+      inFlight?.abort()
     }
-  }, [active, generation, load, setSnapshot, userId])
+  }, [active, generation, load, seenAfter, setCached, timeZone, userId])
 
   useEffect(() => {
     refresh.current?.()
@@ -240,53 +288,48 @@ export function useUnseenNotifications(
   const statusTopic = `user-notification-status/${userId}`
   useApiSubscription({
     topics: [notificationTopic, statusTopic],
-    enabled: active,
+    enabled: follow,
     onBroadcast: ({ topic, data }) => {
-      if (!active) return
+      if (!follow) return
       if (topic === notificationTopic) {
         const notification = data.notification as Notification
         if (notification.userId !== userId || notification.isSeen) return
-        setSnapshot((current) => {
-          const rows = current ?? notifications ?? []
-          return rows.some((n) => n.id === notification.id)
-            ? current
-            : [toUnseenNotification(notification), ...rows]
-        })
-      } else if (
-        topic === statusTopic &&
-        data.type === 'marked_as_seen' &&
-        typeof data.since === 'number'
-      ) {
-        const since = data.since
-        setSnapshot((current) =>
-          (current ?? notifications ?? []).filter((n) => n.createdTime >= since)
-        )
-      } else return
+        onInboxActivity?.()
+      } else if (topic !== statusTopic || data.type !== 'marked_as_seen') return
       refresh.current?.()
     },
   })
-  return notifications
+  return count
 }
 
-function toUnseenNotification(notification: Notification): UnseenNotification {
-  const { id, userId, createdTime, reason, sourceContractId, sourceTitle } = notification
-  return { id, userId, createdTime, reason, sourceContractId, sourceTitle }
-}
-
-export function countUnseenNotificationGroups(
-  notifications: UnseenNotification[] | undefined,
-  lastSeenTime: number
+function countLegacyUnseenGroups(
+  userId: string,
+  seenAfter: number,
+  previousBadge: UnseenNotification[] | undefined,
+  badge: Notification[] | undefined,
+  inbox: Notification[] | undefined
 ) {
+  let rows = previousBadge
+  if (!rows) {
+    const byId = new Map<string, Notification>()
+    const seen = new Set<string>()
+    for (const notification of [...(badge ?? []), ...(inbox ?? [])]) {
+      if (notification.userId !== userId) continue
+      if (notification.isSeen) {
+        seen.add(notification.id)
+        byId.delete(notification.id)
+      } else if (!seen.has(notification.id)) {
+        byId.set(notification.id, notification)
+      }
+    }
+    rows = [...byId.values()]
+  }
+
   const groups = new Set<string>()
-  for (const notification of notifications ?? []) {
-    if (notification.createdTime <= lastSeenTime) continue
-    const day = new Date(notification.createdTime).toDateString()
-    groups.add(
-      notification.reason === 'contract_from_followed_user' ||
-        notification.reason === 'market_movements'
-        ? day
-        : day + notification.sourceContractId + notification.sourceTitle
-    )
+  for (const row of rows) {
+    if (row.userId !== userId || row.createdTime <= seenAfter) continue
+    groups.add(unseenNotificationGroupKey(row, new Date(row.createdTime).toDateString()))
+    if (groups.size > UNSEEN_NOTIFICATION_BADGE_LIMIT) break
   }
   return groups.size
 }

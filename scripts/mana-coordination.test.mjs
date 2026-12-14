@@ -109,7 +109,7 @@ function isValueReference(node) {
   return (
     ts.isIdentifier(node) ||
     ts.isPropertyAccessExpression(node) ||
-    (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression))
+    (ts.isElementAccessExpression(node) && memberAccess(node) !== undefined)
   )
 }
 
@@ -163,6 +163,20 @@ function constBinding(declaration) {
   if (ts.isVariableDeclaration(binding) && binding.parent.flags & ts.NodeFlags.Const) return binding
 }
 
+function bindingMember(checker, element, seen = new Set()) {
+  if (element.dotDotDotToken || !ts.isObjectBindingPattern(element.parent)) return
+  const binding = element.parent.parent
+  if (!ts.isVariableDeclaration(binding) || !binding.initializer) return
+  const key = memberName(element.propertyName ?? element.name)
+  if (key === undefined) return
+  const object = valueSymbol(checker, binding.initializer, seen)
+  return resolved(
+    checker,
+    constObjectMember(checker, object, key) ??
+      checker.getTypeAtLocation(binding.initializer).getProperty(key)
+  )
+}
+
 function valueSymbol(checker, expression, seen = new Set()) {
   while (expression) {
     const node = ts.skipOuterExpressions(expression)
@@ -180,13 +194,9 @@ function valueSymbol(checker, expression, seen = new Set()) {
       expression = alias
       continue
     }
-    const binding = constBinding(declaration)
-    if (binding?.initializer) {
-      const key = memberName(declaration.propertyName ?? declaration.name)
-      if (key !== undefined) {
-        const object = valueSymbol(checker, binding.initializer, seen)
-        return constObjectMember(checker, object, key) ?? symbol
-      }
+    if (constBinding(declaration)) {
+      const member = bindingMember(checker, declaration, seen)
+      if (member && !seen.has(member)) return member
     }
     return symbol
   }
@@ -454,16 +464,76 @@ function waitsForCall(reference, checker) {
   )
 }
 
+function finallyCanOverride(block) {
+  const visit = (node) => {
+    if (ts.isFunctionLike(node)) return false
+    if (ts.isReturnStatement(node)) return true
+    if (ts.isThrowStatement(node)) {
+      for (let child = node; child !== block; child = child.parent) {
+        const { parent } = child
+        if (ts.isTryStatement(parent) && parent.tryBlock === child && parent.catchClause)
+          return false
+      }
+      return true
+    }
+    if (ts.isBreakStatement(node) || ts.isContinueStatement(node)) {
+      for (let parent = node.parent; parent !== block; parent = parent.parent) {
+        if (node.label) {
+          if (ts.isLabeledStatement(parent) && parent.label.text === node.label.text) return false
+        } else if (
+          ts.isIterationStatement(parent, false) ||
+          (ts.isBreakStatement(node) && ts.isSwitchStatement(parent))
+        ) {
+          return false
+        }
+      }
+      return true
+    }
+    return ts.forEachChild(node, visit) === true
+  }
+  return visit(block)
+}
+
+function returnWaits(statement) {
+  for (
+    let child = statement;
+    child.parent && !ts.isFunctionLike(child.parent);
+    child = child.parent
+  ) {
+    const { parent } = child
+    if (
+      ts.isTryStatement(parent) &&
+      parent.finallyBlock &&
+      parent.finallyBlock !== child &&
+      finallyCanOverride(parent.finallyBlock)
+    )
+      return false
+  }
+  return true
+}
+
+function isPresenceCheck(reference) {
+  let value = outerExpression(reference)
+  while (
+    ts.isPrefixUnaryExpression(value.parent) &&
+    value.parent.operator === ts.SyntaxKind.ExclamationToken
+  )
+    value = outerExpression(value.parent)
+  const { parent } = value
+  return (
+    ts.isTypeOfExpression(parent) ||
+    (ts.isIfStatement(parent) && parent.expression === value) ||
+    (ts.isConditionalExpression(parent) && parent.condition === value)
+  )
+}
+
 function waitsForResult(call, checker) {
   let value = outerExpression(call)
   for (;;) {
     const { parent } = value
-    if (
-      ts.isAwaitExpression(parent) ||
-      ts.isReturnStatement(parent) ||
-      (ts.isArrowFunction(parent) && parent.body === value)
-    )
+    if (ts.isAwaitExpression(parent) || (ts.isArrowFunction(parent) && parent.body === value))
       return true
+    if (ts.isReturnStatement(parent)) return returnWaits(parent)
     if (!ts.isPropertyAccessExpression(parent) && !ts.isElementAccessExpression(parent))
       return false
     const method = outerExpression(parent)
@@ -965,9 +1035,21 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
   for (const member of members) {
     if (reached.has(member)) continue
     const object = member.parent
-    if (ts.isObjectLiteralExpression(object) && (bare.has(object) || isUnreadObject(object)))
-      continue
-    parts.set(member, 'deferred')
+    if (ts.isObjectLiteralExpression(object) && (bare.has(object) || isUnreadObject(object))) {
+      // The value can still be constructed eagerly, but an unused inline
+      // callback's body cannot run.
+      const markUnused = (value) => {
+        const node = ts.skipOuterExpressions(value)
+        if (isInlineCallback(node)) parts.set(node, 'unused')
+        else if (ts.isConditionalExpression(node)) {
+          markUnused(node.whenTrue)
+          markUnused(node.whenFalse)
+        }
+      }
+      if (ts.isPropertyAssignment(member)) markUnused(member.initializer)
+      else if (ts.isMethodDeclaration(member) || ts.isGetAccessorDeclaration(member))
+        parts.set(member, 'unused')
+    } else parts.set(member, 'deferred')
   }
   return parts
 }
@@ -977,7 +1059,7 @@ function continuationUse(node, parts) {
   let preparation
   for (let child = node; child; child = child.parent) {
     const part = parts.get(child)
-    if (part === 'deferred') return part
+    if (part === 'deferred' || part === 'unused') return part
     if (part === 'eager' && preparation === undefined)
       preparation = crossedFunction ? 'unknown' : 'eager'
     if (ts.isFunctionLike(child)) crossedFunction = true
@@ -1054,12 +1136,23 @@ function analyzeCoordination(files = {}) {
     const maps = new Set(handlerMaps(sources))
     const handlers = registeredHandlers(maps, checker)
     const references = new Map()
+    const isSink = (symbol) =>
+      symbol?.declarations?.some((declaration) =>
+        sinks[normalize(declaration.getSourceFile().fileName)]?.has(symbol.name)
+      )
+    const recordReference = (symbol, node) => {
+      if (!references.has(symbol)) references.set(symbol, [])
+      references.get(symbol).push(node)
+    }
     const violations = []
     let found = 0
 
     for (const source of sources) {
       const visit = (node) => {
-        if (
+        if (ts.isBindingElement(node) && !constBinding(node)) {
+          const member = bindingMember(checker, node)
+          if (isSink(member)) recordReference(member, node.propertyName ?? node.name)
+        } else if (
           isValueReference(node) &&
           !isDeclarationName(node) &&
           !isImportOrExport(node) &&
@@ -1068,10 +1161,7 @@ function analyzeCoordination(files = {}) {
           const outer = outerExpression(node)
           if (aliasInitializer(outer.parent) !== node) {
             const symbol = valueSymbol(checker, node)
-            if (symbol) {
-              if (!references.has(symbol)) references.set(symbol, [])
-              references.get(symbol).push(node)
-            }
+            if (symbol) recordReference(symbol, node)
           }
         }
         ts.forEachChild(node, visit)
@@ -1079,16 +1169,14 @@ function analyzeCoordination(files = {}) {
       visit(source)
     }
 
-    const handlerSymbols = new Set(
-      [...maps].flatMap((map) => map.properties.filter((entry) => entry.name).map(symbolOf))
-    )
+    const handlerSymbols = new Set(handlers.routes.keys())
     const escapes = handlerEscapes(maps, references, checker)
     const endpointOnly = (fn) => {
       if (!fn) return false
       const property = handlerEntry(fn.body ?? fn, maps, wrapsCallback)?.handler
       if (!property || handlerFunction(property, wrapsCallback) !== fn) return false
       const symbol = symbolOf(property)
-      return !escapes.has(symbol) && !references.get(symbol)?.length
+      return !escapes.has(symbol) && !references.get(symbol)?.some((node) => !isPresenceCheck(node))
     }
     const parts = continuationParts(
       sources,
@@ -1128,10 +1216,12 @@ function analyzeCoordination(files = {}) {
       const entry = handlerEntry(node, maps, wrapsCallback)
       if (entry?.whole || entry?.registration) return entry
       const continuation = continuationUse(node, parts)
-      if (continuation === 'deferred' || continuation === 'unknown') return { continuation }
+      if (continuation === 'deferred' || continuation === 'unknown' || continuation === 'unused')
+        return { continuation }
       const owner = owningDeclaration(node, wrapsCallback)
       const handler = entry?.handler
-      if (continuation === 'eager' && !settlesWithinOwner(node, owner, handler))
+      const registered = handler || (owner && handlerSymbols.has(symbolOf(owner)))
+      if ((registered || continuation === 'eager') && !settlesWithinOwner(node, owner, handler))
         return { continuation: 'unknown' }
       return { owner, handler, continuation }
     }
@@ -1167,8 +1257,9 @@ function analyzeCoordination(files = {}) {
         if (escaped)
           result.unaudited.push(`${where(escaped)} exposes ${current.name} to an unknown caller`)
         for (const node of references.get(current) ?? []) {
+          if (handlerSymbols.has(current) && isPresenceCheck(node)) continue
           const { whole, registration, continuation, handler, owner } = contextOf(node)
-          if (whole) continue
+          if (whole || continuation === 'unused') continue
           if (continuation === 'deferred')
             result.unaudited.push(`${where(node)} uses ${current.name} after commit`)
           else if (continuation === 'unknown')
@@ -1196,12 +1287,7 @@ function analyzeCoordination(files = {}) {
     }
 
     for (const [symbol, nodes] of references) {
-      if (
-        !symbol.declarations?.some((declaration) =>
-          sinks[normalize(declaration.getSourceFile().fileName)]?.has(symbol.name)
-        )
-      )
-        continue
+      if (!isSink(symbol)) continue
       for (const node of nodes) {
         const call = `${where(node)} ${symbol.name}`
         const { registration, continuation, handler, owner } = contextOf(node)
@@ -1211,6 +1297,7 @@ function analyzeCoordination(files = {}) {
           continue
         }
         found++
+        if (continuation === 'unused') continue
         const file = normalize(node.getSourceFile().fileName)
         const eager = continuation === 'eager'
         if (continuation === 'deferred') {
@@ -1783,6 +1870,169 @@ export const prepareHandlers = {
     return { status: 'success' as const }
   },
 } satisfies Handlers
+import * as txnModule from 'shared/txn/run-txn'
+
+async function writeByName() {
+  await runTxn(db, data) // discarded named handler
+  return { success: true as const }
+}
+async function awaitByName() {
+  await runTxn(db, data) // awaited named handler
+  return { success: true as const }
+}
+export const detachedNamedHandlers = {
+  unresolve: writeByName,
+  'delete-market': async () => {
+    void writeByName()
+    return { status: 'success' as const }
+  },
+} satisfies Handlers
+export const awaitedNamedHandlers = {
+  unresolve: awaitByName,
+  'delete-market': async () => {
+    await awaitByName()
+    return { status: 'success' as const }
+  },
+} satisfies Handlers
+
+export const presenceHandlers = {
+  unresolve: async () => {
+    await runTxn(db, data) // presence check and awaited call
+    return { success: true as const }
+  },
+  'delete-market': async () => {
+    const handlers: Handlers = presenceHandlers
+    const { unresolve: prepare } = handlers
+    if (prepare) await prepare({} as never, {} as never, {} as never)
+    return { status: 'success' as const }
+  },
+} satisfies Handlers
+
+export const keyedHandlers = {
+  unresolve: async () => ({
+    success: true as const,
+    continue: async () => runTxn(db, data), // parenthesized handler key
+  }),
+  'delete-market': async () => {
+    const reply = await keyedHandlers[('unresolve')]()
+    afterCommand(reply.continue)
+    return { status: 'success' as const }
+  },
+} satisfies Handlers
+
+export const plainTimerHandlers = {
+  unresolve: async () => {
+    setTimeout(async () => {
+      await runTxn(db, data) // bare timer callback
+    }, 0)
+    return { success: true as const }
+  },
+  'delete-market': async () => {
+    await Promise.resolve().then(async () => {
+      await runTxn(db, data) // bare awaited promise callback
+    })
+    return { status: 'success' as const }
+  },
+} satisfies Handlers
+
+export const overriddenTargetHandlers = {
+  unresolve: async () => {
+    await runTxn(db, data) // return overwritten by finally
+    return { success: true as const }
+  },
+} satisfies Handlers
+export const finallyWaitedTargetHandlers = {
+  unresolve: async () => {
+    await runTxn(db, data) // awaited before finally
+    return { success: true as const }
+  },
+} satisfies Handlers
+export const harmlessFinallyTargetHandlers = {
+  unresolve: async () => {
+    await runTxn(db, data) // return through normally completing finally
+    return { success: true as const }
+  },
+} satisfies Handlers
+export const finallyHandlers = {
+  unresolve: async () => {
+    try { return overriddenTargetHandlers.unresolve() }
+    finally { return { success: true as const } }
+  },
+} satisfies Handlers
+export const waitedFinallyHandlers = {
+  unresolve: async () => {
+    try { return await finallyWaitedTargetHandlers.unresolve() }
+    finally { return { success: true as const } }
+  },
+} satisfies Handlers
+export const harmlessFinallyHandlers = {
+  unresolve: async () => {
+    try { return harmlessFinallyTargetHandlers.unresolve() }
+    finally {
+      for (const value of [1]) if (value) break
+      try { throw new Error('handled') } catch {}
+    }
+  },
+} satisfies Handlers
+
+export const finallyThrowTargetHandlers = {
+  unresolve: async () => {
+    await runTxn(db, data) // return overwritten by finally throw
+    return { success: true as const }
+  },
+} satisfies Handlers
+export const finallyJumpTargetHandlers = {
+  unresolve: async () => {
+    await runTxn(db, data) // return overwritten by finally jump
+    return { success: true as const }
+  },
+} satisfies Handlers
+export const abruptFinallyHandlers = {
+  unresolve: async () => {
+    try { return finallyThrowTargetHandlers.unresolve() }
+    finally { throw new Error('overrides the return') }
+  },
+  'delete-market': async () => {
+    outer: for (const value of [1]) {
+      try {
+        return finallyJumpTargetHandlers.unresolve().then(() => ({ status: 'success' as const }))
+      } finally {
+        if (value) break outer
+      }
+    }
+    return { status: 'success' as const }
+  },
+} satisfies Handlers
+
+declare function useLater(cb: () => Promise<unknown>): void
+export const escapedSlotHandlers = {
+  unresolve: async () => {
+    await runTxn(db, data) // handler passed to an unknown caller
+    return { success: true as const }
+  },
+  'delete-market': async () => {
+    const prepare = escapedSlotHandlers.unresolve
+    if (prepare) useLater(prepare)
+    return { status: 'success' as const }
+  },
+} satisfies Handlers
+
+export const aliasSinkHandlers = {
+  me: async () => {
+    const { runTxn: write } = txnModule
+    await write(db, data) // static destructured sink
+  },
+  comment: async () => {
+    const { runTxn: write } = await import('shared/txn/run-txn')
+    await write(db, data) // dynamically imported destructured sink
+  },
+  unresolve: async () => {
+    const { [('runTxn')]: write } = txnModule
+    await write(db, data) // coordinated destructured sink
+    return { success: true as const }
+  },
+}
+
 `
 
 let withReviewFixture
@@ -1950,6 +2200,21 @@ const reviewCases = [
   ['awaited transaction discards result', false],
   ['awaited txIf discards result', false],
   ['detached transaction', true],
+  ['discarded named handler', true],
+  ['awaited named handler', false],
+  ['presence check and awaited call', false],
+  ['parenthesized handler key', true],
+  ['bare timer callback', true],
+  ['bare awaited promise callback', false],
+  ['return overwritten by finally', true],
+  ['return overwritten by finally throw', true],
+  ['return overwritten by finally jump', true],
+  ['handler passed to an unknown caller', true],
+  ['awaited before finally', false],
+  ['return through normally completing finally', false],
+  ['static destructured sink', true],
+  ['dynamically imported destructured sink', true],
+  ['coordinated destructured sink', false],
 ]
 
 it('finds one write per additional coordination example', () => {

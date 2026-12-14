@@ -1616,8 +1616,14 @@ export const API = (_apiTypeCheck = {
   'get-unseen-notifications': {
     method: 'GET',
     visibility: 'undocumented',
-    returns: [] as UnseenNotification[],
-    props: z.object({}).strict(),
+    returns: {} as { count: number } | UnseenNotification[],
+    props: z
+      .object({
+        mode: z.literal('count').optional(),
+        seenAfter: z.coerce.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).default(0),
+        timeZone: z.string().trim().min(1).max(64).default('UTC'),
+      })
+      .strict(),
   },
   txns: {
     method: 'GET',

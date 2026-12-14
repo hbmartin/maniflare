@@ -81,27 +81,86 @@ describe('notifications', () => {
     ])
   })
 
-  it('returns the entire unseen badge snapshot for the caller', async () => {
-    const viewer = await member('badge_viewer')
-    const input = Array.from({ length: 31 }, (_, i) => `notice-${i}`)
-    for (const id of input) await notify(viewer, id, { createdTime: now, sourceContractId: id })
-    await notify(viewer, 'pinned', { createdTime: now - 1, markedAsRead: false })
-    await notify(viewer, 'seen', { createdTime: now, isSeen: true })
-    const snapshot = () =>
-      apiCall(viewer, 'get-unseen-notifications', {}).then((res) => json<UnseenNotification[]>(res))
+  const badgeCount = (who: Member, seenAfter = 0, timeZone = 'UTC') =>
+    apiCall(who, 'get-unseen-notifications', { mode: 'count', seenAfter, timeZone }).then((res) =>
+      json<{ count: number }>(res)
+    )
 
-    const rows = await snapshot()
-    expect(ids(rows).sort()).toEqual([...input, 'pinned'].sort())
-    expect(rows.every((row) => row.userId === viewer.id)).toBe(true)
-    expect(rows.find((row) => row.id === input[0])).toEqual({
-      id: input[0],
-      userId: viewer.id,
-      reason: 'all_comments_on_my_markets',
-      createdTime: now,
-      sourceContractId: input[0],
-    })
+  it('counts unseen groups across tied pages and keeps the legacy response bounded', async () => {
+    const viewer = await member('badge_viewer')
+    for (let i = 0; i < 29; i++)
+      await notify(viewer, `notice-${i}`, { createdTime: now, sourceContractId: `market-${i}` })
+    // All duplicates sort ahead of the distinct groups at the same timestamp.
+    for (let i = 0; i < 145; i++)
+      await notify(viewer, `z-duplicate-${i}`, { createdTime: now, sourceContractId: 'one-market' })
+    await notify(viewer, 'seen', { createdTime: now, isSeen: true })
+    expect(await badgeCount(viewer)).toEqual({ count: 30 })
+    expect(await badgeCount(alice)).toEqual({ count: 1 })
+
+    await notify(viewer, 'pinned', { createdTime: now - 1, markedAsRead: false })
+    expect(await badgeCount(viewer)).toEqual({ count: 31 })
+    expect(await badgeCount(viewer, now - 1)).toEqual({ count: 30 })
+    expect(await badgeCount(viewer, now)).toEqual({ count: 0 })
+
+    const rows = await apiCall(viewer, 'get-unseen-notifications').then((res) =>
+      json<UnseenNotification[]>(res)
+    )
+    expect(rows).toHaveLength(128)
+    expect(
+      rows.every((row) => row.userId === viewer.id && row.sourceContractId === 'one-market')
+    ).toBe(true)
+    expect(ids(rows)).toEqual(
+      Array.from({ length: 145 }, (_, i) => `z-duplicate-${i}`)
+        .sort()
+        .reverse()
+        .slice(0, 128)
+    )
     await json(await apiCall(viewer, 'markallnotifications', {}))
-    expect(await snapshot()).toEqual([])
+    expect(await badgeCount(viewer)).toEqual({ count: 0 })
+  })
+
+  it('groups notices by the browser calendar day across midnight and DST', async () => {
+    const viewer = await member('badge_zone')
+    const times = [
+      '2026-11-01T06:59:59.999Z', // October 31 in Los Angeles
+      '2026-11-01T07:00:00.000Z',
+      '2026-11-01T08:30:00.000Z', // 01:30 before fall-back
+      '2026-11-01T09:30:00.000Z', // 01:30 after fall-back
+    ]
+    for (const time of times)
+      await notify(viewer, time, { createdTime: Date.parse(time), sourceContractId: 'same-market' })
+    await notify(viewer, 'movement', {
+      createdTime: Date.parse(times[2]),
+      reason: 'market_movements',
+    })
+    await notify(viewer, 'followed', {
+      createdTime: Date.parse(times[3]),
+      reason: 'contract_from_followed_user',
+    })
+    expect(await badgeCount(viewer, 0, 'America/Los_Angeles')).toEqual({ count: 3 })
+    expect(await badgeCount(viewer)).toEqual({ count: 2 })
+    expect(
+      (await apiCall(viewer, 'get-unseen-notifications', { mode: 'count', timeZone: 'bogus' }))
+        .status
+    ).toBe(400)
+  })
+
+  it('uses the unseen index for time ranges and timestamp ties', async () => {
+    for (const range of [
+      "data ->> 'createdTime' > ? and data ->> 'createdTime' < ?",
+      "data ->> 'createdTime' = ? and notification_id < ?",
+    ]) {
+      const plan = await one<{ detail: string }>(
+        `explain query plan select notification_id, data ->> 'createdTime' as created_time
+         from user_notifications
+         where user_id = ? and coalesce(data ->> 'isSeen', 0) = 0 and ${range}
+         order by created_time desc, notification_id desc limit 128`,
+        bob.id,
+        now - 1,
+        now
+      )
+      expect(plan.detail).toContain('user_notifications_unseen_created')
+    }
   })
 
   it('marks notifications read', async () => {

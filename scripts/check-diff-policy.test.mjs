@@ -485,3 +485,28 @@ it.each(vitestOptions)('allows disabling %s before the same spread', (name) => {
     expect(policyViolations('suite.test.ts', source(true), source(false))).toEqual([])
   }
 })
+
+it('keeps unresolved option bindings distinct through a spread', () => {
+  const before =
+    timingSetup +
+    `
+    function register(flag) {
+      const skip = flag
+      return (flag) => {
+        test('a', { skip, ...shared }, () => {})
+      }
+    }
+    register(false)(true)
+  `
+  for (const after of [
+    before.replace('{ skip, ...shared }', '{ skip: flag, ...shared }'),
+    before.replace(
+      'const skip = flag\n      return (flag) => {',
+      'return (flag) => {\n        const skip = flag'
+    ),
+  ]) {
+    expect(policyViolations('suite.test.ts', before, after)).toContainEqual(
+      expect.stringContaining('New test modifier: skip a')
+    )
+  }
+})

@@ -1,6 +1,12 @@
-import { APIHandler } from 'api/helpers/endpoint'
-import { Notification, UnseenNotification } from 'common/notification'
-import { createSupabaseDirectClient } from 'shared/supabase/init'
+import { APIError, type APIHandler } from 'api/helpers/endpoint'
+import {
+  UNSEEN_NOTIFICATION_BADGE_LIMIT,
+  unseenNotificationGroupKey,
+  type Notification,
+  type UnseenNotification,
+} from 'common/notification'
+import { dateTimeFormat } from 'common/util/intl'
+import { createSupabaseDirectClient, type SupabaseDirectClient } from 'shared/supabase/init'
 
 export const getNotifications: APIHandler<'get-notifications'> = async (props, auth) => {
   const { limit, after } = props
@@ -92,28 +98,79 @@ export const getNotifications: APIHandler<'get-notifications'> = async (props, a
   })
 }
 
-export const getUnseenNotifications: APIHandler<'get-unseen-notifications'> = async (_, auth) => {
+const unseenBatchSize = 128
+const unseenRows = `
+  select notification_id as id,
+    data ->> 'createdTime' as created_time,
+    data ->> 'reason' as reason,
+    data ->> 'sourceContractId' as source_contract_id,
+    data ->> 'sourceTitle' as source_title
+  from user_notifications
+  where user_id = $(userId) and coalesce(data ->> 'isSeen', 0) = 0
+    and data ->> 'createdTime' > $(seenAfter)
+`
+
+export const getUnseenNotifications: APIHandler<'get-unseen-notifications'> = async (
+  props,
+  auth
+) => {
   const pg = createSupabaseDirectClient()
-  return await pg.map(
-    `
-      select notification_id as id,
-        data ->> 'createdTime' as created_time,
-        data ->> 'reason' as reason,
-        data ->> 'sourceContractId' as source_contract_id,
-        data ->> 'sourceTitle' as source_title
-      from user_notifications
-      where user_id = $1 and coalesce(data ->> 'isSeen', 0) = 0
-    `,
-    [auth.uid],
-    (row): UnseenNotification => ({
-      id: row.id,
-      userId: auth.uid,
-      createdTime: row.created_time,
-      reason: row.reason,
-      sourceContractId: row.source_contract_id ?? undefined,
-      sourceTitle: row.source_title ?? undefined,
-    })
+  const { mode, seenAfter, timeZone } = props
+  if (mode !== 'count') return readUnseenBatch(pg, auth.uid, seenAfter)
+
+  let day: Intl.DateTimeFormat
+  try {
+    day = dateTimeFormat('en-CA', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric' })
+  } catch (error) {
+    if (error instanceof RangeError) throw new APIError(400, 'Invalid notification time zone')
+    throw error
+  }
+  const groups = new Set<string>()
+  let cursor: UnseenNotification | undefined
+  for (;;) {
+    const rows = await readUnseenBatch(pg, auth.uid, seenAfter, cursor)
+    for (const row of rows) {
+      groups.add(unseenNotificationGroupKey(row, day.format(row.createdTime)))
+      if (groups.size > UNSEEN_NOTIFICATION_BADGE_LIMIT) return { count: groups.size }
+    }
+    if (rows.length < unseenBatchSize) return { count: groups.size }
+    cursor = rows.at(-1)
+  }
+}
+
+async function readUnseenBatch(
+  pg: SupabaseDirectClient,
+  userId: string,
+  seenAfter: number,
+  cursor?: UnseenNotification
+) {
+  const read = (where: string, limit: number) =>
+    pg.map(
+      unseenRows + where + ' order by created_time desc, id desc limit $(limit)',
+      { userId, seenAfter, createdTime: cursor?.createdTime, id: cursor?.id, limit },
+      (row): UnseenNotification => ({
+        id: row.id,
+        userId,
+        createdTime: row.created_time,
+        reason: row.reason,
+        sourceContractId: row.source_contract_id ?? undefined,
+        sourceTitle: row.source_title ?? undefined,
+      })
+    )
+  if (!cursor) return read('', unseenBatchSize)
+
+  // Separate index ranges let SQLite seek directly to the cursor even when
+  // many notifications have the same millisecond timestamp.
+  const tied = await read(
+    " and data ->> 'createdTime' = $(createdTime) and notification_id < $(id)",
+    unseenBatchSize
   )
+  if (tied.length === unseenBatchSize) return tied
+  const older = await read(
+    " and data ->> 'createdTime' < $(createdTime)",
+    unseenBatchSize - tied.length
+  )
+  return tied.concat(older)
 }
 
 function updateReactionPath(notification: Notification, owner: string | null) {

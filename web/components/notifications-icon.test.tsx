@@ -6,7 +6,8 @@ import { act, type ReactNode, useLayoutEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 
 import { useNotifications } from 'client-common/hooks/use-notifications'
-import type { Notification } from 'common/notification'
+import { unseenNotificationGroupKey, type Notification } from 'common/notification'
+import { dateTimeFormat } from 'common/util/intl'
 import type { PrivateUser, User } from 'common/user'
 import { AuthContext } from 'web/lib/auth/auth-context'
 import { NotificationsIcon, UnseenNotificationsProvider } from 'web/components/notifications-icon'
@@ -57,14 +58,13 @@ let roots: Root[] = []
 const realFetch = globalThis.fetch
 
 beforeEach(() => {
+  vi.useFakeTimers()
   notificationRequests = 0
   navigation.pathname = '/home'
   clearPersistentLocalState()
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     if (String(input).includes('/api/get-unseen-notifications')) notificationRequests++
-    return new Response(JSON.stringify([unseen('a', 'First'), unseen('b', 'Second')]), {
-      headers: { 'content-type': 'application/json' },
-    })
+    return Response.json({ count: 2 })
   }) as typeof fetch
 })
 
@@ -72,6 +72,7 @@ afterEach(() => {
   act(() => roots.forEach((root) => root.unmount()))
   roots = []
   globalThis.fetch = realFetch
+  vi.useRealTimers()
 })
 
 async function mount(node: ReactNode) {
@@ -85,8 +86,7 @@ async function mount(node: ReactNode) {
       </AuthContext.Provider>
     )
   })
-  // Lets the fetched notifications land and render.
-  await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+  await advance()
   return container
 }
 
@@ -245,7 +245,7 @@ test('the first badge preserves 30+ from the Inbox until the server reconciles i
   const log: string[] = []
   renderAs(root, container, log, { user, privateUser })
   assert.equal(log[0], '30+')
-  await act(async () => pending.resolve(Response.json(rows)))
+  await act(async () => pending.resolve(Response.json({ count: 31 })))
   assert.equal(badges(container), '30+')
 })
 
@@ -263,21 +263,34 @@ test('a superseded account request cannot update the current notification cache'
   assert.equal(requests, 1)
   renderAs(root, container, log, null)
   renderAs(root, container, log, { user: user2, privateUser: privateUser2 })
-  await act(async () => pending.resolve(Response.json([unseen('old', 'Old')])))
-  assert.equal(getPersistentLocalState('unseen-notifications-v2-u1'), null)
-  assert.equal(getPersistentLocalState('unseen-notifications-v2-u2'), null)
-  assert.equal(getPersistentLocalState('unseen-notifications-v2-'), null)
+  await act(async () => pending.resolve(Response.json({ count: 9 })))
+  assert.equal(getPersistentLocalState('unseen-notification-count-u1'), null)
+  assert.equal(getPersistentLocalState('unseen-notification-count-u2'), null)
+  assert.equal(getPersistentLocalState('unseen-notification-count-'), null)
   assert.equal(log.at(-1), '')
 })
 
-// The Worker test covers the SQL. The mock keeps the same account and seen filters.
-function mockSnapshot(rows: ReturnType<typeof unseen>[]) {
+// The Worker test covers the SQL. The mock keeps the same scope and grouping.
+function mockCount(rows: ReturnType<typeof unseen>[]) {
   globalThis.fetch = async (input) => {
     const url = new URL(String(input), window.location.origin)
     assert.equal(url.pathname, '/api/get-unseen-notifications')
-    assert.equal(url.search, '')
+    assert.equal(url.searchParams.get('mode'), 'count')
+    const timeZone = url.searchParams.get('timeZone')!
+    const seenAfter = Number(url.searchParams.get('seenAfter'))
+    const day = dateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+    })
     notificationRequests++
-    return Response.json(rows.filter((n) => n.userId === user.id && !n.isSeen))
+    const groups = new Set(
+      rows
+        .filter((n) => n.userId === user.id && !n.isSeen && n.createdTime > seenAfter)
+        .map((n) => unseenNotificationGroupKey(n as Notification, day.format(n.createdTime)))
+    )
+    return Response.json({ count: Math.min(31, groups.size) })
   }
 }
 
@@ -289,38 +302,31 @@ function broadcast(topic: string, data: object) {
   )
 }
 
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+const advance = (ms = 0) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms)
+  })
 
-test('a live notification cannot hide an older missed one during recovery', async () => {
+test('a live notification triggers recovery of an older missed group', async () => {
   const first = { ...unseen('a', 'First'), createdTime: Date.now() - 3000 }
   const missed = { ...unseen('b', 'Missed'), createdTime: Date.now() - 2000 }
   const live = unseen('c', 'Live')
   const rows = [first]
-  mockSnapshot(rows)
+  mockCount(rows)
   const container = await mount(<NotificationsIcon />)
   assert.equal(badges(container), '1')
 
   rows.push(missed, live)
   broadcast('user-notifications', { notification: live })
-  assert.equal(badges(container), '2')
-  await settle()
-  navigation.pathname = '/browse'
-  const root = roots.at(-1)!
-  act(() =>
-    root.render(
-      <AuthContext.Provider value={{ user, privateUser, authLoaded: true }}>
-        <NotificationsIcon />
-      </AuthContext.Provider>
-    )
-  )
-  await settle()
+  assert.equal(badges(container), '1')
+  await advance(500)
   assert.equal(badges(container), '3')
-  assert.equal(notificationRequests, 3)
+  assert.equal(notificationRequests, 2)
 })
 
 test('a resume clears a notification marked seen during a disconnect', async () => {
   const rows = [unseen('a', 'First')]
-  mockSnapshot(rows)
+  mockCount(rows)
   let hidden = false
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
   try {
@@ -332,7 +338,7 @@ test('a resume clears a notification marked seen during a disconnect', async () 
     assert.equal(notificationRequests, 1)
     hidden = false
     act(() => void document.dispatchEvent(new Event('visibilitychange')))
-    await settle()
+    await advance(500)
     assert.equal(badges(container), '')
     assert.equal(notificationRequests, 2)
   } finally {
@@ -340,26 +346,91 @@ test('a resume clears a notification marked seen during a disconnect', async () 
   }
 })
 
-test('live changes supersede an in-flight snapshot and queue one refresh', async () => {
-  const first = unseen('a', 'Seen while loading')
-  const live = { ...unseen('b', 'New while loading'), createdTime: first.createdTime + 1 }
-  const pending = Promise.withResolvers<Response>()
-  globalThis.fetch = () =>
-    ++notificationRequests === 1 ? pending.promise : Promise.resolve(Response.json([live]))
+test('successful snapshots update during continuous live traffic and coalesce trailing work', async () => {
+  const requests: ReturnType<typeof Promise.withResolvers<Response>>[] = []
+  globalThis.fetch = () => {
+    const pending = Promise.withResolvers<Response>()
+    requests.push(pending)
+    return pending.promise
+  }
   const container = await mount(<NotificationsIcon />)
-  broadcast('user-notifications', { notification: first })
-  broadcast('user-notification-status', { type: 'marked_as_seen', since: live.createdTime })
-  broadcast('user-notifications', { notification: live })
-  assert.equal(badges(container), '1')
-  assert.equal(notificationRequests, 1)
+  for (let i = 0; i < 4; i++) {
+    broadcast('user-notifications', { notification: unseen('new-' + i, 'New') })
+    assert.equal(requests.length, i + 1)
+    await act(async () => requests[i].resolve(Response.json({ count: i + 2 })))
+    assert.equal(badges(container), String(i + 2))
+    await advance(499)
+    assert.equal(requests.length, i + 1)
+    await advance(1)
+    assert.equal(requests.length, i + 2)
+  }
 
-  await act(async () => pending.resolve(Response.json([first])))
-  assert.equal(badges(container), '1')
-  assert.equal(notificationRequests, 2)
-  assert.deepEqual(
-    getPersistentLocalState<Notification[]>('unseen-notifications-v2-u1')?.map((n) => n.id),
-    ['b']
+  broadcast('user-notification-status', { type: 'marked_as_seen', since: Date.now() })
+  await act(async () => requests[4].resolve(Response.json({ count: 5 })))
+  await advance(500)
+  await act(async () => requests[5].resolve(Response.json({ count: 0 })))
+  assert.equal(badges(container), '')
+  const cached = getPersistentLocalState<{ count: number }>('unseen-notification-count-u1')
+  assert.equal(cached?.count, 0)
+})
+
+test('a deadline releases a queued route refresh and ignores the late result', async () => {
+  const stalled = Promise.withResolvers<Response>()
+  let signal: AbortSignal | null | undefined
+  globalThis.fetch = (_input, init) => {
+    notificationRequests++
+    if (notificationRequests === 1) {
+      signal = init?.signal
+      return stalled.promise
+    }
+    return Promise.resolve(Response.json({ count: 2 }))
+  }
+  const container = await mount(<NotificationsIcon />)
+  navigation.pathname = '/browse'
+  const root = roots.at(-1)!
+  await act(async () =>
+    root.render(
+      <AuthContext.Provider value={{ user, privateUser, authLoaded: true }}>
+        <NotificationsIcon />
+      </AuthContext.Provider>
+    )
   )
+  await advance(9999)
+  assert.equal(notificationRequests, 1)
+  await advance(1)
+  assert.equal(signal?.aborted, true)
+  assert.equal(notificationRequests, 2)
+  assert.equal(badges(container), '2')
+  await act(async () => stalled.resolve(Response.json({ count: 9 })))
+  assert.equal(badges(container), '2')
+})
+
+test('opening Inbox invalidates an older cutoff before the next badge request', async () => {
+  const stalled = Promise.withResolvers<Response>()
+  const cutoffs: number[] = []
+  globalThis.fetch = (input) => {
+    const url = new URL(String(input), window.location.origin)
+    cutoffs.push(Number(url.searchParams.get('seenAfter')))
+    return cutoffs.length === 1 ? stalled.promise : Promise.resolve(Response.json({ count: 1 }))
+  }
+  const container = await mount(<NotificationsIcon />)
+  const root = roots.at(-1)!
+  const show = async (path: string) => {
+    navigation.pathname = path
+    await act(async () =>
+      root.render(
+        <AuthContext.Provider value={{ user, privateUser, authLoaded: true }}>
+          <NotificationsIcon />
+        </AuthContext.Provider>
+      )
+    )
+  }
+  const inboxOpened = Date.now()
+  await show('/notifications')
+  await show('/home')
+  await act(async () => stalled.resolve(Response.json({ count: 9 })))
+  assert.deepEqual(cutoffs, [0, inboxOpened])
+  assert.equal(badges(container), '1')
 })
 
 test("the bell never writes over the Notifications page's list", async () => {
@@ -382,20 +453,17 @@ test("the bell never writes over the Notifications page's list", async () => {
         </AuthContext.Provider>
       )
     )
+  const rows = [unseen('a', 'First'), unseen('b', 'Second')]
+  mockCount(rows)
   await render(true)
-  await settle()
+  await advance()
   // Once the member leaves the page, a new notification reaches only the bell.
   await render(false)
-  act(() =>
-    ClosedSocket.current.onmessage?.({
-      data: JSON.stringify({
-        type: 'broadcast',
-        topic: 'user-notifications/u1',
-        data: { notification: unseen('new', 'New') },
-      }),
-    })
-  )
-  assert.equal(container.querySelector('.bg-primary-500')?.textContent, '3')
+  const newNotification = unseen('new', 'New')
+  rows.push(newNotification)
+  broadcast('user-notifications', { notification: newNotification })
+  await advance(500)
+  assert.equal(badges(container), '3')
   assert.deepEqual(
     getPersistentLocalState<Notification[]>('notifications-u1')?.map((n) => n.id),
     ['regular', 'older']

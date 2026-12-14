@@ -449,6 +449,69 @@ function alteredTests(source, file) {
 
   for (const call of declarations) scopeKey(call)
 
+  // A printed expression can name a different local after resolving an alias.
+  // Key bindings by spelling and lexical scope, independent of source offsets.
+  const isLexicalScope = (node) =>
+    ts.isFunctionLike(node) ||
+    ts.isBlock(node) ||
+    ts.isCatchClause(node) ||
+    ts.isIterationStatement(node, false) ||
+    ts.isCaseBlock(node)
+  const lexicalPaths = new Map()
+  const lexicalSiblings = new Map()
+  const lexicalPath = (node) => lexicalPaths.get(ts.findAncestor(node, isLexicalScope)) ?? []
+  visit(tree, (scope) => {
+    if (!isLexicalScope(scope)) return
+    const name = scope.name ?? (ts.isVariableDeclaration(scope.parent) && scope.parent.name)
+    const parent = lexicalPath(scope)
+    const key = [scope.kind, literalName(name)]
+    const group = JSON.stringify([parent, key])
+    const order = (lexicalSiblings.get(group) ?? 0) + 1
+    lexicalSiblings.set(group, order)
+    lexicalPaths.set(scope, [...parent, [...key, order]])
+  })
+
+  const bindingsIn = (expression) => {
+    const bindings = []
+    visit(expression, (node) => {
+      if (!ts.isIdentifier(node)) return
+      const { parent } = node
+      const symbol =
+        ts.isShorthandPropertyAssignment(parent) && parent.name === node
+          ? checker.getShorthandAssignmentValueSymbol(parent)
+          : checker.getSymbolAtLocation(node)
+      const declaration = symbol?.valueDeclaration
+      if (declaration?.getSourceFile() === tree)
+        bindings.push([node.text, declaration.kind, lexicalPath(declaration)])
+    })
+    return bindings
+  }
+
+  const optionText = (value) =>
+    Array.isArray(value)
+      ? value.map(optionText).join(', ')
+      : ts.isSpreadAssignment(value)
+        ? '...' + expressionText(value.expression)
+        : expressionText(value)
+  const optionKey = (value) => {
+    if (Array.isArray(value)) return value.map(optionKey)
+    if (ts.isSpreadAssignment(value))
+      return ['spread', expressionText(value.expression), bindingsIn(value.expression)]
+    const candidate = localValue(value)
+    if (
+      candidate?.kind === ts.SyntaxKind.TrueKeyword ||
+      candidate?.kind === ts.SyntaxKind.FalseKeyword
+    )
+      return ['boolean', candidate.kind]
+    return [
+      expressionText(value),
+      bindingsIn(value),
+      candidate && candidate !== value && ts.isExpression(candidate)
+        ? [expressionText(candidate), bindingsIn(candidate)]
+        : undefined,
+    ]
+  }
+
   return calls.flatMap((call) => {
     const { node, entries, label, standalone, runtime } = call
     const owner = enclosingScopes(node).map((call) => scopeKey(call))
@@ -470,30 +533,18 @@ function alteredTests(source, file) {
       }
     }
     const location = runtime || standalone ? owner : undefined
-    const optionText = (value, resolveCandidates = false) =>
-      Array.isArray(value)
-        ? value.map((candidate) => optionText(candidate, resolveCandidates)).join(', ')
-        : ts.isSpreadAssignment(value)
-          ? '...' + expressionText(value.expression)
-          : expressionText(resolveCandidates ? resolvedExpression(value) : value)
-    const resolvedExpression = (value) => {
-      const candidate = localValue(value)
-      return candidate && ts.isExpression(candidate) ? candidate : value
-    }
     return entries.map(([name, condition, option, canCompare]) => {
       const text = condition ? optionText(condition) : ''
       const optionName = conditionalModifiers.has(name) ? 'skip' : name
-      const unless = (resolveCandidates) =>
-        !option
-          ? ''
-          : Array.isArray(option) || ts.isSpreadAssignment(option)
-            ? `when ${optionName} is undefined after ${optionText(option, resolveCandidates)}`
-            : `when ${optionText(option)} is undefined`
-      const resolvedText = Array.isArray(condition) ? optionText(condition, true) : text
+      const spread = option && (Array.isArray(option) || ts.isSpreadAssignment(option))
+      const unless = option
+        ? spread
+          ? `when ${optionName} is undefined after ${optionText(option)}`
+          : `when ${optionText(option)} is undefined`
+        : ''
+      const resolvedText = Array.isArray(condition) ? optionKey(condition) : text
       const explicit =
-        canCompare && !ts.isSpreadAssignment(condition[0])
-          ? resolvedExpression(condition[0])
-          : undefined
+        canCompare && !ts.isSpreadAssignment(condition[0]) ? localValue(condition[0]) : undefined
       const boolean =
         explicit?.kind === ts.SyntaxKind.TrueKeyword
           ? true
@@ -507,7 +558,7 @@ function alteredTests(source, file) {
               name,
               label,
               scopeKeys.get(call) ?? owner,
-              condition.slice(1).map((spread) => optionText(spread)),
+              condition.slice(1).map(optionKey),
             ])
       return {
         key: JSON.stringify([
@@ -517,11 +568,11 @@ function alteredTests(source, file) {
           location,
           functions,
           binding,
-          unless(true),
+          spread ? optionKey(option) : unless,
         ]),
         boolean,
         spreadKey,
-        message: [name, label, text && '(' + text + ')', unless(false)].filter(Boolean).join(' '),
+        message: [name, label, text && '(' + text + ')', unless].filter(Boolean).join(' '),
       }
     })
   })
