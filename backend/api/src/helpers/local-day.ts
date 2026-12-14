@@ -1,9 +1,12 @@
 import { dateTimeFormat } from 'common/util/intl'
 
 const DAY_MS = 86_400_000
+const MAX_CACHED_MONTHS = 128
 
 /** From `start`, the time zone is `offset` milliseconds ahead of UTC. */
-export type OffsetSegment = { start: number; offset: number }
+type OffsetSegment = Readonly<{ start: number; offset: number }>
+
+const monthOffsets = new Map<string, OffsetSegment[]>()
 
 const wallClock = (timeZone: string) =>
   dateTimeFormat('en-US', {
@@ -18,27 +21,22 @@ const wallClock = (timeZone: string) =>
   })
 
 /**
- * `timeZone` if this runtime knows it, otherwise UTC. A browser with newer
+ * The runtime's name for `timeZone`, or UTC when unsupported. A browser with newer
  * tzdata than the Worker's ICU, or Chromium's `Etc/Unknown`, would otherwise
  * fail every request.
  */
 export function supportedTimeZone(timeZone: string) {
+  if (timeZone === 'UTC') return 'UTC'
   try {
-    wallClock(timeZone)
-    return timeZone
+    return wallClock(timeZone).resolvedOptions().timeZone
   } catch (error) {
     if (error instanceof RangeError) return 'UTC'
     throw error
   }
 }
 
-/**
- * The UTC offsets `timeZone` uses from `from` to `to`. The offset is checked
- * once a day and each change found by bisection, so two changes within one
- * day would be missed: no zone in use makes them.
- */
-export function offsetSegments(timeZone: string, from: number, to: number): OffsetSegment[] {
-  const format = wallClock(timeZone)
+// Sample once a day and locate each offset change by bisection.
+function findOffsetSegments(format: Intl.DateTimeFormat, from: number, to: number) {
   const offsetAt = (time: number) => {
     const parts: Record<string, number> = {}
     for (const { type, value } of format.formatToParts(time)) parts[type] = Number(value)
@@ -64,6 +62,47 @@ export function offsetSegments(timeZone: string, from: number, to: number): Offs
     before = after
   }
   return segments
+}
+
+/** The UTC offsets in use from `from` through `to`, including both endpoints. */
+export function offsetSegments(timeZone: string, from: number, to: number): OffsetSegment[] {
+  if (timeZone === 'UTC') return [{ start: from, offset: 0 }]
+  const format = wallClock(timeZone)
+  if (from >= to) return findOffsetSegments(format, from, to)
+
+  // Whole UTC months are reusable across refreshes. Scan partial months
+  // directly so a short range doesn't pay for days it never touches.
+  const segments: OffsetSegment[] = []
+  for (let cursor = from; cursor < to;) {
+    const date = new Date(cursor)
+    const year = date.getUTCFullYear()
+    const month = date.getUTCMonth()
+    const monthStart = Date.UTC(year, month)
+    const monthEnd = Date.UTC(year, month + 1)
+    const end = Math.min(monthEnd, to)
+    const parts =
+      cursor === monthStart && end === monthEnd
+        ? cachedMonth(timeZone, format, cursor, end)
+        : findOffsetSegments(format, cursor, end)
+    for (const segment of parts) {
+      if (segment.offset !== segments.at(-1)?.offset) segments.push(segment)
+    }
+    cursor = end
+  }
+  return segments
+}
+
+function cachedMonth(timeZone: string, format: Intl.DateTimeFormat, start: number, end: number) {
+  const key = `${timeZone}/${start}`
+  const cached = monthOffsets.get(key)
+  if (cached) monthOffsets.delete(key)
+  const parts = cached ?? findOffsetSegments(format, start, end)
+  monthOffsets.set(key, parts)
+  if (monthOffsets.size > MAX_CACHED_MONTHS) {
+    const oldestKey = monthOffsets.keys().next().value
+    if (oldestKey !== undefined) monthOffsets.delete(oldestKey)
+  }
+  return parts
 }
 
 /**

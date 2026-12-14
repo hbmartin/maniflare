@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { dateTimeFormat } from 'common/util/intl'
 import { format } from 'shared/db/format'
-import { emptySqlite, sqliteAvailable } from 'shared/test/d1'
+import { emptySqlite } from 'shared/test/d1'
 import { localDaySql, offsetSegments, supportedTimeZone } from './local-day'
 
 const HOUR = 3_600_000
@@ -32,14 +32,33 @@ describe('offsetSegments', () => {
       { start: year[1], offset: -8 * HOUR },
     ])
   })
+
+  it('reuses complete UTC months when the range changes', () => {
+    const zone = 'Europe/Berlin'
+    const from = at('2021-01-31T12:00:00Z')
+    const to = at('2026-12-01T00:00:00Z')
+    const formats = vi.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts')
+    try {
+      const first = offsetSegments(zone, from, to)
+      expect(formats.mock.calls.length).toBeGreaterThan(1800)
+      formats.mockClear()
+
+      const later = offsetSegments(zone, from + HOUR, to + HOUR)
+      expect(later).toEqual([{ ...first[0], start: from + HOUR }, ...first.slice(1)])
+      expect(formats.mock.calls.length).toBeLessThanOrEqual(4)
+    } finally {
+      formats.mockRestore()
+    }
+  })
 })
 
 it('falls back to UTC for a zone this runtime does not know', () => {
   expect(supportedTimeZone('America/Los_Angeles')).toBe('America/Los_Angeles')
+  expect(supportedTimeZone('Etc/UTC')).toBe('UTC')
   expect(supportedTimeZone('Not/A_Zone')).toBe('UTC')
 })
 
-describe.skipIf(!sqliteAvailable)('localDaySql', () => {
+describe('localDaySql', () => {
   // Zones with an hour, half-hour and 45-minute offset, half-hour daylight
   // saving (Lord Howe) and changes at local midnight (Santiago).
   const zones = [

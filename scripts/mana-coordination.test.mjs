@@ -1050,8 +1050,12 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
       }
       if (ts.isPropertyAssignment(member)) markUnused(member.initializer)
       else if (ts.isMethodDeclaration(member)) parts.set(member, 'unused')
-      else if (ts.isGetAccessorDeclaration(member))
-        parts.set(member, bare.has(object) ? 'deferred' : 'unused')
+      else if (ts.isGetAccessorDeclaration(member)) {
+        const serialized = bare.has(object)
+        parts.set(member, serialized ? 'deferred' : 'unused')
+        // Serialization reads the getter and omits a returned function.
+        if (serialized) forEachReturn(member, markUnused)
+      }
     } else parts.set(member, 'deferred')
   }
   return parts
@@ -1863,6 +1867,31 @@ export const bareGetterHandlers = {
   }),
 } satisfies Handlers
 
+export const bareGetterCallbackHandlers = {
+  unresolve: async () => ({
+    success: true as const,
+    get continue() {
+      return Math.random() < 0.5
+        ? async () => runTxn(db, data) // first callback omitted from the bare reply
+        : async () => runTxn(db, data) // second callback omitted from the bare reply
+    },
+  }),
+} satisfies Handlers
+
+export const consumedGetterCallbackHandlers = {
+  unresolve: async () => ({
+    success: true as const,
+    get continue() {
+      return async () => runTxn(db, data) // caller consumes the getter's callback
+    },
+  }),
+  'delete-market': async () => {
+    const reply = await consumedGetterCallbackHandlers.unresolve()
+    afterCommand(reply.continue)
+    return { status: 'success' as const }
+  },
+} satisfies Handlers
+
 async function prepareAwaited(inner: Tx) {
   afterCommand(notification(await runTxn(inner, data))) // awaited transaction discards result
 }
@@ -2212,6 +2241,9 @@ const reviewCases = [
   ['dispatch only bare handler', false],
   // The endpoint serializes a bare object, and JSON.stringify runs getters.
   ['bare getter serialized with the reply', true],
+  ['first callback omitted from the bare reply', false],
+  ['second callback omitted from the bare reply', false],
+  ["caller consumes the getter's callback", true],
   ['awaited transaction discards result', false],
   ['awaited txIf discards result', false],
   ['detached transaction', true],
