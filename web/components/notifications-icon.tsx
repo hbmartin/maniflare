@@ -1,10 +1,11 @@
 'use client'
 import {
   NOTIFICATIONS_PER_PAGE,
-  useGroupedUnseenNotifications,
+  countUnseenNotificationGroups,
+  useUnseenNotifications,
 } from 'client-common/hooks/use-notifications'
 import { usePathname } from 'next/navigation'
-import { createContext, type ReactNode, useContext, useEffect } from 'react'
+import { createContext, type ReactNode, useContext, useEffect, useMemo } from 'react'
 import { Row } from 'web/components/layout/row'
 import { NavIcon } from 'web/components/nav/nav-icons'
 import { usePageShownCount } from 'web/hooks/use-page-visible'
@@ -69,18 +70,18 @@ function useUnseenCount(userId: string | undefined) {
     0,
     userId ? `notifications-seen-time-${userId}` : ''
   )
-  const unseenNotificationGroups =
-    useGroupedUnseenNotifications(
-      userId,
-      (params) => api('get-notifications', params),
-      usePersistentLocalState,
-      enabled,
-      `${pathname}#${shownCount}`
-    ) ?? []
+  const notifications = useUnseenNotifications(
+    userId,
+    () => api('get-unseen-notifications'),
+    usePersistentLocalState,
+    enabled,
+    `${pathname}#${shownCount}`
+  )
 
-  const unseenNotifs = unseenNotificationGroups.filter(
-    (ng) => ng.latestCreatedTime > lastSeenTime
-  ).length
+  const unseenNotifs = useMemo(
+    () => countUnseenNotificationGroups(notifications, lastSeenTime),
+    [notifications, lastSeenTime]
+  )
 
   useEffect(() => {
     if (userId && enabled && pathname === '/notifications') {

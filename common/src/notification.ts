@@ -46,6 +46,11 @@ export type Notification = {
   markedAsRead?: boolean
 }
 
+export type UnseenNotification = Pick<
+  Notification,
+  'id' | 'userId' | 'createdTime' | 'reason' | 'sourceContractId' | 'sourceTitle'
+>
+
 export type NotificationReason = notification_reason_types | notification_preference
 
 export type notification_source_types =

@@ -1,5 +1,5 @@
 import { dismissmodalert } from '../dismiss-mod-alert'
-import { getNotifications } from '../get-notifications'
+import { getNotifications, getUnseenNotifications } from '../get-notifications'
 import {
   markallnotifications,
   markNotificationRead,
@@ -13,6 +13,7 @@ import type { Handlers } from './types'
 // settings, and dismissing a Mod's alert.
 export const notificationsHandlers: Handlers = {
   'get-notifications': getNotifications,
+  'get-unseen-notifications': getUnseenNotifications,
   markallnotifications,
   'mark-all-notifications-new': markallnotificationsnew,
   'mark-notification-read': markNotificationRead,

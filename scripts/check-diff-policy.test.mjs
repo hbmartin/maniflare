@@ -457,3 +457,31 @@ it('uses the final option value when deciding whether the chain takes effect', (
     ).toEqual([])
   }
 })
+
+const timingSetup = `import { test } from 'vitest'
+function timing() { return { timeout: 2500 } }
+const shared = timing()
+`
+const vitestOptions = ['skip', 'only', 'todo', 'fails']
+
+it.each(vitestOptions)('reports enabling a local %s before an unresolved spread', (name) => {
+  for (const source of [
+    (value) =>
+      timingSetup + `const ${name} = ${value}\ntest('a', { ${name}, ...shared }, () => {})`,
+    (value) => timingSetup + `test('a', { ${name}: ${value}, ...shared }, () => {})`,
+  ]) {
+    expect(policyViolations('suite.test.ts', source(false), source(true))).toContainEqual(
+      expect.stringContaining(`New test modifier: ${name} a`)
+    )
+  }
+})
+
+it.each(vitestOptions)('allows disabling %s before the same spread', (name) => {
+  for (const source of [
+    (value) =>
+      timingSetup + `const ${name} = ${value}\ntest('a', { ${name}, ...shared }, () => {})`,
+    (value) => timingSetup + `test('a', { ${name}: ${value}, ...shared }, () => {})`,
+  ]) {
+    expect(policyViolations('suite.test.ts', source(true), source(false))).toEqual([])
+  }
+})
