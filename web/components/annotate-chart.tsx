@@ -11,11 +11,11 @@ import { UserLink } from 'web/components/widgets/user-link'
 import { Avatar } from 'web/components/widgets/avatar'
 import { useUser } from 'web/hooks/use-user'
 import { useCommentOnContract } from 'web/hooks/use-comments'
-import { Content } from 'web/components/widgets/editor'
+import { Content } from 'web/components/widgets/read-content'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { ChartAnnotation, formatChartAnnotationDate } from 'common/chart-annotation'
 import { ContractComment } from 'common/comment'
-import { richTextToString } from 'common/util/parse'
+import { commentExcerpt } from 'web/components/comments/comment-excerpt'
 import { FaArrowTrendDown, FaArrowTrendUp } from 'react-icons/fa6'
 import { formatPercent } from 'common/util/format'
 import { AmountInput } from 'web/components/widgets/amount-input'
@@ -82,7 +82,7 @@ export const AnnotateChartModal = (props: {
         <Col className={'w-full'}>
           <span>What happened? </span>
           {comment ? (
-            <span className={'line-clamp-2'}>{richTextToString(comment.content)}</span>
+            <span className={'line-clamp-2'}>{commentExcerpt(comment)}</span>
           ) : (
             <Input
               type={'text'}

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
 import { Row } from '../layout/row'
 import { ShowMoreLessButton } from './show-more-less-button'
-import { Content } from './editor'
+import { Content } from './read-content'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { Col } from 'web/components/layout/col' // line height is 26px
 const SHOW_COLLAPSE_TRESHOLD = 180

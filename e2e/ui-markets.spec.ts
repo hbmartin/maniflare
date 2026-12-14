@@ -18,7 +18,14 @@ async function create(
       liquidityTier: 100,
       descriptionJson: JSON.stringify({
         type: 'doc',
-        content: [{ type: 'paragraph', content: [{ type: 'text', text: rule }] }],
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              { type: 'text', text: rule, ...(choices ? { marks: [{ type: 'bold' }] } : {}) },
+            ],
+          },
+        ],
       }),
       ...(choices
         ? {
@@ -142,7 +149,7 @@ test('Markets separates deadlines and personal follows and opens one link per ro
     await row(team).getByRole('link').press('Enter')
     await expect(page).toHaveURL(team.path)
     await expect(page.getByRole('heading', { level: 1, name: team.question })).toBeVisible()
-    await expect(page.getByText(rule)).toBeVisible()
+    await expect(page.locator('strong').filter({ hasText: rule })).toBeVisible()
     for (const name of ['Otters', 'Foxes', 'Owls']) {
       await expect(page.getByRole('button', { name: 'Bet Yes on ' + name })).toBeVisible()
     }

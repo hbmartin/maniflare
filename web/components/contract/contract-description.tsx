@@ -1,13 +1,11 @@
 import { PencilIcon, PlusIcon } from '@heroicons/react/outline'
 import { useState } from 'react'
-import { toast } from 'react-hot-toast'
 
-import { MAX_DESCRIPTION_LENGTH, Contract } from 'common/contract'
+import { type Contract } from 'common/contract'
 import { InfoTip } from 'web/components/widgets/info-tip'
-import { TextEditor, useTextEditor } from 'web/components/widgets/editor'
+import { DescriptionEditor } from './market-editors'
 import { useAdminOrMod } from 'web/hooks/use-admin'
 import { useUser } from 'web/hooks/use-user'
-import { updateMarket } from 'web/lib/api/api'
 import { JSONEmpty } from 'web/lib/util/rich-text'
 import { Button } from '../buttons/button'
 import { Row } from '../layout/row'
@@ -79,45 +77,5 @@ export function ContractDescription({ contract }: { contract: Contract }) {
         <CreatorBannedFromBettingInfo contract={contract} creatorId={creatorId} />
       )}
     </section>
-  )
-}
-
-// Only create the editor when requested. Readers, including the creator, see
-// the latest published criteria without a second editor tracking live updates.
-function DescriptionEditor({ contract, onClose }: { contract: Contract; onClose: () => void }) {
-  const [saving, setSaving] = useState(false)
-  const editor = useTextEditor({
-    size: 'md',
-    max: MAX_DESCRIPTION_LENGTH,
-    defaultValue: contract.description,
-  })
-
-  async function save() {
-    if (!editor || saving) return
-    setSaving(true)
-    try {
-      await updateMarket({
-        contractId: contract.id,
-        descriptionJson: JSON.stringify(editor.getJSON()),
-      })
-      onClose()
-    } catch {
-      setSaving(false)
-      toast.error('Could not save the description. Your edits are still here.')
-    }
-  }
-
-  return (
-    <>
-      <TextEditor editor={editor} />
-      <Row className="mt-2 justify-end gap-2">
-        <Button color="gray" disabled={saving} onClick={onClose}>
-          Cancel
-        </Button>
-        <Button onClick={save} loading={saving} disabled={!editor || saving}>
-          Save
-        </Button>
-      </Row>
-    </>
   )
 }

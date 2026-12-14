@@ -41,7 +41,7 @@ import { UserLink } from '../widgets/user-link'
 import { commenterAndBettorMatch } from 'web/components/comments/comment-thread-style'
 import { CommentEditHistoryButton } from './comment-edit-history-button'
 import DropdownMenu from '../widgets/dropdown-menu'
-import { EditCommentModal } from './edit-comment-modal'
+import { EditCommentModal } from '../contract/market-editors'
 
 import { useAnswer, useLiveAnswer } from 'web/hooks/use-answers'
 import { ReplyToBetRow, getBoughtMoney } from 'web/components/comments/reply-to-bet-row'
