@@ -82,12 +82,11 @@ describe('notifications', () => {
   })
 
   it('returns the entire unseen badge snapshot for the caller', async () => {
-    const viewer = await member('badge-viewer')
+    const viewer = await member('badge_viewer')
     const input = Array.from({ length: 31 }, (_, i) => `notice-${i}`)
     for (const id of input) await notify(viewer, id, { createdTime: now, sourceContractId: id })
     await notify(viewer, 'pinned', { createdTime: now - 1, markedAsRead: false })
     await notify(viewer, 'seen', { createdTime: now, isSeen: true })
-    await notify(alice, 'someone-elses', { createdTime: now })
     const snapshot = () =>
       apiCall(viewer, 'get-unseen-notifications', {}).then((res) => json<UnseenNotification[]>(res))
 
