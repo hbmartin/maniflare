@@ -64,7 +64,7 @@ export function TradeModal(props: {
       ariaLabel={`Bet on ${title}`}
       adaptToKeyboard
       closeButtonPosition="inside"
-      className={clsx(MODAL_CLASS, '!rounded-t-2xl !p-0 sm:!rounded-2xl')}
+      className={clsx(MODAL_CLASS, 'rounded-t-2xl! p-0! sm:rounded-2xl!')}
     >
       <div className="max-h-[calc(var(--modal-viewport-height,100dvh)-var(--modal-top-spacing))] overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:p-6">
         {children}
@@ -137,7 +137,7 @@ export function TradeTicket(props: TradeTicketProps) {
       alwaysShowOutcomeSwitcher
       compact
       pseudonym={pseudonym}
-      className="!m-0 !p-0"
+      className="m-0! p-0!"
     >
       {(selectedOutcome) => {
         const label = sideProb

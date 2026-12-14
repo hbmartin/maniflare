@@ -149,7 +149,7 @@ export function UserContractsList(props: {
             <div className="text-ink-700 mx-2 mt-3 text-center">No questions found</div>
             {creator.id === user?.id && (
               <Row className={'mt-6 justify-center'}>
-                <CreateQuestionButton className={'w-full max-w-[15rem]'} />
+                <CreateQuestionButton className={'w-full max-w-60'} />
               </Row>
             )}
           </>

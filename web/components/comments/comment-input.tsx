@@ -75,7 +75,7 @@ function CommentInput(props: {
     size: 'sm',
     max: MAX_COMMENT_LENGTH,
     placeholder,
-    className: isSubmitting ? '!text-ink-400' : '',
+    className: isSubmitting ? 'text-ink-400!' : '',
     priorityUserIds,
   })
 
@@ -238,7 +238,7 @@ export function CommentInputTextArea(props: {
       hideToolbar={hideToolbar}
       className={clsx(
         modCommentOn &&
-          '!border-purple-400 focus-within:!border-purple-500 focus-within:!ring-purple-500'
+          'border-purple-400! focus-within:border-purple-500! focus-within:ring-purple-500!'
       )}
     >
       <Row className={''}>

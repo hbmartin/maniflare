@@ -95,7 +95,7 @@ export function AnswerFields(props: {
           </label>
           <textarea
             id={'answer-input-' + i}
-            className={inputStyle + ' min-w-0 flex-1 [field-sizing:content]'}
+            className={inputStyle + ' min-w-0 flex-1 field-sizing-content'}
             placeholder={name + ' ' + (i + 1)}
             rows={1}
             maxLength={MAX_ANSWER_LENGTH}
@@ -194,7 +194,7 @@ export function AnswerFields(props: {
                 (answer, i) =>
                   answer.trim() && (
                     <div key={i} className="flex items-center justify-between gap-2">
-                      <span className="min-w-0 break-words">{answer}</span>
+                      <span className="min-w-0 wrap-break-word">{answer}</span>
                       <AnswerProbInput
                         className="min-h-11"
                         label={'Starting probability for ' + answer}

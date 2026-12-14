@@ -43,7 +43,7 @@ function ResolutionSearchInput(props: { query: string; setQuery: (q: string) => 
       <Input
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        className="!bg-canvas-50 !h-8 w-full !rounded-full !pl-7 text-sm"
+        className="bg-canvas-50! h-8! w-full rounded-full! pl-7! text-sm"
         placeholder="Search answers"
       />
       <FaSearch className="text-ink-400 absolute left-2 top-2 h-4 w-4" />
@@ -301,7 +301,7 @@ export const AnswersResolvePanel = (props: {
               </div>
             )}
           </Col>
-          <div className="bg-canvas-0 border-ink-200 sticky -bottom-[var(--bottom-nav-height)] z-10 border-t pt-3 lg:bottom-0">
+          <div className="bg-canvas-0 border-ink-200 sticky -bottom-(--bottom-nav-height) z-10 border-t pt-3 lg:bottom-0">
             <AnswersResolveOptions
               contract={contract}
               resolveOption={resolveOption}
@@ -370,7 +370,7 @@ function ResolutionAnswerItem(props: {
 
           {showChoice === 'checkbox' && (
             <AmountInput
-              inputClassName="w-12 h-7 !px-2"
+              inputClassName="w-12 h-7 px-2!"
               label=""
               amount={chosenProb ? Math.round(chosenProb) : undefined}
               onChangeAmount={(value) => onChoose(answer.id, value ? value : undefined)}
@@ -380,7 +380,7 @@ function ResolutionAnswerItem(props: {
           <>
             {showChoice === 'radio' && (
               <input
-                className={clsx('checked:!bg-purple-500')}
+                className={clsx('checked:bg-purple-500!')}
                 type="radio"
                 name="opt"
                 checked={isChosen}
@@ -390,7 +390,7 @@ function ResolutionAnswerItem(props: {
             )}
             {showChoice === 'checkbox' && (
               <input
-                className={clsx('checked:!bg-purple-500')}
+                className={clsx('checked:bg-purple-500!')}
                 type="checkbox"
                 name="opt"
                 checked={isChosen}
@@ -611,7 +611,7 @@ export const IndependentAnswersResolvePanel = (props: {
                   : 'All resolutions have been processed successfully:'}
           </div>
 
-          <div className="border-ink-200 max-h-60 overflow-y-auto rounded border p-2">
+          <div className="border-ink-200 max-h-60 overflow-y-auto rounded-sm border p-2">
             {Object.entries(selectedResolutions).map(([answerId, resolution]) => {
               const answer = answers.find((a) => a.id === answerId)
               if (!answer) return null
@@ -731,8 +731,8 @@ export const IndependentAnswersResolvePanel = (props: {
         </Col>
         <ResolutionExplainer independentMulti />
 
-        <div className="bg-canvas-0 border-ink-200 sticky -bottom-[var(--bottom-nav-height)] z-10 border-t pt-3 lg:bottom-0">
-          <Row className="bg-primary-50 items-center justify-between rounded p-3">
+        <div className="bg-canvas-0 border-ink-200 sticky -bottom-(--bottom-nav-height) z-10 border-t pt-3 lg:bottom-0">
+          <Row className="bg-primary-50 items-center justify-between rounded-sm p-3">
             <div>
               <span className="font-medium">{selectedCount}</span> answer
               {selectedCount !== 1 ? 's' : ''} selected for resolution
@@ -846,7 +846,7 @@ export const IndependentAnswersUnresolvePanel = (props: {
                   : 'All unresolutions have been processed successfully:'}
           </div>
 
-          <div className="border-ink-200 max-h-60 overflow-y-auto rounded border p-2">
+          <div className="border-ink-200 max-h-60 overflow-y-auto rounded-sm border p-2">
             {selectedAnswerIds.map((answerId) => {
               const answer = contract.answers.find((a) => a.id === answerId)
               if (!answer) return null
@@ -954,8 +954,8 @@ export const IndependentAnswersUnresolvePanel = (props: {
           )}
         </Col>
 
-        <div className="bg-canvas-0 border-ink-200 sticky -bottom-[var(--bottom-nav-height)] z-10 border-t pt-3 lg:bottom-0">
-          <Row className="bg-primary-50 items-center justify-between rounded p-3">
+        <div className="bg-canvas-0 border-ink-200 sticky -bottom-(--bottom-nav-height) z-10 border-t pt-3 lg:bottom-0">
+          <Row className="bg-primary-50 items-center justify-between rounded-sm p-3">
             <div>
               <span className="font-medium">{selectedAnswerIds.length}</span> answer
               {selectedAnswerIds.length === 1 ? '' : 's'} selected to unresolve
@@ -1017,14 +1017,14 @@ function IndependentResolutionAnswerItem(props: {
               <AnswerStatus contract={contract} answer={answer} />
               {answer.isOther ? (
                 <span>
-                  Other <InfoTooltip className="!text-ink-600" text={OTHER_TOOLTIP_TEXT} />
+                  Other <InfoTooltip className="text-ink-600!" text={OTHER_TOOLTIP_TEXT} />
                 </span>
               ) : (
                 <CreatorAndAnswerLabel
                   text={answer.text}
                   createdTime={answer.createdTime}
                   creator={addAnswersMode === 'ANYONE' ? (answerCreator ?? false) : undefined}
-                  className={clsx('items-center text-sm !leading-none sm:text-base')}
+                  className={clsx('items-center text-sm leading-none! sm:text-base')}
                 />
               )}
             </Row>
@@ -1058,14 +1058,14 @@ function IndependentResolutionAnswerItem(props: {
             <AnswerStatus contract={contract} answer={answer} />
             {answer.isOther ? (
               <span>
-                Other <InfoTooltip className="!text-ink-600" text={OTHER_TOOLTIP_TEXT} />
+                Other <InfoTooltip className="text-ink-600!" text={OTHER_TOOLTIP_TEXT} />
               </span>
             ) : (
               <CreatorAndAnswerLabel
                 text={answer.text}
                 createdTime={answer.createdTime}
                 creator={addAnswersMode === 'ANYONE' ? (answerCreator ?? false) : undefined}
-                className={clsx('items-center text-sm !leading-none sm:text-base')}
+                className={clsx('items-center text-sm leading-none! sm:text-base')}
               />
             )}
           </Row>
@@ -1148,14 +1148,14 @@ function IndependentUnresolveAnswerItem(props: {
             <AnswerStatus contract={contract} answer={answer} />
             {answer.isOther ? (
               <span>
-                Other <InfoTooltip className="!text-ink-600" text={OTHER_TOOLTIP_TEXT} />
+                Other <InfoTooltip className="text-ink-600!" text={OTHER_TOOLTIP_TEXT} />
               </span>
             ) : (
               <CreatorAndAnswerLabel
                 text={answer.text}
                 createdTime={answer.createdTime}
                 creator={addAnswersMode === 'ANYONE' ? (answerCreator ?? false) : undefined}
-                className={clsx('items-center text-sm !leading-none sm:text-base')}
+                className={clsx('items-center text-sm leading-none! sm:text-base')}
               />
             )}
           </Row>
@@ -1163,7 +1163,7 @@ function IndependentUnresolveAnswerItem(props: {
         end={
           isResolved ? (
             <input
-              className={clsx('checked:!bg-purple-500')}
+              className={clsx('checked:bg-purple-500!')}
               type="checkbox"
               name="unresolve-opt"
               checked={isSelected}

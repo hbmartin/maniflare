@@ -2,6 +2,7 @@ import { createSupabaseDirectClient } from 'shared/supabase/init'
 import {
   broadcastAllNotificationsRead,
   broadcastNotificationsRead,
+  broadcastNotificationsSeen,
 } from 'shared/websockets/helpers'
 import { APIHandler } from './helpers/endpoint'
 
@@ -30,6 +31,23 @@ export const markNotificationRead: APIHandler<'mark-notification-read'> = async 
   )
 
   broadcastNotificationsRead(auth.uid, [notificationId])
+
+  return { success: true }
+}
+
+export const markNotificationsSeen: APIHandler<'mark-notifications-seen'> = async (props, auth) => {
+  const { notificationIds } = props
+  if (notificationIds.length === 0) return { success: true }
+
+  const pg = createSupabaseDirectClient()
+  await pg.none(
+    `update user_notifications set data = json_set(data, '$.isSeen', json('true'))
+    where notification_id in ($1:list) and user_id = $2
+    and coalesce(data ->> 'isSeen', 0) = 0`,
+    [notificationIds, auth.uid]
+  )
+
+  broadcastNotificationsSeen(auth.uid, notificationIds)
 
   return { success: true }
 }

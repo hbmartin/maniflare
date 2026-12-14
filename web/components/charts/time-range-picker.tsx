@@ -64,12 +64,12 @@ export const TimeRangePicker = (props: {
       disabledOptions={disabledOptions}
       color={color}
       className={clsx(
-        '!shadow-none',
-        props.availableOnly && 'max-w-full flex-wrap !gap-1',
+        'shadow-none!',
+        props.availableOnly && 'max-w-full flex-wrap gap-1!',
         className
       )}
       toggleClassName={clsx(
-        'py-1 !px-1',
+        'py-1 px-1!',
         props.availableOnly && 'min-h-11 min-w-11 justify-center motion-reduce:transition-none',
         toggleClassName
       )}

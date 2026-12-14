@@ -132,12 +132,12 @@ const Swatch = (props: { color: string; label?: string }) => {
       onClick={() => {
         copyToClipboard(color)
         toast(`Copied ${color}`, {
-          icon: <div className={clsx('h-4 w-4 rounded', color)} />,
+          icon: <div className={clsx('h-4 w-4 rounded-sm', color)} />,
         })
       }}
       className="cursor-pointer text-left"
     >
-      <div className={clsx('mb-1 h-10 rounded', color)} />
+      <div className={clsx('mb-1 h-10 rounded-sm', color)} />
       <div className="text-ink-900 text-xs font-medium">{label}</div>
     </button>
   )

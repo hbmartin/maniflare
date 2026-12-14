@@ -35,7 +35,7 @@ export function CostSection(props: {
         {!poll && (
           <select
             id="market-funding"
-            className={inputStyle + ' !w-auto max-w-full !pr-9'}
+            className={inputStyle + ' w-auto! max-w-full pr-9!'}
             aria-label="Starting funds"
             value={liquidityTier}
             aria-invalid={cost > balance}

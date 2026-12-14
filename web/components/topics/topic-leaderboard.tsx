@@ -77,7 +77,7 @@ function LeaderboardPanel(props: {
     footer,
   } = props
   return (
-    <Col className="bg-canvas-0 border-ink-200 min-w-0 flex-1 overflow-hidden rounded-xl border shadow-sm">
+    <Col className="bg-canvas-0 border-ink-200 min-w-0 flex-1 overflow-hidden rounded-xl border shadow-xs">
       <div className="border-ink-100 bg-canvas-50 border-b px-4 py-3">
         <h2 className="text-ink-700 text-sm font-semibold uppercase tracking-wide">{title}</h2>
       </div>

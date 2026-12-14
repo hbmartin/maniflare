@@ -157,11 +157,16 @@ export function ContractPageContent(props: ContractParams) {
   const [activeTabIndex, setActiveTabIndex] = useState<number>(0)
 
   const { graphUser, setGraphUser: updateGraphUser } = useGraphUserFromUrl()
-  const setGraphUser = useEvent(updateGraphUser)
   // Every market shows its history. Deep links and holder selections also
   // open the zoom, annotation and position controls.
   const [exploreChart, setExploreChart] = useState<boolean>()
   const showChartTools = exploreChart ?? (!!graphUser || chartAnnotations.length > 0)
+  // Clearing the trader who opened the controls (by link or from the holders)
+  // leaves them open.
+  const setGraphUser = useEvent((user: Parameters<typeof updateGraphUser>[0]) => {
+    if (!user && graphUser && exploreChart === undefined) setExploreChart(true)
+    updateGraphUser(user)
+  })
   const setHideGraph = useEvent((hide: boolean) => setExploreChart(!hide))
   const router = useRouter()
   useEffect(() => {
@@ -226,13 +231,13 @@ export function ContractPageContent(props: ContractParams) {
           className={clsx(
             'sticky top-0 z-20 h-14 w-full items-center justify-between px-2 sm:px-5',
             headerStuck
-              ? 'border-ink-200 bg-canvas-0/95 border-b backdrop-blur-sm'
+              ? 'border-ink-200 bg-canvas-0/95 border-b backdrop-blur-xs'
               : 'bg-canvas-0 sm:rounded-t-2xl',
             user === null && 'hidden md:flex'
           )}
         >
           <Row className="min-w-0 items-center gap-2">
-            <BackButton className="h-11 min-w-11 !px-2" />
+            <BackButton className="h-11 min-w-11 px-2!" />
             {headerStuck && (
               <button
                 type="button"

@@ -34,7 +34,7 @@ export const QuestionsTopicTitle = forwardRef(
         <Row className="flex-wrap gap-2">
           <CopyLinkOrShareButton
             url={getTopicShareUrl(topic.slug, user?.username)}
-            className="border-ink-200 bg-canvas-0 hover:bg-canvas-50 text-ink-600 gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium shadow-sm transition-colors"
+            className="border-ink-200 bg-canvas-0 hover:bg-canvas-50 text-ink-600 gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium shadow-xs transition-colors"
             eventTrackingName={'copy questions page link'}
             size="sm"
           >
@@ -44,7 +44,7 @@ export const QuestionsTopicTitle = forwardRef(
           {!TOPIC_IDS_YOU_CANT_FOLLOW.includes(topic.id) && (
             <Button
               color={isFollowing ? 'indigo' : 'indigo-outline'}
-              className="gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium shadow-sm"
+              className="gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium shadow-xs"
               loading={loading}
               disabled={loading || !user || isFollowing === undefined}
               size="sm"
@@ -74,7 +74,7 @@ export const QuestionsTopicTitle = forwardRef(
               <Button
                 color="gray-outline"
                 size="sm"
-                className="gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium shadow-sm"
+                className="gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium shadow-xs"
                 onClick={() => setShowAddContract(true)}
               >
                 <PlusCircleIcon className="h-4 w-4" />
@@ -100,7 +100,7 @@ export const QuestionsTopicTitle = forwardRef(
             }}
             addAbout={addAbout}
             user={user}
-            className="flex [&_*]:flex [&_button]:pr-2"
+            className="flex **:flex [&_button]:pr-2"
           />
         </Row>
       </Col>

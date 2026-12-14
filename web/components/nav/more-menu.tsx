@@ -42,7 +42,7 @@ export function MoreMenu(props: { user: User; showInvites: boolean; onClose: () 
   }, [router.events, onClose])
 
   return (
-    <Dialog open onClose={onClose} className="fixed inset-0 z-[60]">
+    <Dialog open onClose={onClose} className="fixed inset-0 z-60">
       <DialogBackdrop className="fixed inset-0 bg-slate-950/40" />
       <div className="fixed inset-0 flex items-end justify-center sm:items-center">
         <DialogPanel className="bg-canvas-0 text-ink-900 max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-xl sm:rounded-3xl">

@@ -114,7 +114,7 @@ export function NumericResolutionPanel(props: {
                   error={value !== undefined && (value < min || value > max)}
                   allowNegative
                   label=""
-                  inputClassName="!h-11 w-28"
+                  inputClassName="h-11! w-28"
                 />
               </>
             ) : null // never

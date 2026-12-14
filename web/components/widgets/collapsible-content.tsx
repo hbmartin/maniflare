@@ -1,5 +1,6 @@
 import { JSONContent } from '@tiptap/react'
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
 import { Row } from '../layout/row'
 import { ShowMoreLessButton } from './show-more-less-button'
@@ -28,13 +29,21 @@ export function CollapsibleContent(props: {
   const [shouldAllowCollapseOfContent, setShouldAllowCollapseOfContent] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
 
+  // The content can grow after mount: the rich text renderer loads lazily, and
+  // so do images. Follow its height until it passes the threshold, and
+  // collapse in the same frame, before the full text paints.
   useSafeLayoutEffect(() => {
-    if (contentRef.current) {
-      if (contentRef.current.offsetHeight > SHOW_COLLAPSE_TRESHOLD) {
-        setShouldAllowCollapseOfContent(true)
-      }
-    }
-  }, [contentRef.current?.offsetHeight])
+    const elem = contentRef.current
+    if (shouldAllowCollapseOfContent || !elem) return
+    const isTall = () => elem.offsetHeight > SHOW_COLLAPSE_TRESHOLD
+    if (isTall()) return setShouldAllowCollapseOfContent(true)
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      if (isTall()) flushSync(() => setShouldAllowCollapseOfContent(true))
+    })
+    observer.observe(elem)
+    return () => observer.disconnect()
+  }, [shouldAllowCollapseOfContent])
   if (shouldAllowCollapseOfContent && !hideCollapse) {
     return (
       <ActuallyCollapsibleContent
@@ -86,7 +95,7 @@ function ActuallyCollapsibleContent(props: {
         )}
         <Content size={mediaSize} content={content} />
         {isCollapsed && (
-          <Col className="from-canvas-0 via-canvas-0 absolute bottom-0 left-0 right-0 h-12 justify-end bg-gradient-to-t via-20% to-transparent" />
+          <Col className="from-canvas-0 via-canvas-0 absolute bottom-0 left-0 right-0 h-12 justify-end bg-linear-to-t via-20% to-transparent" />
         )}
       </div>
       {isCollapsed && showMorePlacement === 'bottom' && (

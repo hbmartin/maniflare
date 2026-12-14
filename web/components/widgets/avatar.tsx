@@ -78,7 +78,7 @@ export const Avatar = memo(
             width={sizeInPx}
             height={sizeInPx}
             className={clsx(
-              'bg-canvas-0 my-0 flex-shrink-0 rounded-full object-cover',
+              'bg-canvas-0 my-0 shrink-0 rounded-full object-cover',
               `w-${s} h-${s}`,
               !noLink && 'cursor-pointer',
               isUserFresh && 'ring-1 ring-green-500',
@@ -97,7 +97,7 @@ export const Avatar = memo(
         ) : (
           <FallbackIcon
             className={clsx(
-              `bg-canvas-0 flex-shrink-0 rounded-full w-${s} h-${s} text-ink-500`,
+              `bg-canvas-0 shrink-0 rounded-full w-${s} h-${s} text-ink-500`,
               isUserFresh && 'ring-1 ring-green-500',
               className
             )}
@@ -105,7 +105,7 @@ export const Avatar = memo(
           />
         )}
         {isUserFresh && (
-          <div className="absolute -right-2 -top-[0.41rem] rotate-45">
+          <div className="absolute -right-2 top-[-0.41rem] rotate-45">
             <LuSprout className="h-4 w-4 text-green-500" />
           </div>
         )}
@@ -122,7 +122,7 @@ export function EmptyAvatar(props: { className?: string; size?: number; multi?: 
   return (
     <div
       className={clsx(
-        `flex flex-shrink-0 h-${size} w-${size} bg-ink-200 items-center justify-center rounded-full`,
+        `flex shrink-0 h-${size} w-${size} bg-ink-200 items-center justify-center rounded-full`,
         className
       )}
     >

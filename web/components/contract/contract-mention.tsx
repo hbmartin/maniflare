@@ -24,7 +24,7 @@ export function ContractMention(props: {
   return (
     <Link
       href={contractPath(contract)}
-      className={clsx('group/mention inline whitespace-nowrap rounded-sm', className)}
+      className={clsx('group/mention inline whitespace-nowrap rounded-xs', className)}
       title={isClient ? tooltipLabel(contract) : undefined}
       onClick={() => {
         track('contract mention click', {

@@ -613,7 +613,7 @@ function OrderBookRow(props: {
             className="cursor-pointer"
           >
             <MultipleOrSingleAvatars
-              className="!items-end"
+              className="items-end!"
               avatars={largest}
               total={userSums.length}
               size="xs"

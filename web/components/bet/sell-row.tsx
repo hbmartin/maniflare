@@ -50,7 +50,7 @@ export function SellRow(props: {
           )}
 
           <Button
-            className="!py-1"
+            className="py-1!"
             size="xs"
             color="gray-outline"
             onClick={(e) => {

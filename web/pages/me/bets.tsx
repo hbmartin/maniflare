@@ -176,7 +176,7 @@ function BetDashboard({ auth, view, snapshot }: PageProps) {
               Mana you have available to spend on bets or new markets.
             </InfoTip>
           </dt>
-          <dd className="text-ink-1000 text-2xl font-bold tabular-nums leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-3xl">
+          <dd className="text-ink-1000 text-2xl font-bold tabular-nums leading-tight tracking-tight wrap-anywhere sm:text-3xl">
             {formatMoney(portfolio.balance)}
           </dd>
         </div>
@@ -188,7 +188,7 @@ function BetDashboard({ auth, view, snapshot }: PageProps) {
               market prices move.
             </InfoTip>
           </dt>
-          <dd className="text-primary-700 text-2xl font-bold tabular-nums leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-3xl">
+          <dd className="text-primary-700 text-2xl font-bold tabular-nums leading-tight tracking-tight wrap-anywhere sm:text-3xl">
             {formatMoney(portfolio.balance + portfolio.investmentValue)}
           </dd>
         </div>
@@ -288,7 +288,7 @@ function BetList(props: {
               aria-label="Search my bets"
               placeholder="Search my bets"
               value={query}
-              className="placeholder:text-ink-600 min-w-0 flex-1 border-0 bg-transparent p-0 outline-none focus:ring-0"
+              className="placeholder:text-ink-600 min-w-0 flex-1 border-0 bg-transparent p-0 outline-hidden focus:ring-0"
               onChange={(event) => {
                 setQuery(event.target.value)
                 setLimit(pageSize)

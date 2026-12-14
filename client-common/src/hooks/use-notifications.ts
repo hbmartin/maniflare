@@ -140,6 +140,14 @@ export function useNotifications(
           updateNotifications(current, (n) => !n.isSeen && n.createdTime < since, { isSeen: true })
         )
       }
+      // Notifications opened one at a time (mark-notifications-seen).
+      if (type === 'marked_as_seen' && notificationIds) {
+        setNotifications((current) =>
+          updateNotifications(current, (n) => !n.isSeen && notificationIds.includes(n.id), {
+            isSeen: true,
+          })
+        )
+      }
     },
   })
   return { notifications, markAllAsSeen, loadFailed: failedRequest === requestKey, retry }
@@ -423,7 +431,11 @@ function groupGeneralNotifications(sortedNotifications: Notification[] | undefin
         ? 'quest_payout'
         : n.reason === 'market_movements'
           ? 'market_movements'
-          : `${n.sourceTitle}${n.sourceContractId}`)
+          : // New markets group by their creator, as on the Following tab, never
+            // with other notices about the same market.
+            n.reason === 'contract_from_followed_user'
+            ? `new-markets${n.sourceUserUsername}`
+            : `${n.sourceTitle}${n.sourceContractId}`)
   )
   const mostRecentNotification = first(sortedNotifications)
   const groupedNotifications = groupNotifications(groupedNotificationsByDayAndContract)

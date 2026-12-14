@@ -51,8 +51,13 @@ module.exports = {
     'unused-imports/no-unused-imports': 'warn',
     'react-hooks/exhaustive-deps': 'off',
     'no-constant-condition': 'off',
-    // eslint-disable-next-line @typescript-eslint/no-require-imports -- ESLint loads this config as CommonJS
-    ...require('../.eslintrc.hook-args.js'),
+    // One list: ESLint replaces a rule's options instead of merging them.
+    'no-restricted-syntax': [
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- ESLint loads this config as CommonJS
+      ...require('../.eslintrc.hook-args.js')['no-restricted-syntax'],
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- ESLint loads this config as CommonJS
+      ...require('./.eslintrc.tailwind.js'),
+    ],
   },
   env: {
     browser: true,

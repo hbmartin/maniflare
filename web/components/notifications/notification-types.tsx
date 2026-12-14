@@ -952,7 +952,7 @@ function MarketClosedNotification(props: {
       icon={
         <NotificationIcon
           symbol={'❗'}
-          symbolBackgroundClass={'bg-gradient-to-br from-amber-400 to-amber-200'}
+          symbolBackgroundClass={'bg-linear-to-br from-amber-400 to-amber-200'}
         />
       }
       subtitle={
@@ -1248,7 +1248,7 @@ function FollowNotification(props: {
         <AvatarNotificationIcon
           notification={notification}
           symbol={
-            <Col className="from-ink-400 to-ink-200 h-5 w-5 items-center rounded-lg bg-gradient-to-br text-sm">
+            <Col className="from-ink-400 to-ink-200 h-5 w-5 items-center rounded-lg bg-linear-to-br text-sm">
               ➕
             </Col>
           }
@@ -1286,7 +1286,7 @@ function InviteeJoinedNotification(props: {
         <AvatarNotificationIcon
           notification={notification}
           symbol={
-            <Col className="from-ink-400 to-ink-200 h-5 w-5 items-center rounded-lg bg-gradient-to-br text-sm">
+            <Col className="from-ink-400 to-ink-200 h-5 w-5 items-center rounded-lg bg-linear-to-br text-sm">
               🎉
             </Col>
           }
@@ -1325,7 +1325,7 @@ function NominationNotification(props: {
         <AvatarNotificationIcon
           notification={notification}
           symbol={
-            <Col className="from-ink-400 to-ink-200 h-5 w-5 items-center rounded-lg bg-gradient-to-br text-sm">
+            <Col className="from-ink-400 to-ink-200 h-5 w-5 items-center rounded-lg bg-linear-to-br text-sm">
               ✉️
             </Col>
           }
@@ -1364,7 +1364,7 @@ function FollowsOnYourMarketNotification(props: {
         <AvatarNotificationIcon
           notification={notification}
           symbol={
-            <Col className="from-ink-400 to-ink-200 h-5 w-5 items-center rounded-lg bg-gradient-to-br text-sm">
+            <Col className="from-ink-400 to-ink-200 h-5 w-5 items-center rounded-lg bg-linear-to-br text-sm">
               👀
             </Col>
           }
@@ -1475,7 +1475,7 @@ function FollowSuggestionNotification(props: {
         <AvatarNotificationIcon
           notification={notification}
           symbol={
-            <Col className="from-ink-400 to-ink-200 h-5 w-5 items-center rounded-lg bg-gradient-to-br text-sm">
+            <Col className="from-ink-400 to-ink-200 h-5 w-5 items-center rounded-lg bg-linear-to-br text-sm">
               ➕
             </Col>
           }
@@ -1677,7 +1677,7 @@ function ReviewNotification(props: {
         <span
           className={clsx(
             rating > 3
-              ? 'rounded-md bg-gradient-to-br from-amber-100 to-amber-400 px-2 dark:text-gray-500'
+              ? 'rounded-md bg-linear-to-br from-amber-100 to-amber-400 px-2 dark:text-gray-500'
               : ''
           )}
         >
@@ -1711,7 +1711,7 @@ function PollClosedNotification(props: {
       icon={
         <NotificationIcon
           symbol={'🗳️'}
-          symbolBackgroundClass="bg-gradient-to-br from-fuchsia-500 to-fuchsia-200"
+          symbolBackgroundClass="bg-linear-to-br from-fuchsia-500 to-fuchsia-200"
         />
       }
       subtitle={notification.sourceText}
@@ -1802,7 +1802,7 @@ function MarketMovementNotification(props: {
   // Content to display for different market types
   const content = (
     <div className="flex items-center gap-2">
-      <div className="flex-grow">
+      <div className="grow">
         {answerText ? (
           <>
             <PrimaryNotificationLink truncatedLength="xl" text={sourceContractTitle} />
@@ -1873,7 +1873,7 @@ function ReviewUpdatedNotification(props: {
         <span
           className={clsx(
             rating > 3
-              ? 'rounded-md bg-gradient-to-br from-amber-100 to-amber-400 px-2 dark:text-gray-500'
+              ? 'rounded-md bg-linear-to-br from-amber-100 to-amber-400 px-2 dark:text-gray-500'
               : ''
           )}
         >

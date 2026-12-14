@@ -90,7 +90,7 @@ const ChangeBannerModal = (props: {
   const src = contract.coverImageUrl
 
   return (
-    <Modal open={open} setOpen={setOpen} size="xl" className="!m-0">
+    <Modal open={open} setOpen={setOpen} size="xl" className="m-0!">
       <div className="flex flex-col items-center gap-2">
         {src != undefined ? (
           <>
@@ -117,7 +117,7 @@ const ChangeBannerModal = (props: {
           </>
         ) : (
           <>
-            <div className="bg-ink-100 text-ink-700 flex aspect-[1080/720] w-[600px] shrink items-center justify-center text-center italic">
+            <div className="bg-ink-100 text-ink-700 flex aspect-1080/720 w-[600px] shrink items-center justify-center text-center italic">
               A canvas awaits
               <br />
               Unseen art in dream's embrace,

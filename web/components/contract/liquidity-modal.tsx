@@ -342,7 +342,7 @@ function AddLiquidityControl(props: {
             className={clsx(
               'rounded-md px-4 py-1.5 text-sm font-medium transition-all',
               mode === 'add'
-                ? 'bg-canvas-0 text-ink-900 shadow-sm'
+                ? 'bg-canvas-0 text-ink-900 shadow-xs'
                 : 'text-ink-500 hover:text-ink-700'
             )}
           >
@@ -356,7 +356,7 @@ function AddLiquidityControl(props: {
             className={clsx(
               'rounded-md px-4 py-1.5 text-sm font-medium transition-all',
               mode === 'remove'
-                ? 'bg-canvas-0 text-ink-900 shadow-sm'
+                ? 'bg-canvas-0 text-ink-900 shadow-xs'
                 : 'text-ink-500 hover:text-ink-700'
             )}
           >

@@ -88,7 +88,7 @@ export function ProbabilityInput(props: {
   return (
     <Col className={clsx(className, 'relative')}>
       <Input
-        className={clsx('w-full !text-lg', inputClassName)}
+        className={clsx('w-full text-lg!', inputClassName)}
         type="text"
         pattern="[0-9]*"
         inputMode="numeric"

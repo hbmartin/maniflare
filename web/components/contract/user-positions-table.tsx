@@ -733,9 +733,7 @@ const PositionRow = memo(function PositionRow(props: {
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
         >
-          <Row
-            className={clsx('max-w-[7rem] shrink items-center gap-2 overflow-hidden sm:max-w-none')}
-          >
+          <Row className={clsx('max-w-28 shrink items-center gap-2 overflow-hidden sm:max-w-none')}>
             <UserAvatarAndBadge
               user={{
                 id: userId,
@@ -799,7 +797,7 @@ const PositionRow = memo(function PositionRow(props: {
                 <RelativeTimestamp
                   shortened
                   time={position.lastBetTime}
-                  className="text-ink-1000 !ml-0"
+                  className="text-ink-1000 ml-0!"
                 />
               </Row>
             )}
@@ -853,7 +851,7 @@ const LoadingResults = ({ placeholderCount }: { placeholderCount: number }) => {
 }
 function LoadingPositionsRows() {
   return (
-    <Row className="border-ink-200 min-h-[4rem] animate-pulse items-center justify-center gap-2 border-b p-2 last:border-none sm:rounded-md sm:border-none">
+    <Row className="border-ink-200 min-h-16 animate-pulse items-center justify-center gap-2 border-b p-2 last:border-none sm:rounded-md sm:border-none">
       <EmptyAvatar />
       <div className="bg-canvas-100 h-7 grow rounded-md" />
     </Row>

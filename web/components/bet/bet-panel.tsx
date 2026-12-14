@@ -815,10 +815,10 @@ export const BuyPanelBody = (
                     cancelDismissTimerFn()
                   }}
                   className={clsx(
-                    'ring-primary-500 text-ink-900 my-0.5 min-w-0 rounded-md py-2 outline-none transition-all focus-visible:ring-2',
+                    'ring-primary-500 text-ink-900 my-0.5 min-w-0 rounded-md py-2 outline-hidden transition-all focus-visible:ring-2',
                     outcomeLabels.YES === 'YES' ? 'px-4' : 'px-2 text-xs sm:px-4 sm:text-sm',
                     outcome === side
-                      ? clsx('shadow', side === 'YES' ? 'bg-teal-500/20' : 'bg-scarlet-500/20')
+                      ? clsx('shadow-sm', side === 'YES' ? 'bg-teal-500/20' : 'bg-scarlet-500/20')
                       : 'hover:bg-canvas-50/70'
                   )}
                 >
@@ -1060,13 +1060,13 @@ export const BuyPanelBody = (
                   userOptedOutOfWarning={user.optOutBetWarnings}
                   onSubmit={submitBet}
                   ButtonClassName={clsx(
-                    'flex-grow',
+                    'grow',
                     compact &&
                       !warning &&
                       !betDisabled &&
                       (outcome === 'NO'
-                        ? '!bg-scarlet-700 dark:!text-scarlet-50'
-                        : '!bg-teal-700 dark:!text-teal-50')
+                        ? 'bg-scarlet-700! dark:text-scarlet-50!'
+                        : 'bg-teal-700! dark:text-teal-50!')
                   )}
                   actionLabelClassName={'line-clamp-1'}
                   isSubmitting={isSubmitting}
@@ -1112,7 +1112,7 @@ export const BuyPanelBody = (
                 onClick={withTracking(() => goToSignIn(), 'login from bet panel', {
                   token: contract.token,
                 })}
-                className="mb-2 flex-grow"
+                className="mb-2 grow"
               >
                 Sign in to {TRADE_TERM}
               </Button>

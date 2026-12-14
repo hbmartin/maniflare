@@ -75,7 +75,7 @@ export const AnswerBar = (props: {
     >
       <div
         className={clsx(
-          'absolute bottom-0 left-0 right-0 h-full rounded opacity-70 transition-all group-hover:opacity-100',
+          'absolute bottom-0 left-0 right-0 h-full rounded-sm opacity-70 transition-all group-hover:opacity-100',
           hideBar ? 'bg-ink-200' : (props.barColor ?? 'bg-canvas-50')
         )}
       >
@@ -83,7 +83,7 @@ export const AnswerBar = (props: {
         {!!resolvedProb && !hideBar && (
           <div
             className={clsx(
-              'absolute top-0 h-full rounded ring-1 ring-purple-500 sm:ring-2',
+              'absolute top-0 h-full rounded-sm ring-1 ring-purple-500 sm:ring-2',
               resolvedProb > prob ? 'bg-purple-100 dark:bg-purple-900' : ''
             )}
             style={{
@@ -94,7 +94,7 @@ export const AnswerBar = (props: {
         {/* main bar */}
         {!hideBar && (
           <div
-            className="h-full rounded dark:brightness-75"
+            className="h-full rounded-sm dark:brightness-75"
             style={{
               width: `max(8px, ${prob * 100}%)`,
               background: color,
@@ -105,7 +105,7 @@ export const AnswerBar = (props: {
       </div>
 
       <Row className="group relative my-auto h-full items-center justify-between gap-x-4 px-3 py-2 leading-none">
-        <div className="flex-grow">{label}</div>
+        <div className="grow">{label}</div>
         <Row
           className="relative items-center justify-end gap-2"
           onClick={(e) => e.stopPropagation()}
@@ -225,8 +225,8 @@ const YesNoBetButtons = (props: {
         aria-haspopup="dialog"
         className={
           props.large
-            ? 'min-h-11 min-w-11 !rounded-xl !px-2 sm:min-w-16 bg-teal-50 text-teal-800 hover:bg-teal-100'
-            : clsx('!px-2.5', fillColor ?? 'bg-canvas-50')
+            ? 'min-h-11 min-w-11 rounded-xl! px-2! sm:min-w-16 bg-teal-50 text-teal-800 hover:bg-teal-100'
+            : clsx('px-2.5!', fillColor ?? 'bg-canvas-50')
         }
         onClick={(e) => {
           e.stopPropagation()
@@ -243,8 +243,8 @@ const YesNoBetButtons = (props: {
         aria-haspopup="dialog"
         className={
           props.large
-            ? 'min-h-11 min-w-11 !rounded-xl !px-2 sm:min-w-16 bg-scarlet-50 text-scarlet-800 hover:bg-scarlet-100'
-            : clsx('!px-2.5', fillColor ?? 'bg-canvas-50')
+            ? 'min-h-11 min-w-11 rounded-xl! px-2! sm:min-w-16 bg-scarlet-50 text-scarlet-800 hover:bg-scarlet-100'
+            : clsx('px-2.5!', fillColor ?? 'bg-canvas-50')
         }
         onClick={(e) => {
           e.stopPropagation()
@@ -347,7 +347,7 @@ const BinaryMultiSellRow = (props: { contract: CPMMMultiContract; answer: Answer
         />
       )}
       <Button
-        className="!py-1"
+        className="py-1!"
         size="xs"
         color="gray-outline"
         onClick={(e) => {

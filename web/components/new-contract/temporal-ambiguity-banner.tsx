@@ -34,7 +34,7 @@ export function TemporalAmbiguityBanner(props: {
         <button
           type="button"
           onClick={onDismiss}
-          className="hover:bg-ink-100 -mr-1 -mt-1 rounded p-1 transition-colors"
+          className="hover:bg-ink-100 -mr-1 -mt-1 rounded-sm p-1 transition-colors"
           aria-label="Dismiss"
         >
           <XIcon className="h-4 w-4" />

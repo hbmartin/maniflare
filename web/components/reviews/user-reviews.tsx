@@ -87,7 +87,7 @@ function UserReviewsModal(props: {
 
   return (
     <Modal open={open} setOpen={setOpen}>
-      <div className="bg-canvas-0 max-h-[90vh] overflow-y-auto rounded p-6">
+      <div className="bg-canvas-0 max-h-[90vh] overflow-y-auto rounded-sm p-6">
         <Title className="mb-0 sm:mb-0">Reviews</Title>
         <Row className="-mt-4 mb-4 gap-1">
           <RatingDisplay

@@ -172,7 +172,7 @@ const FetchUserHovercardContent = forwardRef(
     return user ? (
       <div
         ref={ref}
-        className="animate-slide-up-and-fade divide-ink-300 bg-canvas-0 text-ink-1000 ring-ink-1000 relative z-30 w-56 divide-y rounded-md shadow-lg ring-1 ring-opacity-5 focus:outline-none"
+        className="animate-slide-up-and-fade divide-ink-300 bg-canvas-0 text-ink-1000 ring-ink-1000/5 relative z-30 w-56 divide-y rounded-md shadow-lg ring-1 focus:outline-hidden"
       >
         <div className="relative z-10 px-4 py-3">
           <Row className="items-start justify-between">
@@ -213,7 +213,7 @@ const FetchUserHovercardContent = forwardRef(
                 <SimpleCopyTextButton
                   text={user.id}
                   tooltip="Copy user id"
-                  className={clsx('!px-1 !py-px', MOD_ACTION_TEXT_CLASS)}
+                  className={clsx('px-1! py-px!', MOD_ACTION_TEXT_CLASS)}
                   eventTrackingName={'admin copy user id'}
                 />
               )}

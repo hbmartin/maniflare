@@ -221,7 +221,7 @@ function PositionSummary(props: BetsSummaryProps) {
               />
               {maxSharesOutcome && (yesWinnings > 1 || noWinnings > 1) && (
                 <Button
-                  className="!py-1"
+                  className="py-1!"
                   size="xs"
                   color="gray-outline"
                   onClick={() => setShowShareModal(true)}

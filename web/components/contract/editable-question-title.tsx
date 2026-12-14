@@ -58,7 +58,7 @@ export const EditableQuestionTitle = (props: {
       </IconButton>
     </div>
   ) : (
-    <div className="group text-[1.65rem] font-bold leading-[1.12] tracking-tight [overflow-wrap:anywhere] sm:text-[2.125rem]">
+    <div className="group text-[1.65rem] font-bold leading-[1.12] tracking-tight wrap-anywhere sm:text-[2.125rem]">
       {prefix && <span className="mr-2 inline-flex align-baseline">{prefix}</span>}
       <h1 className="inline">{contract.question}</h1>
       {canEdit && (
@@ -67,7 +67,7 @@ export const EditableQuestionTitle = (props: {
           aria-label="Edit question"
           onClick={edit}
           className={clsx(
-            'hover:bg-ink-100 ml-1 inline-flex rounded p-1 align-middle transition-colors',
+            'hover:bg-ink-100 ml-1 inline-flex rounded-sm p-1 align-middle transition-colors',
             modAction ? MOD_ACTION_TEXT_CLASS : 'hover:text-ink-600 text-ink-500'
           )}
         >

@@ -51,10 +51,10 @@ export function DailyFreeLoanModal(props: {
           className={clsx(
             'relative px-6 py-8',
             canClaim && freeLoanAvailable >= 1
-              ? 'bg-gradient-to-br from-amber-400 via-yellow-400 to-orange-400'
+              ? 'bg-linear-to-br from-amber-400 via-yellow-400 to-orange-400'
               : alreadyClaimedToday
                 ? 'bg-canvas-0'
-                : 'bg-gradient-to-br from-slate-400 via-slate-500 to-slate-600'
+                : 'bg-linear-to-br from-slate-400 via-slate-500 to-slate-600'
           )}
         >
           {/* Decorative coins */}
@@ -89,7 +89,7 @@ export function DailyFreeLoanModal(props: {
               <h2
                 className={clsx(
                   'text-2xl font-bold',
-                  alreadyClaimedToday ? 'text-ink-900' : 'text-white drop-shadow-sm'
+                  alreadyClaimedToday ? 'text-ink-900' : 'text-white drop-shadow-xs'
                 )}
               >
                 Daily Loan
@@ -106,7 +106,7 @@ export function DailyFreeLoanModal(props: {
         {/* Stats Section */}
         <div className="border-ink-100 border-b px-6 py-4">
           <Row className="gap-4">
-            <Col className="flex-1 items-center gap-1 rounded-lg bg-gradient-to-br from-green-50 to-emerald-50 p-3 dark:from-green-900/20 dark:to-emerald-900/20">
+            <Col className="flex-1 items-center gap-1 rounded-lg bg-linear-to-br from-green-50 to-emerald-50 p-3 dark:from-green-900/20 dark:to-emerald-900/20">
               <span className="text-xs font-medium text-green-600 dark:text-green-400">
                 CLAIMED TODAY
               </span>
@@ -114,7 +114,7 @@ export function DailyFreeLoanModal(props: {
                 {formatMoney(todaysClaim)}
               </span>
             </Col>
-            <Col className="flex-1 items-center gap-1 rounded-lg bg-gradient-to-br from-blue-50 to-indigo-50 p-3 dark:from-blue-900/20 dark:to-indigo-900/20">
+            <Col className="flex-1 items-center gap-1 rounded-lg bg-linear-to-br from-blue-50 to-indigo-50 p-3 dark:from-blue-900/20 dark:to-indigo-900/20">
               <span className="text-xs font-medium text-blue-600 dark:text-blue-400">
                 TOTAL LOAN
               </span>

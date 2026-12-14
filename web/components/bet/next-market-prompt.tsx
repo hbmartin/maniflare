@@ -477,7 +477,7 @@ function TriggeredNextMarketPrompt(props: {
         </span>
         <button
           type="button"
-          className="text-ink-400 hover:text-ink-700 -mr-1 rounded p-1 transition-colors"
+          className="text-ink-400 hover:text-ink-700 -mr-1 rounded-sm p-1 transition-colors"
           aria-label="Dismiss"
           onClick={() => {
             setDismissed(true)

@@ -28,10 +28,10 @@ export const MarketRow = memo(function MarketRow(props: { contract: Contract }) 
       <Link
         href={contractPath(market)}
         prefetch={false}
-        className="group hover:bg-primary-50 focus-visible:bg-primary-50 focus-visible:outline-primary-500 flex min-h-[100px] items-center gap-3 px-4 py-3.5 transition-colors focus-visible:outline focus-visible:-outline-offset-2 sm:gap-6 sm:px-6 sm:py-5"
+        className="group hover:bg-primary-50 focus-visible:bg-primary-50 focus-visible:outline-primary-500 flex min-h-[100px] items-center gap-3 px-4 py-3.5 transition-colors focus-visible:outline-solid focus-visible:-outline-offset-2 sm:gap-6 sm:px-6 sm:py-5"
       >
         <div className="min-w-0 flex-1">
-          <span className="text-ink-1000 group-hover:text-primary-700 block text-[18px] font-semibold leading-[1.23] tracking-[-0.012em] [overflow-wrap:anywhere] sm:text-xl">
+          <span className="text-ink-1000 group-hover:text-primary-700 block text-[18px] font-semibold leading-[1.23] tracking-[-0.012em] wrap-anywhere sm:text-xl">
             {market.question}
           </span>
           {!!choices && <TopChoices market={market} />}
@@ -208,7 +208,7 @@ function MarketValue({ market }: { market: Contract }) {
 
 function Label({ text }: { text: string }) {
   return (
-    <span className="text-primary-700 max-w-[30%] text-right text-base font-bold [overflow-wrap:anywhere]">
+    <span className="text-primary-700 max-w-[30%] text-right text-base font-bold wrap-anywhere">
       {text}
     </span>
   )

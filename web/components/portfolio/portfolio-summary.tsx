@@ -70,7 +70,7 @@ export const PortfolioSummary = (props: { user: User; className?: string }) => {
               }}
               useUrlParams={false}
               isWholePage={false}
-              headerClassName={'!hidden'}
+              headerClassName={'hidden!'}
               topicSlug="recent"
               contractsOnly
               refreshOnVisible

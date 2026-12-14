@@ -98,7 +98,7 @@ export function HeaderActions(props: {
       ? [
           {
             name: 'line',
-            nonButtonContent: <MenuSeparator className="bg-ink-400 mx-4 my-2 h-[1px]" />,
+            nonButtonContent: <MenuSeparator className="bg-ink-400 mx-4 my-2 h-px" />,
           },
         ]
       : []),
@@ -112,7 +112,7 @@ export function HeaderActions(props: {
             icon: isBlocked ? <CgUnblock className="h-5 w-5" /> : <CgBlock className="h-5 w-5" />,
             className: isBlocked
               ? ''
-              : 'text-orange-600 dark:text-orange-400 data-[focus]:!text-orange-700 dark:data-[focus]:!text-orange-300 data-[focus]:!bg-orange-100 dark:data-[focus]:!bg-ink-100',
+              : 'text-orange-600 dark:text-orange-400 data-focus:text-orange-700! dark:data-focus:text-orange-300! data-focus:bg-orange-100! dark:data-focus:bg-ink-100!',
           },
         ]
       : []),

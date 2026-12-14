@@ -146,7 +146,7 @@ export const BalanceChangeTable = (props: { user: User }) => {
               <Row className="flex-nowrap items-center gap-2">
                 <Input
                   type="date"
-                  className="dark:date-range-input-white text-ink-700 !h-8 w-[120px] !px-2 !py-1 text-sm"
+                  className="dark:date-range-input-white text-ink-700 h-8! w-[120px] px-2! py-1! text-sm"
                   value={after ? dayjs(after).format('YYYY-MM-DD') : ''}
                   max={before ? dayjs(before).format('YYYY-MM-DD') : undefined}
                   onChange={(e) =>
@@ -158,7 +158,7 @@ export const BalanceChangeTable = (props: { user: User }) => {
                 <span className="text-ink-700 whitespace-nowrap text-sm">to</span>
                 <Input
                   type="date"
-                  className="dark:date-range-input-white text-ink-700 !h-8 w-[120px] !px-2 !py-1 text-sm"
+                  className="dark:date-range-input-white text-ink-700 h-8! w-[120px] px-2! py-1! text-sm"
                   value={before ? dayjs(before).format('YYYY-MM-DD') : ''}
                   min={after ? dayjs(after).format('YYYY-MM-DD') : undefined}
                   onChange={(e) =>
@@ -208,7 +208,7 @@ export const BalanceChangeTable = (props: { user: User }) => {
             value={changeType}
             options={CHANGE_TYPE_OPTIONS}
             onChange={setChangeType}
-            buttonClassName="!h-8 !py-1 !text-sm whitespace-nowrap"
+            buttonClassName="h-8! py-1! text-sm! whitespace-nowrap"
             aria-label="Filter by change type"
           />
         </Row>
@@ -453,7 +453,7 @@ const TxnBalanceChangeRow = (props: {
     MARGIN_LOAN: 'bg-amber-500',
     ADD_SUBSIDY: 'bg-red-100',
     UNIQUE_BETTOR_BONUS: 'bg-sky-400',
-    ADMIN_REWARD: 'bg-gradient-to-br from-pink-300 via-purple-300 to-primary-400',
+    ADMIN_REWARD: 'bg-linear-to-br from-pink-300 via-purple-300 to-primary-400',
   }
 
   return (
@@ -476,7 +476,7 @@ const TxnBalanceChangeRow = (props: {
             ) : type === 'CONTRACT_UNDO_RESOLUTION_PAYOUT' ? (
               <FaBackward className={'h-5 w-5 text-white'} />
             ) : type === 'CREATE_CONTRACT_ANTE' || type === 'BOUNTY_POSTED' ? (
-              <ScaleIcon className={'-ml-[1px] mb-1 h-5 w-5'} />
+              <ScaleIcon className={'-ml-px mb-1 h-5 w-5'} />
             ) : type === 'ADMIN_REWARD' ? (
               '❤️'
             ) : type === 'LOAN' || type === 'MARGIN_LOAN' ? (

@@ -172,7 +172,7 @@ export function QuestIncomeNotification(props: {
       icon={
         <NotificationIcon
           symbol={'🧭'}
-          symbolBackgroundClass={'bg-gradient-to-br from-primary-500 to-primary-300'}
+          symbolBackgroundClass={'bg-linear-to-br from-primary-500 to-primary-300'}
         />
       }
       onClick={() => setOpen(true)}
@@ -206,7 +206,7 @@ export function BettingStreakExpiringNotification(props: {
       icon={
         <NotificationIcon
           symbol={'⏰'}
-          symbolBackgroundClass={'bg-gradient-to-br from-yellow-600 to-orange-300'}
+          symbolBackgroundClass={'bg-linear-to-br from-yellow-600 to-orange-300'}
         />
       }
       onClick={() => setOpen(true)}
@@ -241,7 +241,7 @@ export function BettingStreakFreezeUsedNotification(props: {
       icon={
         <NotificationIcon
           symbol={'🧊'}
-          symbolBackgroundClass={'bg-gradient-to-br from-blue-400 to-cyan-300'}
+          symbolBackgroundClass={'bg-linear-to-br from-blue-400 to-cyan-300'}
         />
       }
       onClick={() => setOpen(true)}
@@ -279,7 +279,7 @@ export function LoanIncomeNotification(props: {
       icon={
         <NotificationIcon
           symbol={'🏦'}
-          symbolBackgroundClass={'bg-gradient-to-br from-green-600 to-green-300'}
+          symbolBackgroundClass={'bg-linear-to-br from-green-600 to-green-300'}
         />
       }
       onClick={() => setOpen(true)}
@@ -346,7 +346,7 @@ export function LeagueChangedNotification(props: {
       icon={
         <NotificationIcon
           symbol={newlyAdded ? '🏆' : promoted ? '🥇' : '🥈'}
-          symbolBackgroundClass={'bg-gradient-to-br from-primary-600 to-primary-300'}
+          symbolBackgroundClass={'bg-linear-to-br from-primary-600 to-primary-300'}
         />
       }
       subtitle={
@@ -447,7 +447,7 @@ function MultiUserNotificationModal(props: {
             {relatedNotifications?.map((notif) => (
               <Row key={notif.sourceUserUsername + 'list'} className="w-full items-center gap-1">
                 {notif.sourceText && (
-                  <span className="min-w-[3.5rem] text-teal-500">
+                  <span className="min-w-14 text-teal-500">
                     +{formatMoney(parseInt(notif.sourceText))}
                   </span>
                 )}

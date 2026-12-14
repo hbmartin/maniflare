@@ -50,14 +50,14 @@ export const ZoomSlider = (props: {
         <div
           className={clsx(
             ttColor,
-            'absolute -translate-x-full transform whitespace-nowrap rounded px-2 py-1'
+            'absolute -translate-x-full transform whitespace-nowrap rounded-sm px-2 py-1'
           )}
           style={{ left: lowPx }}
         >
           {formatDateInRange(low, min, max)}
         </div>
         <div
-          className={clsx(ttColor, 'absolute whitespace-nowrap rounded px-2 py-1')}
+          className={clsx(ttColor, 'absolute whitespace-nowrap rounded-sm px-2 py-1')}
           style={{ left: hiPx }}
         >
           {formatDateInRange(hi, min, max)}

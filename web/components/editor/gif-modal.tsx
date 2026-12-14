@@ -90,9 +90,9 @@ function GifButton(props: { gif: IGif; editor: Editor | null; setOpen: (open: bo
           setOpen(false)
         }
       }}
-      className="hover:border-primary-500 overflow-none my-1.5 rounded-md border-[3px] border-transparent transition-all hover:shadow-sm"
+      className="hover:border-primary-500 overflow-none my-1.5 rounded-md border-[3px] border-transparent transition-all hover:shadow-xs"
     >
-      <img src={imageUrl} alt={gif.title} width={200} className={'rounded-sm object-contain'} />
+      <img src={imageUrl} alt={gif.title} width={200} className={'rounded-xs object-contain'} />
     </button>
   )
 }

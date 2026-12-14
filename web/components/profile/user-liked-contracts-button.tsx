@@ -46,12 +46,12 @@ export const UserLikedContractsButton = memo(function UserLikedContractsButton(p
         <span className="font-semibold">{likedContentCount}</span> Likes
       </TextButton>
       <Modal open={isOpen} setOpen={setIsOpen} size={'lg'}>
-        <Col className="bg-canvas-0 rounded p-6">
+        <Col className="bg-canvas-0 rounded-sm p-6">
           <Row className={'mb-4 ml-2 items-center justify-between gap-4 '}>
             <span className={'text-xl'}>Likes</span>
             <Input
               placeholder="Search your likes"
-              className={'!h-10'}
+              className={'h-10!'}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />

@@ -102,7 +102,7 @@ function MarkSelfAsBotButton(props: { user: User }) {
       </Button>
       <Modal open={showModal} setOpen={setShowModal} size="md">
         <Col className="bg-canvas-0 gap-4 rounded-xl p-6">
-          <Title className="!mb-0">Mark account as bot</Title>
+          <Title className="mb-0!">Mark account as bot</Title>
           <div className="text-ink-700 space-y-3 text-sm leading-relaxed">
             <p>
               This will <b>permanently</b> mark your account as a bot. This action{' '}

@@ -168,6 +168,29 @@ test('only New, without a term or the recent list, refreshes live', () => {
   assert.equal(isLiveBrowseView({ ...params, tf: 'recent' }), false)
 })
 
+test('ranked Followed topics stay where the reader is, without a timed refresh', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+  let requests = 0
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+    requests++
+    return Response.json(initialMarkets.slice(0, 40))
+  })
+  const view = await mount('browse-followed-untimed', (ms) => vi.advanceTimersByTime(ms), {
+    s: 'score',
+    tf: 'followed',
+    enableLiveRefresh: true,
+  })
+  try {
+    assert.equal(requests, 1)
+    await act(async () => vi.advanceTimersByTime(3 * 60_000))
+    assert.equal(requests, 1)
+  } finally {
+    await view.close()
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  }
+})
+
 test('a late refresh cannot replace results for a new filter', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   let release: (() => void) | undefined

@@ -116,7 +116,7 @@ const BetButton = (props: {
       </Button>
       {canEdit && (
         <button
-          className="bg-canvas-0/80 hover:bg-canvas-0 absolute right-1 top-1 rounded p-1 opacity-80 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
+          className="bg-canvas-0/80 hover:bg-canvas-0 absolute right-1 top-1 rounded-sm p-1 opacity-80 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
           aria-label={`Edit answer ${answer.text}`}
           onClick={(e) => {
             e.preventDefault()
@@ -186,7 +186,7 @@ function BinaryMultiChoiceBetPanel(props: {
       className="bg-canvas-50"
       outcomeControl={
         <Row className="group min-w-0 flex-[1_1_16rem] items-center gap-2">
-          <span className="min-w-0 break-words text-base font-semibold">{answer.text}</span>
+          <span className="min-w-0 wrap-break-word text-base font-semibold">{answer.text}</span>
           <span className="text-ink-600 shrink-0 text-base">{formatPercent(answer.prob)}</span>
           {canEdit && user && (
             <>

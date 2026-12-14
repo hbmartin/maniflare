@@ -107,7 +107,7 @@ export function ContractTopicsList(props: {
                 atMax ? `Limit of ${MAX_GROUPS_PER_MARKET} topics reached` : 'Search topics...'
               }
               className={clsx(
-                'bg-canvas-0 w-full rounded-md border py-2.5 pl-9 pr-4 text-sm shadow-sm transition-colors focus:outline-none focus:ring-1',
+                'bg-canvas-0 w-full rounded-md border py-2.5 pl-9 pr-4 text-sm shadow-xs transition-colors focus:outline-hidden focus:ring-1',
                 atMax
                   ? 'border-ink-200 text-ink-400 cursor-not-allowed'
                   : 'border-ink-300 placeholder-ink-400 hover:border-ink-400 focus:border-primary-500 focus:ring-primary-500'
@@ -132,11 +132,11 @@ export function ContractTopicsList(props: {
               filteredGroups.map((group) => (
                 <button
                   key={group.id}
-                  className="hover:bg-primary-50 flex flex-shrink-0 items-center justify-between px-4 py-2.5 text-left transition-colors"
+                  className="hover:bg-primary-50 flex shrink-0 items-center justify-between px-4 py-2.5 text-left transition-colors"
                   onClick={() => handleAdd(group)}
                 >
                   <span className="text-ink-900 truncate text-sm">{group.name}</span>
-                  <Row className="flex-shrink-0 items-center gap-2">
+                  <Row className="shrink-0 items-center gap-2">
                     <span className="text-ink-400 text-xs">{group.totalMembers} followers</span>
                     {group.privacyStatus !== 'public' && (
                       <span className="text-ink-400">
@@ -150,7 +150,7 @@ export function ContractTopicsList(props: {
 
             {!atMax && user && !loading && (
               <button
-                className="text-ink-700 hover:bg-primary-50 flex flex-shrink-0 items-center gap-2 px-4 py-2.5 transition-colors"
+                className="text-ink-700 hover:bg-primary-50 flex shrink-0 items-center gap-2 px-4 py-2.5 transition-colors"
                 onClick={() => setIsCreatingTopic(true)}
               >
                 <PlusCircleIcon className="h-4 w-4 text-teal-500" />

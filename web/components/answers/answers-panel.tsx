@@ -308,7 +308,7 @@ export const AnswersPanel = memo(function AnswersPanel(props: {
           <input
             id="positions"
             type="checkbox"
-            className="border-ink-500 bg-canvas-0 dark:border-ink-500 text-ink-500 focus:ring-ink-500 h-4 w-4 rounded"
+            className="border-ink-500 bg-canvas-0 dark:border-ink-500 text-ink-500 focus:ring-ink-500 h-4 w-4 rounded-sm"
             checked={shouldShowPositions}
             onChange={() => setShouldShowPositions(!shouldShowPositions)}
           />
@@ -464,7 +464,7 @@ export const EditAnswerModal = (props: {
                     }
                   }}
                   placeholder="#RRGGBB"
-                  className="!h-8 !px-2 font-mono text-xs"
+                  className="h-8! px-2! font-mono text-xs"
                   maxLength={7}
                 />
                 <Button size="2xs" color="gray-outline" onClick={() => saveColor(customHex, close)}>
@@ -718,7 +718,7 @@ export function AnswerComponent(props: {
     </Row>
   )
   return (
-    <Col className="min-w-0 rounded">
+    <Col className="min-w-0 rounded-sm">
       {compare ? (
         <AnswerComparison
           key={answer.id}
@@ -749,7 +749,7 @@ export function AnswerComponent(props: {
                 <span className={textColorClass}>
                   Other{' '}
                   <InfoTooltip
-                    className="!text-ink-600 dark:!text-ink-700"
+                    className="text-ink-600! dark:text-ink-700!"
                     text={OTHER_TOOLTIP_TEXT}
                     tooltipParams={{ placement: 'bottom' }}
                   />
@@ -759,7 +759,7 @@ export function AnswerComponent(props: {
                   text={answer.text}
                   createdTime={answer.createdTime}
                   className={clsx(
-                    'items-center text-sm !leading-none sm:text-base',
+                    'items-center text-sm leading-none! sm:text-base',
                     textColorClass
                   )}
                 />
@@ -851,7 +851,7 @@ function AnswerComparison(props: {
       onPointerEnter={() => onHover?.(true)}
       onPointerLeave={() => onHover?.(false)}
     >
-      <div className="flex min-w-[7rem] flex-1 items-center gap-1.5">
+      <div className="flex min-w-28 flex-1 items-center gap-1.5">
         {creator}
         <button
           type="button"
@@ -866,7 +866,7 @@ function AnswerComparison(props: {
               className="h-2 w-2 shrink-0 rounded-full"
               style={{ backgroundColor: color }}
             />
-            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+            <span className="min-w-0 flex-1 wrap-anywhere">
               {answer.isOther ? 'Other' : answer.text}
             </span>
           </span>
@@ -1005,7 +1005,7 @@ function MiniDepthChart({
       <svg
         width={width}
         height={height}
-        className={clsx('flex-shrink-0', onClick && 'cursor-pointer')}
+        className={clsx('shrink-0', onClick && 'cursor-pointer')}
         viewBox={`0 0 ${width} ${height}`}
         onClick={onClick}
       >

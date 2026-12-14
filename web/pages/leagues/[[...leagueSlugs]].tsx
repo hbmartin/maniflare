@@ -324,7 +324,7 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
                       <span>{divisionIcons[div]}</span>
                       <span>{DIVISION_NAMES[div]}</span>
                       {isUserDivision && (
-                        <span className="bg-primary-100 text-primary-700 rounded px-1.5 py-0.5 text-xs font-medium">
+                        <span className="bg-primary-100 text-primary-700 rounded-sm px-1.5 py-0.5 text-xs font-medium">
                           You
                         </span>
                       )}
@@ -474,7 +474,7 @@ function UserLeagueStatus(props: {
         </div>
 
         {/* User info */}
-        <Col className="min-w-0 flex-1 gap-1 [overflow-wrap:anywhere]">
+        <Col className="min-w-0 flex-1 gap-1 wrap-anywhere">
           <UserHovercard userId={userData.id}>
             <Row className="items-center gap-2">
               <Avatar
@@ -541,7 +541,7 @@ function LeaguesInnerPage(props: {
   return (
     <QueryUncontrolledTabs
       trackingName="league tabs"
-      labelClassName="!pb-3 !pt-0"
+      labelClassName="pb-3! pt-0!"
       key={`${season}-${division}-${cohort}`}
       tabs={[
         {

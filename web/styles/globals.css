@@ -1,39 +1,68 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
 
-/* Give JS consumers (including the bet confirmation scroll) a computed
+@config '../tailwind.config.js';
+
+/* Tailwind has aria-* variants only for boolean states. */
+@custom-variant aria-invalid (&[aria-invalid='true']);
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+
+  /* Tailwind 4 gives buttons the default cursor. Keep the pointer they had. */
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@layer utilities {
+  /* Give JS consumers (including the bet confirmation scroll) a computed
    pixel length, even when a phone reserves room for its home indicator. */
-@property --bottom-nav-height {
-  syntax: '<length>';
-  inherits: true;
-  initial-value: 64px;
-}
+  @property --bottom-nav-height {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 64px;
+  }
 
-:root {
-  --bottom-nav-height: calc(64px + env(safe-area-inset-bottom, 0px));
-}
+  :root {
+    --bottom-nav-height: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
 
-/* iOS zooms on focus when an editable field's text is smaller than 16px.
+  /* iOS zooms on focus when an editable field's text is smaller than 16px.
    This rule overrides a field's own text size, so the fallback is 1em: the
    size of the text around the field, which a field without a size of its own
    would have taken anyway. A field that sets 18px or more on itself sets
    --editable-font-size to that size too. */
-@supports (-webkit-touch-callout: none) {
-  :is(
-    input:not([type]),
-    input[type='text'],
-    input[type='email'],
-    input[type='number'],
-    input[type='password'],
-    input[type='search'],
-    input[type='tel'],
-    input[type='url'],
-    textarea,
-    select,
-    [contenteditable]:where(:not([contenteditable='false']))
-  ) {
-    font-size: max(16px, var(--editable-font-size, 1em));
+  @supports (-webkit-touch-callout: none) {
+    :is(
+      input:not([type]),
+      input[type='text'],
+      input[type='email'],
+      input[type='number'],
+      input[type='password'],
+      input[type='search'],
+      input[type='tel'],
+      input[type='url'],
+      textarea,
+      select,
+      [contenteditable]:where(:not([contenteditable='false']))
+    ) {
+      font-size: max(16px, var(--editable-font-size, 1em));
+    }
   }
 }
 

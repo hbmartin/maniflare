@@ -101,7 +101,7 @@ export function TopicSelector(props: {
           />
           <ComboboxInput
             className={clsx(
-              'bg-canvas-0 w-full rounded-md border py-2.5 pl-9 pr-9 text-sm shadow-sm transition-colors focus:outline-none focus:ring-1',
+              'bg-canvas-0 w-full rounded-md border py-2.5 pl-9 pr-9 text-sm shadow-xs transition-colors focus:outline-hidden focus:ring-1',
               atMax
                 ? 'border-ink-200 text-ink-400 cursor-not-allowed'
                 : 'border-ink-300 placeholder-ink-400 hover:border-ink-400 focus:border-primary-500 focus:ring-primary-500'
@@ -142,7 +142,7 @@ export function TopicSelector(props: {
           {isDropdownOpen && !atMax && (
             <ComboboxOptions
               static={isCreatingNewGroup}
-              className="bg-canvas-0 ring-ink-300 absolute z-10 mt-1 max-h-60 w-full overflow-x-hidden rounded-md py-1 shadow-lg ring-1 focus:outline-none"
+              className="bg-canvas-0 ring-ink-300 absolute z-10 mt-1 max-h-60 w-full overflow-x-hidden rounded-md py-1 shadow-lg ring-1 focus:outline-hidden"
             >
               {loading ? (
                 <>
@@ -182,7 +182,7 @@ export function TopicSelector(props: {
                   value={'new'}
                   className={clsx(
                     'border-ink-200 relative flex cursor-pointer select-none items-center border-t px-4 py-2.5 transition-colors',
-                    'data-[focus]:bg-primary-50 data-[focus]:text-ink-1000 text-ink-700'
+                    'data-focus:bg-primary-50 data-focus:text-ink-1000 text-ink-700'
                   )}
                 >
                   <Row className="items-center gap-2">

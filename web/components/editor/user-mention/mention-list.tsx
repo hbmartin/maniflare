@@ -39,14 +39,14 @@ export const MentionList = forwardRef((props: SuggestionProps<DisplayUser>, ref)
   }))
 
   return (
-    <div className="w-42 bg-canvas-0 ring-ink-1000 absolute z-10 overflow-x-hidden rounded-md py-1 shadow-lg ring-1 ring-opacity-5 focus:outline-none">
+    <div className="w-42 bg-canvas-0 ring-ink-1000/5 absolute z-10 overflow-x-hidden rounded-md py-1 shadow-lg ring-1 focus:outline-hidden">
       {!users.length ? (
         <span className="m-1 whitespace-nowrap">No results...</span>
       ) : (
         users.map((user, i) => (
           <button
             className={clsx(
-              'flex h-8 w-full max-w-[20rem] cursor-pointer select-none items-center gap-2 truncate  px-4 sm:max-w-[25rem]',
+              'flex h-8 w-full max-w-80 cursor-pointer select-none items-center gap-2 truncate  px-4 sm:max-w-100',
               selectedIndex === i ? 'text-ink-0 bg-primary-500' : 'text-ink-900'
             )}
             onClick={() => submitUser(i)}

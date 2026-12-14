@@ -51,7 +51,7 @@ export function LoanButton(props: {
             e.stopPropagation()
             setShowLoansModal(true)
           }}
-          className={clsx('!py-1', className)}
+          className={clsx('py-1!', className)}
         >
           Loan
         </Button>

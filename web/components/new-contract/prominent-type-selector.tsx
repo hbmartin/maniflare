@@ -14,7 +14,7 @@ export function ProminentTypeSelector(props: {
           <label
             key={type}
             htmlFor={'type-' + type}
-            className="border-ink-300 hover:border-primary-400 has-[:checked]:bg-primary-50 has-[:checked]:text-primary-700 has-[:checked]:border-primary-500 has-[:focus-visible]:outline-primary-500 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-semibold has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2"
+            className="border-ink-300 hover:border-primary-400 has-checked:bg-primary-50 has-checked:text-primary-700 has-checked:border-primary-500 has-focus-visible:outline-primary-500 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-semibold has-focus-visible:outline-solid has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
           >
             <input
               type="radio"

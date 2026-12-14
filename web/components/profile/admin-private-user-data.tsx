@@ -24,7 +24,7 @@ export function AdminPrivateUserData(props: { userId: string }) {
     <Col className="gap-4">
       <div className="text-ink-600 text-sm">Admin-only view of private user data</div>
       <div className="bg-canvas-50 rounded-lg p-4">
-        <pre className="text-ink-1000 whitespace-pre-wrap break-words text-sm">
+        <pre className="text-ink-1000 whitespace-pre-wrap wrap-break-word text-sm">
           {JSON.stringify({ email }, null, 2)}
         </pre>
       </div>

@@ -17,7 +17,7 @@ export const PortfolioGraphNumber = (props: {
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
       className={clsx(
-        'group cursor-pointer select-none rounded px-2 py-1 transition-colors',
+        'group cursor-pointer select-none rounded-sm px-2 py-1 transition-colors',
         portfolioFocus !== 'all' && portfolioFocus !== numberType
           ? 'opacity-50 hover:opacity-[0.75]'
           : portfolioFocus == numberType

@@ -10,7 +10,7 @@ export default function ImageWithBlurredShadow(props: {
       {image}
       {/* Blur only the avatar circle, not decorations that extend beyond */}
       <div
-        className="absolute right-0.5 top-0.5 -z-20 overflow-hidden rounded-full blur-sm"
+        className="absolute right-0.5 top-0.5 -z-20 overflow-hidden rounded-full blur-xs"
         style={size ? { width: size, height: size } : undefined}
       >
         {image}

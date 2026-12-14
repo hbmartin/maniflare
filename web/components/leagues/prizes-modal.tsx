@@ -45,7 +45,7 @@ export function PrizesModal(props: { open: boolean; setOpen: (open: boolean) => 
                 <Row className="items-center gap-2">
                   <div
                     className={clsx(
-                      'flex h-6 w-6 items-center justify-center rounded text-xs font-semibold',
+                      'flex h-6 w-6 items-center justify-center rounded-sm text-xs font-semibold',
                       style.bg,
                       style.border,
                       style.text,

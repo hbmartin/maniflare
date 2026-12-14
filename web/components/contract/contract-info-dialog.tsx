@@ -458,7 +458,7 @@ const Stats = (props: {
                   url={`select * from contracts where id = '${id}';`}
                   tooltip="Copy sql query to contract id"
                   eventTrackingName={'admin copy contract id'}
-                  className="!py-0 align-middle"
+                  className="py-0! align-middle"
                   trackingInfo={{ contractId: id }}
                 />
               </td>
@@ -677,7 +677,7 @@ export function ContractInfoDialog(props: {
   const [showCreatorBanConfirm, setShowCreatorBanConfirm] = useState(false)
 
   return (
-    <Modal open={open} setOpen={setOpen} className="bg-canvas-0 flex flex-col gap-4 rounded p-6">
+    <Modal open={open} setOpen={setOpen} className="bg-canvas-0 flex flex-col gap-4 rounded-sm p-6">
       <Stats
         contract={contract}
         user={user}

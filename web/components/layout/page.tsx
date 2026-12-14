@@ -73,7 +73,7 @@ export function Page(props: {
         data-page-aside={!!rightSidebar || undefined}
         data-page-bottom-navigation={!hideBottomBar || undefined}
         className={clsx(
-          !hideBottomBar && 'pb-[var(--bottom-nav-height)] lg:pb-0', // bottom bar padding
+          !hideBottomBar && 'pb-(--bottom-nav-height) lg:pb-0', // bottom bar padding
           'text-ink-1000 mx-auto min-h-screen w-full',
           rightSidebar
             ? 'max-w-[1176px] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(260px,29%)]'
@@ -83,7 +83,7 @@ export function Page(props: {
       >
         <Toaster
           position={isMobile ? 'bottom-center' : 'top-center'}
-          containerClassName="!bottom-[calc(var(--bottom-nav-height)+8px)] lg:!bottom-4"
+          containerClassName="bottom-[calc(var(--bottom-nav-height)+8px)]! lg:bottom-4!"
           toastOptions={{
             ariaProps: {
               role: 'status',

@@ -185,7 +185,7 @@ function UserProfile(props: {
       key={user.id}
       trackPageView={'user page'}
       trackPageProps={{ username: user.username }}
-      className={clsx(isCurrentUser ? 'lg:!mt-0' : 'lg:mt-4')}
+      className={clsx(isCurrentUser ? 'lg:mt-0!' : 'lg:mt-4')}
     >
       <SEO
         title={`@${user.username}`}
@@ -252,7 +252,7 @@ function UserProfile(props: {
 
                 <ChevronDownIcon
                   className={clsx(
-                    'group-hover:bg-primary-700 bg-primary-600 shadow-primary-300 text-ink-0 absolute bottom-0 right-0 z-20 h-5 w-5 rounded-full p-0.5 shadow-sm transition-all',
+                    'group-hover:bg-primary-700 bg-primary-600 shadow-primary-300 text-ink-0 absolute bottom-0 right-0 z-20 h-5 w-5 rounded-full p-0.5 shadow-xs transition-all',
                     expandProfileInfo ? 'rotate-180' : 'rotate-0'
                   )}
                 />
@@ -317,8 +317,8 @@ function UserProfile(props: {
         <Col className="mx-4 mt-3">
           <QueryUncontrolledTabs
             trackingName={'profile tabs'}
-            labelsParentClassName="flex-wrap gap-1 !overflow-visible"
-            labelClassName="!mr-0 min-h-11 flex-auto items-center justify-center rounded-lg !px-2 !py-2 !font-semibold text-ink-600 hover:bg-canvas-50 aria-selected:bg-primary-50 aria-selected:text-primary-700 motion-safe:transition-colors"
+            labelsParentClassName="flex-wrap gap-1 overflow-visible!"
+            labelClassName="mr-0! min-h-11 flex-auto items-center justify-center rounded-lg px-2! py-2! font-semibold! text-ink-600 hover:bg-canvas-50 aria-selected:bg-primary-50 aria-selected:text-primary-700 motion-safe:transition-colors"
             saveTabInLocalStorageKey={isCurrentUser ? `profile-tabs-${user.id}` : undefined}
             tabs={buildArray(
               isCurrentUser && {
@@ -796,18 +796,18 @@ function AchievementBadgeCard(props: {
 
   return (
     <div
-      className="border-ink-200 group relative rounded-xl border p-[1px] transition-shadow hover:shadow-lg"
+      className="border-ink-200 group relative rounded-xl border p-px transition-shadow hover:shadow-lg"
       aria-label={title}
     >
       {rank != null && rank <= 20000 && (
         <div className="absolute right-0 top-0 z-20">
-          <div className="bg-primary-500 text-ink-0 rounded-bl-lg px-2 py-1 text-xs font-semibold shadow-sm">
+          <div className="bg-primary-500 text-ink-0 rounded-bl-lg px-2 py-1 text-xs font-semibold shadow-xs">
             #{rank}
           </div>
         </div>
       )}
       {/* gradient ring */}
-      <div className={clsx('h-full rounded-xl bg-gradient-to-br', bucketStyle[bucket])}>
+      <div className={clsx('h-full rounded-xl bg-linear-to-br', bucketStyle[bucket])}>
         <div className="bg-canvas-0 flex h-full flex-col items-center space-y-3 rounded-[11px] px-4 pb-6 pt-6">
           <div
             className={clsx(
@@ -864,7 +864,7 @@ function FollowsDialog(props: {
 
   return (
     <Modal open={isOpen} setOpen={setIsOpen}>
-      <Col className="bg-canvas-0 max-h-[90vh] rounded pt-6">
+      <Col className="bg-canvas-0 max-h-[90vh] rounded-sm pt-6">
         <div className="px-6 pb-1 text-center text-xl">@{user.username}</div>
         <Tabs
           className="mx-6"

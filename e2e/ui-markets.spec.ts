@@ -154,6 +154,19 @@ test('Markets separates deadlines and personal follows and opens one link per ro
       await expect(page.getByRole('button', { name: 'Bet Yes on ' + name })).toBeVisible()
     }
     await fitsViewport(page)
+    // Clearing the answer you're replying to keeps what you've typed open.
+    await page
+      .getByRole('button', { name: 'Bet Yes on Otters' })
+      // The answer's own controls: its bet buttons and its options menu.
+      .locator('xpath=ancestor::div[.//button[normalize-space()="Open options"]][1]')
+      .getByRole('button', { name: 'Open options' })
+      .click()
+    await page.getByRole('menuitem', { name: 'Comment' }).click()
+    const reply = page.locator('.ProseMirror[contenteditable="true"]')
+    await reply.click()
+    await page.keyboard.type('Otters swim fastest')
+    await page.getByRole('button', { name: 'Stop replying to this answer' }).click()
+    await expect(reply).toContainText('Otters swim fastest')
     await page.goBack()
     await expect(following).toHaveAttribute('aria-pressed', 'true')
     await expect(rows).toHaveCount(2)
@@ -299,6 +312,22 @@ test('explains a simulated bet and restores a saved multiple-choice market on a 
   await expect(choice).toBeChecked()
   await expect(answer(3)).toHaveValue('Northanger Abbey')
   await fitsViewport(page)
+  // A draft saved after the list was read opens from My bets without a reload.
+  const second = 'Which park should we picnic in?'
+  await page.getByPlaceholder("What's your question?").fill(second)
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page.getByText('Draft saved', { exact: true }).first()).toBeVisible()
+  await page.getByPlaceholder("What's your question?").fill('Unsaved question')
+  await page.getByRole('link', { name: 'My bets' }).first().click()
+  await expect(page).toHaveURL(/\/me\/bets/)
+  await page
+    .getByRole('navigation', { name: 'Bet views' })
+    .getByRole('link', { name: 'Created' })
+    .click()
+  await page.getByRole('link', { name: second, exact: true }).click()
+  await page.getByRole('button', { name: 'Open draft', exact: true }).click()
+  await expect(page.getByPlaceholder("What's your question?")).toHaveValue(second)
+  await expect(page.getByText('That draft is no longer available.')).toHaveCount(0)
 
   const result = await page.request.post('/api/v0/manalink', { data: { amount: 10, maxUses: 1 } })
   expect(result.ok(), await result.text()).toBe(true)

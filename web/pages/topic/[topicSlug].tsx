@@ -59,7 +59,7 @@ export default function TopicPage(props: { topic: Group; above: LiteGroup[]; bel
   return (
     <Page
       trackPageView={'group page'}
-      className="!col-span-10 flex grid-cols-10 gap-6 lg:grid"
+      className="col-span-10! flex grid-cols-10 gap-6 lg:grid"
       hideFooter
     >
       <SEO
@@ -180,7 +180,7 @@ const Details = (props: { topic: Group }) => {
       <span className="text-ink-300">•</span>
       <Row className="items-center gap-1">
         <span>Created</span>
-        <RelativeTimestamp time={topic.createdTime} className="!text-ink-500" />
+        <RelativeTimestamp time={topic.createdTime} className="text-ink-500!" />
       </Row>
     </Row>
   )

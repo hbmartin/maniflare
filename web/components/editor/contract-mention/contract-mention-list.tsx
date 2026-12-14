@@ -39,7 +39,7 @@ const MentionList = forwardRef((props: SuggestionProps<Contract>, ref) => {
   }))
 
   return (
-    <div className="bg-canvas-0 ring-ink-1000 absolute z-10 w-80 max-w-[calc(100vw-2rem)] overflow-x-hidden rounded-md py-1 shadow-lg ring-1 ring-opacity-5 focus:outline-none">
+    <div className="bg-canvas-0 ring-ink-1000/5 absolute z-10 w-80 max-w-[calc(100vw-2rem)] overflow-x-hidden rounded-md py-1 shadow-lg ring-1 focus:outline-hidden">
       {!contracts.length ? (
         <span className="m-1 whitespace-nowrap">No results found yet</span>
       ) : (

@@ -1,4 +1,5 @@
 import clsx from 'clsx'
+import { chunk } from 'lodash'
 import { getSourceUrl, Notification } from 'common/notification'
 import Link from 'next/link'
 import { KeyboardEvent, MouseEvent, ReactNode } from 'react'
@@ -7,6 +8,7 @@ import { Col } from 'web/components/layout/col'
 import { Avatar } from 'web/components/widgets/avatar'
 import { Linkify } from 'web/components/widgets/linkify'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
+import { api } from 'web/lib/api/api'
 import { track } from 'web/lib/service/analytics'
 import { Row } from '../layout/row'
 import { truncateText } from '../widgets/truncate'
@@ -57,7 +59,7 @@ export function NotificationUserLink(props: {
     <UserHovercard userId={userId ?? ''}>
       <UserLink
         user={{ id: userId || '', name: name || '', username: username || '' }}
-        className={clsx(className ?? 'hover:text-primary-500 relative flex-shrink-0')}
+        className={clsx(className ?? 'hover:text-primary-500 relative shrink-0')}
         hideBadge={hideBadge}
       />
     </UserHovercard>
@@ -225,9 +227,18 @@ export function NotificationFrame(props: {
   const isMobile = useIsMobile()
 
   const markAsSeen = () => {
-    if (highlighted) {
-      setHighlighted(false)
-    }
+    if (!highlighted) return
+    setHighlighted(false)
+    // Opening the Inbox leaves updates unread, but one you open stays read,
+    // here and on your other devices. A row for several likes or tips stands
+    // for all of them.
+    const related = (notification.data as { relatedNotifications?: Notification[] } | undefined)
+      ?.relatedNotifications
+    const unseen = (related ?? [notification]).filter((n) => !n.isSeen).map((n) => n.id)
+    for (const notificationIds of chunk(unseen, 100))
+      api('mark-notifications-seen', { notificationIds }).catch((error: unknown) =>
+        console.error('Could not mark the notification seen', error)
+      )
   }
 
   const handleFrameClickCapture = (event: MouseEvent<HTMLDivElement>) => {
@@ -330,7 +341,7 @@ export function NotificationFrame(props: {
           ]
             .filter(Boolean)
             .join(' about ')}
-          className="focus-visible:outline-primary-500 absolute inset-0 z-0 cursor-pointer focus-visible:outline focus-visible:outline-2"
+          className="focus-visible:outline-primary-500 absolute inset-0 z-0 cursor-pointer focus-visible:outline-solid focus-visible:outline-2"
           onClick={handleOverlayLinkClick}
         />
       )}
@@ -341,7 +352,7 @@ export function NotificationFrame(props: {
           // pass through to the sibling overlay <Link>, while real nested
           // controls keep their own pointer handling.
           link &&
-            'pointer-events-none [&_[data-stop-notification-click]]:pointer-events-auto [&_[role=button]]:pointer-events-auto [&_[role=link]]:pointer-events-auto [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_select]:pointer-events-auto [&_summary]:pointer-events-auto [&_textarea]:pointer-events-auto'
+            'pointer-events-none **:data-stop-notification-click:pointer-events-auto **:[[role=button]]:pointer-events-auto **:[[role=link]]:pointer-events-auto [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_select]:pointer-events-auto [&_summary]:pointer-events-auto [&_textarea]:pointer-events-auto'
         )}
       >
         {frameObject}

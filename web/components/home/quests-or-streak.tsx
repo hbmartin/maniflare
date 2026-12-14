@@ -109,7 +109,7 @@ export function QuestsModal(props: {
     <Modal open={open} setOpen={setOpen} size={'lg'}>
       <div className="bg-canvas-0 text-ink-1000 rounded-lg p-3">
         <Col className={'mb-6 items-center justify-center gap-2'}>
-          <Title className={'!mb-1'}> Your quests</Title>
+          <Title className={'mb-1!'}> Your quests</Title>
           <span className="text-ink-700 text-sm">
             {`🧭 ${totalQuestsCompleted}/${totalQuests}`} completed
           </span>
@@ -201,7 +201,7 @@ const QuestRow = (props: {
               ) : (
                 title
               )}
-              {info && <InfoTooltip className={'!mb-1 ml-1 !h-4 !w-4'} text={info} />}
+              {info && <InfoTooltip className={'mb-1! ml-1 h-4! w-4!'} text={info} />}
             </span>
             <span className={clsx('text-ink-500 text-sm', complete && 'text-indigo-500')}>
               {complete ? 'Complete!' : status}

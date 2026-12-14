@@ -26,7 +26,7 @@ export function AnswerColorSwatches(props: {
             aria-pressed={isSelected}
             title={color}
             className={clsx(
-              'focus-visible:ring-primary-500 ring-offset-canvas-0 h-6 w-6 rounded-full ring-offset-2 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2',
+              'focus-visible:ring-primary-500 ring-offset-canvas-0 h-6 w-6 rounded-full ring-offset-2 transition-transform hover:scale-110 focus-visible:outline-hidden focus-visible:ring-2',
               isSelected && 'ring-ink-900 ring-2'
             )}
             style={{ background: color }}

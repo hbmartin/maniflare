@@ -206,7 +206,7 @@ export default function AdminUserInfoPage() {
               </Row>
 
               {/* Account Status */}
-              <div className="border-ink-200 mb-4 space-y-2 rounded border p-4">
+              <div className="border-ink-200 mb-4 space-y-2 rounded-sm border p-4">
                 <h3 className="font-semibold">Account Status</h3>
                 <Row className="gap-4">
                   <div>
@@ -242,7 +242,7 @@ export default function AdminUserInfoPage() {
               )}
 
               {/* Email Status */}
-              <div className="border-ink-200 mb-4 space-y-3 rounded border p-4">
+              <div className="border-ink-200 mb-4 space-y-3 rounded-sm border p-4">
                 <h3 className="font-semibold">Email Status</h3>
                 {isLoadingUserInfo ? (
                   <div className="text-ink-600 text-sm">Loading email status...</div>

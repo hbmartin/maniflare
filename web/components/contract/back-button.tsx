@@ -40,7 +40,7 @@ export function BackButton(props: { className?: string; size?: SizeType }) {
       <Link
         // "/" sends members on to /home.
         href="/"
-        className={clsx(buttonClass(size ?? 'md', 'gray-white'), 'rounded', className)}
+        className={clsx(buttonClass(size ?? 'md', 'gray-white'), 'rounded-sm', className)}
       >
         <ArrowLeftIcon className="h-5 w-5" aria-hidden />
         <div className="sr-only">Back to home</div>
@@ -50,7 +50,7 @@ export function BackButton(props: { className?: string; size?: SizeType }) {
 
   return (
     <Button
-      className={clsx('rounded', className)}
+      className={clsx('rounded-sm', className)}
       onClick={router.back}
       color={'gray-white'}
       size={size}

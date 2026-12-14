@@ -401,13 +401,16 @@ function DiscussionComposer(props: {
   const user = useUser()
   const privateUser = usePrivateUser()
   const [active, setActive] = useState(false)
+  // Clearing the answer or trade you're replying to keeps what you've typed
+  // open. Posting clears the reply too, and closes the box.
+  const [keptOpen, setKeptOpen] = useState(false)
   const [draft] = usePersistentLocalState<unknown>(undefined, `text comment ${contract.id}comment `)
   if (user?.isBannedFromPosting) return null
   if (isBlocked(privateUser, contract.creatorId))
     return (
       <p className="text-ink-600 mb-3 text-sm">Commenting is unavailable because of a block.</p>
     )
-  if (active || replyTo || draft)
+  if (active || keptOpen || replyTo || draft)
     return (
       <ContractCommentInput
         // eslint-disable-next-line jsx-a11y/no-autofocus -- the member selected the composer
@@ -415,7 +418,11 @@ function DiscussionComposer(props: {
         replyTo={replyTo}
         className="mb-4 mr-px mt-px"
         playContract={contract}
-        clearReply={clearReply}
+        clearReply={() => {
+          setKeptOpen(true)
+          clearReply?.()
+        }}
+        onSubmit={() => setKeptOpen(false)}
         trackingLocation="contract page"
         commentTypes={['comment']}
         commenterUserIds={commenterUserIds}

@@ -117,7 +117,7 @@ const ChartAnnotation = (props: {
         </div>
         <div
           className={clsx(
-            'bg-canvas-0 absolute bottom-[0.15rem] right-[0.15rem] justify-end rounded-sm py-0.5',
+            'bg-canvas-0 absolute bottom-[0.15rem] right-[0.15rem] justify-end rounded-xs py-0.5',
             prob_change !== null ? 'pl-2 pr-1' : 'px-1'
           )}
         >

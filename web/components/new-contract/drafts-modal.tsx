@@ -93,7 +93,7 @@ export function DraftsModal(props: {
                 const description = data.description && richTextToString(data.description).trim()
                 return (
                   <div key={id} className="border-ink-200 space-y-2 rounded-xl border p-3">
-                    <h3 className="text-ink-1000 break-words font-semibold">
+                    <h3 className="text-ink-1000 wrap-break-word font-semibold">
                       {data.question || 'Untitled draft'}
                     </h3>
                     <p className="text-ink-700 text-sm">
@@ -103,7 +103,9 @@ export function DraftsModal(props: {
                       />
                     </p>
                     {description && (
-                      <p className="text-ink-700 line-clamp-2 break-words text-sm">{description}</p>
+                      <p className="text-ink-700 line-clamp-2 wrap-break-word text-sm">
+                        {description}
+                      </p>
                     )}
                     <div className="flex flex-wrap gap-2">
                       <Button

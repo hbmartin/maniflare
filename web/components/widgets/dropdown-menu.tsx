@@ -74,7 +74,7 @@ export default function DropdownMenu(props: {
             <MenuItems
               anchor={anchor ?? { to: 'bottom', gap: 8, padding: 4 }}
               className={clsx(
-                'bg-canvas-0 ring-ink-1000 absolute z-30 rounded-md py-1 shadow-lg ring-1 ring-opacity-5 focus:outline-none',
+                'bg-canvas-0 ring-ink-1000/5 absolute z-30 rounded-md py-1 shadow-lg ring-1 focus:outline-hidden',
                 menuWidth ?? 'w-34',
                 menuItemsClass
               )}
@@ -91,7 +91,7 @@ export default function DropdownMenu(props: {
                         className={clsx(
                           selectedItemName && item.name === selectedItemName
                             ? 'bg-primary-100'
-                            : 'data-[focus]:bg-ink-100 data-[focus]:text-ink-900',
+                            : 'data-focus:bg-ink-100 data-focus:text-ink-900',
                           'text-ink-700',
                           'flex w-full items-center gap-2 px-4 py-2 text-left text-sm'
                         )}
@@ -115,8 +115,8 @@ export default function DropdownMenu(props: {
                           selectedItemName && item.name === selectedItemName
                             ? 'bg-primary-100'
                             : item.modAction || item.adminAction
-                              ? 'data-[focus]:bg-ink-100'
-                              : 'data-[focus]:bg-ink-100 data-[focus]:text-ink-900',
+                              ? 'data-focus:bg-ink-100'
+                              : 'data-focus:bg-ink-100 data-focus:text-ink-900',
                           !(item.modAction || item.adminAction)
                             ? 'text-ink-700'
                             : item.destructive

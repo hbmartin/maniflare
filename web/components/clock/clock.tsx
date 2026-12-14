@@ -131,7 +131,7 @@ export const Clock = (props: {
   }
 
   const config = sizeConfig[size]
-  const dotClass = clsx(config.dotSize, 'rounded-sm')
+  const dotClass = clsx(config.dotSize, 'rounded-xs')
 
   const colon = (
     <Col className={clsx('h-full justify-center', config.dotGap)}>
@@ -145,7 +145,7 @@ export const Clock = (props: {
       <Row
         style={{ color: 'red' }}
         className={clsx(
-          'w-full justify-center rounded-lg bg-gray-900 ring ring-gray-300',
+          'w-full justify-center rounded-lg bg-gray-900 ring-3 ring-gray-300',
           config.padding,
           config.columnGap,
           config.ringSize

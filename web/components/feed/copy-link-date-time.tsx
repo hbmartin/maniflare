@@ -48,7 +48,7 @@ export function CopyLinkDateTimeComponent(props: {
         replace
         onClick={() => copyLinkToComment(prefix, slug, elementId)}
         className={clsx(
-          'text-ink-500 hover:bg-ink-0 mx-1 whitespace-nowrap rounded-sm',
+          'text-ink-500 hover:bg-ink-0 mx-1 whitespace-nowrap rounded-xs',
           linkClassName,
           size == 'xs' ? 'text-xs' : 'text-sm'
         )}

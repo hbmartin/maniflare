@@ -114,14 +114,14 @@ const PaymentsContent = (props: {
       <Row className="mb-6 gap-3">
         <button
           onClick={() => setShowPayModal(true)}
-          className="bg-primary-500 hover:bg-primary-600 active:bg-primary-700 flex items-center gap-2 rounded-lg px-5 py-2.5 font-medium text-white shadow-sm transition-all hover:shadow-md"
+          className="bg-primary-500 hover:bg-primary-600 active:bg-primary-700 flex items-center gap-2 rounded-lg px-5 py-2.5 font-medium text-white shadow-xs transition-all hover:shadow-md"
         >
           <PaperAirplaneIcon className="h-4 w-4 rotate-45" />
           Send
         </button>
         <button
           onClick={() => setShowQRModal(true)}
-          className="border-ink-200 dark:border-ink-300 bg-canvas-0 hover:bg-canvas-50 text-ink-700 flex items-center gap-2 rounded-lg border px-5 py-2.5 font-medium shadow-sm transition-all hover:shadow-md"
+          className="border-ink-200 dark:border-ink-300 bg-canvas-0 hover:bg-canvas-50 text-ink-700 flex items-center gap-2 rounded-lg border px-5 py-2.5 font-medium shadow-xs transition-all hover:shadow-md"
         >
           <QrcodeIcon className="h-4 w-4" />
           {user && user.id === forUser?.id ? 'Receive' : 'QR Code'}
@@ -173,7 +173,7 @@ const PaymentCards = (props: {
   const hasUserContext = forUser !== null && forUser !== undefined
 
   return (
-    <Col className="divide-ink-100 dark:divide-ink-300 border-ink-200 dark:border-ink-300 bg-canvas-0 divide-y overflow-hidden rounded-xl border shadow-sm">
+    <Col className="divide-ink-100 dark:divide-ink-300 border-ink-200 dark:border-ink-300 bg-canvas-0 divide-y overflow-hidden rounded-xl border shadow-xs">
       {payments.map((payment) => {
         const fromUser = users?.find((u) => u.id === payment.fromId)
         const toUser = users?.find((u) => u.id === payment.toId)
@@ -217,8 +217,8 @@ const PaymentRow = (props: {
       <Row className="animate-pulse items-center gap-4 px-4 py-4">
         <div className="bg-ink-200 h-10 w-10 rounded-full" />
         <div className="flex-1 space-y-2">
-          <div className="bg-ink-200 h-4 w-32 rounded" />
-          <div className="bg-ink-200 h-3 w-20 rounded" />
+          <div className="bg-ink-200 h-4 w-32 rounded-sm" />
+          <div className="bg-ink-200 h-3 w-20 rounded-sm" />
         </div>
       </Row>
     )
@@ -233,7 +233,7 @@ const PaymentRow = (props: {
   return (
     <Row className="hover:bg-canvas-50 group items-start gap-4 px-4 py-4 transition-colors">
       {/* Direction indicator + Avatar */}
-      <div className="relative flex-shrink-0">
+      <div className="relative shrink-0">
         <UserHovercard userId={displayUser.id}>
           <Avatar avatarUrl={displayUser.avatarUrl} username={displayUser.username} size="md" />
         </UserHovercard>
@@ -280,7 +280,7 @@ const PaymentRow = (props: {
       {/* Amount */}
       <div
         className={clsx(
-          'flex-shrink-0 text-right font-semibold tabular-nums',
+          'shrink-0 text-right font-semibold tabular-nums',
           !hasUserContext || payment.fromId === payment.toId
             ? 'text-ink-700'
             : decreasedBalance
@@ -338,7 +338,7 @@ export const PaymentsModal = (props: {
     <Modal open={show} setOpen={setShow} size="sm">
       <Col className="bg-canvas-0 overflow-hidden rounded-xl shadow-xl">
         {/* Header */}
-        <div className="from-primary-600 to-primary-500 bg-gradient-to-r px-6 py-5">
+        <div className="from-primary-600 to-primary-500 bg-linear-to-r px-6 py-5">
           <div>
             <h2 className="text-lg font-semibold text-white">Send Mana</h2>
             <p className="text-sm text-white/70">Transfer mana to another user</p>
@@ -397,7 +397,7 @@ export const PaymentsModal = (props: {
                 setError('')
               }}
               label={<TokenNumber hideAmount />}
-              inputClassName="w-full !text-lg"
+              inputClassName="w-full text-lg!"
             />
             {!isAdmin && <p className="text-ink-600 text-sm">Minimum of Ṁ10 per person</p>}
             <div role="status" className="bg-canvas-50 rounded-lg px-3 py-2 text-sm tabular-nums">
@@ -430,7 +430,7 @@ export const PaymentsModal = (props: {
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder="Add a note to your transfer..."
-              className="min-h-[80px] w-full !py-3 text-sm"
+              className="min-h-[80px] w-full py-3! text-sm"
             />
             <p id={`${fieldId}-audience`} className="text-ink-600 text-sm">
               Club members can see this transfer and your message.
@@ -507,7 +507,7 @@ const QRModal = (props: { show: boolean; setShow: (show: boolean) => void; user:
     <Modal open={show} setOpen={setShow} size="sm">
       <Col className="bg-canvas-0 overflow-hidden rounded-xl shadow-xl">
         {/* Header */}
-        <div className="from-primary-600 to-primary-500 bg-gradient-to-r px-6 py-5">
+        <div className="from-primary-600 to-primary-500 bg-linear-to-r px-6 py-5">
           <h2 className="text-lg font-semibold text-white">Receive Mana</h2>
           <p className="text-sm text-white/70">
             Scan to send {formatMoney(amount ?? 10)} to @{user.username}
@@ -549,7 +549,7 @@ const QRModal = (props: { show: boolean; setShow: (show: boolean) => void; user:
                 <ExpandingInput
                   id="default-message"
                   placeholder="What this transaction is for (e.g. tacos)"
-                  className="min-h-[60px] w-full !py-3 text-sm"
+                  className="min-h-[60px] w-full py-3! text-sm"
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                 />

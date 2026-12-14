@@ -52,12 +52,16 @@ export const MultipleOrSingleAvatars = (props: {
               : {}
           }
         >
-          <Avatar size={size} avatarUrl={n.avatarUrl} className="outline outline-1 outline-white" />
+          <Avatar
+            size={size}
+            avatarUrl={n.avatarUrl}
+            className="outline-solid outline-1 outline-white"
+          />
         </div>
       )),
       total && total > maxToShow && (
         <div
-          className="bg-primary-400 text-ink-0 flex aspect-square flex-none items-center justify-center rounded-full text-center text-xs outline outline-1 outline-white"
+          className="bg-primary-400 text-ink-0 flex aspect-square flex-none items-center justify-center rounded-full text-center text-xs outline-solid outline-1 outline-white"
           style={{
             width: `${sizeInPx}px`,
             marginLeft: `${-startLeft + maxToShow * spacing}rem`,
