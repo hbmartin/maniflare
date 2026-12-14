@@ -298,9 +298,13 @@ function alteredTests(source, file) {
           if (spread && ts.isObjectLiteralExpression(spread) && !active.has(spread)) {
             collect(spread)
           } else {
-            // An unknown spread can replace any option already present in this call.
+            // An unknown spread can replace any option already present in this
+            // call, or leave it. Keep both, so changing the earlier value still
+            // changes what is recorded.
             for (const name of testOptions) {
-              if (overrides.has(name) || hasChainedModifier(name)) overrides.set(name, option)
+              if (!overrides.has(name) && !hasChainedModifier(name)) continue
+              const earlier = overrides.get(name)
+              overrides.set(name, earlier === undefined ? option : [earlier, option].flat())
             }
           }
           continue
@@ -381,15 +385,17 @@ function alteredTests(source, file) {
         const overrides = optionWrites(object, entries)
         for (const [name, value] of overrides) {
           if (root.suite && entries.has(name)) continue
-          const resolved = localValue(value) ?? value
-          if (isUndefined(resolved)) continue
+          // A list holds values that a spread may replace, so its value is unknown.
+          const resolved = Array.isArray(value) ? undefined : (localValue(value) ?? value)
+          if (resolved && isUndefined(resolved)) continue
           // Vitest leaves the chain in place when this option is undefined.
           // A defined skip also replaces the skip set by skipIf or runIf.
           const replaced = !root.suite && name === 'skip' ? [name, 'skipIf', 'runIf'] : [name]
           if (
-            resolved.kind !== ts.SyntaxKind.TrueKeyword &&
-            resolved.kind !== ts.SyntaxKind.FalseKeyword &&
-            !isBooleanExpression(resolved)
+            !resolved ||
+            (resolved.kind !== ts.SyntaxKind.TrueKeyword &&
+              resolved.kind !== ts.SyntaxKind.FalseKeyword &&
+              !isBooleanExpression(resolved))
           ) {
             for (const modifier of replaced)
               if (entries.has(modifier)) overriddenBy.set(modifier, value)
@@ -463,15 +469,17 @@ function alteredTests(source, file) {
     }
     const location = runtime || standalone ? owner : undefined
     const optionText = (value) =>
-      ts.isSpreadAssignment(value)
-        ? '...' + expressionText(value.expression)
-        : expressionText(value)
+      Array.isArray(value)
+        ? value.map(optionText).join(', ')
+        : ts.isSpreadAssignment(value)
+          ? '...' + expressionText(value.expression)
+          : expressionText(value)
     return entries.map(([name, condition, option]) => {
       const text = condition ? optionText(condition) : ''
       const optionName = conditionalModifiers.has(name) ? 'skip' : name
       const unless = !option
         ? ''
-        : ts.isSpreadAssignment(option)
+        : Array.isArray(option) || ts.isSpreadAssignment(option)
           ? `when ${optionName} is undefined after ${optionText(option)}`
           : `when ${optionText(option)} is undefined`
       return {

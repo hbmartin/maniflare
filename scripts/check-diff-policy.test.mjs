@@ -299,13 +299,37 @@ it('applies Vitest option spreads in source order', () => {
     [
       'test.skip("a", { skip: false, ...options }, fn)',
       [
-        'New test modifier: skip a when skip is undefined after ...options',
-        'New test modifier: skip a (...options)',
+        'New test modifier: skip a when skip is undefined after false, ...options',
+        'New test modifier: skip a (false, ...options)',
       ],
     ],
     ['test.skip("a", { ...options, skip: false }, fn)', []],
     ['test.skip("a", { skip: false }, fn)', []],
     ['test("a", { ...options }, fn)', []],
+  ]) {
+    expect(policyViolations(file, before, after)).toEqual(issues)
+  }
+})
+
+it('reports a changed option or condition that an unknown spread may leave in place', () => {
+  const file = 'suite.test.ts'
+  for (const [before, after, issues] of [
+    [
+      'test("a", { only: false, ...shared }, fn)',
+      'test("a", { only: true, ...shared }, fn)',
+      ['New test modifier: only a (true, ...shared)'],
+    ],
+    [
+      'test("a", { skip: false, ...shared }, fn)',
+      'test("a", { skip: true, ...shared }, fn)',
+      ['New test modifier: skip a (true, ...shared)'],
+    ],
+    ['test("a", { only: true, ...shared }, fn)', 'test("a", { only: true, ...shared }, fn)', []],
+    [
+      'test.skipIf(slow)("a", { ...options }, fn)',
+      'test.skipIf(true)("a", { ...options }, fn)',
+      ['New test modifier: skipIf a (true) when skip is undefined after ...options'],
+    ],
   ]) {
     expect(policyViolations(file, before, after)).toEqual(issues)
   }
@@ -416,7 +440,7 @@ it('uses the final option value when deciding whether the chain takes effect', (
   ])
   const unknownSpread = (option) => `test${option}('a', { skip: false, ...options }, fn)`
   expect(policyViolations(file, unknownSpread(''), unknownSpread('.skip'))).toEqual([
-    'New test modifier: skip a when skip is undefined after ...options',
+    'New test modifier: skip a when skip is undefined after false, ...options',
   ])
   const withAlias = (value) => `const skip = ${value}; test.skip('a', { skip }, fn)`
   expect(policyViolations(file, withAlias('false'), withAlias('undefined'))).toEqual([
