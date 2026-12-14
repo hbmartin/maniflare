@@ -44,10 +44,9 @@ const LoansModal = dynamic(() => import('../profile/loans-modal').then((m) => m.
 export function UniqueBettorBonusIncomeNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, highlighted, setHighlighted, isChildOfGroup } = props
+  const { notification, highlighted, isChildOfGroup } = props
   const { sourceText } = notification
   const [open, setOpen] = useState(false)
   const myData = (notification.data ?? {}) as UniqueBettorData
@@ -66,7 +65,6 @@ export function UniqueBettorBonusIncomeNotification(props: {
     <NotificationFrame
       notification={notification}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       isChildOfGroup={true}
       icon={<MultipleAvatarIcons notification={notification} symbol={'🎁'} setOpen={setOpen} />}
       link={getSourceUrl(notification)}
@@ -107,9 +105,8 @@ export function UniqueBettorBonusIncomeNotification(props: {
 export function UniqueBettorNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
 }) {
-  const { notification, highlighted, setHighlighted } = props
+  const { notification, highlighted } = props
   const [open, setOpen] = useState(false)
   const data = (notification.data ?? {}) as UniqueBettorData
   const { outcomeType } = data
@@ -123,7 +120,6 @@ export function UniqueBettorNotification(props: {
     <NotificationFrame
       notification={notification}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       isChildOfGroup={true}
       icon={<MultipleAvatarIcons notification={notification} symbol={'🆕'} setOpen={setOpen} />}
       subtitle={
@@ -155,9 +151,8 @@ export function UniqueBettorNotification(props: {
 export function QuestIncomeNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
 }) {
-  const { notification, highlighted, setHighlighted } = props
+  const { notification, highlighted } = props
   const { data } = notification
   const { questType: notifiedQuestType, questCount } = data as QuestRewardTxn['data']
   const questType = fromNotificationQuestType(notifiedQuestType, questCount)
@@ -167,7 +162,6 @@ export function QuestIncomeNotification(props: {
     <NotificationFrame
       notification={notification}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       isChildOfGroup={true}
       icon={
         <NotificationIcon
@@ -191,9 +185,8 @@ export function QuestIncomeNotification(props: {
 export function BettingStreakExpiringNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
 }) {
-  const { notification, highlighted, setHighlighted } = props
+  const { notification, highlighted } = props
   const [open, setOpen] = useState(false)
   const user = useUser()
   const streakInDays = notification.data?.streak
@@ -201,7 +194,6 @@ export function BettingStreakExpiringNotification(props: {
     <NotificationFrame
       notification={notification}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       isChildOfGroup={true}
       icon={
         <NotificationIcon
@@ -224,9 +216,8 @@ export function BettingStreakExpiringNotification(props: {
 export function BettingStreakFreezeUsedNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
 }) {
-  const { notification, highlighted, setHighlighted } = props
+  const { notification, highlighted } = props
   const [open, setOpen] = useState(false)
   const user = useUser()
   const data = notification.data as StreakFreezeUsedData | undefined
@@ -236,7 +227,6 @@ export function BettingStreakFreezeUsedNotification(props: {
     <NotificationFrame
       notification={notification}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       isChildOfGroup={true}
       icon={
         <NotificationIcon
@@ -265,16 +255,14 @@ export function BettingStreakFreezeUsedNotification(props: {
 export function LoanIncomeNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
 }) {
-  const { notification, highlighted, setHighlighted } = props
+  const { notification, highlighted } = props
   const user = useUser()
   const [open, setOpen] = useState(false)
   return (
     <NotificationFrame
       notification={notification}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       isChildOfGroup={true}
       icon={
         <NotificationIcon
@@ -298,15 +286,13 @@ export function LoanIncomeNotification(props: {
 export function ManaPaymentReceivedNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
 }) {
-  const { notification, highlighted, setHighlighted } = props
+  const { notification, highlighted } = props
   const { data, sourceId, sourceUserName, sourceUserUsername } = notification
   return (
     <NotificationFrame
       notification={notification}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       icon={<AvatarNotificationIcon notification={notification} symbol={'💸'} />}
       subtitle={<Linkify text={data?.message ?? ''} />}
       link={`/${sourceUserUsername}`}
@@ -328,10 +314,9 @@ export function ManaPaymentReceivedNotification(props: {
 export function LeagueChangedNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
+  const { notification, isChildOfGroup, highlighted } = props
   const { data } = notification
   const { previousLeague, newLeague, bonusAmount, missedPrizeReason } = data as LeagueChangeData
   const newlyAdded = previousLeague === undefined
@@ -342,7 +327,6 @@ export function LeagueChangedNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       icon={
         <NotificationIcon
           symbol={newlyAdded ? '🏆' : promoted ? '🥇' : '🥈'}

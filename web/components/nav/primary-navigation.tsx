@@ -72,7 +72,7 @@ export function PrimaryNavigation(props: {
       className={clsx(
         className,
         desktop
-          ? 'border-ink-200 h-screen flex-col overflow-y-auto border-r px-4 py-5'
+          ? 'border-ink-200 h-dvh flex-col overflow-y-auto border-r px-4 py-5'
           : 'border-ink-200 bg-canvas-0 fixed inset-x-0 bottom-0 z-50 h-(--bottom-nav-height) select-none border-t pb-[env(safe-area-inset-bottom)]'
       )}
     >

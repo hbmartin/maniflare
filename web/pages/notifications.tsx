@@ -29,6 +29,10 @@ import { Page } from 'web/components/layout/page'
 import { ControlledTabs } from 'web/components/layout/tabs'
 import { NotificationSettings } from 'web/components/notification-settings'
 import {
+  MarkNotificationSeenContext,
+  useMarkNotificationSeen,
+} from 'web/components/notifications/mark-notification-seen'
+import {
   NUM_SUMMARY_LINES,
   ParentNotificationHeader,
   QuestionOrGroupLink,
@@ -71,6 +75,7 @@ export default function NotificationsPage() {
 }
 
 const sections = ['general', 'mentions', 'following']
+const markSeenError = 'Couldn’t mark an update as read. Open it again to retry.'
 const inboxTab = parseAsString
   .withDefault('general')
   .withOptions({ history: 'push', scroll: true, clearOnDefault: false })
@@ -90,6 +95,7 @@ function NotificationsContent(props: { privateUser: PrivateUser; user: User }) {
     groupedNewMarketNotifications,
     groupedMentionNotifications,
     markAllAsSeen,
+    markIdsAsSeen,
     loadFailed,
     retry,
   } = useGroupedNotifications(
@@ -97,6 +103,14 @@ function NotificationsContent(props: { privateUser: PrivateUser; user: User }) {
     (params) => api('get-notifications', params),
     usePersistentLocalState,
     isAuthorized
+  )
+  const markNotificationSeen = useMarkNotificationSeen(
+    isAuthorized,
+    (ids) => {
+      markIdsAsSeen(ids)
+      setStatus((current) => (current === markSeenError ? '' : current))
+    },
+    () => setStatus(markSeenError)
   )
   const settings = tab.toLowerCase() === 'settings'
   const activeIndex = Math.max(0, sections.indexOf(tab.toLowerCase()))
@@ -127,7 +141,7 @@ function NotificationsContent(props: { privateUser: PrivateUser; user: User }) {
   }
 
   return (
-    <>
+    <MarkNotificationSeenContext.Provider value={markNotificationSeen}>
       <header className="flex flex-wrap items-center justify-between gap-2 pb-2 pt-4 lg:pt-6">
         <h1 className="text-ink-1000 text-[28px] font-bold leading-tight tracking-tight sm:text-[36px]">
           {settings ? 'Inbox settings' : 'Inbox'}
@@ -226,7 +240,7 @@ function NotificationsContent(props: { privateUser: PrivateUser; user: User }) {
           />
         </>
       )}
-    </>
+    </MarkNotificationSeenContext.Provider>
   )
 }
 
@@ -345,7 +359,7 @@ function NotificationsList(props: {
           <h2 className="text-ink-700 mb-2 font-semibold">{heading}</h2>
           <ul className="bg-canvas-0 border-ink-200 divide-ink-200 divide-y rounded-xl border">
             {items.map((group) => (
-              <li key={group.groupedById} className="isolate wrap-break-word wrap-anywhere">
+              <li key={group.groupedById} className="isolate wrap-anywhere">
                 {group.notifications.length === 1 &&
                 group.notifications[0].reason !== 'market_movements' ? (
                   <NotificationItem notification={group.notifications[0]} />

@@ -8,11 +8,14 @@
 
 // A class starts the string or follows a space or a variant's colon.
 const start = '(^|[\\s:!])'
-const end = '($|\\s)'
+const end = '!?($|\\s)'
 
-// One string, so no name stands alone where the rule would flag it.
-const removed =
-  '(bg|text|border|divide|ring|placeholder)-opacity-\\d+|flex-(shrink|grow)(-0)?|overflow-ellipsis|decoration-(slice|clone)'
+const removed = [
+  '(bg|text|border|divide|ring|placeholder)-opacity-(\\d+|\\[[^\\]]+\\])',
+  'flex-(shrink|grow)(-0)?',
+  'overflow-ellipsis',
+  'decoration-(slice|clone)',
+].join('|')
 const removedClass = `${start}(${removed})${end}`
 
 // Built in to Tailwind 4, plus `invalid`, defined with @custom-variant.
@@ -28,7 +31,7 @@ const ariaVariants = [
   'selected',
   'invalid',
 ].join('|')
-const unknownAria = `${start}aria-(?!(${ariaVariants}):)[a-z-]+:`
+const unknownAria = `${start}(group-|peer-)?aria-(?!(${ariaVariants}):)[a-z-]+:`
 
 const strings = (pattern) => [
   `Literal[value=/${pattern}/]`,

@@ -1,14 +1,12 @@
 import clsx from 'clsx'
-import { chunk } from 'lodash'
 import { getSourceUrl, Notification } from 'common/notification'
 import Link from 'next/link'
-import { KeyboardEvent, MouseEvent, ReactNode } from 'react'
+import { KeyboardEvent, MouseEvent, ReactNode, useContext } from 'react'
 import { RelativeTimestamp } from 'web/components/relative-timestamp'
 import { Col } from 'web/components/layout/col'
 import { Avatar } from 'web/components/widgets/avatar'
 import { Linkify } from 'web/components/widgets/linkify'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
-import { api } from 'web/lib/api/api'
 import { track } from 'web/lib/service/analytics'
 import { Row } from '../layout/row'
 import { truncateText } from '../widgets/truncate'
@@ -17,6 +15,7 @@ import { XCircleIcon } from '@heroicons/react/solid'
 import { UserLink } from '../widgets/user-link'
 import { UserHovercard } from '../user/user-hovercard'
 import { Button } from '../buttons/button'
+import { MarkNotificationSeenContext } from './mark-notification-seen'
 
 function getHighlightClass(highlight: boolean) {
   return highlight ? 'text-ink-1000 bg-primary-50' : 'text-ink-700'
@@ -43,7 +42,7 @@ const isFromInteractiveChild = (event: MouseEvent | KeyboardEvent) => !!getInter
 
 const isFromNestedLink = (event: MouseEvent) => {
   const interactive = getInteractiveChild(event)
-  return !!interactive?.closest('a[href]')
+  return !!interactive?.matches('a[href]')
 }
 
 // TODO: fix badges (id based)
@@ -200,7 +199,6 @@ export function NotificationIcon(props: {
 export function NotificationFrame(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   children: React.ReactNode
   icon: ReactNode
   link?: string
@@ -214,7 +212,6 @@ export function NotificationFrame(props: {
   const {
     notification,
     highlighted,
-    setHighlighted,
     children,
     icon,
     subtitle,
@@ -225,35 +222,23 @@ export function NotificationFrame(props: {
     onDismiss,
   } = props
   const isMobile = useIsMobile()
-
-  const markAsSeen = () => {
-    if (!highlighted) return
-    setHighlighted(false)
-    // Opening the Inbox leaves updates unread, but one you open stays read,
-    // here and on your other devices. A row for several likes or tips stands
-    // for all of them.
-    const related = (notification.data as { relatedNotifications?: Notification[] } | undefined)
-      ?.relatedNotifications
-    const unseen = (related ?? [notification]).filter((n) => !n.isSeen).map((n) => n.id)
-    for (const notificationIds of chunk(unseen, 100))
-      api('mark-notifications-seen', { notificationIds }).catch((error: unknown) =>
-        console.error('Could not mark the notification seen', error)
-      )
-  }
+  const markSeen = useContext(MarkNotificationSeenContext)
 
   const handleFrameClickCapture = (event: MouseEvent<HTMLDivElement>) => {
-    // If the user follows a nested notification link, count the notification as
-    // seen, but still let that link own navigation. Buttons/dropdowns are not
-    // marked seen here because they may just open a menu or dismiss a pin.
-    if (isFromNestedLink(event)) markAsSeen()
+    // Both the overlay and links within the row mark it seen before navigation.
+    if (event.button === 0 && isFromNestedLink(event)) markSeen?.(notification)
+  }
+
+  const handleFrameAuxClickCapture = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.button === 1 && isFromNestedLink(event)) markSeen?.(notification)
   }
 
   const handleActionClick = (event: MouseEvent<HTMLDivElement>) => {
     // Nested links/buttons inside notification copy should win over modal-style
     // notification actions.
-    if (isFromInteractiveChild(event)) return
+    if (event.button !== 0 || isFromInteractiveChild(event)) return
 
-    markAsSeen()
+    markSeen?.(notification)
     onClick?.()
   }
 
@@ -262,12 +247,7 @@ export function NotificationFrame(props: {
     if (isFromInteractiveChild(event)) return
 
     event.preventDefault()
-    markAsSeen()
-    onClick?.()
-  }
-
-  const handleOverlayLinkClick = () => {
-    markAsSeen()
+    markSeen?.(notification)
     onClick?.()
   }
 
@@ -322,7 +302,7 @@ export function NotificationFrame(props: {
         getHighlightClass(highlighted)
       )}
       onClickCapture={handleFrameClickCapture}
-      onAuxClickCapture={handleFrameClickCapture}
+      onAuxClickCapture={handleFrameAuxClickCapture}
       onClick={!link && onClick ? handleActionClick : undefined}
       onKeyDown={!link && onClick ? handleActionKeyDown : undefined}
       role={!link && onClick ? 'button' : undefined}
@@ -342,7 +322,7 @@ export function NotificationFrame(props: {
             .filter(Boolean)
             .join(' about ')}
           className="focus-visible:outline-primary-500 absolute inset-0 z-0 cursor-pointer focus-visible:outline-solid focus-visible:outline-2"
-          onClick={handleOverlayLinkClick}
+          onClick={onClick}
         />
       )}
       <Col

@@ -51,3 +51,33 @@ test('the deployed ESLint configurations keep the hook selectors enabled', async
     )
   }
 })
+
+test('web ESLint rejects obsolete Tailwind utilities and unknown ARIA variants', async () => {
+  const cwd = fileURLToPath(new URL('../', import.meta.url))
+  const eslint = new ESLint({ cwd })
+  const filePath = 'web/components/tailwind-fixture.tsx'
+  for (const classes of [
+    'ring-opacity-5!',
+    'hover:flex-shrink-0!',
+    'bg-opacity-[0.35]',
+    'group-aria-visited:underline',
+    'peer-aria-visited:underline',
+  ]) {
+    const [result] = await eslint.lintText(
+      `export const Example = () => <div className="${classes}" />`,
+      {
+        filePath,
+      }
+    )
+    assert.deepEqual(
+      result.messages.map(({ ruleId }) => ruleId),
+      ['no-restricted-syntax'],
+      classes
+    )
+  }
+  const [valid] = await eslint.lintText(
+    'export const Example = () => <div className="ring-black/5 hover:shrink-0! aria-invalid:border peer-aria-checked:underline" />',
+    { filePath }
+  )
+  assert.deepEqual(valid.messages, [])
+})
