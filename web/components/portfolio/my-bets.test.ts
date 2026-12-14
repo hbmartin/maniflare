@@ -4,7 +4,7 @@ import type { Answer } from 'common/answer'
 import type { LimitBet } from 'common/bet'
 import { getDefaultMetric } from 'common/calculate-metrics'
 import type { MarketContract } from 'common/contract'
-import { isClosed, matchesBet, orders, positions } from './my-bets'
+import { isClosed, matchesBet, orders, positions, sideLabel } from './my-bets'
 
 const binary = {
   id: 'c',
@@ -59,7 +59,15 @@ describe('My bets', () => {
       contracts: [cancelled],
       metricsByContract: { c: [{ ...holding, payout: 4, profit: 0 }] },
     })
-    expect(row).toMatchObject({ status: 'cancelled', profit: 0 })
+    // The refund is what went in less what was sold, not the cost of the
+    // shares still held (payout 4).
+    expect(row).toMatchObject({ status: 'cancelled', payout: 6, profit: 0 })
+    // Sold above cost before the cancel: it takes mana back.
+    const [soldFirst] = positions({
+      contracts: [cancelled],
+      metricsByContract: { c: [{ ...sold, totalAmountInvested: 9, totalAmountSold: 12 }] },
+    })
+    expect(soldFirst).toMatchObject({ status: 'cancelled', payout: -3 })
     expect(
       positions({
         contracts: [binary],
@@ -105,5 +113,30 @@ describe('My bets', () => {
     expect(matchesBet(row, '', 75)).toBe(false)
     expect(matchesBet({ ...row, expiresAt: null }, '', 100)).toBe(false)
     expect(orders({ contracts: [binary], bets: [{ ...order, isCancelled: true }] })).toEqual([])
+  })
+
+  it('names sides, shares and limits the way numeric markets and stocks do', () => {
+    const numeric = {
+      ...binary,
+      outcomeType: 'PSEUDO_NUMERIC',
+      min: 0,
+      max: 200,
+      isLogScale: false,
+    } as MarketContract
+    const [position] = positions({ contracts: [numeric], metricsByContract: { c: [holding] } })
+    expect(sideLabel(position.outcomeType, 'YES')).toBe('HIGHER')
+    expect(matchesBet(position, 'higher', 0)).toBe(true)
+    expect(matchesBet(position, 'yes', 0)).toBe(false)
+    const order = { id: 'bet', contractId: 'c', orderAmount: 10, fills: [], limitProb: 0.25 }
+    const [limit] = orders({ contracts: [numeric], bets: [order as unknown as LimitBet] })
+    expect(limit.limitText).toBe('50')
+
+    const stock = { ...binary, outcomeType: 'STONK' } as MarketContract
+    const [stake] = positions({
+      contracts: [stock],
+      metricsByContract: { c: [{ ...holding, totalShares: { YES: 2500, NO: 0 } }] },
+    })
+    expect(sideLabel(stake.outcomeType, 'NO')).toBe('SHORT')
+    expect(stake.shares[0][1]).toBeLessThan(2500)
   })
 })

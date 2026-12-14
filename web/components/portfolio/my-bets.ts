@@ -1,8 +1,10 @@
 import { keyBy, sumBy } from 'lodash'
 
 import type { APIResponse } from 'common/api/schema'
-import { contractPath, isMultiCpmm, type MarketContract } from 'common/contract'
+import { contractPath, isMultiCpmm, type MarketContract, type StonkContract } from 'common/contract'
 import { isSummary } from 'common/contract-metric'
+import { getFormattedMappedValue } from 'common/pseudo-numeric'
+import { getStonkDisplayShares, STONK_NO, STONK_YES } from 'common/stonk'
 import type { ApiCaller } from 'common/util/api'
 import { floatingEqual } from 'common/util/math'
 
@@ -50,7 +52,24 @@ function market(contract: MarketContract, answerId?: string | null) {
     ),
     resolutionTime: answer?.resolutionTime ?? contract.resolutionTime ?? null,
     cancelled: contract.resolution === 'CANCEL' || answer?.resolution === 'CANCEL',
+    outcomeType: contract.outcomeType,
   }
+}
+
+// How a market type names a side: Higher and Lower on a numeric market, Buy
+// and Short on a stock.
+export function sideLabel(outcomeType: string, side: string) {
+  if (outcomeType === 'PSEUDO_NUMERIC') return side === 'YES' ? 'HIGHER' : 'LOWER'
+  if (outcomeType === 'STONK') return side === 'YES' ? STONK_YES : STONK_NO
+  return side
+}
+
+// Stock shares are shown in units of the stock's price.
+export function displayShares(outcomeType: string, shares: number) {
+  // The price doesn't depend on the market (see getStonkPriceAtProb).
+  return outcomeType === 'STONK'
+    ? getStonkDisplayShares({ outcomeType } as StonkContract, shares)
+    : shares
 }
 
 export function positions(data: APIResponse<'get-user-contract-metrics-with-contracts'>) {
@@ -61,9 +80,9 @@ export function positions(data: APIResponse<'get-user-contract-metrics-with-cont
       if (isMultiCpmm(contract) && isSummary(metric)) return []
       // hasShares was unreliable on older positions. A zero-share record may
       // represent either a completed sale or an order that never filled.
-      const shares = Object.entries(metric.totalShares).filter(
-        ([, amount]) => !floatingEqual(amount, 0)
-      )
+      const shares = Object.entries(metric.totalShares)
+        .filter(([, amount]) => !floatingEqual(amount, 0))
+        .map(([side, amount]) => [side, displayShares(contract.outcomeType, amount)] as const)
       if (!shares.length && !metric.totalAmountInvested && !metric.totalAmountSold) return []
       const info = market(contract, metric.answerId)
       const status = info.cancelled
@@ -84,7 +103,11 @@ export function positions(data: APIResponse<'get-user-contract-metrics-with-cont
           shares,
           spent: metric.totalAmountInvested,
           sold: metric.totalAmountSold,
-          payout: metric.payout,
+          // A cancelled market returns what went in less what was sold, as
+          // getFixedCancelPayouts pays it. Sales above cost make it negative.
+          payout: info.cancelled
+            ? metric.totalAmountInvested - metric.totalAmountSold
+            : metric.payout,
           // The API accounts for redemptions, earlier sales and cancellation.
           profit: metric.profit,
         },
@@ -110,6 +133,8 @@ export function orders(data: APIResponse<'get-user-limit-orders-with-contracts'>
         time: bet.createdTime,
         expiresAt: bet.expiresAt ?? null,
         limit: bet.limitProb,
+        // A numeric market or stock shows its limit as a value, not a chance.
+        limitText: getFormattedMappedValue(contract, bet.limitProb),
         outcome: bet.outcome,
         filled,
         remaining,
@@ -163,8 +188,8 @@ export function matchesBet(row: BetRow, query: string, now: number) {
   const terms = [row.question]
   if (row.type === 'order' || row.type === 'position') {
     terms.push(row.answer ?? '', row.creator, '@' + row.username)
-    if (row.type === 'order') terms.push(row.outcome)
-    else terms.push(...row.shares.map(([name]) => name))
+    if (row.type === 'order') terms.push(sideLabel(row.outcomeType, row.outcome))
+    else terms.push(...row.shares.map(([name]) => sideLabel(row.outcomeType, name)))
   }
   return terms.some((term) => term.toLowerCase().includes(query.trim().toLowerCase()))
 }

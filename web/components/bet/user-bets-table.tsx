@@ -25,6 +25,7 @@ import { Input } from 'web/components/widgets/input'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
+import { useSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
 import { useIsAuthorized, useUser } from 'web/hooks/use-user'
 import { api, APIError } from 'web/lib/api/api'
 import { User } from 'common/user'
@@ -1128,13 +1129,21 @@ const ExpandedBetRow = (props: {
   }
   return (
     <Col className={'mt-1 w-full gap-1'}>
-      <BetsSummary
-        className="mb-6 mt-6 flex"
-        contract={contract}
-        metric={contractMetric}
-        includeSellButton={includeSellButtonForUser}
-        areYourBets={areYourBets}
-      />
+      {areYourBets ? (
+        <OwnBetsSummary
+          className="mb-6 mt-6 flex"
+          contract={contract}
+          metric={contractMetric}
+          includeSellButton={includeSellButtonForUser}
+        />
+      ) : (
+        <BetsSummary
+          className="mb-6 mt-6 flex"
+          contract={contract}
+          metric={contractMetric}
+          areYourBets={false}
+        />
+      )}
       {contract.mechanism === 'cpmm-1' && limitBets.length > 0 && (
         <div className="max-w-md">
           <div className=" font-semibold">Limit orders</div>
@@ -1154,6 +1163,18 @@ const ExpandedBetRow = (props: {
       />
     </Col>
   )
+}
+
+// The table loads positions once. Your own follows your trades here, so the
+// Sell dialog offers the shares you have now and hides once you've sold out.
+function OwnBetsSummary(props: {
+  className: string
+  contract: Contract
+  metric: ContractMetric
+  includeSellButton: User | null | undefined
+}) {
+  const live = useSavedContractMetrics(props.contract)
+  return <BetsSummary {...props} metric={live ?? props.metric} areYourBets />
 }
 
 // Extracted header component

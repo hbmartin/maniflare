@@ -7,11 +7,18 @@ import toast from 'react-hot-toast'
 import { clearAPIGetterCache } from 'client-common/hooks/use-api-getter'
 import type { Bet } from 'common/bet'
 import { instanceTimezone } from 'common/instance-timezone'
-import { formatMoneyPrecise, formatNumber, formatPercent } from 'common/util/format'
+import { formatMoneyPrecise, formatNumber } from 'common/util/format'
 import { dateTimeFormat } from 'common/util/intl'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { api } from 'web/lib/api/api'
-import { isClosed, type BetRow, type Order, type Position } from './my-bets'
+import {
+  displayShares,
+  isClosed,
+  sideLabel,
+  type BetRow,
+  type Order,
+  type Position,
+} from './my-bets'
 import styles from './my-bets.module.css'
 
 export function BetListItem(props: {
@@ -66,7 +73,7 @@ function Status({ row, now }: { row: BetRow; now: number }) {
   if (row.type === 'order')
     return (
       <span>
-        Buy {row.outcome} ·{' '}
+        Buy {sideLabel(row.outcomeType, row.outcome)} ·{' '}
         {row.expiresAt ? (
           <>
             Expires <DateLabel time={row.expiresAt} exact />
@@ -160,7 +167,7 @@ function PositionDetails({ position, userId }: { position: Position; userId: str
                 side === 'YES' ? 'bg-teal-50 text-teal-700' : 'bg-scarlet-50 text-scarlet-700'
               )}
             >
-              {side}
+              {sideLabel(position.outcomeType, side)}
             </strong>
             {sharesLabel(amount)}
           </span>
@@ -190,6 +197,7 @@ function PositionDetails({ position, userId }: { position: Position; userId: str
           <Value
             name={open ? 'Est. value' : status === 'cancelled' ? 'Refund' : 'Payout'}
             amount={payout}
+            signed={status === 'cancelled'}
           />
         )}
         <Value name="Profit" amount={profit} signed />
@@ -261,7 +269,8 @@ function Trades({ position, userId }: { position: Position; userId: string }) {
           <li key={bet.id} className="flex flex-wrap items-baseline justify-between gap-x-2 py-2">
             <div>
               <div className="font-semibold">
-                {tradeType(bet)} {bet.outcome} · {sharesLabel(Math.abs(bet.shares))}
+                {tradeType(bet)} {sideLabel(position.outcomeType, bet.outcome)} ·{' '}
+                {sharesLabel(Math.abs(displayShares(position.outcomeType, bet.shares)))}
               </div>
               <span className="text-ink-600">
                 <DateLabel time={bet.createdTime} exact />
@@ -316,8 +325,12 @@ function OrderDetails({ order, onCancelled }: { order: Order; onCancelled: (id: 
     <>
       <dl className="bg-canvas-50 mt-3 grid grid-cols-3 gap-2 rounded-xl px-3 py-2.5 sm:px-4">
         <div>
-          <dt className="text-ink-600 text-sm">YES limit</dt>
-          <dd className="font-bold leading-tight sm:text-lg">{formatPercent(order.limit)}</dd>
+          <dt className="text-ink-600 text-sm">
+            {order.outcomeType === 'PSEUDO_NUMERIC' || order.outcomeType === 'STONK'
+              ? 'Limit'
+              : 'YES limit'}
+          </dt>
+          <dd className="font-bold leading-tight sm:text-lg">{order.limitText}</dd>
         </div>
         <Value name="Filled" amount={order.filled} />
         <Value name="Remaining" amount={order.remaining} />
