@@ -155,7 +155,37 @@ function isBooleanExpression(node) {
   )
 }
 
-function alteredTests(source, file) {
+function matchLexicalScopes(previous, next, comparison) {
+  const priorByKey = Map.groupBy(previous?.children ?? [], (scope) => scope.key)
+  const matches = new Map()
+  for (const scope of next.children) {
+    const prior = priorByKey.get(scope.key)?.shift()
+    if (prior) matches.set(scope, prior)
+  }
+
+  // A title-only rename can keep its bindings if the callback has an
+  // unambiguous counterpart under the same enclosing scope.
+  const unmatched = [...priorByKey.values()].flat().filter((scope) => scope.fingerprint)
+  if (unmatched.length) {
+    const priorByBody = Map.groupBy(unmatched, (scope) => scope.fingerprint())
+    const nextByBody = Map.groupBy(
+      next.children.filter((scope) => !matches.has(scope) && scope.fingerprint),
+      (scope) => scope.fingerprint()
+    )
+    for (const [body, candidates] of nextByBody) {
+      const prior = priorByBody.get(body)
+      if (prior?.length === 1 && candidates.length === 1) matches.set(candidates[0], prior[0])
+    }
+  }
+
+  for (const scope of next.children) {
+    const prior = matches.get(scope)
+    scope.id = prior?.id ?? ++comparison.nextId
+    matchLexicalScopes(prior, scope, comparison)
+  }
+}
+
+function alteredTests(source, file, lexicalComparison) {
   // The checker resolves aliased imports. Without allowJs a JavaScript file
   // isn't in the program, and the host is asked for the file by its full path.
   const path = resolve(file)
@@ -450,36 +480,35 @@ function alteredTests(source, file) {
   for (const call of declarations) scopeKey(call)
 
   // A printed expression can name a different local after resolving an alias.
-  // Key bindings by spelling and lexical scope, independent of source offsets.
+  // Match lexical scopes across revisions before recording their bindings.
   const isLexicalScope = (node) =>
     ts.isFunctionLike(node) ||
     ts.isBlock(node) ||
     ts.isCatchClause(node) ||
     ts.isIterationStatement(node, false) ||
     ts.isCaseBlock(node)
-  const lexicalPaths = new Map()
-  const lexicalSiblings = new Map()
-  const lexicalPath = (node) => lexicalPaths.get(ts.findAncestor(node, isLexicalScope)) ?? []
+  const lexicalRoot = { children: [], id: 0 }
+  const lexicalScopes = new Map()
+  const lexicalScope = (node) =>
+    lexicalScopes.get(ts.findAncestor(node, isLexicalScope)) ?? lexicalRoot
   visit(tree, (scope) => {
     if (!isLexicalScope(scope)) return
-    // A callback is named by its call's title, so a new suite or test ahead
-    // of it doesn't renumber it.
-    const name =
-      scope.name ??
-      (ts.isVariableDeclaration(scope.parent)
-        ? scope.parent.name
-        : ts.isCallExpression(scope.parent)
-          ? scope.parent.arguments[0]
-          : undefined)
-    // The enclosing scope's path: `findAncestor` starts at the node itself,
-    // whose path isn't stored yet.
-    const parent = lexicalPath(scope.parent)
-    const key = [scope.kind, literalName(name)]
-    const group = JSON.stringify([parent, key])
-    const order = (lexicalSiblings.get(group) ?? 0) + 1
-    lexicalSiblings.set(group, order)
-    lexicalPaths.set(scope, [...parent, [...key, order]])
+    const { parent } = outerExpression(scope)
+    const owners = scopes.get(scope)
+    const owner = owners?.length === 1 && owners[0].node === parent ? owners[0] : undefined
+    const name = literalName(
+      scope.name ?? (ts.isVariableDeclaration(parent) ? parent.name : undefined)
+    )
+    const entry = {
+      key: JSON.stringify([scope.kind, name, owner?.scope]),
+      fingerprint: owner && (() => JSON.stringify([scope.kind, expressionText(scope)])),
+      children: [],
+    }
+    lexicalScope(scope.parent).children.push(entry)
+    lexicalScopes.set(scope, entry)
   })
+  matchLexicalScopes(lexicalComparison.previous, lexicalRoot, lexicalComparison)
+  lexicalComparison.previous = lexicalRoot
 
   const bindingsIn = (expression) => {
     const bindings = []
@@ -492,7 +521,7 @@ function alteredTests(source, file) {
           : checker.getSymbolAtLocation(node)
       const declaration = symbol?.valueDeclaration
       if (declaration?.getSourceFile() === tree)
-        bindings.push([node.text, declaration.kind, lexicalPath(declaration)])
+        bindings.push([node.text, declaration.kind, lexicalScope(declaration).id])
     })
     return bindings
   }
@@ -525,10 +554,7 @@ function alteredTests(source, file) {
   return calls.flatMap((call) => {
     const { node, entries, label, standalone, runtime } = call
     const owner = enclosingScopes(node).map((call) => scopeKey(call))
-    let outer = node
-    while (ts.isExpression(outer.parent) && ts.skipOuterExpressions(outer.parent) === node)
-      outer = outer.parent
-    const { parent } = outer
+    const { parent } = outerExpression(node)
     const binding =
       standalone && ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name)
         ? parent.name.text
@@ -588,6 +614,17 @@ function alteredTests(source, file) {
   })
 }
 
+function outerExpression(node) {
+  let outer = node
+  while (
+    outer.parent &&
+    ts.isExpression(outer.parent) &&
+    ts.skipOuterExpressions(outer.parent) === node
+  )
+    outer = outer.parent
+  return outer
+}
+
 function numericValue(node) {
   if (ts.isParenthesizedExpression(node)) return numericValue(node.expression)
   if (ts.isNumericLiteral(node)) return Number(node.text)
@@ -623,8 +660,9 @@ export function policyViolations(file, before, after) {
     }
   }
   if (testFile.test(file)) {
-    const previous = alteredTests(before, file)
-    const next = alteredTests(after, file)
+    const lexicalComparison = { nextId: 0 }
+    const previous = alteredTests(before, file, lexicalComparison)
+    const next = alteredTests(after, file, lexicalComparison)
     const key = (entry) => entry.key
     const added = newEntries(previous, next, key)
     // Exact matches consume their original entries first. A removed enabling

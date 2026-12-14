@@ -234,7 +234,7 @@ it('compares aliased conditions by their scoped binding', () => {
   }
 })
 
-it('keeps a binding identity when unrelated scopes are added around it', () => {
+it('keeps a binding identity through unrelated scopes and title-only edits', () => {
   const first = "describe('first', () => { test('x', () => {}) })"
   const suite =
     "describe('suite', () => { const skip = process.env.CI; test('a', { skip, ...shared }, () => {}) })"
@@ -244,11 +244,32 @@ it('keeps a binding identity when unrelated scopes are added around it', () => {
     `${first.replace("test('x', () => {})", "test('x', () => { if (1) { } })")}\n${suite}`,
     // A new suite ahead of this one.
     `describe('zeta', () => {})\n${before}`,
+    before.replace("'suite'", "'renamed suite'"),
+    before.replace("describe('suite', () =>", "describe('suite', (() =>") + ')',
   ])
     expect(policyViolations('suite.test.ts', before, after)).toEqual([])
+  const helper = before.replaceAll('describe(', 'withContext(')
   expect(
-    policyViolations('suite.test.ts', before, before.replace('process.env.CI', 'true'))
-  ).toEqual(['New test modifier: skip a (skip, ...shared)'])
+    policyViolations('suite.test.ts', helper, helper.replace("'suite'", "'another fixture'"))
+  ).toEqual([])
+  for (const title of ["'suite'", "'renamed suite'"]) {
+    const after = before.replace("'suite'", title).replace('process.env.CI', 'true')
+    expect(policyViolations('suite.test.ts', before, after)).toEqual([
+      'New test modifier: skip a (skip, ...shared)',
+    ])
+  }
+})
+
+it('matches renamed callbacks only when their bodies are unambiguous', () => {
+  const suite = (title) =>
+    `describe('${title}', () => { const skip = process.env.CI; test('a', { skip, ...shared }, () => {}) })`
+  const before = [suite('first'), suite('second')].join('\n')
+  expect(
+    policyViolations('suite.test.ts', before, [suite('renamed'), suite('second')].join('\n'))
+  ).toEqual([])
+  expect(
+    policyViolations('suite.test.ts', before, [suite('third'), suite('fourth')].join('\n'))
+  ).toHaveLength(2)
 })
 
 it('matches Vitest option precedence and normalizes literal options', () => {
