@@ -308,7 +308,7 @@ export const AnswersPanel = memo(function AnswersPanel(props: {
           <input
             id="positions"
             type="checkbox"
-            className="border-ink-500 bg-canvas-0 dark:border-ink-500 text-ink-500 focus:ring-ink-500 h-4 w-4 rounded-sm"
+            className="border-ink-500 bg-canvas-0 dark:border-ink-500 text-ink-500 focus:ring-ink-500 h-4 w-4 rounded-sm checked:border-transparent checked:bg-current"
             checked={shouldShowPositions}
             onChange={() => setShouldShowPositions(!shouldShowPositions)}
           />
