@@ -12,6 +12,7 @@ import type { User } from 'common/user'
 import { AppErrorBoundary } from 'web/components/app-error-boundary'
 import { AuthProvider } from 'web/components/auth-context'
 import { GridCardsRenderer } from 'web/components/editor/grid-cards-renderer'
+import { AppNavigation } from 'web/components/nav/app-navigation'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { useHasLoaded } from 'web/hooks/use-has-loaded'
 import { useIOSBodyFix } from 'web/hooks/use-ios-body-fix'
@@ -92,7 +93,9 @@ function MyApp({
             ) : (
               <AuthProvider serverUser={pageProps.auth}>
                 <NuqsAdapter>
-                  <Component {...pageProps} />
+                  <AppNavigation>
+                    <Component {...pageProps} />
+                  </AppNavigation>
                 </NuqsAdapter>
               </AuthProvider>
             )}

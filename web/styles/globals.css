@@ -2,6 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --bottom-nav-height: 59px;
+}
+
 /* iOS zooms on focus when an editable field's text is smaller than 16px.
    This rule overrides a field's own text size, so the fallback is 1em: the
    size of the text around the field, which a field without a size of its own
@@ -344,11 +348,15 @@ text {
     top: 0;
     left: 0;
     right: 0;
-    bottom: 58px; /* Height of bottom nav bar */
+    bottom: 0;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     min-height: auto !important; /* Override min-height when fixed */
     overflow-x: hidden;
+  }
+
+  .page-scroll-container[data-page-bottom-navigation] {
+    bottom: var(--bottom-nav-height);
   }
 
   /* Ensure bottom nav stays on top */

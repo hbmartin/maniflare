@@ -36,9 +36,9 @@ export default function Create() {
     setParams(params)
   }, [searchParams])
 
-  if (!user) return <div />
+  if (user === null) return <div />
 
-  if (user.isBannedFromPosting)
+  if (user?.isBannedFromPosting)
     return (
       <Page trackPageView={'banned from create page'}>
         <div className="mx-auto w-full max-w-2xl">
@@ -52,7 +52,7 @@ export default function Create() {
 
   return (
     <Page trackPageView={'create page'} hideFooter>
-      <NewContractPanel params={params} creator={user} />
+      {user && <NewContractPanel params={params} creator={user} />}
     </Page>
   )
 }

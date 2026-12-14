@@ -11,7 +11,6 @@ import { Page } from 'web/components/layout/page'
 import { ManifoldLogo } from 'web/components/nav/manifold-logo'
 import { Search } from 'web/components/search'
 import { useTrendingTopics, useUserTrendingTopics } from 'web/components/search/query-topics'
-import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 
 export default function BrowsePage() {
@@ -37,11 +36,8 @@ export default function BrowsePage() {
 
 export function BrowsePageContent(props: { searchAction?: ReactNode }) {
   const user = useUser()
-  const isMobile = useIsMobile()
   const router = useRouter()
   const { q } = router.query
-  // Allow users to browse without keyboard popping up on mobile.
-  const autoFocus = !isMobile && !q
   const privateUser = usePrivateUser()
   const persistPrefix = `browse-${user?.id ?? 'anonymous'}`
 
@@ -58,8 +54,8 @@ export function BrowsePageContent(props: { searchAction?: ReactNode }) {
         showHotTopics
         searchAction={props.searchAction}
         persistPrefix={persistPrefix}
-        // eslint-disable-next-line jsx-a11y/no-autofocus -- Keep desktop Browse keyboard search ready on a blank visit; mobile and linked queries skip focus.
-        autoFocus={autoFocus}
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- Keep keyboard search ready on desktop while avoiding focus on mobile.
+        autoFocus={q ? false : 'desktop'}
         additionalFilter={{
           excludeContractIds: privateUser?.blockedContractIds,
           excludeGroupSlugs: buildArray(privateUser?.blockedGroupSlugs),

@@ -1,5 +1,6 @@
 import { XIcon } from '@heroicons/react/outline'
 import clsx from 'clsx'
+import { useEffect, useRef } from 'react'
 import { trackCallback } from 'web/lib/service/analytics'
 import { IconButton } from '../buttons/button'
 import { Input } from '../widgets/input'
@@ -9,7 +10,7 @@ export const SearchInput = (props: {
   value: string
   setValue: (value: string) => void
   placeholder?: string
-  autoFocus?: boolean
+  autoFocus?: boolean | 'desktop'
   loading?: boolean
   inputId?: string
   listboxId?: string
@@ -28,11 +29,20 @@ export const SearchInput = (props: {
     expanded,
   } = props
   const hasQuery = value !== ''
+  const inputRef = useRef<HTMLInputElement>(null)
+  const focusOnDesktopMount = useRef(autoFocus === 'desktop')
+
+  useEffect(() => {
+    if (focusOnDesktopMount.current && window.matchMedia('(min-width: 1024px)').matches) {
+      inputRef.current?.focus({ preventScroll: true })
+    }
+  }, [])
 
   return (
     <div className="relative w-full">
       <Input
         id={inputId}
+        ref={inputRef}
         type="text"
         inputMode="search"
         role="combobox"
@@ -46,7 +56,7 @@ export const SearchInput = (props: {
         onBlur={trackCallback('search', { query: value })}
         placeholder={placeholder ?? 'Search'}
         // eslint-disable-next-line jsx-a11y/no-autofocus -- the field just opened
-        autoFocus={autoFocus}
+        autoFocus={autoFocus === true}
         className={clsx('w-full', hasQuery && 'pr-10')}
         showSearchIcon
       />

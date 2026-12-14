@@ -4,17 +4,14 @@ import { Toaster } from 'react-hot-toast'
 
 import type { UserBan } from 'common/user'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
-import { useShowInvites } from 'web/hooks/use-show-invites'
 import { useTracking } from 'web/hooks/use-tracking'
 import { useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 import { ConfettiOnDemand } from '../confetti-on-demand'
 import { Footer } from '../footer'
 import { BanBanner } from '../moderation/ban-banner'
-import { BottomNavBar } from '../nav/bottom-nav-bar'
+import { useNavigationInvites } from '../nav/app-navigation'
 import { MobileMoreMenu } from '../nav/mobile-more-menu'
-import Sidebar from '../nav/sidebar'
-import { UnseenNotificationsProvider } from '../notifications-icon'
 import { Col } from './col'
 
 export function Page(props: {
@@ -48,7 +45,7 @@ export function Page(props: {
   useTracking(trackPageView ? `view ${trackPageView}` : undefined, trackPageProps)
   const isMobile = useIsMobile()
   const user = useUser()
-  const showInvites = useShowInvites(!hideSidebar || !hideBottomBar)
+  const showInvites = useNavigationInvites()
   const [bans, setBans] = useState<UserBan[]>([])
 
   useEffect(() => {
@@ -71,11 +68,13 @@ export function Page(props: {
   }, [])
 
   return (
-    <UnseenNotificationsProvider>
+    <>
       <ConfettiOnDemand />
       <Col
+        data-page-sidebar={!hideSidebar || undefined}
+        data-page-bottom-navigation={!hideBottomBar || undefined}
         className={clsx(
-          !hideBottomBar && 'pb-[58px] lg:pb-0', // bottom bar padding
+          !hideBottomBar && 'pb-[var(--bottom-nav-height)] lg:pb-0', // bottom bar padding
           'text-ink-1000 mx-auto min-h-screen w-full max-w-[1440px] lg:grid lg:grid-cols-12',
           isMobile && isIOS && 'page-scroll-container' // Add scrollable container only on iOS
         )}
@@ -90,14 +89,7 @@ export function Page(props: {
             },
           }}
         />
-        {hideSidebar ? (
-          <div className="lg:col-span-2 lg:flex" />
-        ) : (
-          <Sidebar
-            className="sticky top-0 hidden self-start px-2 lg:col-span-2 lg:flex"
-            showInvites={showInvites}
-          />
-        )}
+        <div aria-hidden className="hidden lg:col-span-2 lg:block" />
         <main
           id="main-content"
           className={clsx('l:px-2 col-span-7 flex flex-1 flex-col', className)}
@@ -115,7 +107,6 @@ export function Page(props: {
           </aside>
         )}
       </Col>
-      {!hideBottomBar && <BottomNavBar />}
-    </UnseenNotificationsProvider>
+    </>
   )
 }
