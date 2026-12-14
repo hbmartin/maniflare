@@ -1,4 +1,7 @@
+import { Linter } from 'eslint'
 import { expect, it } from 'vitest'
+
+import hookRules from '../.eslintrc.hook-args.js'
 import { policyViolations } from './check-diff-policy.mjs'
 
 it('rejects new Vitest or Playwright skip and focus calls without counting strings', () => {
@@ -58,16 +61,31 @@ it('rejects any configuration comment for the hook check', () => {
   expect(policyViolations('web/source.ts', '', '/* eslint eqeqeq: off */')).toEqual([])
 })
 
-it('rejects a hook check configuration written in braces', () => {
-  for (const braced of [
+it('agrees with ESLint on braced hook rule configurations', () => {
+  const linter = new Linter()
+  const config = { parserOptions: { ecmaVersion: 2022 }, rules: hookRules }
+  const file = 'web/source.ts'
+  const hook = 'useExample(values ?? [])'
+  for (const directive of [
     '{no-restricted-syntax: off}',
     '{ "no-restricted-syntax": 0 }',
-    '{eqeqeq: [2, {null: ignore}], no-restricted-syntax: 0}',
+    String.raw`{ "no-restricted\u002dsyntax": 0 }`,
+    '{eqeqeq: [2, always, {null: ignore}], no-restricted-syntax: 0}',
+    '{no-unused-vars: [0, {varsIgnorePattern: /{/}], no-restricted-syntax: 0}',
   ]) {
-    expect(policyViolations('web/source.ts', '', `/* eslint ${braced} */`)).toHaveLength(1)
+    const after = `/* eslint ${directive} */\n${hook}`
+    expect(linter.verify(after, config)).toEqual([])
+    expect(policyViolations(file, hook, after)).toHaveLength(1)
   }
-  for (const other of ['{ eqeqeq: 0 }', '{ eqeqeq: ["error", { "no-restricted-syntax": 0 }] }']) {
-    expect(policyViolations('web/source.ts', '', `/* eslint ${other} */`)).toEqual([])
+  for (const directive of [
+    '{eqeqeq: 0}',
+    '{no-restricted-globals: [2, {name: console, message: "no-restricted-syntax: 0"}]}',
+  ]) {
+    const after = `/* eslint ${directive} */\n${hook}`
+    expect(linter.verify(after, config).map(({ ruleId }) => ruleId)).toEqual([
+      'no-restricted-syntax',
+    ])
+    expect(policyViolations(file, hook, after)).toEqual([])
   }
 })
 
@@ -156,6 +174,95 @@ it('reports a conditional skip made unconditional', () => {
     ["test('a', { skip }, () => {})", "test('a', { skip: skip }, () => {})", []],
   ]
   for (const [before, after, issues] of cases) {
+    expect(policyViolations(file, before, after)).toEqual(issues)
+  }
+})
+
+it('allows editing the bodies of existing modified Playwright suites and tests', () => {
+  const before = [
+    "import { test as browserTest } from '@playwright/test'",
+    "const title = 'named test'",
+    'const body = () => check(1)',
+    'browserTest.skip(title, body)',
+    'browserTest.fixme(title, { tag: "@legacy" }, () => check(1))',
+    'browserTest.fail(title, () => check(1))',
+    'browserTest.describe.skip(() => { browserTest("skipped", () => check(1)) })',
+    'browserTest.describe.fixme(() => { browserTest("broken", () => check(1)) })',
+    'browserTest.describe.only(() => { browserTest("focused", () => check(1)) })',
+  ].join('\n')
+  expect(
+    policyViolations('suite.spec.ts', before, before.replaceAll('check(1)', 'check(2)'))
+  ).toEqual([])
+})
+
+it('compares runtime modifiers within their Playwright test and suite', () => {
+  const before = [
+    "import { test } from '@playwright/test'",
+    'test.describe("first", () => {',
+    '  test("example", () => test.skip(isWebkit, "browser"))',
+    '})',
+    'test.describe("second", () => {',
+    '  test("example", () => test.skip(true, "browser"))',
+    '})',
+  ].join('\n')
+  const after = before.replace('skip(isWebkit', 'skip(TEMP').replace('skip(true', 'skip(isWebkit')
+  expect(
+    policyViolations('suite.spec.ts', before, after.replace('skip(TEMP', 'skip(true'))
+  ).toEqual([
+    'New test modifier: skip browser (true)',
+    'New test modifier: skip browser (isWebkit)',
+  ])
+  const withCondition = 'test.skip(({ browserName }) => browserName === "webkit", "browser")'
+  expect(policyViolations('suite.spec.ts', '', withCondition)).toHaveLength(1)
+})
+
+it('compares aliased conditions by their scoped binding', () => {
+  for (const [before, after] of [
+    [
+      'const a = it.skipIf(slow)\nconst b = it.skipIf(true)',
+      'const a = it.skipIf(true)\nconst b = it.skipIf(slow)',
+    ],
+    [
+      'function first() { const a = it.skipIf(slow) }\nfunction second() { const a = it.skipIf(true) }',
+      'function first() { const a = it.skipIf(true) }\nfunction second() { const a = it.skipIf(slow) }',
+    ],
+  ]) {
+    expect(policyViolations('suite.test.ts', before, after)).toEqual([
+      'New test modifier: skipIf (true)',
+      'New test modifier: skipIf (slow)',
+    ])
+  }
+})
+
+it('matches Vitest option precedence and normalizes literal options', () => {
+  const file = 'suite.test.ts'
+  for (const [before, after, issues] of [
+    [
+      'test.skip("a", { skip: shouldSkip }, fn)',
+      'test.skip("a", { skip: true }, fn)',
+      ['New test modifier: skip a'],
+    ],
+    [
+      'test("a", { ["skip"]: shouldSkip }, fn)',
+      'test("a", { ["skip"]: true }, fn)',
+      ['New test modifier: skip a'],
+    ],
+    ['test.skip("a", fn)', 'test.skip("a", { skip: false }, fn)', []],
+    ['test.skip("a", { skip: false }, fn)', 'test.skip("a", fn)', ['New test modifier: skip a']],
+    ['describe.skip("a", fn)', 'describe.skip("a", { skip: false }, fn)', []],
+    [
+      'test.skipIf(slow)("a", { skip: false }, fn)',
+      'test.skipIf(true)("a", { skip: false }, fn)',
+      [],
+    ],
+    [
+      'test.runIf(slow)("a", { skip: false }, fn)',
+      'test.runIf(false)("a", { skip: true }, fn)',
+      ['New test modifier: skip a'],
+    ],
+    ['test("a", { skip: (true) }, fn)', 'test("a", { skip: true }, fn)', []],
+    ['', 'test("a", { skip: (false) }, fn)', []],
+  ]) {
     expect(policyViolations(file, before, after)).toEqual(issues)
   }
 })
