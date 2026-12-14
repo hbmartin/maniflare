@@ -315,7 +315,7 @@
 @media (prefers-reduced-motion: no-preference) {
   :global([data-nav-playing]) .createBetSparkles::before,
   :global([data-nav-playing]) .createBetSparkles::after {
-    animation: create-bet-sparkle 300ms ease-out;
+    animation: create-bet-sparkle 100ms ease-out;
   }
 }
 
