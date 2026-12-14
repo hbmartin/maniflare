@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { resolve } from 'node:path'
 
 import { Linter } from 'eslint'
 import ts from 'typescript'
@@ -130,11 +131,23 @@ function propertyName(node) {
 }
 
 function alteredTests(source, file) {
-  const tree = syntax(source, file)
-  const options = { allowJs: true, noLib: true, noResolve: true, types: [] }
+  // The checker resolves aliased imports. Without allowJs a JavaScript file
+  // isn't in the program, and the host is asked for the file by its full path.
+  const path = resolve(file)
+  const tree = syntax(source, path)
+  const options = { allowJs: true, checkJs: false, noLib: true, noResolve: true, types: [] }
   const host = ts.createCompilerHost(options)
-  host.getSourceFile = (name) => (name === file ? tree : undefined)
-  const checker = ts.createProgram([file], options, host).getTypeChecker()
+  host.getSourceFile = (name) => (resolve(name) === path ? tree : undefined)
+  const program = ts.createProgram([path], options, host)
+  if (program.getSourceFile(path) !== tree) throw new Error(`Can't check ${file}`)
+  const checker = program.getTypeChecker()
+
+  // The global `undefined`, which has no declaration, or `void …`.
+  const isUndefined = (node) =>
+    ts.isVoidExpression(node) ||
+    (ts.isIdentifier(node) &&
+      node.text === 'undefined' &&
+      !checker.getSymbolAtLocation(node)?.declarations?.length)
 
   function localValue(value) {
     const seen = new Set()
@@ -281,29 +294,51 @@ function alteredTests(source, file) {
     if (standalone || runtimeCondition) entries.set(callee, condition)
     const label = standalone ? '' : labelOf(runtimeCondition ? second : first)
 
+    // A chain modifier an option may replace, and the option's value.
+    const overriddenBy = new Map()
+    const optionEntries = []
     if (!runtime && !standalone && root.source !== '@playwright/test' && second) {
       const object = ts.skipOuterExpressions(second)
       if (ts.isObjectLiteralExpression(object)) {
         const overrides = optionWrites(object, entries)
         for (const [name, value] of overrides) {
           if (root.suite && entries.has(name)) continue
-          if (
-            ts.isIdentifier(value) &&
-            value.text === 'undefined' &&
-            !checker.getSymbolAtLocation(value)
-          )
+          if (isUndefined(value)) continue
+          if (ts.isSpreadAssignment(value)) {
+            // Keep the possible modifier reported for an unresolved spread.
+            if (!root.suite && name === 'skip') {
+              entries.delete('skipIf')
+              entries.delete('runIf')
+            }
+            entries.set(name, value)
             continue
-          if (!root.suite && name === 'skip') {
-            entries.delete('skipIf')
-            entries.delete('runIf')
           }
+          // A test's option replaces the chain's modifier of the same name,
+          // and `skip` replaces skipIf and runIf too. Vitest ignores an option
+          // that is undefined, so an option whose value isn't known can't
+          // replace the chain: both are recorded.
+          const replaced = !root.suite && name === 'skip' ? [name, 'skipIf', 'runIf'] : [name]
+          if (
+            value.kind !== ts.SyntaxKind.TrueKeyword &&
+            value.kind !== ts.SyntaxKind.FalseKeyword
+          ) {
+            for (const modifier of replaced)
+              if (entries.has(modifier)) overriddenBy.set(modifier, value)
+            optionEntries.push([name, value])
+            continue
+          }
+          for (const modifier of replaced.slice(1)) entries.delete(modifier)
           if (value.kind === ts.SyntaxKind.FalseKeyword) entries.delete(name)
-          else entries.set(name, value.kind === ts.SyntaxKind.TrueKeyword ? undefined : value)
+          else entries.set(name, undefined)
         }
       }
     }
 
-    const call = { node, entries, label, standalone, runtime }
+    const recorded = [
+      ...[...entries].map(([name, condition]) => [name, condition, overriddenBy.get(name)]),
+      ...optionEntries,
+    ]
+    const call = { node, entries: recorded, label, standalone, runtime }
     calls.push(call)
     if (declaration && callback(body)) {
       call.scope = label || (root.suite ? '(anonymous suite)' : '(unnamed test)')
@@ -358,15 +393,16 @@ function alteredTests(source, file) {
       }
     }
     const location = runtime || standalone ? owner : undefined
-    return [...entries].map(([name, condition]) => {
+    return entries.map(([name, condition, option]) => {
       const text = !condition
         ? ''
         : ts.isSpreadAssignment(condition)
           ? '...' + expressionText(condition.expression)
           : expressionText(condition)
+      const unless = option ? 'when ' + expressionText(option) + ' is undefined' : ''
       return {
-        key: JSON.stringify([name, label, text, location, functions, binding]),
-        message: [name, label, text && '(' + text + ')'].filter(Boolean).join(' '),
+        key: JSON.stringify([name, label, text, location, functions, binding, unless]),
+        message: [name, label, text && '(' + text + ')', unless].filter(Boolean).join(' '),
       }
     })
   })

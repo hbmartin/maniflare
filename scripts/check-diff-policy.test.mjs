@@ -267,14 +267,6 @@ it('matches Vitest option precedence and normalizes literal options', () => {
   }
 })
 
-it('tracks aliased modifiers in JavaScript and TypeScript tests', () => {
-  const before = "import { it as check } from 'vitest'"
-  const after = before + '\ncheck.skip("new", () => {})'
-  for (const file of ['suite.test.js', 'suite.test.mjs', 'suite.test.ts']) {
-    expect(policyViolations(file, before, after)).toEqual(['New test modifier: skip new'])
-  }
-})
-
 it('recognizes parenthesized Playwright runtime modifiers', () => {
   const file = 'suite.spec.ts'
   const before = [
@@ -310,5 +302,63 @@ it('applies Vitest option spreads in source order', () => {
     ['test("a", { ...options }, fn)', []],
   ]) {
     expect(policyViolations(file, before, after)).toEqual(issues)
+  }
+})
+
+it('resolves aliased test imports in JavaScript files and unnormalized paths', () => {
+  const vitest = "import { it as check } from 'vitest'\n"
+  const playwright = "import { test as t } from '@playwright/test'\n"
+  for (const file of ['suite.test.mjs', 'suite.test.js', 'suite.test.cjs', 'suite.test.jsx']) {
+    expect(
+      policyViolations(file, vitest + "check('a', () => {})", vitest + "check.skip('a', () => {})")
+    ).toEqual(['New test modifier: skip a'])
+    expect(
+      policyViolations(file, playwright + "t('a', () => {})", playwright + "t.only('a', () => {})")
+    ).toEqual(['New test modifier: only a'])
+  }
+  expect(
+    policyViolations(
+      './e2e/a.spec.ts',
+      playwright + "t('a', () => {})",
+      playwright + "t.only('a', () => {})"
+    )
+  ).toEqual(['New test modifier: only a'])
+})
+
+it('keeps a chain modifier that an option of unknown value may leave in place', () => {
+  const file = 'suite.test.ts'
+  for (const [before, after, issues] of [
+    [
+      "test('a', { skip: process.env.CI }, fn)",
+      "test.skip('a', { skip: process.env.CI }, fn)",
+      ['New test modifier: skip a when process.env.CI is undefined'],
+    ],
+    [
+      "test('a', { only: focus }, fn)",
+      "test.only('a', { only: focus }, fn)",
+      ['New test modifier: only a when focus is undefined'],
+    ],
+    [
+      "test('a', { skip: maybe }, fn)",
+      "test.skipIf(true)('a', { skip: maybe }, fn)",
+      ['New test modifier: skipIf a (true) when maybe is undefined'],
+    ],
+    ["test.skip('a', { skip: process.env.CI }, fn)", "test('a', { skip: process.env.CI }, fn)", []],
+  ]) {
+    expect(policyViolations(file, before, after)).toEqual(issues)
+  }
+})
+
+it('ignores an option whose value is undefined', () => {
+  const file = 'suite.test.ts'
+  for (const value of ['undefined', 'void 0']) {
+    expect(
+      policyViolations(
+        file,
+        `test('a', { only: ${value} }, fn)`,
+        `test.only('a', { only: ${value} }, fn)`
+      )
+    ).toEqual(['New test modifier: only a'])
+    expect(policyViolations(file, '', `test('a', { skip: ${value} }, fn)`)).toEqual([])
   }
 })
