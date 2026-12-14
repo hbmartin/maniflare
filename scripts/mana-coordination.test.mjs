@@ -1037,7 +1037,9 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
     const object = member.parent
     if (ts.isObjectLiteralExpression(object) && (bare.has(object) || isUnreadObject(object))) {
       // The value can still be constructed eagerly, but an unused inline
-      // callback's body cannot run.
+      // callback's body cannot run. A getter's body runs on any read: the
+      // endpoint serializes a bare object, and JSON.stringify calls getters
+      // (though not methods), so only an unread object's getter is unused.
       const markUnused = (value) => {
         const node = ts.skipOuterExpressions(value)
         if (isInlineCallback(node)) parts.set(node, 'unused')
@@ -1047,8 +1049,9 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
         }
       }
       if (ts.isPropertyAssignment(member)) markUnused(member.initializer)
-      else if (ts.isMethodDeclaration(member) || ts.isGetAccessorDeclaration(member))
-        parts.set(member, 'unused')
+      else if (ts.isMethodDeclaration(member)) parts.set(member, 'unused')
+      else if (ts.isGetAccessorDeclaration(member))
+        parts.set(member, bare.has(object) ? 'deferred' : 'unused')
     } else parts.set(member, 'deferred')
   }
   return parts
@@ -1850,6 +1853,16 @@ export const dispatchOnlyHandlers = {
   }),
 } satisfies Handlers
 
+export const bareGetterHandlers = {
+  unresolve: async () => ({
+    success: true as const,
+    get continue() {
+      void runTxn(db, data) // bare getter serialized with the reply
+      return async () => {}
+    },
+  }),
+} satisfies Handlers
+
 async function prepareAwaited(inner: Tx) {
   afterCommand(notification(await runTxn(inner, data))) // awaited transaction discards result
 }
@@ -2197,6 +2210,8 @@ const reviewCases = [
   ['destructured map entry', true],
   ['named handler reached through map', true],
   ['dispatch only bare handler', false],
+  // The endpoint serializes a bare object, and JSON.stringify runs getters.
+  ['bare getter serialized with the reply', true],
   ['awaited transaction discards result', false],
   ['awaited txIf discards result', false],
   ['detached transaction', true],
