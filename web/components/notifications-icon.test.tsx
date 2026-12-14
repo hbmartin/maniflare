@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { afterEach, beforeEach, test } from 'vitest'
+import { afterEach, beforeEach, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { act, type ReactNode, useLayoutEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -33,6 +33,13 @@ class ClosedSocket {
 }
 ;(globalThis as { WebSocket?: unknown }).WebSocket = ClosedSocket
 
+// The page the navigation is on: the bell loads again when it changes.
+const navigation = vi.hoisted(() => ({ pathname: '/home' }))
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  usePathname: () => navigation.pathname,
+}))
+
 const user = { id: 'u1', username: 'u1', balance: 0 } as User
 const privateUser = { id: 'u1' } as PrivateUser
 const unseen = (id: string, title: string, userId = user.id) => ({
@@ -51,6 +58,7 @@ const realFetch = globalThis.fetch
 
 beforeEach(() => {
   notificationRequests = 0
+  navigation.pathname = '/home'
   clearPersistentLocalState()
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     if (String(input).includes('/api/get-notifications')) notificationRequests++
@@ -140,7 +148,7 @@ function renderAs(
 
 test('a client-side mount shows the cached count on its first commit', () => {
   localStorage.setItem(
-    'notifications-u1',
+    'unseen-notifications-u1',
     JSON.stringify([unseen('a', 'First'), unseen('b', 'Second')])
   )
   // The response never comes: the count is the cached one.
@@ -155,10 +163,10 @@ test('a client-side mount shows the cached count on its first commit', () => {
 
 test("switching accounts never shows the last account's count", () => {
   localStorage.setItem(
-    'notifications-u1',
+    'unseen-notifications-u1',
     JSON.stringify([unseen('a', 'First'), unseen('b', 'Second')])
   )
-  localStorage.setItem('notifications-u2', JSON.stringify([]))
+  localStorage.setItem('unseen-notifications-u2', JSON.stringify([]))
   globalThis.fetch = (() => new Promise(() => {})) as typeof fetch
   const container = document.createElement('div')
   const root = createRoot(container)
@@ -175,14 +183,17 @@ test('a second account with as many unseen notifications counts its own', () => 
   // Seen 10 s ago: the first account's two are newer, the second's older.
   localStorage.setItem('notifications-seen-time-u2', String(Date.now() - 10_000))
   localStorage.setItem(
-    'notifications-u1',
+    'unseen-notifications-u1',
     JSON.stringify([unseen('a', 'First'), unseen('b', 'Second')])
   )
   const old = (id: string, title: string) => ({
     ...unseen(id, title, user2.id),
     createdTime: Date.now() - 100_000,
   })
-  localStorage.setItem('notifications-u2', JSON.stringify([old('c', 'Third'), old('d', 'Fourth')]))
+  localStorage.setItem(
+    'unseen-notifications-u2',
+    JSON.stringify([old('c', 'Third'), old('d', 'Fourth')])
+  )
   globalThis.fetch = (() => new Promise(() => {})) as typeof fetch
   const container = document.createElement('div')
   const root = createRoot(container)
@@ -238,7 +249,7 @@ test('the incremental cursor comes from the cached list', () => {
   const secondRoot = createRoot(second)
   roots.push(secondRoot)
   localStorage.setItem(
-    'notifications-u1',
+    'unseen-notifications-u1',
     JSON.stringify([{ ...unseen('regular', 'Regular'), createdTime: 200 }])
   )
   renderAs(secondRoot, second, [], { user, privateUser })
@@ -260,8 +271,98 @@ test('a superseded account request cannot update the current notification cache'
   renderAs(root, container, log, null)
   renderAs(root, container, log, { user: user2, privateUser: privateUser2 })
   await act(async () => pending.resolve(Response.json([unseen('old', 'Old')])))
-  assert.equal(getPersistentLocalState('notifications-u1'), null)
-  assert.equal(getPersistentLocalState('notifications-u2'), null)
-  assert.equal(getPersistentLocalState('notifications-'), null)
+  assert.equal(getPersistentLocalState('unseen-notifications-u1'), null)
+  assert.equal(getPersistentLocalState('unseen-notifications-u2'), null)
+  assert.equal(getPersistentLocalState('unseen-notifications-'), null)
   assert.equal(log.at(-1), '')
+})
+
+// Each request for notifications, by the cursor it sent.
+function recordCursors() {
+  const first = unseen('a', 'First')
+  const cursors: (string | null)[] = []
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = new URL(String(input), window.location.origin)
+    if (url.pathname.endsWith('/get-notifications')) cursors.push(url.searchParams.get('after'))
+    return Response.json([first])
+  }) as typeof fetch
+  return { cursors, latest: String(first.createdTime) }
+}
+
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+
+test('the bell loads what is new on each page', async () => {
+  const { cursors, latest } = recordCursors()
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  roots.push(root)
+  renderAs(root, container, [], { user, privateUser })
+  await settle()
+  navigation.pathname = '/browse'
+  renderAs(root, container, [], { user, privateUser })
+  await settle()
+  assert.deepEqual(cursors, [null, latest])
+})
+
+test('the bell loads what is new when the page comes back into view', async () => {
+  const { cursors, latest } = recordCursors()
+  let hidden = false
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+  try {
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    roots.push(root)
+    renderAs(root, container, [], { user, privateUser })
+    await settle()
+    hidden = true
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    await settle()
+    assert.deepEqual(cursors, [null])
+    hidden = false
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    await settle()
+    assert.deepEqual(cursors, [null, latest])
+  } finally {
+    delete (document as { hidden?: boolean }).hidden
+  }
+})
+
+test("the bell never writes over the Notifications page's list", async () => {
+  const page = [unseen('regular', 'Regular'), unseen('older', 'Older')] as Notification[]
+  function NotificationPage() {
+    useNotifications(user.id, async () => page, usePersistentLocalState, true)
+    return null
+  }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  roots.push(root)
+  const render = (showPage: boolean) =>
+    act(async () =>
+      root.render(
+        <AuthContext.Provider value={{ user, privateUser, authLoaded: true }}>
+          <UnseenNotificationsProvider>
+            <NotificationsIcon />
+            {showPage && <NotificationPage />}
+          </UnseenNotificationsProvider>
+        </AuthContext.Provider>
+      )
+    )
+  await render(true)
+  await settle()
+  // Once the member leaves the page, a new notification reaches only the bell.
+  await render(false)
+  act(() =>
+    ClosedSocket.current.onmessage?.({
+      data: JSON.stringify({
+        type: 'broadcast',
+        topic: 'user-notifications/u1',
+        data: { notification: unseen('new', 'New') },
+      }),
+    })
+  )
+  assert.equal(container.querySelector('.bg-primary-500')?.textContent, '3')
+  assert.deepEqual(
+    getPersistentLocalState<Notification[]>('notifications-u1')?.map((n) => n.id),
+    ['regular', 'older']
+  )
 })

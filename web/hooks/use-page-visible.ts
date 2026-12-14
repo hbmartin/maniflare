@@ -17,3 +17,23 @@ export const useIsPageVisible = () => {
 
   return isPageVisible
 }
+
+/**
+ * How many times the page has come back into view since this mounted, such
+ * as a phone waking or a tab being selected again. Mounting doesn't count.
+ */
+export const usePageShownCount = () => {
+  const [count, setCount] = useState(0)
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (!document.hidden) setCount((shown) => shown + 1)
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [])
+
+  return count
+}
