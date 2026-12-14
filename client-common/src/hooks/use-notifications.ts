@@ -25,18 +25,28 @@ export function useNotifications(
     key: string
   ) => readonly [T, (newState: T | ((prevState: T) => T)) => void, boolean],
   enabled: boolean,
-  count = 15 * NOTIFICATIONS_PER_PAGE,
-  newOnly?: boolean
+  options: {
+    count?: number
+    // Load only notifications newer than the cached ones.
+    newOnly?: boolean
+    // Load again whenever this changes.
+    refreshKey?: string
+  } = {}
 ) {
+  const { count = 15 * NOTIFICATIONS_PER_PAGE, newOnly, refreshKey } = options
+  // The new-only list keeps its own cache. It stays mounted with the
+  // navigation, and writing its shorter list over the Notifications page's
+  // would drop that page's older notifications and their seen flags.
+  const cacheName = newOnly ? 'unseen-notifications' : 'notifications'
   const [cachedNotifications, setNotifications, ready] = usePersistentLocalState<
     Notification[] | undefined
-  >(undefined, userId ? `notifications-${userId}` : '')
+  >(undefined, userId ? `${cacheName}-${userId}` : '')
   const notifications = useMemo(
     () => (userId ? cachedNotifications?.filter((n) => n.userId === userId) : undefined),
     [cachedNotifications, userId]
   )
   const active = !!userId && enabled && ready
-  const requestKey = JSON.stringify([userId, active, count, newOnly])
+  const requestKey = JSON.stringify([userId, active, count, newOnly, refreshKey])
   const generation = useRequestGeneration(requestKey)
 
   const markAllAsSeen = () => {
@@ -153,15 +163,16 @@ export function useGroupedUnseenNotifications(
     initialValue: T,
     key: string
   ) => readonly [T, (newState: T | ((prevState: T) => T)) => void, boolean],
-  enabled: boolean
+  enabled: boolean,
+  // Load again whenever this changes.
+  refreshKey?: string
 ) {
   const { notifications: unseenNotifs } = useNotifications(
     userId,
     api,
     usePersistentLocalState,
     enabled,
-    NOTIFICATIONS_PER_PAGE,
-    true
+    { count: NOTIFICATIONS_PER_PAGE, newOnly: true, refreshKey }
   )
   const filteredUnseenNotifs = unseenNotifs?.filter((n) => !n.isSeen)
 

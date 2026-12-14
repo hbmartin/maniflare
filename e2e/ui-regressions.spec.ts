@@ -23,6 +23,7 @@ const visitorAddresses = {
   'browse-pagination': '10.0.2.13',
   'browse-followed': '10.0.2.14',
   nav: '10.0.2.15',
+  'no-has': '10.0.2.16',
 }
 
 async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {
@@ -538,6 +539,57 @@ test('keeps navigation mounted and animating during desktop and mobile tab switc
       await cold.close()
     }
   }
+})
+
+// Reads the page's styles as a browser without :has() does (Firefox before
+// 121): every rule with :has() is gone. With `fallback`, the rules for such
+// browsers, `@supports not selector(:has(*))`, then apply.
+function withoutHas(fallback: boolean) {
+  const rewrite = (rules: CSSRuleList, parent: CSSStyleSheet | CSSGroupingRule) => {
+    for (let index = rules.length - 1; index >= 0; index--) {
+      const rule = rules[index]
+      if (rule instanceof CSSStyleRule && rule.selectorText.includes(':has(')) {
+        parent.deleteRule(index)
+      } else if (rule instanceof CSSSupportsRule && rule.conditionText.includes(':has(')) {
+        if (!/^not\b/.test(rule.conditionText)) parent.deleteRule(index)
+        else if (fallback) {
+          const css = rule.cssText.replace(/^@supports[^{]*/, '@supports (display: block) ')
+          parent.deleteRule(index)
+          parent.insertRule(css, index)
+        }
+      } else if (rule instanceof CSSGroupingRule) {
+        rewrite(rule.cssRules, rule)
+      }
+    }
+  }
+  for (const sheet of Array.from(document.styleSheets)) rewrite(sheet.cssRules, sheet)
+}
+
+test('shows navigation in browsers without :has()', async ({ page }) => {
+  await signIn(page, 'no-has')
+  await join(page, 'no-has')
+
+  await page.setViewportSize({ width: 1364, height: 844 })
+  await page.goto('/home')
+  const sidebar = page.getByRole('navigation', { name: 'Sidebar' })
+  await expect(sidebar).toBeVisible()
+  await page.evaluate(withoutHas, false)
+  await expect(sidebar).toBeHidden()
+  await page.evaluate(withoutHas, true)
+  await expect(sidebar).toBeVisible()
+  const sidebarBox = (await sidebar.boundingBox())!
+  const mainBox = (await page.getByRole('main').boundingBox())!
+  expect(sidebarBox.x + sidebarBox.width).toBeCloseTo(mainBox.x, 1)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/home')
+  const bar = page.getByRole('navigation', { name: 'Bottom navigation' })
+  await expect(bar).toBeVisible()
+  await page.evaluate(withoutHas, false)
+  await expect(bar).toBeHidden()
+  await page.evaluate(withoutHas, true)
+  await expect(bar).toBeVisible()
+  await expect(sidebar).toBeHidden()
 })
 
 test('restores the owner tab by name when Questions disappears', async ({
