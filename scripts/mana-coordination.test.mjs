@@ -298,6 +298,42 @@ function memberAccess(node) {
   }
 }
 
+const promiseMethods = new Set(['then', 'catch', 'finally'])
+
+function promiseReceiver(call, checker) {
+  const callee = ts.skipOuterExpressions(call.expression)
+  if (!promiseMethods.has(memberAccess(callee))) return
+  const declaration = checker.getResolvedSignature(call)?.declaration
+  if (declaration?.getSourceFile().hasNoDefaultLib) return callee.expression
+}
+
+function waitsForCall(reference, checker) {
+  const callee = outerExpression(reference)
+  const call = callee.parent
+  if (!ts.isCallExpression(call) || call.expression !== callee) return false
+  let value = outerExpression(call)
+  for (;;) {
+    const { parent } = value
+    if (
+      ts.isAwaitExpression(parent) ||
+      ts.isReturnStatement(parent) ||
+      (ts.isArrowFunction(parent) && parent.body === value)
+    )
+      return true
+    if (!ts.isPropertyAccessExpression(parent) && !ts.isElementAccessExpression(parent))
+      return false
+    const method = outerExpression(parent)
+    const chain = method.parent
+    if (
+      !ts.isCallExpression(chain) ||
+      chain.expression !== method ||
+      promiseReceiver(chain, checker) !== value
+    )
+      return false
+    value = outerExpression(chain)
+  }
+}
+
 function forEachReturn(fn, onValue) {
   if (!fn?.body) return
   if (ts.isArrowFunction(fn) && !ts.isBlock(fn.body)) return onValue(fn.body)
@@ -332,6 +368,11 @@ function valuesBefore(read, initializer, writes) {
 
 function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCall) {
   const parts = new Map()
+  const tracedFunctions = new Set()
+  const traceReturns = (fn, onValue) => {
+    if (fn) tracedFunctions.add(fn)
+    forEachReturn(fn, onValue)
+  }
   const assignments = new Map()
   const variableWrites = new Map()
   const afterCommandArguments = []
@@ -400,18 +441,18 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
         normalize(declaration.getSourceFile().fileName) === 'backend/shared/src/db/client.ts'
       ) {
         const argument = call.arguments.at(-1)
-        if (argument) forEachReturn(callable(argument), onValue)
+        if (argument) traceReturns(callable(argument), onValue)
         return
       }
     }
     const fn = callable(call.expression)
-    if (fn) return forEachReturn(fn, onValue)
-    // A promise chain settles with its receiver's value or a handler's.
-    if (name === 'then' || name === 'catch' || name === 'finally') {
-      if (name !== 'then') onValue(callee.expression)
-      if (name !== 'finally')
-        for (const handler of call.arguments) forEachReturn(callable(handler), onValue)
-    }
+    if (fn) return traceReturns(fn, onValue)
+    const receiver = promiseReceiver(call, checker)
+    if (!receiver) return
+    const handlers = call.arguments.map((handler) => callable(handler))
+    // An absent or unrecognized fulfillment handler may pass the value through.
+    if (name !== 'then' || !handlers[0]) onValue(receiver)
+    if (name !== 'finally') for (const handler of handlers) traceReturns(handler, onValue)
   }
 
   const callbacks = new Set()
@@ -579,9 +620,15 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
   // The members and assigned values the trace classified.
   const reached = new Set()
   const mayHaveResult = (object) =>
-    object.properties.some(
-      (property) => ts.isSpreadAssignment(property) || memberName(property.name) === 'result'
-    )
+    object.properties.some((property) => {
+      if (ts.isSpreadAssignment(property)) return true
+      const name = memberName(property.name)
+      return (
+        name === 'result' ||
+        (name === '__proto__' && ts.isPropertyAssignment(property)) ||
+        (name === undefined && ts.isComputedPropertyName(property.name))
+      )
+    })
 
   function traceResult(expression, name, requireResult = name === 'continue') {
     const node = ts.skipOuterExpressions(expression)
@@ -619,7 +666,7 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
         if (ts.isPropertyAssignment(property)) traceCallback(property.initializer)
         else if (ts.isShorthandPropertyAssignment(property)) traceCallback(property.name)
         else if (ts.isMethodDeclaration(property)) parts.set(property, 'deferred')
-        else if (ts.isGetAccessorDeclaration(property)) forEachReturn(property, traceCallback)
+        else if (ts.isGetAccessorDeclaration(property)) traceReturns(property, traceCallback)
         break
       }
     } else if (ts.isIdentifier(node)) {
@@ -650,7 +697,7 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
       for (const property of propertyDeclarations(node, key)) {
         if (ts.isPropertyAssignment(property)) trace(property.initializer)
         else if (ts.isShorthandPropertyAssignment(property)) trace(property.name)
-        else if (ts.isGetAccessorDeclaration(property)) forEachReturn(property, trace)
+        else if (ts.isGetAccessorDeclaration(property)) traceReturns(property, trace)
       }
     }
   }
@@ -665,7 +712,7 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
           ? property.name
           : property.initializer
       if (!handler) continue
-      forEachReturn(callable(handler), (value) => {
+      traceReturns(callable(handler), (value) => {
         const object = ts.skipOuterExpressions(value)
         if (ts.isObjectLiteralExpression(object) && !mayHaveResult(object)) bare.add(object)
         traceResult(value, 'continue')
@@ -685,13 +732,20 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
       continue
     parts.set(member, 'deferred')
   }
-  return parts
+  return { parts, tracedFunctions }
 }
 
 function continuationUse(node, parts) {
+  let crossedFunction = false
+  let preparation
   for (let child = node; child; child = child.parent) {
-    if (parts.has(child)) return parts.get(child)
+    const part = parts.get(child)
+    if (part === 'deferred') return part
+    if (part === 'eager' && preparation === undefined)
+      preparation = crossedFunction ? 'unknown' : 'eager'
+    if (ts.isFunctionLike(child)) crossedFunction = true
   }
+  return preparation
 }
 
 function analyzeCoordination(files = {}) {
@@ -762,7 +816,13 @@ function analyzeCoordination(files = {}) {
     const sources = allSources.filter((source) => include(normalize(source.fileName)))
     const maps = new Set(handlerMaps(sources))
     const handlers = registeredHandlers(maps, checker)
-    const parts = continuationParts(sources, maps, checker, wrapsCallback, afterCommandCall)
+    const { parts, tracedFunctions } = continuationParts(
+      sources,
+      maps,
+      checker,
+      wrapsCallback,
+      afterCommandCall
+    )
     const references = new Map()
     const violations = []
     let found = 0
@@ -789,47 +849,76 @@ function analyzeCoordination(files = {}) {
       visit(source)
     }
 
-    // Classify the reference at the point where its value is used. Eager
-    // arguments during registration and post-commit callbacks have no lock.
+    function hasTracedFunction(node, owner) {
+      const frame = ts.findAncestor(node, ts.isFunctionLike)
+      if (!frame || frame === owner || tracedFunctions.has(frame)) return true
+      if (!owner?.initializer) return false
+      const initializer = ts.skipOuterExpressions(owner.initializer)
+      if (initializer === frame) return true
+      return (
+        ts.isCallExpression(initializer) &&
+        wrapsCallback(initializer.expression) &&
+        initializer.arguments[1] &&
+        ts.skipOuterExpressions(initializer.arguments[1]) === frame
+      )
+    }
+
     const contextOf = (node) => {
       const entry = handlerEntry(node, maps)
       if (entry?.whole || entry?.registration) return entry
       const continuation = continuationUse(node, parts)
-      if (continuation) return { continuation }
+      if (continuation === 'deferred' || continuation === 'unknown') return { continuation }
       const owner = owningDeclaration(node, wrapsCallback)
-      return owner ? { owner } : { route: entry?.route }
+      if (continuation === 'eager' && !hasTracedFunction(node, owner))
+        return { continuation: 'unknown' }
+      return owner ? { owner, continuation } : { route: entry?.route, continuation }
+    }
+
+    const routeProblem = (route, eager) => {
+      if (!coordinated.has(route)) return `is reachable from ${route}, which is not coordinated`
+      if (eager && policies.get(route) !== 'always')
+        return `prepares a continuation from ${route}, which is only conditionally coordinated`
     }
 
     // The routes and shared commands from which a function can run, and the
     // uses the walk couldn't follow.
-    const reach = (symbol) => {
-      const result = { routes: new Set(), command: false, unaudited: [] }
+    const reach = (symbol, eager = false) => {
+      const result = { routes: new Set(), eagerRoutes: new Set(), command: false, unaudited: [] }
       const seen = new Set()
-      const walk = (current) => {
-        if (seen.has(current)) return
-        seen.add(current)
+      const seenEager = new Set()
+      const addRoute = (route, preparesContinuation) => {
+        result.routes.add(route)
+        if (preparesContinuation) result.eagerRoutes.add(route)
+      }
+      const walk = (current, preparesContinuation) => {
+        const visited = preparesContinuation ? seenEager : seen
+        if (visited.has(current)) return
+        visited.add(current)
         if (commands.has(current)) {
           result.command = true
           return
         }
-        for (const route of handlers.get(current) ?? []) result.routes.add(route)
+        for (const route of handlers.get(current) ?? []) addRoute(route, preparesContinuation)
         for (const node of references.get(current) ?? []) {
           const { whole, registration, continuation, route, owner } = contextOf(node)
           if (whole) continue
           if (continuation === 'deferred')
             result.unaudited.push(`${where(node)} uses ${current.name} after commit`)
-          else if (continuation === 'eager')
-            result.unaudited.push(
-              `${where(node)} uses ${current.name} while preparing a continuation`
-            )
+          else if (continuation === 'unknown')
+            result.unaudited.push(`${where(node)} uses ${current.name} in an untraced callback`)
           else if (registration)
             result.unaudited.push(`${where(node)} uses ${current.name} while registering a handler`)
-          else if (route) result.routes.add(route)
-          else if (owner) walk(symbolOf(owner))
-          else result.unaudited.push(`${where(node)} uses ${current.name} outside a function`)
+          else {
+            const needsLock = preparesContinuation || continuation === 'eager'
+            if (needsLock && !waitsForCall(node, checker))
+              result.unaudited.push(`${where(node)} does not wait for ${current.name}`)
+            else if (route) addRoute(route, needsLock)
+            else if (owner) walk(symbolOf(owner), needsLock)
+            else result.unaudited.push(`${where(node)} uses ${current.name} outside a function`)
+          }
         }
       }
-      walk(symbol)
+      walk(symbol, eager)
       return result
     }
 
@@ -850,24 +939,28 @@ function analyzeCoordination(files = {}) {
         }
         found++
         const file = normalize(node.getSourceFile().fileName)
+        const eager = continuation === 'eager'
         if (continuation === 'deferred') {
           violations.push(`${call} runs after commit`)
-        } else if (continuation === 'eager') {
-          violations.push(`${call} is evaluated while preparing a continuation`)
+        } else if (continuation === 'unknown') {
+          violations.push(`${call} is called in an untraced callback`)
         } else if (registration) {
           violations.push(`${call} is evaluated while registering a handler`)
-        } else if (owner && sinkImplementations.has(`${file}:${owner.name.text}`)) {
+        } else if (eager && !waitsForCall(node, checker)) {
+          violations.push(`${call} is not awaited while preparing a continuation`)
+        } else if (!eager && owner && sinkImplementations.has(`${file}:${owner.name.text}`)) {
           // A sink built from other sinks: its own callers are checked.
         } else if (route) {
-          if (!coordinated.has(route))
-            violations.push(`${call} is reachable from ${route}, which is not coordinated`)
+          const problem = routeProblem(route, eager)
+          if (problem) violations.push(`${call} ${problem}`)
         } else if (!owner) {
           violations.push(`${call} is called outside a function`)
         } else {
-          const { routes, command, unaudited } = reach(symbolOf(owner))
-          for (const route of [...routes].sort())
-            if (!coordinated.has(route))
-              violations.push(`${call} is reachable from ${route}, which is not coordinated`)
+          const { routes, eagerRoutes, command, unaudited } = reach(symbolOf(owner), eager)
+          for (const route of [...routes].sort()) {
+            const problem = routeProblem(route, eagerRoutes.has(route))
+            if (problem) violations.push(`${call} ${problem}`)
+          }
           for (const use of unaudited) violations.push(`${call}: ${use}`)
           if (!routes.size && !command && !unaudited.length)
             violations.push(`${call} is outside a coordinated endpoint or command`)
@@ -992,6 +1085,8 @@ declare const data: Parameters<typeof runTxn>[1]
 declare const cached: { result: {} } | undefined
 const notification = (_: unknown) => async () => {}
 const finish = <T,>(out: T) => out
+const resultKey = 'result'
+const replyPrototype = { result: {} }
 const createWithdrawal = (inner: Tx) => ({
   postCommit: async () => runTxn(inner, data), // forwarded postCommit
 })
@@ -1008,6 +1103,15 @@ async function refund() {
 }
 async function voteMain() {
   return { result: {}, continue: notification(await runTxn(tx, data)) } // caught chain
+}
+async function prepareForThen() {
+  return { result: {}, continue: notification(await runTxn(tx, data)) } // then pass-through
+}
+async function prepareForFinally() {
+  return { result: {}, continue: notification(await runTxn(tx, data)) } // finally pass-through
+}
+async function prepareForConditionalBet() {
+  return { result: {}, continue: notification(await runTxn(tx, data)) } // eager in conditional route
 }
 export const fixtureHandlers = {
   'delete-market': () => ({ result: {}, ['continue']: async () => runTxn(tx, data) }), // computed key
@@ -1052,6 +1156,13 @@ export const fixtureHandlers = {
   },
   'cancel-bounty': async () => {
     afterCommand(notification(await runTxn(tx, data))) // eager argument
+    afterCommand(notification(runTxn(tx, data))) // unawaited preparation
+    setTimeout(async () => {
+      afterCommand(notification(await runTxn(tx, data))) // scheduled preparation
+    }, 0)
+    afterCommand(async () => {
+      afterCommand(notification(await runTxn(tx, data))) // inside deferred callback
+    })
     return { result: {} }
   },
   'market/:contractId/add-liquidity': refund,
@@ -1080,6 +1191,24 @@ export const fixtureHandlers = {
     await voteMain().catch((error: unknown) => {
       throw error
     }),
+}
+export const tracedResultHandlers = {
+  'market/:contractId/sell': () => prepareForThen().then(undefined, () => ({ result: {} })),
+  'market/:contractId/resolve': () => prepareForFinally().finally(() => {}),
+  'market/:contractId/rebalance': () => db.tx(async () => 1).then(async () => ({
+    result: {},
+    continue: notification(await runTxn(tx, data)), // then fulfillment
+  })),
+  'delete-market': () => ({
+    [resultKey]: {}, continue: async () => runTxn(tx, data), // computed result
+  }),
+  unresolve: () => ({
+    __proto__: replyPrototype, continue: async () => runTxn(tx, data), // inherited result
+  }),
+  me: async () => ({
+    result: {}, continue: notification(await runTxn(tx, data)), // eager in uncoordinated route
+  }),
+  bet: () => prepareForConditionalBet(),
 }
 type Reply = { result: {}; continue?: () => Promise<unknown> }
 export const resultFlowHandlers = {
@@ -1236,10 +1365,16 @@ it('checks returned callbacks and distinguishes eager work from deferred work', 
       'parameter',
       'then',
       'Object.assign',
+      'computed result',
+      'inherited result',
+      'inside deferred callback',
     ].map((label) => diagnostic(label, 'runs after commit')),
-    // Followed through `??` and `.catch`, so the call is told apart.
-    ...['eager argument', 'nullish fallback', 'caught chain'].map((label) =>
-      diagnostic(label, 'is evaluated while preparing a continuation')
+    diagnostic('unawaited preparation', 'is not awaited while preparing a continuation'),
+    diagnostic('scheduled preparation', 'is called in an untraced callback'),
+    diagnostic('eager in uncoordinated route', 'is reachable from me, which is not coordinated'),
+    diagnostic(
+      'eager in conditional route',
+      'prepares a continuation from bet, which is only conditionally coordinated'
     ),
   ]
   expect(

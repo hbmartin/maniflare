@@ -296,7 +296,13 @@ it('applies Vitest option spreads in source order', () => {
       'const options = { skip: true }\ntest("a", { ...options, skip: false, ...options }, fn)',
       ['New test modifier: skip a'],
     ],
-    ['test.skip("a", { skip: false, ...options }, fn)', ['New test modifier: skip a (...options)']],
+    [
+      'test.skip("a", { skip: false, ...options }, fn)',
+      [
+        'New test modifier: skip a when skip is undefined after ...options',
+        'New test modifier: skip a (...options)',
+      ],
+    ],
     ['test.skip("a", { ...options, skip: false }, fn)', []],
     ['test.skip("a", { skip: false }, fn)', []],
     ['test("a", { ...options }, fn)', []],
@@ -308,7 +314,7 @@ it('applies Vitest option spreads in source order', () => {
 it('resolves aliased test imports in JavaScript files and unnormalized paths', () => {
   const vitest = "import { it as check } from 'vitest'\n"
   const playwright = "import { test as t } from '@playwright/test'\n"
-  for (const file of ['suite.test.mjs', 'suite.test.js', 'suite.test.cjs', 'suite.test.jsx']) {
+  for (const file of ['suite.test.mjs', 'suite.test.js', 'suite.test.jsx']) {
     expect(
       policyViolations(file, vitest + "check('a', () => {})", vitest + "check.skip('a', () => {})")
     ).toEqual(['New test modifier: skip a'])
@@ -360,5 +366,70 @@ it('ignores an option whose value is undefined', () => {
       )
     ).toEqual(['New test modifier: only a'])
     expect(policyViolations(file, '', `test('a', { skip: ${value} }, fn)`)).toEqual([])
+  }
+})
+
+it('tracks aliases in Playwright JSX and TSX module files', () => {
+  const setup = "import { test as check } from '@playwright/test'\n"
+  for (const extension of ['cjsx', 'mjsx', 'ctsx', 'mtsx']) {
+    expect(
+      policyViolations(
+        `e2e/widget.spec.${extension}`,
+        setup + "check('a', () => <div />)",
+        setup + "check.only('a', () => <div />)"
+      )
+    ).toEqual(['New test modifier: only a'])
+  }
+})
+
+it('tracks CommonJS aliases from the test runners', () => {
+  for (const [file, setup, modifier, issues] of [
+    [
+      'e2e/widget.spec.cjs',
+      "const { test: check } = require('@playwright/test')",
+      'only',
+      ['New test modifier: only a'],
+    ],
+    [
+      'scripts/widget.test.cjs',
+      "const check = require('vitest').it",
+      'skip',
+      ['New test modifier: skip a'],
+    ],
+    ['e2e/widget.spec.cjs', "const { test: check } = require('./helper')", 'only', []],
+  ]) {
+    expect(
+      policyViolations(
+        file,
+        `${setup}\ncheck('a', () => {})`,
+        `${setup}\ncheck.${modifier}('a', () => {})`
+      )
+    ).toEqual(issues)
+  }
+})
+
+it('uses the final option value when deciding whether the chain takes effect', () => {
+  const file = 'suite.test.ts'
+  const withSpread = (option) => `test${option}('a', { skip: false, ...{ skip: undefined } }, fn)`
+  expect(policyViolations(file, withSpread(''), withSpread('.skip'))).toEqual([
+    'New test modifier: skip a',
+  ])
+  const unknownSpread = (option) => `test${option}('a', { skip: false, ...options }, fn)`
+  expect(policyViolations(file, unknownSpread(''), unknownSpread('.skip'))).toEqual([
+    'New test modifier: skip a when skip is undefined after ...options',
+  ])
+  const withAlias = (value) => `const skip = ${value}; test.skip('a', { skip }, fn)`
+  expect(policyViolations(file, withAlias('false'), withAlias('undefined'))).toEqual([
+    'New test modifier: skip a',
+  ])
+  for (const value of ['!!flag', "process.env.CI === 'true'"]) {
+    const setup = `const skip = ${value}; `
+    expect(
+      policyViolations(
+        file,
+        setup + "test('a', { skip }, fn)",
+        setup + "test.skip('a', { skip }, fn)"
+      )
+    ).toEqual([])
   }
 })
