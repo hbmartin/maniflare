@@ -154,6 +154,14 @@ test('Markets separates deadlines and personal follows and opens one link per ro
       await expect(page.getByRole('button', { name: 'Bet Yes on ' + name })).toBeVisible()
     }
     await fitsViewport(page)
+    // Clearing the answer you're replying to keeps what you've typed open.
+    await page.getByRole('button', { name: 'Open options' }).first().click()
+    await page.getByRole('menuitem', { name: 'Comment' }).click()
+    const reply = page.locator('.ProseMirror[contenteditable="true"]')
+    await reply.click()
+    await page.keyboard.type('Otters swim fastest')
+    await page.getByRole('button', { name: 'Stop replying to this answer' }).click()
+    await expect(reply).toContainText('Otters swim fastest')
     await page.goBack()
     await expect(following).toHaveAttribute('aria-pressed', 'true')
     await expect(rows).toHaveCount(2)

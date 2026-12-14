@@ -468,7 +468,6 @@ export function MultiBetDialog(props: {
                   query={query}
                   setQuery={setQuery}
                   onAnswerHover={() => null}
-                  onAnswerClick={() => null}
                   defaultAddAnswer={contract.addAnswersMode === 'ANYONE'}
                   floatingSearchClassName={'-top-8 pt-4'}
                 />

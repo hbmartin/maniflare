@@ -22,6 +22,8 @@ export function CommentOnAnswer(props: { answer: Answer; clear?: () => void }) {
         <AnswerSectionForCommentOnAnswer answer={answer} color={color} />
         {clear && (
           <button
+            type="button"
+            aria-label="Stop replying to this answer"
             onClick={clear}
             className="text-ink-500 hover:text-ink-600 bg-canvas-0 absolute -right-1.5 -top-1.5 rounded-full"
           >

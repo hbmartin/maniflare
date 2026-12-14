@@ -157,11 +157,16 @@ export function ContractPageContent(props: ContractParams) {
   const [activeTabIndex, setActiveTabIndex] = useState<number>(0)
 
   const { graphUser, setGraphUser: updateGraphUser } = useGraphUserFromUrl()
-  const setGraphUser = useEvent(updateGraphUser)
   // Every market shows its history. Deep links and holder selections also
   // open the zoom, annotation and position controls.
   const [exploreChart, setExploreChart] = useState<boolean>()
   const showChartTools = exploreChart ?? (!!graphUser || chartAnnotations.length > 0)
+  // Clearing the trader who opened the controls (by link or from the holders)
+  // leaves them open.
+  const setGraphUser = useEvent((user: Parameters<typeof updateGraphUser>[0]) => {
+    if (!user && graphUser && exploreChart === undefined) setExploreChart(true)
+    updateGraphUser(user)
+  })
   const setHideGraph = useEvent((hide: boolean) => setExploreChart(!hide))
   const router = useRouter()
   useEffect(() => {
