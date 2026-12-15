@@ -85,6 +85,15 @@ export const searchProps = z
 
 type SearchProps = z.infer<typeof searchProps>
 
+// Followed topics: the search by the Topics the caller belongs to. Its first
+// page comes with the Topics it was read from, so Browse can tell whether
+// they've changed since without a second read that might see newer ones.
+export const searchFollowedProps = searchProps.omit({ topicSlug: true, gids: true })
+
+/** What a Followed topics list was read from: the caller's Topic ids. */
+export const followedTopicsBasis = (groupIds: readonly string[]) =>
+  JSON.stringify([...groupIds].sort())
+
 export type MarketSearchRoute = 'basic' | 'recent' | 'filtered'
 
 export const getMarketSearchRoute = ({

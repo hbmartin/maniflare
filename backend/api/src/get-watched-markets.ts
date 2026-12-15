@@ -21,51 +21,34 @@ export const getWatchedMarkets: APIHandler<'get-watched-markets'> = async (props
       and ($2 is null or c.question like $2 escape '\\')
       and ($3 or c.visibility = 'public')`
   const newestFirst = 'order by cf.created_time desc, cf.contract_id desc'
-  const matchArgs = [userId, pattern, all]
-  const [{ total_count: totalCount }, followedIds] = await Promise.all([
-    cleanTerm
-      ? pg.one<{ total_count: number }>(
-          `select count(*) as total_count
-         from (
-           select 1
-           ${matchingFollows}
-           limit $4
-         ) t`,
-          [...matchArgs, MAX_WATCHED_MARKETS]
-        )
-      : pg.one<{ total_count: number }>(
-          `select count(*) as total_count
-         from contract_follows cf
-         join contracts c on c.id = cf.contract_id
-         where cf.follow_id = $1
-           and ($2 or c.visibility = 'public')`,
-          [userId, all]
-        ),
-    includeFollowFingerprint
-      ? pg.map(
-          `select cf.contract_id ${matchingFollows} ${newestFirst} limit $4`,
-          [...matchArgs, MAX_WATCHED_MARKETS],
-          (row: { contract_id: string }) => row.contract_id
-        )
-      : undefined,
-  ])
-  const metadata = followedIds
-    ? {
-        totalCount,
-        followFingerprint: createHash('sha256').update(JSON.stringify(followedIds)).digest('hex'),
-      }
-    : { totalCount }
-
-  if (offset >= MAX_WATCHED_MARKETS || limit === 0) {
-    return { contracts: [], ...metadata }
-  }
-
+  const pageless = offset >= MAX_WATCHED_MARKETS || limit === 0
   const effectiveLimit = Math.min(limit, MAX_WATCHED_MARKETS - offset)
-  const contracts = await pg.map(
-    `select c.data ${matchingFollows} ${newestFirst} limit $4 offset $5`,
-    [...matchArgs, effectiveLimit, offset],
-    convertContract
+  // The count, the follows the fingerprint is made from and the page are
+  // one batch, so they come from the same moment: a follow landing between
+  // separate reads could leave a count that ends the list a market early,
+  // with a fingerprint that already includes it.
+  const [[{ total_count: totalCount }], followedIds, pageRows] = await pg.multi(
+    [
+      cleanTerm
+        ? `select count(*) as total_count from (select 1 ${matchingFollows} limit $4) t`
+        : `select count(*) as total_count ${matchingFollows}`,
+      includeFollowFingerprint
+        ? `select cf.contract_id ${matchingFollows} ${newestFirst} limit $4`
+        : 'select 1 where 0',
+      pageless
+        ? 'select 1 where 0'
+        : `select c.data ${matchingFollows} ${newestFirst} limit $5 offset $6`,
+    ].join(';\n'),
+    [userId, pattern, all, MAX_WATCHED_MARKETS, effectiveLimit, offset]
   )
+  const contracts = pageRows.map(convertContract)
+  const followFingerprint = includeFollowFingerprint
+    ? createHash('sha256')
+        .update(JSON.stringify(followedIds.map((row: { contract_id: string }) => row.contract_id)))
+        .digest('hex')
+    : undefined
 
-  return { contracts, ...metadata }
+  return followFingerprint === undefined
+    ? { contracts, totalCount }
+    : { contracts, totalCount, followFingerprint }
 }

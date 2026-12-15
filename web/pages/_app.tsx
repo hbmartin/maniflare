@@ -3,14 +3,13 @@ import App from 'next/app'
 import dynamic from 'next/dynamic'
 import { Source_Sans_3 } from 'next/font/google'
 import Head from 'next/head'
-import Script from 'next/script'
 import { NuqsAdapter } from 'nuqs/adapters/next/pages'
 
 import { isAuthPage } from 'common/auth/auth-pages'
 import { ENV_CONFIG } from 'common/envs/constants'
 import { setInstanceTimezoneSource } from 'common/instance-timezone'
 import type { User } from 'common/user'
-import { WebAnalyticsBeacon } from 'web/components/analytics/web-analytics-beacon'
+import { PageAnalytics } from 'web/components/analytics/page-analytics'
 import { AppErrorBoundary } from 'web/components/app-error-boundary'
 import { AuthProvider } from 'web/components/auth-context'
 import { GridCardsRenderer } from 'web/components/editor/grid-cards-renderer'
@@ -104,17 +103,12 @@ function MyApp({
         </AppErrorBoundary>
       </ThemeProvider>
 
-      <WebAnalyticsBeacon token={instance.webAnalyticsToken} pathname={router.pathname} />
-      {instance.umamiWebsiteId && (
-        <Script
-          src="https://analytics.umami.is/script.js"
-          data-website-id={instance.umamiWebsiteId}
-          // A sign-in link's code is in the fragment, and a link opened in
-          // a sign-in tab passes through history.replaceState, which the
-          // tracker reports, before the page can drop it.
-          data-exclude-hash="true"
-        />
-      )}
+      <PageAnalytics
+        pathname={router.pathname}
+        asPath={router.asPath}
+        webAnalyticsToken={instance.webAnalyticsToken}
+        umamiWebsiteId={instance.umamiWebsiteId}
+      />
     </InstanceContext.Provider>
   )
 }

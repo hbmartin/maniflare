@@ -21,10 +21,12 @@ import { QUEUED_EMAIL_TIMEOUT_MS, QUEUE_PUBLISH_TIMEOUT_MS } from './movement-di
 import {
   deliverEmail,
   EmailConfigurationError,
+  EmailSendTimeoutError,
   queueEmails,
   renderEmail,
   unsubscribeHeaders,
   type EmailJob,
+  type EmailSource,
   type QueuedEmail,
   type QueuedEmailJob,
 } from './send'
@@ -186,10 +188,12 @@ describe('unsubscribeHeaders', () => {
   })
 })
 
+const withCode = (code: string) => Object.assign(new Error(code), { code })
+
 describe('deliverEmail', () => {
   it('sends from EMAIL_FROM, in the sender’s name, with both parts', async () => {
     const { env, sent } = fakeEnv()
-    await deliverEmail(env, job({ fromName: 'Bo' }))
+    await deliverEmail(env, job({ fromName: 'Bo' }), { source: 'direct' })
     expect(sent).toHaveLength(1)
     expect(sent[0]).toMatchObject({
       from: {
@@ -212,7 +216,7 @@ describe('deliverEmail', () => {
         EMAIL_FROM: undefined,
         EMAIL: undefined,
       })
-      await deliverEmail(env, job())
+      await deliverEmail(env, job(), { source: 'direct' })
       expect(sent).toHaveLength(0)
       expect(log).toHaveBeenCalledTimes(1)
       const line = JSON.parse(log.mock.calls[0][0])
@@ -234,7 +238,7 @@ describe('deliverEmail', () => {
       const log = vi.spyOn(console, 'log').mockImplementation(() => {})
       try {
         const { env, sent } = fakeEnv(overrides)
-        await deliverEmail(env, job())
+        await deliverEmail(env, job(), { source: 'direct' })
         expect(sent).toHaveLength(0)
         expect(JSON.parse(log.mock.calls[0][0])).toMatchObject({
           message: 'email',
@@ -254,13 +258,74 @@ describe('deliverEmail', () => {
         EMAIL: undefined,
         EMAIL_DELIVERY: 'email',
       })
-      const delivery = deliverEmail(env, job())
+      const delivery = deliverEmail(env, job(), { source: 'direct' })
       await expect(delivery).rejects.toBeInstanceOf(EmailConfigurationError)
       await expect(delivery).rejects.toMatchObject({ missingBinding: 'EMAIL' })
       expect(sent).toHaveLength(0)
       expect(log).not.toHaveBeenCalled()
     } finally {
       log.mockRestore()
+    }
+  })
+
+  /** The email metrics `run` records, as their name, outcome, source and attempt. */
+  const emailMetrics = async (env: Env, run: (env: Env) => Promise<unknown>) => {
+    const writeDataPoint = vi.fn()
+    await run({ ...env, METRICS: { writeDataPoint } } as unknown as Env).catch(() => {})
+    return writeDataPoint.mock.calls.map(([point]) => [
+      ...point.blobs.slice(1, 3),
+      point.blobs[4],
+      point.doubles[1],
+    ])
+  }
+
+  it('measures each attempt once, by how it went and how it was sent', async () => {
+    const failing = (error: unknown) =>
+      fakeEnv({ EMAIL: { send: vi.fn().mockRejectedValue(error) } as never }).env
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      const deliver = (env: Env, source: EmailSource, attempt?: number) =>
+        emailMetrics(env, (env) => deliverEmail(env, job(), { source, attempt }))
+      expect(await deliver(fakeEnv().env, 'queue', 2)).toEqual([
+        ['market-resolved-bulk', 'sent', 'queue', 2],
+      ])
+      expect(await deliver(fakeEnv({ EMAIL_FROM: undefined }).env, 'inline')).toEqual([
+        ['market-resolved-bulk', 'logged', 'inline', 0],
+      ])
+      expect(await deliver(failing(withCode('E_RECIPIENT_NOT_ALLOWED')), 'direct')).toEqual([
+        ['market-resolved-bulk', 'refused', 'direct', 0],
+      ])
+      expect(await deliver(failing(withCode('E_DAILY_LIMIT_EXCEEDED')), 'digest')).toEqual([
+        ['market-resolved-bulk', 'rate-limited', 'digest', 0],
+      ])
+      expect(await deliver(failing(new Error('connection reset')), 'queue')).toEqual([
+        ['market-resolved-bulk', 'unknown', 'queue', 0],
+      ])
+      expect(
+        await deliver(fakeEnv({ EMAIL: undefined, EMAIL_DELIVERY: 'email' }).env, 'direct')
+      ).toEqual([['market-resolved-bulk', 'unconfigured', 'direct', 0]])
+    } finally {
+      log.mockRestore()
+    }
+  })
+
+  it('measures a send that timed out as unknown, and not again when it ends', async () => {
+    let finish = () => {}
+    const send = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)))
+    const { env } = fakeEnv({ EMAIL: { send } as never })
+    vi.useFakeTimers()
+    try {
+      const metrics = emailMetrics(env, async (env) => {
+        const delivery = deliverEmail(env, job(), { source: 'queue', timeoutMs: 1000 })
+        const timedOut = expect(delivery).rejects.toBeInstanceOf(EmailSendTimeoutError)
+        await vi.advanceTimersByTimeAsync(1000)
+        await timedOut
+        finish()
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      expect(await metrics).toEqual([['market-resolved-bulk', 'unknown', 'queue', 0]])
+    } finally {
+      vi.useRealTimers()
     }
   })
 })
@@ -338,7 +403,6 @@ describeSqlite('handleEmailBatch', () => {
     }
     return m
   }
-  const withCode = (code: string) => Object.assign(new Error(code), { code })
   const redeliver = <M extends { retried?: unknown; attempts: number }>(m: M) => {
     m.retried = undefined
     m.attempts++
@@ -542,6 +606,7 @@ describeSqlite('handleEmailBatch', () => {
           return { messageId: 'x' }
         },
       } as unknown as Env['EMAIL'],
+      METRICS: { writeDataPoint } as never,
     })
     const messages = ['ok@example.test', ...Object.keys(errors)].map((to) => message(job({ to })))
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -556,11 +621,15 @@ describeSqlite('handleEmailBatch', () => {
       error.mockRestore()
       warn.mockRestore()
     }
-    expect(writeDataPoint.mock.calls.map(([point]) => point.blobs.slice(0, 3))).toEqual(
-      ['sent', 'retried', 'refused', 'unknown', 'logged'].map((outcome) => [
+    // The send's outcome comes from deliverEmail; a retry is the queue's own.
+    expect(
+      writeDataPoint.mock.calls.map(([point]) => [...point.blobs.slice(0, 3), point.blobs[4]])
+    ).toEqual(
+      ['sent', 'rate-limited', 'retried', 'refused', 'unknown', 'logged'].map((outcome) => [
         'email',
         'market-resolved-bulk',
         outcome,
+        'queue',
       ])
     )
     expect(writeDataPoint.mock.calls[0][0].doubles[1]).toBe(1)

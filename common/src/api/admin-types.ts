@@ -50,6 +50,31 @@ export type RouteHealth = {
 }
 
 /**
+ * How an email went where it was sent (deliverEmail): sent, written to the
+ * logs, refused for good by the provider, sent or not (a timeout or an
+ * unknown error), held back by the provider's rate limits, not sent for want
+ * of the EMAIL binding, or not sent because it was no longer due (a digest
+ * whose member left or unsubscribed).
+ */
+export const EMAIL_DELIVERY_OUTCOMES = [
+  'sent',
+  'logged',
+  'refused',
+  'unknown',
+  'rate-limited',
+  'unconfigured',
+  'skipped',
+] as const
+/** What the email queue did with a message, apart from sending it. */
+export const EMAIL_QUEUE_OUTCOMES = [
+  'retried',
+  'waiting',
+  'dead-lettered',
+  'expired',
+  'duplicate',
+] as const
+
+/**
  * What Workers Analytics Engine recorded over a period (ADR 0007), or why it
  * can't be read: the Analytics SQL binding is unbound (as in local
  * development) or its query failed.
@@ -59,6 +84,12 @@ export type AnalyticsReport =
   | {
       available: true
       period: AnalyticsPeriod
+      /**
+       * Whether Analytics Engine kept a sample of the period's points: its
+       * counts are then estimates, and a member with few points can be
+       * missing from member counts and from their own report.
+       */
+      sampled: boolean
       /** Activity per hour (a day) or per UTC day (a week, a month), oldest first. */
       activity: { time: number; events: number; members: number; requests: number }[]
       /** The most recorded track() events, and how many members sent each. */
@@ -73,6 +104,7 @@ export type AnalyticsReport =
         busy: number
         p95Ms: number
       }[]
+      /** Each email's outcomes: where it was sent, and in the queue. */
       emails: { name: string; outcome: string; count: number }[]
       realtime: {
         connects: number

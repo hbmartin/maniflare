@@ -54,9 +54,14 @@ const vars = {
     'ui-headers@e2e.test',
     'ui-sign-out@e2e.test',
     'ui-analytics@e2e.test',
+    'ui-page-analytics@e2e.test',
     'deactivated@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
+  // Web Analytics on, so page-analytics.spec.ts can follow where its beacon
+  // loads. Playwright's browsers resolve its host to nowhere (playwright
+  // config), and that spec serves a stand-in.
+  WEB_ANALYTICS_TOKEN: '0123456789abcdef0123456789abcdef',
 }
 const branding = process.env.E2E_BRANDING ?? 'full'
 if (branding === 'full') {

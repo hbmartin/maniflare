@@ -8,6 +8,7 @@ import {
   type AnalyticsReport,
 } from 'common/api/admin-types'
 import { ActivityChart } from 'web/components/admin/analytics/activity-chart'
+import { useAnalyticsReport } from 'web/components/admin/analytics/use-analytics-report'
 import { EmailsTable } from 'web/components/admin/analytics/emails-table'
 import { EventsTable } from 'web/components/admin/analytics/events-table'
 import { JobsTable } from 'web/components/admin/analytics/jobs-table'
@@ -21,8 +22,8 @@ import { NoSEO } from 'web/components/NoSEO'
 import { ChoicesToggleGroup } from 'web/components/widgets/choices-toggle-group'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { Title } from 'web/components/widgets/title'
+import { Button } from 'web/components/buttons/button'
 import { useAdmin } from 'web/hooks/use-admin'
-import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { useDisplayUserById } from 'web/hooks/use-users'
 import { withServerApi } from 'web/lib/api/server-api'
@@ -52,10 +53,7 @@ export default function AnalyticsPage() {
     'day',
     'admin-analytics-period'
   )
-  const { data, loading } = useAPIGetter(
-    'admin-analytics',
-    isAdmin ? { period, userId } : undefined
-  )
+  const { report, error, loading, retry } = useAnalyticsReport(period, userId, isAdmin)
   if (!isAdmin) return null
 
   return (
@@ -72,12 +70,14 @@ export default function AnalyticsPage() {
           />
         </Row>
         {userId && <MemberFilter userId={userId} />}
-        {!data ? (
+        {error !== undefined ? (
+          <Failed message={error} retry={retry} />
+        ) : !report ? (
           loading && <LoadingIndicator />
-        ) : data.available ? (
-          <Report report={data} member={!!userId} />
+        ) : report.available ? (
+          <Report report={report} member={!!userId} />
         ) : (
-          <Unavailable report={data} />
+          <Unavailable report={report} retry={retry} />
         )}
         <WebAnalyticsCard />
       </Col>
@@ -89,6 +89,14 @@ function Report(props: { report: Extract<AnalyticsReport, { available: true }>; 
   const { report, member } = props
   return (
     <>
+      {report.sampled && (
+        <p className="text-ink-600 text-sm" role="note">
+          Analytics Engine kept a sample of this period's points, so these counts are estimates.{' '}
+          {member
+            ? "Some of this member's activity may be missing."
+            : 'Members with little activity may be missing from member counts.'}
+        </p>
+      )}
       <Section title="Activity">
         <ActivityChart activity={report.activity} hourly={report.period === 'day'} />
       </Section>
@@ -112,7 +120,7 @@ function Report(props: { report: Extract<AnalyticsReport, { available: true }>; 
         </>
       )}
       <Section title="Live updates">
-        <RealtimeFigures realtime={report.realtime} />
+        <RealtimeFigures realtime={report.realtime} member={member} />
       </Section>
     </>
   )
@@ -145,8 +153,26 @@ function MemberFilter(props: { userId: string }) {
   )
 }
 
-function Unavailable(props: { report: Extract<AnalyticsReport, { available: false }> }) {
-  const { report } = props
+function Failed(props: { message: string; retry: () => void }) {
+  return (
+    <div
+      className="bg-canvas-50 flex flex-col items-start gap-2 rounded-lg p-4 text-sm"
+      role="alert"
+    >
+      <span>The report couldn't be loaded.</span>
+      <span className="text-ink-500">{props.message}</span>
+      <Button size="xs" color="gray-outline" onClick={props.retry}>
+        Retry
+      </Button>
+    </div>
+  )
+}
+
+function Unavailable(props: {
+  report: Extract<AnalyticsReport, { available: false }>
+  retry: () => void
+}) {
+  const { report, retry } = props
   return (
     <div className="bg-canvas-50 rounded-lg p-4 text-sm" role="status">
       {report.reason === 'unbound' ? (
@@ -158,6 +184,9 @@ function Unavailable(props: { report: Extract<AnalyticsReport, { available: fals
         <>
           Cloudflare's Analytics SQL API didn't answer the query.
           {report.message && <span className="text-ink-500 block pt-1">{report.message}</span>}
+          <Button className="mt-2" size="xs" color="gray-outline" onClick={retry}>
+            Retry
+          </Button>
         </>
       )}
     </div>

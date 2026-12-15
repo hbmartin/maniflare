@@ -3,6 +3,7 @@ import { compact, isPlainObject, partition, uniq } from 'lodash'
 
 import { DAY_MS } from 'common/util/time'
 import { D1_OPERATION_BUDGET_MS, withTimeout } from 'shared/jobs/budget'
+import type { EMAIL_QUEUE_OUTCOMES } from 'common/api/admin-types'
 import { recordMetric } from 'shared/metrics'
 import { log } from 'shared/monitoring/log'
 import type { Env } from 'shared/runtime/env'
@@ -10,7 +11,6 @@ import { createSupabaseDirectClient, type SupabaseDirectClient } from 'shared/su
 import {
   deliverEmail,
   EmailConfigurationError,
-  EmailSendTimeoutError,
   isPermanentEmailRefusal,
   sendFailureFields,
   type DigestMessage,
@@ -36,25 +36,17 @@ const RETRY_DELAY_SECONDS = new Map([
 ])
 const EMAIL_MAX_AGE_MS = 14 * DAY_MS
 
-type EmailOutcome =
-  | 'sent'
-  | 'logged'
-  | 'retried'
-  | 'dead-lettered'
-  | 'refused'
-  | 'unknown'
-  | 'expired'
-  | 'duplicate'
-  | 'waiting'
-  | 'failed'
-  // A movement digest went through without a retry: sent, or no longer due.
-  | 'settled'
+type QueueOutcome = (typeof EMAIL_QUEUE_OUTCOMES)[number]
 
-/** An email delivery's metric (shared/metrics.ts): its template and outcome. */
-const measureEmail = (name: string, outcome: EmailOutcome, attempts?: number) =>
-  recordMetric({ kind: 'email', name, outcome, count: attempts })
+/**
+ * What the queue did with an email, apart from sending it (shared/metrics.ts).
+ * deliverEmail measures each send itself.
+ */
+const measureEmail = (name: string, outcome: QueueOutcome, attempts?: number) =>
+  recordMetric({ kind: 'email', name, outcome, source: 'queue', count: attempts })
 
-const DIGEST = 'movement-digest'
+// A movement digest's template, which its deliveries are measured under.
+const DIGEST = 'market-movement-bulk'
 const EMAIL_CLAIM_RETENTION_MS = 15 * DAY_MS
 // One initial delivery and the ten retries configured in wrangler.jsonc
 // (send.test.ts checks that they match).
@@ -409,12 +401,11 @@ async function handleOrdinaryEmail(message: Message<QueuedEmail>, job: QueuedEma
   }
 
   try {
-    const delivered = await withTimeout(
-      deliverEmail(env, job),
-      QUEUED_EMAIL_TIMEOUT_MS,
-      () => new EmailSendTimeoutError()
-    )
-    measureEmail(job.template, delivered, attempts)
+    await deliverEmail(env, job, {
+      source: 'queue',
+      timeoutMs: QUEUED_EMAIL_TIMEOUT_MS,
+      attempt: attempts,
+    })
     message.ack()
   } catch (err) {
     const fields = sendFailureFields(err)
@@ -468,7 +459,6 @@ async function handleOrdinaryEmail(message: Message<QueuedEmail>, job: QueuedEma
       template: job.template,
       ...fields,
     })
-    measureEmail(job.template, refused ? 'refused' : 'unknown', attempts)
     message.ack()
   }
 }
@@ -689,7 +679,6 @@ async function handleDigest(
       measureEmail(DIGEST, 'retried')
       message.retry({ delaySeconds: secondsUntil(result.retryAt) })
     } else {
-      measureEmail(DIGEST, 'settled')
       message.ack()
     }
   } catch (err) {
@@ -734,7 +723,7 @@ async function handleDigest(
       ...sendFailureFields(err),
     })
     // Back off, so a short D1 outage doesn't use up every retry.
-    measureEmail(DIGEST, 'failed', message.attempts)
+    measureEmail(DIGEST, 'retried', message.attempts)
     message.retry({ delaySeconds: 30 * message.attempts })
   }
 }

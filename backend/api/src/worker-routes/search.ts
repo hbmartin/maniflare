@@ -1,5 +1,10 @@
 import { searchContractPositions } from '../search-contract-positions'
-import { getRecentMarkets, searchMarketsFull, searchMarketsLite } from '../search-contracts'
+import {
+  getRecentMarkets,
+  searchFollowedMarkets,
+  searchMarketsFull,
+  searchMarketsLite,
+} from '../search-contracts'
 import { searchGroups, searchMyGroups } from '../search-groups'
 import { searchUsers } from '../search-users'
 import type { Handlers } from './types'
@@ -10,6 +15,7 @@ export const searchHandlers: Handlers = {
   'search-markets': searchMarketsLite,
   'search-markets-full': searchMarketsFull,
   'recent-markets': getRecentMarkets,
+  'search-followed-markets': searchFollowedMarkets,
   'search-users': searchUsers,
   'search-groups': searchGroups,
   'search-my-groups': searchMyGroups,

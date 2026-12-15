@@ -42,6 +42,13 @@ export interface Env extends BrandingAssetVars {
   METRICS?: AnalyticsEngineDataset
   /** Reads both Analytics Engine datasets back, for Admin → Analytics. */
   ANALYTICS_SQL?: AnalyticsSQLBinding
+  /**
+   * The datasets ANALYTICS and METRICS write, for the queries that read them
+   * back: maniflare_events and maniflare_metrics unless the production
+   * config gives this instance its own (scripts/generate-production-config.mjs).
+   */
+  ANALYTICS_EVENTS_DATASET?: string
+  ANALYTICS_METRICS_DATASET?: string
   /** The serving Worker version: its id and its tag, the deployed commit. */
   CF_VERSION_METADATA?: WorkerVersionMetadata
 

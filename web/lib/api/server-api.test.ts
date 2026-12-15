@@ -3,7 +3,6 @@ import type { GetServerSideProps, GetServerSidePropsContext } from 'next'
 import { test, vi } from 'vitest'
 
 import { SESSION_COOKIE_NAMES } from 'common/auth/session-cookie'
-import { PAGE_ROUTE_HEADER } from 'common/util/route-pattern'
 
 import {
   homePageProps,
@@ -94,17 +93,6 @@ test('a page sends an ended or deactivated session to sign-in', async () => {
   }
 })
 
-test('a page names its route for the Worker\'s metrics', async () => {
-  answerWith({ status: 200, body: { id: 'u1' } })
-  const ctx = {
-    ...context('/alice/rain?tab=bets'),
-    params: { username: 'alice', contractSlug: 'rain' },
-  } as GetServerSidePropsContext
-  await page(ctx)
-  assert.equal(ctx.res.getHeader(PAGE_ROUTE_HEADER), '/[username]/[contractSlug]')
-  vi.restoreAllMocks()
-})
-
 test('a page still fails when the API does', async () => {
   answerWith(DOWN)
   await assert.rejects(render(page, '/links'), { code: 503 })
@@ -168,4 +156,32 @@ test('a deactivated account has no session at sign-in or onboarding', async () =
     redirect: { destination: '/sign-in', permanent: false },
   })
   expectExpiredCookies(onboarding)
+})
+
+test('a client-side navigation to a page with a credential in its address loads it as a document', async () => {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch')
+  const page = withServerApi(async () => ({ props: { rendered: true } }))
+  const navigation = (resolvedUrl: string) => {
+    const ctx = context(resolvedUrl)
+    ;(ctx.req.headers as Record<string, string>)['x-nextjs-data'] = '1'
+    return ctx
+  }
+  const reload = (destination: string) => ({
+    redirect: { destination, permanent: false, basePath: false },
+  })
+
+  assert.deepEqual(await page(navigation('/link/secret-slug')), reload('/link/secret-slug'))
+  assert.deepEqual(
+    await signInPageProps(navigation('/sign-in?next=%2Fhome')),
+    reload('/sign-in?next=%2Fhome')
+  )
+  assert.deepEqual(await onboardingPageProps(navigation('/onboarding')), reload('/onboarding'))
+  const dataUrl = context('/link/other')
+  ;(dataUrl.req as { url?: string }).url = '/_next/data/build/link/other.json'
+  assert.deepEqual(await page(dataUrl), reload('/link/other'))
+  assert.equal(fetchSpy.mock.calls.length, 0)
+
+  // A document request renders, and other pages navigate in place.
+  assert.deepEqual(await page(context('/link/secret-slug')), { props: { rendered: true } })
+  assert.deepEqual(await page(navigation('/home')), { props: { rendered: true } })
 })

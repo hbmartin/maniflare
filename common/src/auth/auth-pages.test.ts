@@ -6,7 +6,14 @@ import {
   isEndedSessionError,
   isOnboardingError,
 } from 'common/api/utils'
-import { isAuthPage, onboardingPath, safeNext, signInPath, signInPathForPage } from './auth-pages'
+import {
+  isAuthPage,
+  isUntrackedPage,
+  onboardingPath,
+  safeNext,
+  signInPath,
+  signInPathForPage,
+} from './auth-pages'
 
 describe('where to go once signed in', () => {
   it('is a page on this site', () => {
@@ -102,5 +109,24 @@ describe('a session the API no longer accepts', () => {
       expect(isEndedSessionError(error)).toBe(false)
       expect(isDeactivatedError(error)).toBe(false)
     }
+  })
+})
+
+describe('pages no analytics may see', () => {
+  it('are the sign-in steps and Mana Links, by address or route', () => {
+    for (const path of [
+      '/sign-in',
+      '/sign-in/?next=%2Fhome',
+      '/onboarding',
+      '/link/secret-slug',
+      '/link/secret-slug/',
+      '/link/[slug]',
+    ])
+      expect(isUntrackedPage(path)).toBe(true)
+  })
+
+  it('are no other page', () => {
+    for (const path of ['/', '/home', '/links', '/linked', '/alice/link', '/browse?tf=link'])
+      expect(isUntrackedPage(path)).toBe(false)
   })
 })

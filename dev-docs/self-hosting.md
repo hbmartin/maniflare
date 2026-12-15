@@ -76,9 +76,10 @@ repository with these settings:
 
 `MANIFLARE_PRODUCTION_OVERRIDES` is a JSON object with `accountId`,
 `hostname`, `databaseId`, `kvNamespaceId` and `mediaBucketName`, an
-optional `branding` object ([Branding](#branding)) and an optional
-`webAnalyticsToken` ([Web Analytics](#web-analytics)). The build turns it
-and `wrangler.jsonc` into `.wrangler-production.json`.
+optional `branding` object ([Branding](#branding)), an optional
+`webAnalyticsToken` ([Web Analytics](#web-analytics)) and optional
+`analyticsDatasets` ([Running it](#running-it)). The build turns it and
+`wrangler.jsonc` into `.wrangler-production.json`.
 
 Workers Builds doesn't wait for GitHub's checks. Require the
 `Typecheck, Lint, Format, Test & Build` check on `main`, with branches kept
@@ -264,8 +265,10 @@ your deployment configuration and redeploy.
 ### Web Analytics
 
 Cloudflare Web Analytics counts pageviews and Core Web Vitals without
-cookies, beside Umami if that's on too. The Worker loads its beacon on every
-page but sign-in, which would otherwise report the sign-in link's code.
+cookies, beside Umami if that's on too. The Worker loads both on every page
+but sign-in, onboarding and Mana Links, whose addresses carry a sign-in code
+or a claim's secret, and loads those pages as documents of their own, which
+the trackers never see.
 
 1. In the Cloudflare dashboard, open **Web Analytics** and add a site for the
    instance's hostname. Choose the manual JavaScript snippet, not automatic
@@ -274,7 +277,7 @@ page but sign-in, which would otherwise report the sign-in link's code.
    `webAnalyticsToken` in `MANIFLARE_PRODUCTION_OVERRIDES`. Redeploy.
 3. If the hostname is a proxied zone, check that the site's automatic setup is
    off (**Web Analytics → Manage site**). Automatic setup injects a second
-   beacon into every page, sign-in included.
+   beacon into every page, sign-in and Mana Links included.
 
 To keep Cloudflare's EEA, UK and Switzerland exclusion with the manual beacon,
 set `WEB_ANALYTICS_EXCLUDE_EEA_UK_CH` to the string `"true"` in `wrangler.jsonc`
@@ -299,7 +302,12 @@ there.
   links to one User's. It reads them through the `ANALYTICS_SQL` binding,
   which needs nothing set and works only when deployed
   ([ADR 0007](./adr/0007-analytics.md)). Events are in the dataset
-  `maniflare_events`, and the measurements in `maniflare_metrics`, for the
+  `maniflare_events`, and the measurements in `maniflare_metrics`. An
+  instance that shares its Cloudflare account with another names its own
+  instead, as `analyticsDatasets` in `MANIFLARE_PRODUCTION_OVERRIDES`
+  (`{"events": "…_events", "metrics": "…_metrics"}`, lowercase letters, digits
+  and underscores): otherwise each instance's Admin → Analytics shows both.
+  The datasets can be read with the
   [SQL API](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/):
 
   ```sql

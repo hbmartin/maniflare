@@ -1,4 +1,7 @@
+import type { EMAIL_DELIVERY_OUTCOMES } from 'common/api/admin-types'
 import { getInstanceAccentColor, getInstanceAccentShades } from 'common/instance-accent'
+import { withTimeout } from 'shared/jobs/budget'
+import { recordMetric } from 'shared/metrics'
 import type { Env } from 'shared/runtime/env'
 import { log } from 'shared/monitoring/log'
 import { tryGetContext } from 'shared/runtime/context'
@@ -147,9 +150,73 @@ export function unsubscribeHeaders(url: string | undefined) {
   }
 }
 
-/** Sends one email now (or logs it). Email Service errors are thrown. */
-/** Sends `job`, or writes it to the logs; says which. */
-export async function deliverEmail(env: Env, job: EmailJob): Promise<'sent' | 'logged'> {
+/**
+ * How an email was sent: at once, to whoever asked (a sign-in code, an
+ * Invitation); by the email queue; without one, from the request that made
+ * it; or as a movement digest, by the queue or a scheduled job.
+ */
+export type EmailSource = 'direct' | 'queue' | 'inline' | 'digest'
+type DeliveryOutcome = (typeof EMAIL_DELIVERY_OUTCOMES)[number]
+
+/** An email's delivery metric (shared/metrics.ts): its template and how it went. */
+export function recordEmailDelivery(
+  env: Env,
+  template: string,
+  outcome: DeliveryOutcome,
+  source: EmailSource,
+  attempt?: number
+) {
+  recordMetric({ kind: 'email', name: template, outcome, source, count: attempt }, env)
+}
+
+/** What a failed send means for whoever reads the metrics. */
+function failedDelivery(err: unknown): DeliveryOutcome {
+  if (err instanceof EmailConfigurationError) return 'unconfigured'
+  if (isPermanentEmailRefusal(err)) return 'refused'
+  const { code } = sendFailureFields(err)
+  if (code === 'E_RATE_LIMIT_EXCEEDED' || code === 'E_DAILY_LIMIT_EXCEEDED') return 'rate-limited'
+  return 'unknown'
+}
+
+/**
+ * Sends `job`, or writes it to the logs, and says which. Email Service
+ * errors are thrown. With `timeoutMs`, a send that gives no answer in time
+ * throws EmailSendTimeoutError; it may still have gone out. Every attempt
+ * is measured once, here: sent, logged, or how it failed (`unknown` for a
+ * timeout, whatever the send does later).
+ */
+export async function deliverEmail(
+  env: Env,
+  job: EmailJob,
+  options: { source: EmailSource; timeoutMs?: number; attempt?: number }
+): Promise<'sent' | 'logged'> {
+  const { source, timeoutMs, attempt } = options
+  let measured = false
+  const measure = (outcome: DeliveryOutcome) => {
+    if (measured) return
+    measured = true
+    recordEmailDelivery(env, job.template, outcome, source, attempt)
+  }
+  const sending = sendOrLog(env, job).then(
+    (outcome) => {
+      measure(outcome)
+      return outcome
+    },
+    (err: unknown) => {
+      measure(failedDelivery(err))
+      throw err
+    }
+  )
+  if (timeoutMs === undefined) return await sending
+  try {
+    return await withTimeout(sending, timeoutMs, () => new EmailSendTimeoutError())
+  } catch (err) {
+    if (err instanceof EmailSendTimeoutError) measure('unknown')
+    throw err
+  }
+}
+
+async function sendOrLog(env: Env, job: EmailJob): Promise<'sent' | 'logged'> {
   const instanceName = env.INSTANCE_NAME?.trim() || DEFAULT_INSTANCE_NAME
   const { html, text } = renderEmail(job, instanceName, env.INSTANCE_ACCENT_COLOR)
   const from = env.EMAIL_FROM?.trim()
@@ -235,7 +302,7 @@ export async function queueEmails(jobs: EmailJob[]) {
     return
   }
   for (const job of jobs) {
-    await deliverEmail(env, job).catch((err) =>
+    await deliverEmail(env, job, { source: 'inline' }).catch((err) =>
       log.error('email not sent', { to: job.to, ...sendFailureFields(err) })
     )
   }

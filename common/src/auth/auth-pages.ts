@@ -14,6 +14,24 @@ export function isAuthPage(path: string) {
   return pathname === SIGN_IN_PATH || pathname === ONBOARDING_PATH
 }
 
+const MANA_LINK_PREFIX = '/link/'
+
+/**
+ * Whether no analytics may see `path`: the steps of signing in, which a
+ * sign-in link reaches with its credentials in the fragment, and a Mana
+ * Link, whose slug redeems it. Takes an address or a route pattern
+ * (/link/[slug]). Such a page renders only as its own document, where no
+ * tracker loads (withServerApi in web, and PageAnalytics).
+ */
+export function isUntrackedPage(path: string) {
+  const pathname = normalizedPathname(path)
+  return (
+    pathname === SIGN_IN_PATH ||
+    pathname === ONBOARDING_PATH ||
+    !!pathname?.startsWith(MANA_LINK_PREFIX)
+  )
+}
+
 function normalizedPathname(path: string) {
   try {
     return new URL(path, 'https://maniflare.invalid').pathname.replace(/\/+$/, '')

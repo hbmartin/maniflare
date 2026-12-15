@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
+import { followedTopicsBasis } from 'common/api/market-search-types'
 import { APIRealtimeClient } from 'common/api/websocket-client'
 import type { Filter, SearchType, Sort } from 'web/components/search/search-filters'
 import { isLiveBrowseView, useSearchResults } from './use-search-results'
@@ -178,7 +179,7 @@ test('default Followed topics stay where the reader is, without live refreshes',
       return Response.json([{ groupId: 'topic' }])
     }
     requests++
-    return Response.json(initialMarkets.slice(0, 40))
+    return followedPage(initialMarkets.slice(0, 40), ['topic'])
   })
   const view = await mount('browse-followed-untimed', (ms) => vi.advanceTimersByTime(ms), {
     tf: 'followed',
@@ -200,7 +201,7 @@ test('default Followed topics stay where the reader is, without live refreshes',
   }
 })
 
-test('ranked Followed commits with its membership and keeps results on an unchanged return', async () => {
+test('ranked Followed commits with its Topics and keeps results on an unchanged return', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const setVisible = mockVisibility()
   const membershipResponses: (() => void)[] = []
@@ -211,7 +212,7 @@ test('ranked Followed commits with its membership and keeps results on an unchan
       return Response.json([{ groupId: 'topic', role: 'member' }])
     }
     searches++
-    return Response.json([{ id: 'market', createdTime: 1 }])
+    return followedPage([{ id: 'market', createdTime: 1 }], ['topic'])
   })
 
   const view = await mount('browse-followed-basis', (ms) => vi.advanceTimersByTime(ms), {
@@ -220,18 +221,16 @@ test('ranked Followed commits with its membership and keeps results on an unchan
     tf: 'followed',
   })
   try {
-    assert.equal(membershipResponses.length, 1)
-    assert.equal(searches, 1)
-    assert.deepEqual(view.ids(), [])
-    await act(async () => membershipResponses[0]())
+    // The first page brings the Topics it was read from: no second read.
+    assert.equal(membershipResponses.length, 0)
     assert.equal(searches, 1)
     assert.deepEqual(view.ids(), ['market'])
 
     await act(async () => setVisible(false))
-    assert.equal(membershipResponses.length, 1)
+    assert.equal(membershipResponses.length, 0)
     await act(async () => setVisible(true))
-    assert.equal(membershipResponses.length, 2)
-    await act(async () => membershipResponses[1]())
+    assert.equal(membershipResponses.length, 1)
+    await act(async () => membershipResponses[0]())
     assert.equal(searches, 1)
     assert.deepEqual(view.ids(), ['market'])
     assert.equal(view.hasRefreshError(), false)
@@ -239,6 +238,41 @@ test('ranked Followed commits with its membership and keeps results on an unchan
     await view.close()
     vi.restoreAllMocks()
     vi.useRealTimers()
+  }
+})
+
+test('Followed topics refresh on return when the Topics changed as the first page was read', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const setVisible = mockVisibility()
+  // The member swapped Topics just after the search read them: the page and
+  // its Topics are the old ones, and every later membership read is new.
+  let searchTopic = 'old'
+  let searches = 0
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    if (String(input).includes('get-my-group-roles')) return Response.json([{ groupId: 'new' }])
+    searches++
+    const page = followedPage([{ id: searchTopic + '-market', createdTime: 1 }], [searchTopic])
+    searchTopic = 'new'
+    return page
+  })
+
+  const view = await mount('browse-followed-swap-mid-read', (ms) => vi.advanceTimersByTime(ms), {
+    memberId: 'member',
+    s: 'score',
+    tf: 'followed',
+  })
+  try {
+    assert.deepEqual(view.ids(), ['old-market'])
+    await act(async () => setVisible(false))
+    await act(async () => setVisible(true))
+    assert.equal(searches, 2)
+    assert.deepEqual(view.ids(), ['new-market'])
+
+    await act(async () => setVisible(false))
+    await act(async () => setVisible(true))
+    assert.equal(searches, 2)
+  } finally {
+    await view.close()
   }
 })
 
@@ -254,7 +288,7 @@ test('a followed membership change stays pending across a failed refresh and rem
     listRequests++
     return fail
       ? Response.json({ message: 'Unavailable' }, { status: 503 })
-      : Response.json([{ id: groupId, createdTime: 1 }])
+      : followedPage([{ id: groupId, createdTime: 1 }], [groupId])
   })
   const show = () =>
     mount('browse-followed-retry', (ms) => vi.advanceTimersByTime(ms), {
@@ -288,7 +322,7 @@ test('a followed membership change stays pending across a failed refresh and rem
   }
 })
 
-test('Followed topics load when the membership read fails, and recheck on return', async () => {
+test('Followed topics keep their list when a return check fails, and clear it once one succeeds', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const setVisible = mockVisibility()
   let rolesFail = true
@@ -301,7 +335,7 @@ test('Followed topics load when the membership read fails, and recheck on return
         : Response.json([{ groupId: 'topic' }])
     }
     listRequests++
-    return Response.json([{ id: 'market-' + listRequests, createdTime: 1 }])
+    return followedPage([{ id: 'market-' + listRequests, createdTime: 1 }], ['topic'])
   })
 
   const view = await mount('browse-followed-roles-fail', (ms) => vi.advanceTimersByTime(ms), {
@@ -311,45 +345,46 @@ test('Followed topics load when the membership read fails, and recheck on return
   })
   try {
     assert.deepEqual(view.ids(), ['market-1'])
-    assert.equal(view.hasSearchError(), false)
-    assert.equal(view.hasRefreshError(), false)
+    await act(async () => setVisible(false))
+    await act(async () => setVisible(true))
+    assert.deepEqual(view.ids(), ['market-1'])
+    assert.equal(view.hasRefreshError(), true)
 
-    // What the list was read from is unknown, so it starts again once.
+    // The Topics are what the list was read from: nothing to reload.
     rolesFail = false
     await act(async () => setVisible(false))
     await act(async () => setVisible(true))
-    assert.equal(listRequests, 2)
-    assert.deepEqual(view.ids(), ['market-2'])
-    await act(async () => setVisible(false))
-    await act(async () => setVisible(true))
-    assert.equal(listRequests, 2)
+    assert.equal(listRequests, 1)
+    assert.deepEqual(view.ids(), ['market-1'])
+    assert.equal(view.hasRefreshError(), false)
   } finally {
     await view.close()
   }
 })
 
-test('Followed topics read membership alongside the first page', async () => {
+test('Followed topics read their first page and its Topics in one request', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  let releaseRoles: (() => void) | undefined
-  let listRequests = 0
+  const urls: URL[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-    if (String(input).includes('get-my-group-roles')) {
-      await new Promise<void>((resolve) => (releaseRoles = resolve))
-      return Response.json([{ groupId: 'topic' }])
-    }
-    listRequests++
-    return Response.json([{ id: 'followed', createdTime: 1 }])
+    urls.push(new URL(String(input), window.location.origin))
+    return followedPage([{ id: 'followed', createdTime: 1 }], ['topic'])
   })
 
-  const view = await mount('browse-followed-parallel', (ms) => vi.advanceTimersByTime(ms), {
+  const view = await mount('browse-followed-one-request', (ms) => vi.advanceTimersByTime(ms), {
     memberId: 'member',
     tf: 'followed',
     s: 'score',
   })
   try {
-    assert.equal(listRequests, 1)
-    assert.deepEqual(view.ids(), [])
-    await act(async () => releaseRoles?.())
+    assert.deepEqual(
+      urls.map((url) => url.pathname),
+      ['/api/search-followed-markets']
+    )
+    const params = urls[0].searchParams
+    assert.equal(params.get('limit'), '40')
+    assert.equal(params.get('offset'), '0')
+    assert.equal(params.has('topicSlug'), false)
+    assert.equal(params.has('gids'), false)
     assert.deepEqual(view.ids(), ['followed'])
   } finally {
     await view.close()
@@ -393,6 +428,48 @@ test('Following reads what it follows with its first page', async () => {
     await act(async () => setVisible(true))
     assert.deepEqual(sent(), ['40,0,true', '0,,true', '0,,true', '40,0,true'])
     assert.deepEqual(view.ids(), ['second'])
+  } finally {
+    await view.close()
+  }
+})
+
+test('Following keeps its second page when an unchanged return check runs', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const setVisible = mockVisibility()
+  const follows = initialMarkets.slice(0, 41)
+  const requests: URLSearchParams[] = []
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const params = new URL(String(input), window.location.origin).searchParams
+    requests.push(params)
+    const offset = Number(params.get('offset') ?? 0)
+    return Response.json({
+      contracts: follows.slice(offset, offset + Number(params.get('limit'))),
+      totalCount: follows.length,
+      ...(params.get('includeFollowFingerprint') === 'true' && { followFingerprint: 'same' }),
+    })
+  })
+  const sent = () =>
+    requests.map((params) =>
+      [params.get('limit'), params.get('offset'), params.get('includeFollowFingerprint')].join()
+    )
+
+  const view = await mount('browse-following-pages', (ms) => vi.advanceTimersByTime(ms), {
+    memberId: 'member',
+    t: 'Following',
+  })
+  try {
+    assert.equal(view.ids().length, 40)
+    assert.equal(view.shouldLoadMore(), true)
+    await view.click('more')
+    // Only the first page carries the fingerprint.
+    assert.deepEqual(sent(), ['40,0,true', '40,40,'])
+    assert.equal(view.ids().length, 41)
+    assert.equal(view.shouldLoadMore(), false)
+
+    await act(async () => setVisible(false))
+    await act(async () => setVisible(true))
+    assert.deepEqual(sent(), ['40,0,true', '40,40,', '0,,true'])
+    assert.equal(view.ids().length, 41)
   } finally {
     await view.close()
   }
@@ -560,6 +637,11 @@ test('New combines a pending refresh with its live refresh on return', async () 
     await view.close()
   }
 })
+
+/** search-followed-markets' answer: a page and the Topics it was read from. */
+function followedPage(contracts: { id: string; createdTime: number }[], topics: string[]) {
+  return Response.json({ contracts, followedBasis: followedTopicsBasis(topics) })
+}
 
 function mockVisibility(initiallyVisible = true) {
   const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(!initiallyVisible)

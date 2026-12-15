@@ -1,5 +1,6 @@
 import { Hono, type Context } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
+import { escapeRegExp } from 'lodash'
 
 import type { APIPath } from 'common/api/schema'
 import { APIError } from 'common/api/utils'
@@ -12,6 +13,7 @@ import type { APIHandler } from '../helpers/api-handler'
 import { coordinated, isCoordinated } from '../coordinator'
 import { unsubscribe } from '../unsubscribe'
 import { workerHandlers } from '../worker-routes'
+import type { Auth } from 'shared/auth/auth'
 import { getAuth, requireMember, type AppEnv } from './auth'
 import { serveBrandingAsset } from './branding-assets'
 import { serveMedia, upload } from './media'
@@ -49,8 +51,16 @@ export function createApiApp() {
       !SAFE_METHODS.includes(c.req.method) &&
       origin !== new URL(c.req.url).origin &&
       c.req.path !== '/api/unsubscribe'
-    )
+    ) {
+      recordMetric({
+        kind: 'api',
+        name: '(cross-origin)',
+        outcome: '403',
+        status: 403,
+        source: 'browser',
+      })
       throw new APIError(403, 'A request from another site is refused')
+    }
     const start = startTimings(c)
     const cold = !served
     served = true
@@ -90,6 +100,7 @@ export function createApiApp() {
   })
 
   app.on(['GET', 'POST'], '/auth/*', async (c) => {
+    c.set('endpoint', authRouteName(getAuth(c), c.req.path))
     // An API key stands for a session on the API's endpoints. Here it would
     // be one too (enableSessionForAPIKeys), and could make more keys or end
     // the owner's sessions: sign-in and keys are for the signed-in browser.
@@ -123,20 +134,30 @@ export function createApiApp() {
   return root
 }
 
-// The routes that aren't endpoints of common/api/schema.ts. Sign-in's are
-// named by their path (auth/email-otp/send-verification-otp), with any
-// segment that isn't a plain word, such as a token, as :param. Anything
-// else that matched no route is one name, whatever its path.
+// The routes that aren't endpoints of common/api/schema.ts. Anything else
+// that matched no route is one name, whatever its path.
 const OTHER_ROUTES = ['upload', 'unsubscribe', 'health']
-const WORD = /^[a-z][a-z-]{0,39}$/
 function routeName(path: string) {
   const rest = path.replace(/^\/api\//, '')
-  if (rest.startsWith('auth/'))
-    return rest
-      .split('/')
-      .map((segment) => (WORD.test(segment) ? segment : ':param'))
-      .join('/')
   return OTHER_ROUTES.includes(rest) ? rest : '(no route)'
+}
+
+// Sign-in's routes are Better Auth's, named by their templates
+// (auth/email-otp/send-verification-otp, auth/reset-password/:token). A path
+// that is none of them is one name, whatever it says.
+let authRoutes: { name: string; pattern: RegExp }[] | undefined
+function authRouteName(auth: Auth, path: string) {
+  authRoutes ??= Object.values(auth.api).flatMap((endpoint: unknown) => {
+    const template = (endpoint as { path?: unknown } | undefined)?.path
+    if (typeof template !== 'string' || !template.startsWith('/')) return []
+    const pattern = template
+      .split('/')
+      .map((segment) => (segment.startsWith(':') ? '[^/]+' : escapeRegExp(segment)))
+      .join('/')
+    return [{ name: 'auth' + template, pattern: new RegExp(`^${pattern}$`) }]
+  })
+  const rest = path.replace(/^\/api\/auth/, '')
+  return authRoutes.find((route) => route.pattern.test(rest))?.name ?? 'auth/(unknown)'
 }
 
 function onError(error: Error, c: Context<AppEnv>) {

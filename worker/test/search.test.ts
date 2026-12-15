@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 
+import { followedTopicsBasis } from 'common/api/market-search-types'
 import type { Contract } from 'common/contract'
 import { creatorOf, DAY_MS, seedBet, seedMarket, seedMetric } from './fixtures'
 import { apiCall, captureLogs, json, member, operatorMember, seed, type Member } from './helpers'
@@ -146,6 +147,29 @@ describe('search', () => {
         }),
         400
       )
+    })
+
+    it('reads Followed topics with the Topics it read them from', async () => {
+      type Followed = { contracts: Contract[]; followedBasis: string }
+      const followed = await json<Followed>(await apiCall(bob, 'search-followed-markets', {}))
+      expect(ids(followed.contracts)).toEqual(['fed'])
+      // The same basis Browse makes from the member's Topics when it checks.
+      const roles = await json<{ groupId: string }[]>(await apiCall(bob, 'get-my-group-roles', {}))
+      expect(followed.followedBasis).toBe(followedTopicsBasis(roles.map((r) => r.groupId)))
+      expect(followed.followedBasis).toBe(followedTopicsBasis(['g-econ']))
+      expect(
+        ids(
+          (await json<Followed>(await apiCall(bob, 'search-followed-markets', { term: 'rates' })))
+            .contracts
+        )
+      ).toEqual(['fed'])
+
+      const loner = await member('followed_none')
+      expect(await json(await apiCall(loner, 'search-followed-markets', {}))).toEqual({
+        contracts: [],
+        followedBasis: followedTopicsBasis([]),
+      })
+      await json(await apiCall(bob, 'search-followed-markets', { topicSlug: 'economics' }), 400)
     })
 
     it('lists every listed Market by importance without a term', async () => {

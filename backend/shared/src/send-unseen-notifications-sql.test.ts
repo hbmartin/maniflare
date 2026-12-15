@@ -2325,15 +2325,20 @@ describeSqlite('unseen market movement SQL', () => {
       await t.run(() => sendUnseenMarketMovementNotifications({ startedAt: NOW }))
       expect(queueMovementDigests).toHaveBeenCalledWith(['digest'], {})
       const send = vi.fn()
+      const writeDataPoint = vi.fn()
       const env = {
         EMAIL_FROM: 'site@example.test',
         EMAIL: { send },
+        METRICS: { writeDataPoint },
       } as unknown as Env
       await t.run(() => deliverMovementDigest(env, 'digest'))
 
       expect(send).not.toHaveBeenCalled()
       expect(t.query('select state, email_job from movement_digests')).toEqual([
         { state: 'failed', email_job: 'null' },
+      ])
+      expect(writeDataPoint.mock.calls.map(([point]) => point.blobs.slice(0, 5))).toEqual([
+        ['email', 'market-movement-bulk', 'skipped', '', 'digest'],
       ])
     }
   )

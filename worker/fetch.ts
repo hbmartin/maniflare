@@ -5,7 +5,7 @@ import { createOutbox } from 'shared/realtime/outbox'
 import { runWithContext, tryGetContext, type RuntimeContext } from 'shared/runtime/context'
 import type { Env } from 'shared/runtime/env'
 import { rememberOrigin } from './origin'
-import { recordPageRender, recordSignInRedirect } from './page-metrics'
+import { recordPageRender, recordSignInRedirect, type RoutesManifest } from './page-metrics'
 
 type Handler = {
   fetch(request: Request, env: Env, ctx: ExecutionContext): Response | Promise<Response>
@@ -36,9 +36,11 @@ setInProcessApi((request) => {
 
 /**
  * Routes /api, /ws and /media to the Hono API and everything else to the web
- * app.
+ * app, which comes with its routes.
  */
-export function createFetchHandler(loadWeb?: () => Promise<Handler>) {
+export function createFetchHandler(
+  loadWeb?: () => Promise<{ app: Handler; routes: RoutesManifest }>
+) {
   return (request: Request, env: Env, ctx: ExecutionContext) => {
     const waitUntil = (promise: Promise<unknown>) => ctx.waitUntil(promise)
     const { origin } = new URL(request.url)
@@ -82,8 +84,10 @@ export function createFetchHandler(loadWeb?: () => Promise<Handler>) {
       const start = performance.now()
       const cold = !servedPage
       servedPage = true
-      const response = await (await loadWeb()).fetch(request, env, ctx)
-      return recordPageRender(request, response, start, cold)
+      const { app, routes } = await loadWeb()
+      const response = await app.fetch(request, env, ctx)
+      recordPageRender(request, response, start, cold, routes)
+      return response
     })
   }
 }
