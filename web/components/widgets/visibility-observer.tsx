@@ -80,7 +80,7 @@ export function LoadMoreUntilNotVisible(props: {
     <div className="relative">
       <VisibilityObserver
         // Loads more as soon as one screen height of content is left.
-        className="pointer-events-none absolute bottom-0 h-screen w-full select-none"
+        className="pointer-events-none absolute bottom-0 h-dvh w-full select-none"
         onVisibilityUpdated={onVisibilityUpdated}
       />
     </div>

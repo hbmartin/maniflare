@@ -36,6 +36,7 @@ type SearchState = {
   users?: FullUser[]
   topics?: LiteGroup[]
   shouldLoadMore: boolean
+  followedBasis?: string
 }
 
 const EMPTY_SEARCH: SearchState = { shouldLoadMore: true }
@@ -50,7 +51,7 @@ type RequestKind = 'search' | 'more' | 'refresh'
  * would replace the list, and the reader's place in it.
  */
 export const isLiveBrowseView = (params: SearchParams) =>
-  params.s === 'newest' && !params.q && params.tf !== 'recent'
+  params.s === 'newest' && !params.q && params.tf !== 'recent' && params.tf !== 'followed'
 
 export function useSearchResults(props: {
   persistPrefix: string
@@ -61,12 +62,14 @@ export function useSearchResults(props: {
   // The full-page Markets directory supports people, topics and market follows.
   memberId?: string
   additionalFilter?: SearchAdditionalFilter
-  beforeRefreshCommit?: () => void
+  beforeRefreshCommit?: (scroll: 'preserve' | 'restart') => void
 }) {
   const { persistPrefix, searchParams, isReady, additionalFilter } = props
   const visible = useIsPageVisible()
   const following = props.memberId && searchParams.t === 'Following' ? props.memberId : undefined
   const directory = !!props.memberId && (searchParams.t === 'Users' || searchParams.t === 'Topics')
+  const followedView =
+    !!props.memberId && !directory && (!!following || searchParams.tf === 'followed')
   const live = !following && !directory && isLiveBrowseView(searchParams)
   const [state, setState] = usePersistentInMemoryState(
     EMPTY_SEARCH,
@@ -80,6 +83,7 @@ export function useSearchResults(props: {
   const [refreshRevision, setRefreshRevision] = useState(0)
   const [refreshCheck, setRefreshCheck] = useState(0)
   const refreshPending = useRef(false)
+  const pendingFollowedBasis = useRef<string | undefined>(undefined)
   const active = useRef<AbortController | undefined>(undefined)
   const generation = useRef(0)
   const failedGeneration = useRef<number | undefined>(undefined)
@@ -101,12 +105,25 @@ export function useSearchResults(props: {
     return true
   })
   // Enqueue the live refresh before checking pending work on visibility.
-  // Only New refreshes on a timer and on new markets. Following and Followed
-  // topics restart when what they list changes (useFollowedRefresh).
   useBrowseRefresh(!!props.enableLiveRefresh && isReady && live, visible, refreshBrowseResults)
 
+  const readFollowedBasis = useEvent(async (signal: AbortSignal) => {
+    const options = { signal, cache: 'no-store' } as const
+    if (following) {
+      const { followFingerprint } = await api(
+        'get-watched-markets',
+        { userId: following, term: searchParams.q, limit: 0, includeFollowFingerprint: true },
+        options
+      )
+      if (followFingerprint === undefined) throw new Error('Missing market follow fingerprint')
+      return followFingerprint
+    }
+    const memberships = await api('get-my-group-roles', {}, options)
+    return JSON.stringify(memberships.map(({ groupId }) => groupId).sort())
+  })
+
   const querySearchResults = useEvent(
-    async (kind: RequestKind, withUsersAndTopics = kind === 'search') => {
+    async (kind: RequestKind, withUsersAndTopics = kind === 'search', checkedBasis?: string) => {
       if (!isReady) return true
       if (kind === 'more') {
         const action = getLoadMoreRequestAction(
@@ -123,7 +140,10 @@ export function useSearchResults(props: {
       }
 
       // A new search or refresh reads the current results from the top.
-      if (kind !== 'more') refreshPending.current = false
+      if (kind !== 'more') {
+        refreshPending.current = false
+        pendingFollowedBasis.current = undefined
+      }
       active.current?.abort()
       const controller = new AbortController()
       active.current = controller
@@ -154,6 +174,15 @@ export function useSearchResults(props: {
         hasBets: hb,
       }
       try {
+        // Read membership before the first page. Save it only with the results
+        // that commit, so a failed or abandoned refresh is retried on return.
+        const followedBasis =
+          kind === 'more'
+            ? state.followedBasis
+            : followedView
+              ? (checkedBasis ?? (await readFollowedBasis(controller.signal)))
+              : undefined
+        controller.signal.throwIfAborted()
         const [page, users, topics] = await Promise.all([
           directory
             ? { contracts: [], shouldLoadMore: false }
@@ -179,10 +208,11 @@ export function useSearchResults(props: {
 
         if (
           kind === 'refresh' &&
-          (page.contracts.length !== state.contracts?.length ||
+          (followedView ||
+            page.contracts.length !== state.contracts?.length ||
             page.contracts.some((contract, i) => contract.id !== state.contracts?.[i]?.id))
         ) {
-          props.beforeRefreshCommit?.()
+          props.beforeRefreshCommit?.(followedView ? 'restart' : 'preserve')
           setRefreshRevision((revision) => revision + 1)
         }
         setState({
@@ -196,6 +226,7 @@ export function useSearchResults(props: {
               ? state.topics
               : undefined,
           shouldLoadMore: page.shouldLoadMore,
+          followedBasis,
         })
         completedInThisMount.current = true
         setFailed(undefined)
@@ -226,17 +257,48 @@ export function useSearchResults(props: {
   const invalidate = useEvent(() => {
     generation.current++
     refreshPending.current = false
+    pendingFollowedBasis.current = undefined
     active.current?.abort()
     active.current = undefined
     setLoading(false)
   })
   useSafeLayoutEffect(invalidate, [key, isReady, invalidate])
 
+  const checkFollowedResults = useEvent(async (signal: AbortSignal) => {
+    if (!hasCurrentResults) return
+    try {
+      const basis = await readFollowedBasis(signal)
+      if (signal.aborted || document.hidden) return
+      queueFollowedRefresh(basis)
+    } catch (error) {
+      if (signal.aborted) return
+      console.error('Could not check what the list follows', error)
+      setFailed({ key, kind: 'refresh' })
+    }
+  })
+  const queueFollowedRefresh = useEvent((basis: string) => {
+    if (state.followedBasis === basis && !active.current) return
+    pendingFollowedBasis.current = basis
+    refreshBrowseResults()
+  })
+  useEffect(() => {
+    if (!followedView || !isReady || !visible) return
+    const controller = new AbortController()
+    void checkFollowedResults(controller.signal)
+    return () => controller.abort()
+  }, [followedView, key, isReady, visible, checkFollowedResults])
+
   const runBrowseRefresh = useEvent(() => {
     if (!isReady || document.hidden || active.current || !refreshPending.current) return
     if (hasCurrentResults) {
       // Outside the live view, the results start again from the top.
-      void querySearchResults(live ? 'refresh' : 'search', false)
+      const basis = pendingFollowedBasis.current
+      if (basis !== undefined && state.followedBasis === basis) {
+        refreshPending.current = false
+        pendingFollowedBasis.current = undefined
+        return
+      }
+      void querySearchResults(live || followedView ? 'refresh' : 'search', false, basis)
     } else if (failure === 'search') {
       void querySearchResults('search')
     }

@@ -76,7 +76,7 @@ export function LiveGeneratedFeed(props: { userId: string; hidden?: boolean }) {
       <div className="relative">
         {loading && <LoadingCards rows={1} />}
         <VisibilityObserver
-          className="pointer-events-none absolute bottom-0 h-screen w-full select-none"
+          className="pointer-events-none absolute bottom-0 h-dvh w-full select-none"
           onVisibilityUpdated={(visible) => {
             if (visible) {
               setLoading(true)

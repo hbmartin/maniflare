@@ -16,6 +16,7 @@ import { getSellPreviewAmounts } from 'common/sell-preview'
 import { getSharesFromStonkShares, getStonkDisplayShares } from 'common/stonk'
 import { User } from 'common/user'
 import { formatLargeNumber, formatPercent, formatShares, formatWithToken } from 'common/util/format'
+import { floatingGreater } from 'common/util/math'
 import { uniq } from 'lodash'
 import { useRef, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -106,9 +107,14 @@ export function SellPanel(props: {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [wasSubmitted, setWasSubmitted] = useState(false)
 
-  const { isSellingAllShares, sellQuantity, saleFrac } = getSellPreviewAmounts(shares, amount)
-  const betDisabled =
-    isSubmitting || sellQuantity === 0 || (error && error.includes('Maximum')) || isCreatorBanned
+  // The open panel can receive a smaller position after a trade elsewhere.
+  const exceedsPosition = amount !== undefined && floatingGreater(amount, shares)
+  const amountError = exceedsPosition ? `Maximum ${formatShares(shares)} shares` : error
+  const { isSellingAllShares, sellQuantity, saleFrac } = getSellPreviewAmounts(
+    shares,
+    exceedsPosition ? undefined : amount
+  )
+  const betDisabled = isSubmitting || sellQuantity === 0 || isCreatorBanned
 
   // Include both free loans and margin loans in total loan amount
   const loanAmount = (metric?.loan ?? 0) + (metric?.marginLoan ?? 0)
@@ -212,12 +218,7 @@ export function SellPanel(props: {
       : displayAmount
     setAmount(realAmount)
 
-    // Check for errors
-    if (realAmount !== undefined && realAmount > shares) {
-      setError(`Maximum ${formatShares(Math.floor(shares))} shares`)
-    } else {
-      setError(undefined)
-    }
+    setError(undefined)
   }
 
   return (
@@ -235,7 +236,7 @@ export function SellPanel(props: {
         allowFloat={isStonk}
         onChangeAmount={onAmountChange}
         label="Shares"
-        error={!!error}
+        error={!!amountError}
         disabled={isSubmitting}
         inputClassName="w-full pl-[69px]!"
         quickAddMoreButton={
@@ -251,7 +252,7 @@ export function SellPanel(props: {
           </button>
         }
       />
-      <div className="text-error mt-1 h-4 text-xs">{error}</div>
+      <div className="text-error mt-1 h-4 text-xs">{amountError}</div>
 
       <Col className="mt-2 w-full gap-2.5 text-sm">
         {!isStonk && (

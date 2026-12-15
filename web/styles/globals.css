@@ -19,7 +19,7 @@
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: var(--color-gray-200, currentcolor);
+    @apply border-gray-200;
   }
 
   /* Tailwind 4 gives buttons the default cursor. Keep the pointer they had. */

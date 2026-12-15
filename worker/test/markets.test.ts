@@ -640,6 +640,41 @@ describe('markets', () => {
           .totalCount
       ).toBe(0)
     })
+
+    it('fingerprints the same visible follows as the list, including same-count changes', async () => {
+      const reader = await member('follow_fingerprint')
+      await env.DB.prepare(
+        `insert into contract_follows (contract_id, follow_id, created_time)
+         values ('multi', ?1, ?2), ('bin', ?1, ?3), ('hidden', ?1, ?3)`
+      )
+        .bind(reader.id, now, now - 1)
+        .run()
+      const read = (who: Member, term?: string) =>
+        apiCall(who, 'get-watched-markets', {
+          userId: reader.id,
+          term,
+          limit: 0,
+          includeFollowFingerprint: true,
+        }).then(json)
+      const before = await read(reader)
+      expect(before.contracts).toEqual([])
+      expect(before.totalCount).toBe(3)
+      expect(before.followFingerprint).toMatch(/^[a-f0-9]{64}$/)
+      expect(await read(reader)).toEqual(before)
+
+      const publicBefore = await read(bob)
+      expect(publicBefore.totalCount).toBe(2)
+      expect(publicBefore.followFingerprint).not.toBe(before.followFingerprint)
+      await env.DB.prepare(
+        `update contract_follows set contract_id = 'poll' where contract_id = 'bin' and follow_id = ?`
+      )
+        .bind(reader.id)
+        .run()
+      const after = await read(reader)
+      expect(after.totalCount).toBe(before.totalCount)
+      expect(after.followFingerprint).not.toBe(before.followFingerprint)
+      expect((await read(reader, 'does not match a market')).totalCount).toBe(0)
+    })
   })
 
   describe('drafts', () => {

@@ -10,14 +10,17 @@ import { CollapsibleContent } from './collapsible-content'
 vi.mock('./read-content', () => ({ Content: () => <p>A long description</p> }))
 
 let height = 0
+let width = 300
 const observers: (() => void)[] = []
 const disconnected: (() => void)[] = []
 beforeEach(() => {
   height = 0
+  width = 300
   observers.length = 0
   disconnected.length = 0
   clearPersistentLocalState()
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => height)
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => width)
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -36,7 +39,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('collapses content that grows past the threshold after it mounts', async () => {
+test('collapses content that grows past the threshold after it mounts, and only while it is', async () => {
   const container = document.createElement('div')
   const root = createRoot(container)
   try {
@@ -50,15 +53,28 @@ test('collapses content that grows past the threshold after it mounts', async ()
 
     // The lazily loaded renderer lays out the full description.
     height = 400
-    act(() => observers.forEach((resize) => resize()))
+    act(() => observers.at(-1)?.())
     assert.equal(container.textContent?.includes('Show more'), true)
+    // The collapsed box observes the content it holds.
     assert.equal(disconnected.length, 1)
+    assert.equal(observers.length, 2)
+
+    // A description that was only tall while it loaded opens again.
+    height = 100
+    act(() => observers.at(-1)?.())
+    assert.equal(container.textContent?.includes('Show more'), false)
+
+    // Laid out at no width, text is tall for no reason.
+    width = 0
+    height = 2860
+    act(() => observers.at(-1)?.())
+    assert.equal(container.textContent?.includes('Show more'), false)
   } finally {
     act(() => root.unmount())
   }
 })
 
-test('collapses content that is already tall without observing it', async () => {
+test('collapses content that is already tall on its first layout', async () => {
   height = 400
   const container = document.createElement('div')
   const root = createRoot(container)
@@ -69,7 +85,6 @@ test('collapses content that is already tall without observing it', async () => 
       )
     )
     assert.equal(container.textContent?.includes('Show more'), true)
-    assert.equal(observers.length, 0)
   } finally {
     act(() => root.unmount())
   }

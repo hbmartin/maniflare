@@ -23,7 +23,8 @@ const visitorAddresses = {
   'no-has': '10.0.2.18',
   'no-has-member': '10.0.2.19',
   learning: '10.0.2.20',
-  analytics: '10.0.2.21',
+  'draft-refresh': '10.0.2.21',
+  analytics: '10.0.2.22',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {

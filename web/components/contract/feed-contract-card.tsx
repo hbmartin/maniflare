@@ -288,10 +288,7 @@ const BottomActionRow = (props: {
 
   return (
     <Row
-      className={clsx(
-        'justify-between pt-2',
-        underline ? 'border border-ink-200 border-b pb-3' : 'pb-2'
-      )}
+      className={clsx('justify-between pt-2', underline ? 'border-ink-200 border-b pb-3' : 'pb-2')}
     >
       <BottomRowButtonWrapper>
         <TradesButton contract={contract} className={'h-full'} />

@@ -22,7 +22,7 @@ export function ProminentTypeSelector(props: {
               name="outcomeType"
               value={type}
               checked={type === currentType}
-              className="text-primary-600 border-ink-400 bg-canvas-0 h-4 w-4"
+              className="text-primary-600 border-ink-400 bg-canvas-0 h-4 w-4 checked:border-transparent checked:bg-current"
               onChange={() => onSelectType(type, type !== 'DATE')}
             />
             {marketTypes[type].label}

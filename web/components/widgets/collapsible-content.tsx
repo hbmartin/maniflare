@@ -1,5 +1,6 @@
+import clsx from 'clsx'
 import { JSONContent } from '@tiptap/react'
-import { useEffect, useRef, useState } from 'react'
+import { RefObject, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
 import { Row } from '../layout/row'
@@ -17,6 +18,8 @@ export function CollapsibleContent(props: {
   mediaSize: 'sm' | 'md' | 'lg'
   collapseLines?: number
   showMorePlacement?: 'top' | 'bottom'
+  // The colour the collapsed text fades into: the background behind it.
+  fadeClassName?: string
 }) {
   const {
     content,
@@ -25,33 +28,41 @@ export function CollapsibleContent(props: {
     defaultCollapse,
     hideCollapse,
     showMorePlacement = 'top',
+    fadeClassName = 'from-canvas-0 via-canvas-0',
   } = props
-  const [shouldAllowCollapseOfContent, setShouldAllowCollapseOfContent] = useState(false)
+  const [tall, setTall] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
+  const collapsible = tall && !hideCollapse
 
-  // The content can grow after mount: the rich text renderer loads lazily, and
-  // so do images. Follow its height until it passes the threshold, and
-  // collapse in the same frame, before the full text paints.
+  // The content changes height after mount: the rich text renderer loads
+  // lazily, and so do images. Follow its natural height, which the collapsed
+  // box doesn't limit, and switch in the same frame, before it paints. Text
+  // laid out at no width (a hidden parent, or a moment of a full-page
+  // capture) is tall for no reason, so that height doesn't count.
   useSafeLayoutEffect(() => {
     const elem = contentRef.current
-    if (shouldAllowCollapseOfContent || !elem) return
-    const isTall = () => elem.offsetHeight > SHOW_COLLAPSE_TRESHOLD
-    if (isTall()) return setShouldAllowCollapseOfContent(true)
+    if (!elem) return
+    const isTall = () => (elem.offsetWidth ? elem.offsetHeight > SHOW_COLLAPSE_TRESHOLD : undefined)
+    const first = isTall()
+    if (first !== undefined) setTall(first)
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(() => {
-      if (isTall()) flushSync(() => setShouldAllowCollapseOfContent(true))
+      const next = isTall()
+      if (next !== undefined) flushSync(() => setTall(next))
     })
     observer.observe(elem)
     return () => observer.disconnect()
-  }, [shouldAllowCollapseOfContent])
-  if (shouldAllowCollapseOfContent && !hideCollapse) {
+  }, [collapsible])
+  if (collapsible) {
     return (
       <ActuallyCollapsibleContent
         content={content}
+        contentRef={contentRef}
         mediaSize={mediaSize}
         stateKey={stateKey}
         defaultCollapse={defaultCollapse}
         showMorePlacement={showMorePlacement}
+        fadeClassName={fadeClassName}
       />
     )
   }
@@ -65,12 +76,22 @@ export function CollapsibleContent(props: {
 // Moved to its own component to reduce unnecessary isCollapsed states in local storage
 function ActuallyCollapsibleContent(props: {
   content: JSONContent | string
+  contentRef: RefObject<HTMLDivElement | null>
   stateKey: string
   showMorePlacement: 'top' | 'bottom'
+  fadeClassName: string
   mediaSize: 'sm' | 'md' | 'lg'
   defaultCollapse?: boolean
 }) {
-  const { content, mediaSize, stateKey, defaultCollapse, showMorePlacement } = props
+  const {
+    content,
+    contentRef,
+    mediaSize,
+    stateKey,
+    defaultCollapse,
+    showMorePlacement,
+    fadeClassName,
+  } = props
   const [isCollapsed, setCollapsed] = usePersistentLocalState<boolean>(
     defaultCollapse ?? false,
     stateKey
@@ -93,9 +114,16 @@ function ActuallyCollapsibleContent(props: {
             />
           </Row>
         )}
-        <Content size={mediaSize} content={content} />
+        <div ref={contentRef}>
+          <Content size={mediaSize} content={content} />
+        </div>
         {isCollapsed && (
-          <Col className="from-canvas-0 via-canvas-0 absolute bottom-0 left-0 right-0 h-12 justify-end bg-linear-to-t via-20% to-transparent" />
+          <Col
+            className={clsx(
+              'absolute bottom-0 left-0 right-0 h-12 justify-end bg-linear-to-t via-20% to-transparent',
+              fadeClassName
+            )}
+          />
         )}
       </div>
       {isCollapsed && showMorePlacement === 'bottom' && (

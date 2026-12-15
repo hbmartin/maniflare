@@ -3,11 +3,10 @@ import dayjs from 'dayjs'
 import { isEqual } from 'lodash'
 import Router from 'next/router'
 import { useQueryState } from 'nuqs'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { compareTwoStrings } from 'string-similarity'
 
-import { clearAPIGetterCache } from 'client-common/hooks/use-api-getter'
 import { useEvent } from 'client-common/hooks/use-event'
 import { Contract, CreateableOutcomeType, MAX_DESCRIPTION_LENGTH } from 'common/contract'
 import { MarketDraft } from 'common/drafts'
@@ -15,7 +14,6 @@ import { FREE_MARKET_USER_ID, getAnte } from 'common/economy'
 import { User } from 'common/user'
 import { formatMoney } from 'common/util/format'
 import { useTextEditor } from 'web/components/widgets/editor'
-import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useListGroupsBySlug } from 'web/hooks/use-groups'
 import {
   removePersistentLocalState,
@@ -73,28 +71,13 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
   const [isSavingDraft, setIsSavingDraft] = useState(false)
   const [deletingDraftId, setDeletingDraftId] = useState<number | null>(null)
   const [pendingDraft, setPendingDraft] = useState<MarketDraft>()
+  const [drafts, setDrafts] = useState<MarketDraft[]>()
+  const [loadDraftsError, setLoadDraftsError] = useState(false)
+  const draftRequest = useRef<AbortController | undefined>(undefined)
   const [similarContracts, setSimilarContracts] = useState<Contract[]>([])
   const [dismissedSimilarContractTitles, setDismissedSimilarContractTitles] = useState<string[]>([])
   const [fieldErrors, setFieldErrors] = useState<ValidationErrors>({})
 
-  const {
-    data: drafts,
-    refresh: loadDrafts,
-    error: loadDraftsError,
-    setData: setDrafts,
-  } = useAPIGetter(
-    'get-market-drafts',
-    {},
-    undefined,
-    'market-drafts-' + creator.id,
-    showDraftsModal
-  )
-  // The getter keeps a read for the whole session, and drafts change on other
-  // devices and tabs, so the list loads afresh each time it opens.
-  const openDraftsModal = useEvent(() => {
-    clearAPIGetterCache('get-market-drafts')
-    setShowDraftsModal(true)
-  })
   const descriptionEditor = useTextEditor({
     key: 'new-contract-description',
     size: 'md',
@@ -168,8 +151,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
     descriptionEditor?.commands.clearContent()
     setFieldErrors({})
     setSubmitError(undefined)
-    setShowDraftsModal(false)
-    setPendingDraft(undefined)
+    closeDrafts()
     track('reset form v2')
   }
 
@@ -225,7 +207,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
       }
       await api('save-market-draft', { data })
       toast.success('Draft saved')
-      loadDrafts()
+      refreshOpenDrafts()
     } catch {
       toast.error('Couldn’t save this draft. Your edits are still here.')
     } finally {
@@ -238,56 +220,79 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
     descriptionEditor?.commands.setContent(draft.data.description ?? '')
     setFieldErrors({})
     setSubmitError(undefined)
-    setShowDraftsModal(false)
-    setPendingDraft(undefined)
+    dismissDrafts()
     toast.success('Draft opened')
   }
   const openDraft = useEvent((draft: MarketDraft) => {
     if (!hasContents) loadDraftFromDb(draft)
     else {
       setPendingDraft(draft)
-      openDraftsModal()
+      setShowDraftsModal(true)
     }
   })
-  const consumeDraft = useEvent((id: string, list: MarketDraft[] | undefined) => {
-    setDraftId(null)
-    // The modal reads the drafts again, and offers a retry.
-    if (!list) return openDraftsModal()
-    setDrafts(list)
-    const found = list.find((draft) => String(draft.id) === id)
-    if (found) openDraft(found)
-    else toast.error('That draft is no longer available.')
-  })
-  // A link from My bets opens its draft. It reads the drafts afresh: a list
-  // kept from earlier in the session lacks any saved since.
-  useEffect(() => {
-    if (!draftId || !ready || !descriptionEditor) return
-    let current = true
-    api('get-market-drafts', {}).then(
-      (list) => current && consumeDraft(draftId, list),
-      () => current && consumeDraft(draftId, undefined)
+  const dismissDrafts = () => {
+    draftRequest.current?.abort()
+    setShowDraftsModal(false)
+    setPendingDraft(undefined)
+  }
+  const closeDrafts = () => {
+    dismissDrafts()
+    if (draftId) void setDraftId(null)
+  }
+  const loadDrafts = useEvent((linkedId: string | null, clearList: boolean) => {
+    draftRequest.current?.abort()
+    const controller = new AbortController()
+    draftRequest.current = controller
+    if (clearList) setDrafts(undefined)
+    setLoadDraftsError(false)
+    void api('get-market-drafts', {}, { signal: controller.signal, cache: 'no-store' }).then(
+      (list) => {
+        if (controller.signal.aborted) return
+        setDrafts(list)
+        if (!linkedId) return
+        const found = list.find(({ id }) => String(id) === linkedId)
+        if (found) openDraft(found)
+        else toast.error('That draft is no longer available.')
+        void setDraftId(null)
+      },
+      () => {
+        if (controller.signal.aborted) return
+        setLoadDraftsError(true)
+        setShowDraftsModal(true)
+      }
     )
-    return () => {
-      current = false
-    }
-  }, [draftId, ready, descriptionEditor, consumeDraft])
+    return () => controller.abort()
+  })
+  const openDraftsModal = () => {
+    setShowDraftsModal(true)
+    loadDrafts(ready && descriptionEditor ? draftId : null, true)
+  }
+  const refreshOpenDrafts = useEvent(() => {
+    if (showDraftsModal) loadDrafts(draftId, false)
+  })
+
+  useEffect(() => {
+    if (draftId && ready && descriptionEditor) return loadDrafts(draftId, true)
+  }, [draftId, ready, descriptionEditor, loadDrafts])
+  useEffect(() => () => draftRequest.current?.abort(), [])
 
   const deleteDraft = async (id: number) => {
     if (deletingDraftId !== null) return
     setDeletingDraftId(id)
     try {
       await api('delete-market-draft', { id })
-      toast.success('Draft deleted')
-      loadDrafts()
     } catch (error) {
       // Already deleted, on another device or in another tab.
-      if (error instanceof APIError && error.code === 404) {
-        toast.success('Draft deleted')
-        loadDrafts()
-      } else toast.error('Couldn’t delete this draft. Try again.')
+      if (!(error instanceof APIError && error.code === 404)) {
+        toast.error('Couldn’t delete this draft. Try again.')
+        return
+      }
     } finally {
       setDeletingDraftId(null)
     }
+    setDrafts((current) => current?.filter((draft) => draft.id !== id))
+    toast.success('Draft deleted')
+    refreshOpenDrafts()
   }
 
   // MULTI_NUMERIC and DATE: the non-empty ranges and their midpoints, which
@@ -763,17 +768,14 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
         <DraftsModal
           drafts={drafts}
           failed={!!loadDraftsError}
-          retry={loadDrafts}
+          retry={() => loadDrafts(draftId, true)}
           onReset={handleReset}
           openDraft={openDraft}
           pendingDraft={pendingDraft}
           loadDraft={loadDraftFromDb}
           deleteDraft={deleteDraft}
           deletingDraftId={deletingDraftId}
-          close={() => {
-            setShowDraftsModal(false)
-            setPendingDraft(undefined)
-          }}
+          close={closeDrafts}
         />
       )}
     </div>

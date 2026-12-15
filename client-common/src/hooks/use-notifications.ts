@@ -52,6 +52,14 @@ export function useNotifications(
     )
   }
 
+  const markIdsAsSeen = useEvent((ids: string[]) => {
+    if (!active) return
+    const seen = new Set(ids)
+    setNotifications((current) =>
+      updateNotifications(current, (n) => !n.isSeen && seen.has(n.id), { isSeen: true })
+    )
+  })
+
   useEffect(() => {
     if (!active) return
     const request = generation.current
@@ -142,15 +150,17 @@ export function useNotifications(
       }
       // Notifications opened one at a time (mark-notifications-seen).
       if (type === 'marked_as_seen' && notificationIds) {
-        setNotifications((current) =>
-          updateNotifications(current, (n) => !n.isSeen && notificationIds.includes(n.id), {
-            isSeen: true,
-          })
-        )
+        markIdsAsSeen(notificationIds)
       }
     },
   })
-  return { notifications, markAllAsSeen, loadFailed: failedRequest === requestKey, retry }
+  return {
+    notifications,
+    markAllAsSeen,
+    markIdsAsSeen,
+    loadFailed: failedRequest === requestKey,
+    retry,
+  }
 }
 
 function updateNotifications(
@@ -353,7 +363,7 @@ export function useGroupedNotifications(
   selectTypes?: notification_source_types[],
   selectReasons?: NotificationReason[]
 ) {
-  const { notifications, markAllAsSeen, loadFailed, retry } = useNotifications(
+  const { notifications, markAllAsSeen, markIdsAsSeen, loadFailed, retry } = useNotifications(
     user.id,
     api,
     usePersistentLocalState,
@@ -405,10 +415,20 @@ export function useGroupedNotifications(
       groupedNewMarketNotifications,
       groupedMentionNotifications,
       markAllAsSeen: markAllAsSeenEvent,
+      markIdsAsSeen,
       loadFailed,
       retry,
     }
-  }, [notifications, typesKey, reasonsKey, username, markAllAsSeenEvent, loadFailed, retry])
+  }, [
+    notifications,
+    typesKey,
+    reasonsKey,
+    username,
+    markAllAsSeenEvent,
+    markIdsAsSeen,
+    loadFailed,
+    retry,
+  ])
 }
 
 const groupNotifications = (notifications: Dictionary<Notification[]>): NotificationGroup[] => {

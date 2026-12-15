@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import assert from 'node:assert/strict'
-import { act } from 'react'
+import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { test, vi } from 'vitest'
 
@@ -9,6 +9,12 @@ import type { Notification } from 'common/notification'
 import type { User } from 'common/user'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { clearPersistentLocalState } from 'web/lib/util/persistent-local'
+import {
+  MarkNotificationSeenContext,
+  unseenNotificationIds,
+  useMarkNotificationSeen,
+} from './mark-notification-seen'
+import { NotificationFrame } from './notification-helpers'
 
 type Broadcast = { topic: string; data: Record<string, unknown> }
 const subscriptions = vi.hoisted(() => [] as ((message: Broadcast) => void)[])
@@ -16,6 +22,9 @@ vi.mock('client-common/hooks/use-api-subscription', () => ({
   useApiSubscription: (opts: { onBroadcast: (message: Broadcast) => void }) => {
     subscriptions.push(opts.onBroadcast)
   },
+}))
+vi.mock('./notification-dropdown', () => ({
+  default: () => <button type="button">Notification options</button>,
 }))
 
 test('opening the inbox keeps updates unread and a failed refresh can be retried', async () => {
@@ -108,5 +117,87 @@ test('new markets group by creator, and notifications opened elsewhere turn seen
     )
   } finally {
     act(() => root.unmount())
+  }
+})
+
+test('an Inbox link submits each unread member once, then retries only a failed batch', async () => {
+  const notices = Array.from({ length: 102 }, (_, n) => ({
+    id: String(n),
+    isSeen: n === 0,
+  })) as Notification[]
+  const writes: string[][] = []
+  let fail = true
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, options) => {
+    const { notificationIds } = JSON.parse(String(options?.body))
+    writes.push(notificationIds)
+    return fail && notificationIds.includes('101')
+      ? Response.json({ message: 'Unavailable' }, { status: 503 })
+      : Response.json({ success: true })
+  })
+  const onFailure = vi.fn()
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  function Inbox() {
+    const [seen, setSeen] = useState<string[]>([])
+    const notification = {
+      ...notices[0],
+      data: {
+        relatedNotifications: notices.map((notice) => ({
+          ...notice,
+          isSeen: notice.isSeen || seen.includes(notice.id),
+        })),
+      },
+    }
+    const markSeen = useMarkNotificationSeen(
+      true,
+      (ids) => setSeen((current) => [...current, ...ids]),
+      onFailure
+    )
+    return (
+      <MarkNotificationSeenContext.Provider value={markSeen}>
+        <NotificationFrame
+          notification={notification}
+          highlighted={unseenNotificationIds(notification).length > 0}
+          link="/market"
+          icon={<span />}
+        >
+          Update
+        </NotificationFrame>
+      </MarkNotificationSeenContext.Provider>
+    )
+  }
+
+  try {
+    await act(async () => root.render(<Inbox />))
+    const link = host.querySelector('a')!
+    link.addEventListener('click', (event) => event.preventDefault())
+    assert.ok(host.textContent?.includes('Unread'))
+    await act(async () =>
+      link.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, button: 2 }))
+    )
+    await act(async () => host.querySelector('button')?.click())
+    assert.equal(writes.length, 0)
+
+    await act(async () => {
+      link.click()
+      link.click()
+    })
+    assert.deepEqual(
+      writes.map((batch) => batch.length),
+      [100, 1]
+    )
+    assert.deepEqual(writes[1], ['101'])
+    assert.equal(onFailure.mock.calls.length, 1)
+    assert.ok(host.textContent?.includes('Unread'))
+
+    fail = false
+    await act(async () =>
+      link.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, button: 1 }))
+    )
+    assert.deepEqual(writes[2], ['101'])
+    assert.equal(host.textContent?.includes('Unread'), false)
+  } finally {
+    await act(async () => root.unmount())
+    fetch.mockRestore()
   }
 })
