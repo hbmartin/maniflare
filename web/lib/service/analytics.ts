@@ -1,5 +1,5 @@
 import { ENV } from 'common/envs/constants'
-import { ShareEvent } from 'common/events'
+import { MANALINK_COPY_EVENT, type ShareEvent } from 'common/events'
 import { api, completeQuest } from 'web/lib/api/api'
 import { getSignedInUserId } from 'web/lib/auth/signed-in-user'
 import { QuestType } from 'common/quest'
@@ -117,14 +117,16 @@ export async function trackShareEvent(
   url: string,
   eventProperties?: any
 ) {
-  const shareEventData: Omit<ShareEvent, 'timestamp' | 'name'> = {
-    url,
-    type: 'copy sharing link',
+  if (eventName === MANALINK_COPY_EVENT) {
+    // The URL itself redeems the Manalink.
+    await track(eventName, { type: 'copy sharing link' })
+  } else {
+    const shareEventData: Omit<ShareEvent, 'timestamp' | 'name'> = {
+      url,
+      type: 'copy sharing link',
+    }
+    await track(eventName, { ...shareEventData, ...eventProperties })
   }
-  await track(eventName, {
-    ...shareEventData,
-    ...eventProperties,
-  })
   completeQuest({ questType: 'SHARES' as QuestType }).catch(() => {})
 }
 

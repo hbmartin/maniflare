@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import clsx from 'clsx'
 import { DotsHorizontalIcon } from '@heroicons/react/solid'
+import { MANALINK_COPY_EVENT } from 'common/events'
 import { formatMoney } from 'common/util/format'
 import { fromNow } from 'client-common/lib/time'
 import { Col } from 'web/components/layout/col'
@@ -131,7 +132,7 @@ export function ManalinkCardFromView(props: {
           <CopyLinkOrShareButton
             url={getManalinkUrl(info.slug)}
             tooltip="Copy link to Manalink"
-            eventTrackingName={'copy manalink'}
+            eventTrackingName={MANALINK_COPY_EVENT}
           />
           <IconButton
             size="xs"

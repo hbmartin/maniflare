@@ -298,6 +298,9 @@ describe('deliverEmail', () => {
       expect(await deliver(failing(withCode('E_DAILY_LIMIT_EXCEEDED')), 'digest')).toEqual([
         ['market-resolved-bulk', 'rate-limited', 'digest', 0],
       ])
+      expect(await deliver(failing(withCode('E_EMAIL_SENDING_NOT_READY')), 'direct')).toEqual([
+        ['market-resolved-bulk', 'unconfigured', 'direct', 0],
+      ])
       expect(await deliver(failing(new Error('connection reset')), 'queue')).toEqual([
         ['market-resolved-bulk', 'unknown', 'queue', 0],
       ])

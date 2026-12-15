@@ -53,7 +53,6 @@ export default function AnalyticsPage() {
     'day',
     'admin-analytics-period'
   )
-  const { report, error, loading, retry } = useAnalyticsReport(period, userId, isAdmin)
   if (!isAdmin) return null
 
   return (
@@ -70,19 +69,23 @@ export default function AnalyticsPage() {
           />
         </Row>
         {userId && <MemberFilter userId={userId} />}
-        {error !== undefined ? (
-          <Failed message={error} retry={retry} />
-        ) : !report ? (
-          loading && <LoadingIndicator />
-        ) : report.available ? (
-          <Report report={report} member={!!userId} />
-        ) : (
-          <Unavailable report={report} retry={retry} />
-        )}
+        <ReportPanel
+          key={JSON.stringify([period, userId ?? null])}
+          period={period}
+          userId={userId}
+        />
         <WebAnalyticsCard />
       </Col>
     </Page>
   )
+}
+
+function ReportPanel({ period, userId }: { period: AnalyticsPeriod; userId?: string }) {
+  const { report, error, retry } = useAnalyticsReport(period, userId)
+  if (error !== undefined) return <Failed message={error} retry={retry} />
+  if (!report) return <LoadingIndicator />
+  if (!report.available) return <Unavailable report={report} retry={retry} />
+  return <Report report={report} member={!!userId} />
 }
 
 function Report(props: { report: Extract<AnalyticsReport, { available: true }>; member: boolean }) {

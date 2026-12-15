@@ -129,6 +129,17 @@ try {
   config.workers_dev = false
   config.preview_urls = false
   config.routes = [{ pattern: hostname, custom_domain: true }]
+  const events = getBinding(config.analytics_engine_datasets, 'ANALYTICS')
+  const metrics = getBinding(config.analytics_engine_datasets, 'METRICS')
+  events.dataset = analyticsDatasets?.events ?? events.dataset
+  metrics.dataset = analyticsDatasets?.metrics ?? metrics.dataset
+  const datasets = [events.dataset, metrics.dataset]
+  if (
+    datasets.some((name) => typeof name !== 'string' || !datasetName.test(name)) ||
+    events.dataset === metrics.dataset
+  ) {
+    throw new Error('ANALYTICS and METRICS must bind two different, valid datasets.')
+  }
   config.vars = {
     ...config.vars,
     ...branding,
@@ -136,20 +147,14 @@ try {
     ...(webAnalyticsExcludeEeaUkCh === undefined
       ? {}
       : { WEB_ANALYTICS_EXCLUDE_EEA_UK_CH: String(webAnalyticsExcludeEeaUkCh) }),
-    // Admin → Analytics reads the datasets the bindings below write.
-    ...(analyticsDatasets && {
-      ANALYTICS_EVENTS_DATASET: analyticsDatasets.events,
-      ANALYTICS_METRICS_DATASET: analyticsDatasets.metrics,
-    }),
+    // Admin → Analytics reads the datasets the bindings write.
+    ANALYTICS_EVENTS_DATASET: events.dataset,
+    ANALYTICS_METRICS_DATASET: metrics.dataset,
     INSTANCE_URL: `https://${hostname}`,
   }
   getBinding(config.d1_databases, 'DB').database_id = databaseId
   getBinding(config.kv_namespaces, 'KV').id = kvNamespaceId
   getBinding(config.r2_buckets, 'MEDIA').bucket_name = mediaBucketName
-  if (analyticsDatasets) {
-    getBinding(config.analytics_engine_datasets, 'ANALYTICS').dataset = analyticsDatasets.events
-    getBinding(config.analytics_engine_datasets, 'METRICS').dataset = analyticsDatasets.metrics
-  }
 
   writeFileSync(outputPath, `${JSON.stringify(config, null, 2)}\n`, {
     mode: 0o600,

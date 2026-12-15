@@ -11,7 +11,7 @@
   "alias": {
     "open-next-worker": "./web/.open-next/worker.js",
     // The web app's routes, which name page renders in the metrics.
-    "next-routes-manifest": "./web/.next/routes-manifest.json",
+    "next-routes-manifest": "./web/.open-next/next-routes-manifest.json",
   },
   "assets": {
     "directory": "web/.open-next/assets",
@@ -91,6 +91,9 @@
     // Cloudflare Web Analytics: the site's token, from Web Analytics → Add a
     // site → Manual setup. Empty leaves it off.
     "WEB_ANALYTICS_TOKEN": "",
+    // Admin Analytics reads the datasets the ANALYTICS and METRICS bindings write.
+    "ANALYTICS_EVENTS_DATASET": "maniflare_events",
+    "ANALYTICS_METRICS_DATASET": "maniflare_metrics",
     "INSTANCE_NAME": "Maniflare",
     // Set the filenames of objects in the MEDIA bucket's branding/ prefix.
     "INSTANCE_LOGO_FILE": "",

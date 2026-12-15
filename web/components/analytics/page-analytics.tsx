@@ -1,4 +1,3 @@
-import Head from 'next/head'
 import Script from 'next/script'
 import { useState } from 'react'
 
@@ -18,7 +17,8 @@ export const UMAMI_SCRIPT = 'https://analytics.umami.is/script.js'
  * it (isUntrackedPage). Such a page always renders as its own document
  * (withServerApi answers a client-side navigation to it with a full page
  * load), and a document that opened on one never loads a tracker: its
- * history holds that address. Its links pass on only the site's origin.
+ * history holds that address. Request-path headers limit its referrers
+ * to the site's origin, including on error pages.
  */
 export function PageAnalytics(props: {
   pathname: string
@@ -30,13 +30,7 @@ export function PageAnalytics(props: {
   // Decided once, by the page the document opened on.
   const [trackedDocument] = useState(() => !isUntrackedPage(asPath))
 
-  if (isUntrackedPage(pathname))
-    return (
-      <Head>
-        <meta name="referrer" content="strict-origin" key="referrer" />
-      </Head>
-    )
-  if (!trackedDocument) return null
+  if (isUntrackedPage(pathname) || !trackedDocument) return null
   return (
     <>
       {webAnalyticsToken && (

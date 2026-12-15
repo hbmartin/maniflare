@@ -1,5 +1,13 @@
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -93,8 +101,12 @@ function parseConfig(name, source) {
 }
 
 function generateConfig(directory) {
-  for (const path of ['worker', 'web', 'migrations', 'node_modules'])
+  for (const path of ['worker', 'migrations', 'node_modules'])
     symlinkSync(join(root, path), join(directory, path), 'junction')
+  // The deployment dry run has the same web inputs as the migration runner.
+  mkdirSync(join(directory, 'web'))
+  const artifact = 'web/.open-next'
+  symlinkSync(join(root, artifact), join(directory, artifact), 'junction')
   cpSync(join(root, 'wrangler.jsonc'), join(directory, 'wrangler.jsonc'))
   execFileSync(process.execPath, [join(root, 'scripts/generate-production-config.mjs')], {
     cwd: directory,

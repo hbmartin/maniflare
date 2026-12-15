@@ -81,6 +81,11 @@ module.exports = {
           { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
         ],
       },
+      // Match the requested address so error pages get the same policy.
+      ...['/sign-in', '/onboarding', '/link/:path*'].map((source) => ({
+        source,
+        headers: [{ key: 'Referrer-Policy', value: 'strict-origin' }],
+      })),
     ]
   },
   async redirects() {

@@ -604,10 +604,11 @@ export async function deliverMovementDigest(
   // mutations and read the same lease in the atomic claim batch.
   const yieldToDaily = inlineBudget?.yieldToDaily
   const canRecover = yieldToDaily ? `and not ${dailyDigestLeaseActive}` : ''
-  const [, claims, [digest], dailyLease] = (await db.multi(
+  const [pruned, claims, [digest], dailyLease] = (await db.multi(
     `update movement_digests set state = 'failed', email_job = 'null'
      where id = $1 and state = 'pending'
-       and (${newerDigestExists} or ${olderDigestWentOut}) ${canRecover};
+       and (${newerDigestExists} or ${olderDigestWentOut}) ${canRecover}
+     returning id;
      update movement_digests set
        state = 'sending', sending_at = $2, retry_not_before_at = null
      where id = $1 and state = 'pending' and not exists (select 1 ${liveOlderClaims})
@@ -632,6 +633,10 @@ export async function deliverMovementDigest(
     dailyLease?: { active: number }[],
   ]
   if (dailyLease?.[0].active) throw new JobDeferredError('Daily movement digest run has priority')
+  if (pruned.length) {
+    recordEmailDelivery(env, 'market-movement-bulk', 'skipped', 'digest')
+    return undefined
+  }
   const claimed = claims[0]
   if (!claimed) {
     if (digest?.retry_not_before_at != null && digest.retry_not_before_at > now)

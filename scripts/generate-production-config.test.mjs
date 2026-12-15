@@ -26,7 +26,15 @@ const base = {
   ],
   kv_namespaces: [{ binding: 'KV' }],
   r2_buckets: [{ binding: 'MEDIA' }],
-  vars: { INSTANCE_NAME: 'Maniflare' },
+  analytics_engine_datasets: [
+    { binding: 'ANALYTICS', dataset: 'maniflare_events' },
+    { binding: 'METRICS', dataset: 'maniflare_metrics' },
+  ],
+  vars: {
+    INSTANCE_NAME: 'Maniflare',
+    ANALYTICS_EVENTS_DATASET: 'maniflare_events',
+    ANALYTICS_METRICS_DATASET: 'maniflare_metrics',
+  },
   triggers: { crons: ['* * * * *'] },
   secrets: { required: ['BETTER_AUTH_SECRET'] },
 }
@@ -111,16 +119,7 @@ test.each([true, false])('sets the Web Analytics regional exclusion to %s', (exc
 
 test('gives the instance its own Analytics Engine datasets, written and read', () => {
   const analyticsDatasets = { events: 'staging_events', metrics: 'staging_metrics' }
-  const result = runGenerator(
-    {
-      ...base,
-      analytics_engine_datasets: [
-        { binding: 'ANALYTICS', dataset: 'maniflare_events' },
-        { binding: 'METRICS', dataset: 'maniflare_metrics' },
-      ],
-    },
-    JSON.stringify({ ...overrides, analyticsDatasets })
-  )
+  const result = runGenerator(base, JSON.stringify({ ...overrides, analyticsDatasets }))
   assert.equal(result.status, 0, result.stderr)
   const config = JSON.parse(readFileSync(result.outputPath, 'utf8'))
   assert.deepEqual(config.analytics_engine_datasets, [
@@ -129,6 +128,14 @@ test('gives the instance its own Analytics Engine datasets, written and read', (
   ])
   assert.equal(config.vars.ANALYTICS_EVENTS_DATASET, 'staging_events')
   assert.equal(config.vars.ANALYTICS_METRICS_DATASET, 'staging_metrics')
+})
+
+test('uses the configured bindings even when the reader variables are absent', () => {
+  const result = runGenerator({ ...base, vars: {} }, JSON.stringify(overrides))
+  assert.equal(result.status, 0, result.stderr)
+  const { vars } = JSON.parse(readFileSync(result.outputPath, 'utf8'))
+  assert.equal(vars.ANALYTICS_EVENTS_DATASET, 'maniflare_events')
+  assert.equal(vars.ANALYTICS_METRICS_DATASET, 'maniflare_metrics')
 })
 
 const marker = 'raw-input-marker'

@@ -33,7 +33,7 @@ async function admit(c: Context<AppEnv>) {
   } catch (error) {
     // The Realtime object counts its own refusals, as of a deactivated User.
     if (error instanceof APIError)
-      recordMetric({ kind: 'realtime', name: 'connect', outcome: 'refused' })
+      recordMetric({ kind: 'realtime', name: 'connect', outcome: 'refused', userId: c.get('uid') })
     throw error
   }
 }

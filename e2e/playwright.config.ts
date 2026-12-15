@@ -18,11 +18,13 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',
     ...devices[webkit ? 'Desktop Safari' : 'Desktop Chrome'],
-    // The e2e server turns Web Analytics on (serve.mjs): its beacon goes
-    // nowhere, unless a test serves one.
+    // The e2e server enables trackers for the Chromium privacy spec. Their
+    // hosts go nowhere unless the test serves a stand-in.
     ...(!webkit && {
       launchOptions: {
-        args: ['--host-resolver-rules=MAP static.cloudflareinsights.com ~NOTFOUND'],
+        args: [
+          '--host-resolver-rules=MAP static.cloudflareinsights.com ~NOTFOUND, MAP analytics.umami.is ~NOTFOUND',
+        ],
       },
     }),
   },

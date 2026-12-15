@@ -108,10 +108,10 @@ export function withServerApi<P extends Record<string, any>>(
       if (!(error instanceof APIError)) throw error
       if (isEndedSessionError(error)) {
         expireSessionCookies(ctx)
-        return redirect(signInPath(ctx.resolvedUrl))
+        return redirect(signInPath(ctx.resolvedUrl), isClientNavigation(ctx))
       }
       if (isOnboardingError(error))
-        return redirect(onboardingPath(ctx.resolvedUrl))
+        return redirect(onboardingPath(ctx.resolvedUrl), isClientNavigation(ctx))
       if (error.code === 404) return { notFound: true }
       throw error
     }
@@ -241,8 +241,8 @@ async function sessionOf(ctx: GetServerSidePropsContext): Promise<PageSession> {
   }
 }
 
-const redirect = (destination: string) => ({
-  redirect: { destination, permanent: false },
+const redirect = (destination: string, newDocument = false) => ({
+  redirect: { destination, permanent: false, ...(newDocument && { basePath: false as const }) },
 })
 
 /**
@@ -254,9 +254,7 @@ const redirect = (destination: string) => ({
  */
 function ownDocument(ctx: GetServerSidePropsContext) {
   if (!isClientNavigation(ctx) || !isUntrackedPage(ctx.resolvedUrl)) return undefined
-  return {
-    redirect: { destination: ctx.resolvedUrl, permanent: false, basePath: false },
-  } as const
+  return redirect(ctx.resolvedUrl, true)
 }
 
 /** A data request from Next's router in the browser, not a document request. */
