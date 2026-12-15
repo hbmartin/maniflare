@@ -54,6 +54,7 @@ const vars = {
     'ui-headers@e2e.test',
     'ui-sign-out@e2e.test',
     'ui-analytics@e2e.test',
+    'ui-analytics-refresh@e2e.test',
     'ui-page-analytics@e2e.test',
     'deactivated@e2e.test',
   ].join(','),

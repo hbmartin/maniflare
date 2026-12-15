@@ -39,6 +39,7 @@ const COUNT = 'count()'
 const countIf = (condition: string) => `countIf(${condition})`
 const sum = (column: string) => `sum(${column})`
 const max = (column: string) => `argMax(${column}, ${column})`
+const maxInterval = `${max(SAMPLE_INTERVAL)} AS maxInterval`
 const quantile = (level: number, column: string) =>
   `quantileExactWeighted(${level})(${column}, ${SAMPLE_INTERVAL})`
 
@@ -66,26 +67,27 @@ export function analyticsQueries(
       ${countIf(`${m.status} >= 400 AND ${m.status} < 500`)} AS clientErrors,
       ${countIf(`${m.status} >= 500`)} AS serverErrors,
       ${quantile(0.5, m.durationMs)} AS p50Ms,
-      ${quantile(0.95, m.durationMs)} AS p95Ms
+      ${quantile(0.95, m.durationMs)} AS p95Ms, ${maxInterval}
     FROM ${METRICS} WHERE ${kind(k)}${user}
     GROUP BY name ORDER BY requests DESC`
   // Whether any point of the period was sampled, whoever it was for: a
   // member's own points may be the ones left out.
   const sampling = (dataset: string) => `
-    SELECT ${max(SAMPLE_INTERVAL)} AS maxInterval FROM ${dataset} WHERE ${since}`
+    SELECT ${maxInterval} FROM ${dataset} WHERE ${since}`
   return {
     eventActivity: `
-      SELECT ${bucket} AS time, ${COUNT} AS events
+      SELECT ${bucket} AS time, ${COUNT} AS events, ${maxInterval}
       FROM ${EVENTS} WHERE ${since}${eventUser}
       GROUP BY time ORDER BY time`,
     // Members' requests: the API's, from signed-in Users.
     requestActivity: `
       SELECT ${bucket} AS time, ${COUNT} AS requests,
-        COUNT(DISTINCT ${m.userId}) AS members
+        COUNT(DISTINCT ${m.userId}) AS members, ${maxInterval}
       FROM ${METRICS} WHERE ${kind('api')} AND ${m.userId} != ''${metricUser}
       GROUP BY time ORDER BY time`,
     events: `
-      SELECT ${e.name} AS name, ${COUNT} AS count, COUNT(DISTINCT ${e.userId}) AS members
+      SELECT ${e.name} AS name, ${COUNT} AS count, COUNT(DISTINCT ${e.userId}) AS members,
+        ${maxInterval}
       FROM ${EVENTS} WHERE ${since}${eventUser}
       GROUP BY name ORDER BY count DESC LIMIT 20`,
     eventSampling: sampling(EVENTS),
@@ -100,7 +102,7 @@ export function analyticsQueries(
         ${countIf(`${m.outcome} != 'busy'`)} AS runs,
         ${countIf(`${m.outcome} = 'failed'`)} AS failed,
         ${countIf(`${m.outcome} = 'deferred'`)} AS deferred,
-        ${countIf(`${m.outcome} = 'busy'`)} AS busy
+        ${countIf(`${m.outcome} = 'busy'`)} AS busy, ${maxInterval}
       FROM ${METRICS} WHERE ${kind('job')}
       GROUP BY name`,
     // How long the runs took. A busy firing found the last run still going
@@ -108,18 +110,18 @@ export function analyticsQueries(
     jobDurations: userId
       ? undefined
       : `
-      SELECT ${m.name} AS name, ${quantile(0.95, m.durationMs)} AS p95Ms
+      SELECT ${m.name} AS name, ${quantile(0.95, m.durationMs)} AS p95Ms, ${maxInterval}
       FROM ${METRICS} WHERE ${kind('job')} AND ${m.outcome} != 'busy'
       GROUP BY name`,
     emails: userId
       ? undefined
       : `
-      SELECT ${m.name} AS name, ${m.outcome} AS outcome, ${COUNT} AS count
+      SELECT ${m.name} AS name, ${m.outcome} AS outcome, ${COUNT} AS count, ${maxInterval}
       FROM ${METRICS} WHERE ${kind('email')}
       GROUP BY name, outcome`,
     realtime: `
       SELECT ${m.name} AS name, ${m.outcome} AS outcome, ${COUNT} AS count,
-        ${sum(m.count)} AS total, ${max(m.count)} AS peak
+        ${sum(m.count)} AS total, ${max(m.count)} AS peak, ${maxInterval}
       FROM ${METRICS} WHERE ${kind('realtime')}${metricUser}
       GROUP BY name, outcome`,
   }
@@ -135,37 +137,28 @@ export async function analyticsReport(
   const queries = analyticsQueries(period, userId, datasets)
   const params: Params = userId ? { user: userId } : {}
   const rows = (query: string | undefined) => (query ? run(query, params) : Promise.resolve([]))
-  const [
-    eventActivity,
-    requestActivity,
-    events,
-    eventSampling,
-    metricSampling,
-    api,
-    pages,
-    jobs,
-    jobDurations,
-    emails,
-    realtime,
-  ] = await Promise.all([
+  const resultSets = await Promise.all([
     rows(queries.eventActivity),
     rows(queries.requestActivity),
     rows(queries.events),
-    // Not by User: these ask about every point.
-    run(queries.eventSampling, {}),
-    run(queries.metricSampling, {}),
     rows(queries.api),
     rows(queries.pages),
     rows(queries.jobs),
     rows(queries.jobDurations),
     rows(queries.emails),
     rows(queries.realtime),
+    // A dataset-wide probe can also flag missing points in a member's report.
+    run(queries.eventSampling, {}),
+    run(queries.metricSampling, {}),
   ])
+  const [eventActivity, requestActivity, events, api, pages, jobs, jobDurations, emails, realtime] =
+    resultSets
   const durations = keyBy(jobDurations, (r) => String(r.name))
   return {
     available: true,
     period,
-    sampled: [...eventSampling, ...metricSampling].some((r) => num(r.maxInterval) > 1),
+    // Read-time sampling can differ from one query to the next.
+    sampled: resultSets.some((set) => set.some((row) => num(row.maxInterval) > 1)),
     activity: mergeActivity(eventActivity, requestActivity, period, Date.now()),
     events: events.map((r) => ({
       name: String(r.name),

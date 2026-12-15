@@ -756,16 +756,24 @@ describeSqlite('unseen market movement SQL', () => {
 
   it("doesn't send a newer digest right after an older one went out", async () => {
     const { send, env, todaysDigest, subjects, digests } = withYesterdaysDigest()
+    const writeDataPoint = vi.fn()
+    const measuredEnv = { ...env, METRICS: { writeDataPoint } }
     send.mockImplementationOnce(async () => {
       await sendUnseenMarketMovementNotifications({ startedAt: NOW })
       return { messageId: 'sent' }
     })
 
-    await consumeDigest(env, 'yesterday')
-    const today = await consumeDigest(env, todaysDigest())
+    await consumeDigest(measuredEnv, 'yesterday')
+    const id = todaysDigest()
+    const today = await consumeDigest(measuredEnv, id)
+    await consumeDigest(measuredEnv, id, 2)
     expect(today.ack).toHaveBeenCalledTimes(1)
     expect(today.retry).not.toHaveBeenCalled()
     expect(subjects()).toEqual(["Yesterday's digest"])
+    expect(writeDataPoint.mock.calls.map(([point]) => point.blobs.slice(0, 5))).toEqual([
+      ['email', 'market-movement-bulk', 'sent', '', 'digest'],
+      ['email', 'market-movement-bulk', 'skipped', '', 'digest'],
+    ])
     expect(digests()).toEqual([
       { yesterday: 1, state: 'sent', dropped: 1 },
       { yesterday: 0, state: 'failed', dropped: 1 },
