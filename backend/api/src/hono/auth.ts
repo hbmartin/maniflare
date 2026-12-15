@@ -11,9 +11,16 @@ import type { UserRole } from 'common/user'
 import type { AuthedUser } from '../helpers/api-handler'
 import { timed, type TimingVariables } from './server-timing'
 
+/** What the request's metric reports (app.ts): the endpoint and who asked. */
+export type MetricVariables = {
+  endpoint?: string
+  uid?: string
+  credential?: 'session' | 'key'
+}
+
 export type AppEnv = {
   Bindings: Env
-  Variables: { betterAuth: Auth } & TimingVariables
+  Variables: { betterAuth: Auth } & TimingVariables & MetricVariables
 }
 
 /** better-auth for this request; its origin and Cloudflare properties vary. */
@@ -51,6 +58,8 @@ export async function requireMember(
 
   const uid = session.user.id
   const isApiKey = !!apiKeyFromHeaders(headers)
+  c.set('uid', uid)
+  c.set('credential', isApiKey ? 'key' : 'session')
   // Better Auth uses the verified key's ID as the synthetic session's ID.
   const credential = isApiKey ? session.session.id : session.session.token
   const user = await timed(c, 'member', () =>

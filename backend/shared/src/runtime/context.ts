@@ -16,6 +16,10 @@ export type RuntimeContext = {
   origin?: string
   /** The API, called in-process by pages rendered for this request. */
   api?: (request: Request) => Promise<Response>
+  /** Set while the API serves a page's in-process call (worker/fetch.ts). */
+  inProcessApi?: true
+  /** Where the request reached Cloudflare, for metrics (shared/metrics.ts). */
+  cf?: { colo?: string; country?: string }
   /** Set while a write-coordinator command runs (see shared/coordinator). */
   command?: CommandScope
   /** Set in the write coordinator: queues a command on its own lock. */

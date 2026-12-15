@@ -25,6 +25,7 @@ export function registerEndpoint<N extends APIPath>(
   const { method, props: schema } = API[name]
   const path = '/' + pathWithPrefix(name)
   app.on(method, path, async (c) => {
+    c.set('endpoint', name)
     const auth = await requireMember(c, ONBOARDING_ENDPOINTS.includes(name))
     const props = {
       ...(method === 'GET' ? queryProps(c) : await bodyProps(c)),

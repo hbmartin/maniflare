@@ -527,6 +527,45 @@ describeSqlite('handleEmailBatch', () => {
     })
   })
 
+  it('records a metric for how each delivery went', async () => {
+    const writeDataPoint = vi.fn()
+    Object.assign(db.env, { METRICS: { writeDataPoint } })
+    const errors: Record<string, unknown> = {
+      'rate@example.test': withCode('E_RATE_LIMIT_EXCEEDED'),
+      'refused@example.test': withCode('E_RECIPIENT_NOT_ALLOWED'),
+      'network@example.test': new Error('connection reset'),
+    }
+    const { env } = fakeEnv({
+      EMAIL: {
+        send: async (m: { to: string }) => {
+          if (errors[m.to]) throw errors[m.to]
+          return { messageId: 'x' }
+        },
+      } as unknown as Env['EMAIL'],
+    })
+    const messages = ['ok@example.test', ...Object.keys(errors)].map((to) => message(job({ to })))
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      await handle({ messages } as never, env, Date.now() + QUEUE_CONSUMER_WALL_TIME_MS)
+      await deliverOne(message(job({ to: 'log@example.test' })), {
+        ...env,
+        EMAIL_DELIVERY: 'log',
+      })
+    } finally {
+      error.mockRestore()
+      warn.mockRestore()
+    }
+    expect(writeDataPoint.mock.calls.map(([point]) => point.blobs.slice(0, 3))).toEqual(
+      ['sent', 'retried', 'refused', 'unknown', 'logged'].map((outcome) => [
+        'email',
+        'market-resolved-bulk',
+        outcome,
+      ])
+    )
+    expect(writeDataPoint.mock.calls[0][0].doubles[1]).toBe(1)
+  })
+
   it('drops a hung ordinary email rather than risk sending it twice, and goes on', async () => {
     let sending = () => {}
     const started = new Promise<void>((resolve) => (sending = resolve))

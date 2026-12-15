@@ -1,8 +1,10 @@
 # Local development
 
 Everything runs on your machine through Wrangler: D1, KV, R2, the Durable
-Objects, the email queue and the Workflow are local copies, kept in
-`.wrangler/state`. No Cloudflare account is needed.
+Objects, the email queue, the Workflow and the Analytics Engine datasets are
+local copies, kept in `.wrangler/state`. No Cloudflare account is needed.
+The scripts run Wrangler with `--local`: the Analytics SQL binding works only
+when deployed, so Admin → Analytics says it's unavailable locally.
 
 ## Prerequisites
 

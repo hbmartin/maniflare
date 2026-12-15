@@ -52,6 +52,7 @@ const vars = {
     'ui-no-has@e2e.test',
     'ui-headers@e2e.test',
     'ui-sign-out@e2e.test',
+    'ui-analytics@e2e.test',
     'deactivated@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
@@ -95,6 +96,9 @@ const dev = spawn(
   wrangler,
   [
     'dev',
+    // Without remote bindings: the Analytics SQL binding (Admin → Analytics)
+    // has no local version, and would otherwise connect to an account.
+    '--local',
     '--port',
     String(PORT),
     '--persist-to',

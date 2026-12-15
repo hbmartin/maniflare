@@ -52,6 +52,11 @@ export default function AdminPage({ initial }: { initial: Status | null }) {
           href="/admin/jobs"
         />
         <LabCard title="Activity statistics" href="/admin/stats" />
+        <LabCard
+          title="Analytics"
+          description="Events, API and page health, jobs, emails and live updates"
+          href="/admin/analytics"
+        />
         <RefreshClients />
         <h2 className="mb-3 text-xl font-bold">Development</h2>
         <LabCard title="Design system" href="/styles" />

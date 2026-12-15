@@ -1,5 +1,6 @@
 import type {
   AnalyticsEngineDataset,
+  AnalyticsSQLBinding,
   D1Database,
   DurableObjectNamespace,
   Fetcher,
@@ -34,6 +35,13 @@ export interface Env extends BrandingAssetVars {
   EMAIL_DEAD_LETTERS?: Queue<unknown>
   /** Workers Analytics Engine: what track() records. */
   ANALYTICS?: AnalyticsEngineDataset
+  /**
+   * Workers Analytics Engine: how the service runs, as requests, page
+   * renders, job runs, emails and realtime (shared/metrics.ts).
+   */
+  METRICS?: AnalyticsEngineDataset
+  /** Reads both Analytics Engine datasets back, for Admin → Analytics. */
+  ANALYTICS_SQL?: AnalyticsSQLBinding
   /** The serving Worker version: its id and its tag, the deployed commit. */
   CF_VERSION_METADATA?: WorkerVersionMetadata
 
@@ -63,4 +71,6 @@ export interface Env extends BrandingAssetVars {
   INSTANCE_TIMEZONE?: string
   /** Turns on GIF search in the editor. */
   GIPHY_KEY?: string
+  /** Turns on Cloudflare Web Analytics: the site's token, 32 hex digits. */
+  WEB_ANALYTICS_TOKEN?: string
 }

@@ -1,0 +1,165 @@
+import Link from 'next/link'
+import { useRouter } from 'next/router'
+import type { ReactNode } from 'react'
+
+import {
+  ANALYTICS_PERIODS,
+  type AnalyticsPeriod,
+  type AnalyticsReport,
+} from 'common/api/admin-types'
+import { ActivityChart } from 'web/components/admin/analytics/activity-chart'
+import { EmailsTable } from 'web/components/admin/analytics/emails-table'
+import { EventsTable } from 'web/components/admin/analytics/events-table'
+import { JobsTable } from 'web/components/admin/analytics/jobs-table'
+import { RealtimeFigures } from 'web/components/admin/analytics/realtime-figures'
+import { RouteHealthTable } from 'web/components/admin/analytics/route-health-table'
+import { WebAnalyticsCard } from 'web/components/admin/analytics/web-analytics-card'
+import { Col } from 'web/components/layout/col'
+import { Page } from 'web/components/layout/page'
+import { Row } from 'web/components/layout/row'
+import { NoSEO } from 'web/components/NoSEO'
+import { ChoicesToggleGroup } from 'web/components/widgets/choices-toggle-group'
+import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
+import { Title } from 'web/components/widgets/title'
+import { useAdmin } from 'web/hooks/use-admin'
+import { useAPIGetter } from 'web/hooks/use-api-getter'
+import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
+import { useDisplayUserById } from 'web/hooks/use-users'
+import { withServerApi } from 'web/lib/api/server-api'
+
+// What Workers Analytics Engine recorded (ADR 0007): members' activity and
+// events, how the API, pages, scheduled jobs, emails and live updates ran.
+// `?user=<id>` narrows it to one User.
+
+export const getServerSideProps = withServerApi(async (_ctx, api) => {
+  const user = await api('me', {})
+  if (user.role !== 'admin') return { redirect: { destination: '/home', permanent: false } }
+  return { props: { auth: user } }
+})
+
+const PERIOD_LABELS: Record<AnalyticsPeriod, string> = {
+  day: 'Last day',
+  week: 'Last week',
+  month: 'Last month',
+}
+const PERIOD_CHOICES = Object.fromEntries(ANALYTICS_PERIODS.map((p) => [PERIOD_LABELS[p], p]))
+
+export default function AnalyticsPage() {
+  const isAdmin = useAdmin()
+  const router = useRouter()
+  const userId = typeof router.query.user === 'string' ? router.query.user : undefined
+  const [period, setPeriod] = usePersistentInMemoryState<AnalyticsPeriod>(
+    'day',
+    'admin-analytics-period'
+  )
+  const { data, loading } = useAPIGetter(
+    'admin-analytics',
+    isAdmin ? { period, userId } : undefined
+  )
+  if (!isAdmin) return null
+
+  return (
+    <Page trackPageView="admin analytics page">
+      <NoSEO />
+      <Col className="mx-auto w-full max-w-5xl gap-8 px-4 pb-8">
+        <Row className="flex-wrap items-center justify-between gap-4">
+          <Title className="mb-0!">Analytics</Title>
+          <ChoicesToggleGroup
+            currentChoice={period}
+            choicesMap={PERIOD_CHOICES}
+            setChoice={(choice) => setPeriod(choice as AnalyticsPeriod)}
+            ariaLabel="Period"
+          />
+        </Row>
+        {userId && <MemberFilter userId={userId} />}
+        {!data ? (
+          loading && <LoadingIndicator />
+        ) : data.available ? (
+          <Report report={data} member={!!userId} />
+        ) : (
+          <Unavailable report={data} />
+        )}
+        <WebAnalyticsCard />
+      </Col>
+    </Page>
+  )
+}
+
+function Report(props: { report: Extract<AnalyticsReport, { available: true }>; member: boolean }) {
+  const { report, member } = props
+  return (
+    <>
+      <Section title="Activity">
+        <ActivityChart activity={report.activity} hourly={report.period === 'day'} />
+      </Section>
+      <Section title="Events">
+        <EventsTable events={report.events} />
+      </Section>
+      <Section title="API" note="Time waiting on D1, KV and other services, not CPU time.">
+        <RouteHealthTable routes={report.api} noun="API requests" />
+      </Section>
+      {!member && (
+        <>
+          <Section title="Pages" note="How long the Worker waited for each page to start.">
+            <RouteHealthTable routes={report.pages} noun="page renders" />
+          </Section>
+          <Section title="Scheduled jobs">
+            <JobsTable jobs={report.jobs} />
+          </Section>
+          <Section title="Emails">
+            <EmailsTable emails={report.emails} />
+          </Section>
+        </>
+      )}
+      <Section title="Live updates">
+        <RealtimeFigures realtime={report.realtime} />
+      </Section>
+    </>
+  )
+}
+
+function Section(props: { title: string; note?: string; children: ReactNode }) {
+  const { title, note, children } = props
+  return (
+    <section className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-lg font-semibold">{title}</h2>
+        {note && <p className="text-ink-500 text-sm">{note}</p>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function MemberFilter(props: { userId: string }) {
+  const user = useDisplayUserById(props.userId)
+  return (
+    <Row className="text-ink-600 items-center gap-2 text-sm">
+      <span>
+        Showing one member: <strong>{user ? `@${user.username}` : props.userId}</strong>
+      </span>
+      <Link href="/admin/analytics" className="text-primary-700 hover:underline">
+        Show everyone
+      </Link>
+    </Row>
+  )
+}
+
+function Unavailable(props: { report: Extract<AnalyticsReport, { available: false }> }) {
+  const { report } = props
+  return (
+    <div className="bg-canvas-50 rounded-lg p-4 text-sm" role="status">
+      {report.reason === 'unbound' ? (
+        <>
+          Analytics are read from Cloudflare through the <code>ANALYTICS_SQL</code> binding, which a
+          deployed Worker has and local development doesn't.
+        </>
+      ) : (
+        <>
+          Cloudflare's Analytics SQL API didn't answer the query.
+          {report.message && <span className="text-ink-500 block pt-1">{report.message}</span>}
+        </>
+      )}
+    </div>
+  )
+}

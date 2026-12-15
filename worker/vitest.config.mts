@@ -32,6 +32,9 @@ export default defineConfig(async () => ({
   plugins: [
     cloudflareTest({
       main: path.join(root, 'worker/api-only.ts'),
+      // The Analytics SQL binding has no local version: without this, the
+      // tests would connect to the signed-in Cloudflare account.
+      remoteBindings: false,
       wrangler: { configPath: path.join(root, 'wrangler.jsonc') },
       miniflare: {
         serviceBindings: { TEST_EMAIL_DLQ: 'test-email-dlq' },

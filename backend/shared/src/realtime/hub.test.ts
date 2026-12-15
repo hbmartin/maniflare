@@ -8,6 +8,7 @@ import {
   RealtimeHub,
   STALE_MS,
   socketTags,
+  type RealtimeMeasure,
   type RealtimeSocket,
 } from './hub'
 
@@ -27,6 +28,7 @@ describeSqlite('RealtimeHub', () => {
   let sockets: FakeSocket[]
   let hub: RealtimeHub
   let hubDb: SqliteDb
+  let measure: ReturnType<typeof vi.fn<RealtimeMeasure>>
 
   const hubOver = (db: SqliteDb) =>
     new RealtimeHub({
@@ -38,9 +40,11 @@ describeSqlite('RealtimeHub', () => {
       },
       getWebSockets: (tag) => sockets.filter((s) => !s.closed && (!tag || s.tags.includes(tag))),
       lastPing: (ws) => (ws as FakeSocket).pingedAt ?? null,
+      measure,
     })
 
   beforeEach(() => {
+    measure = vi.fn<RealtimeMeasure>()
     sockets = []
     hubDb = emptySqlite()
     hub = hubOver(hubDb)
@@ -70,6 +74,23 @@ describeSqlite('RealtimeHub', () => {
     JSON.parse(hub.receive(ws, JSON.stringify({ txid: ++txid, ...message }), now))
   const subscribe = (ws: FakeSocket, topics: string[]) => send(ws, { type: 'subscribe', topics })
   const broadcasts = (ws: FakeSocket) => ws.sent.filter((m) => m.type === 'broadcast')
+
+  it('measures subscribes, broadcasts, closes and sweeps', () => {
+    const ann = connect('s1', 'ann')
+    const bo = connect('s2', 'bo')
+    subscribe(ann, ['global', 'private-user/ann'])
+    subscribe(bo, ['global', 'private-user/ann'])
+    hub.broadcast([{ topics: ['global'], data: {} }])
+    hub.closed(bo)
+    hub.sweep()
+    expect(measure.mock.calls).toEqual([
+      ['subscribe', 'ok', { count: 2, userId: 'ann' }],
+      ['subscribe', 'refused', { count: 1, userId: 'bo' }],
+      ['broadcast', 'sent', { count: 2 }],
+      ['close', 'closed', { userId: 'bo' }],
+      ['sweep', 'open', { count: 2 }],
+    ])
+  })
 
   it('acks every message by its txid, and says what was wrong with a bad one', () => {
     const ws = connect('s1', 'ann')

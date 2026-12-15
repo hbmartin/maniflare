@@ -5,7 +5,9 @@ import type { APIPath } from 'common/api/schema'
 import { APIError } from 'common/api/utils'
 import { BRANDING_ASSET_PATHS } from 'common/instance-branding'
 import { apiKeyFromHeaders } from 'shared/auth/options'
+import { elapsedSince, recordMetric } from 'shared/metrics'
 import { log } from 'shared/monitoring/log'
+import { tryGetContext } from 'shared/runtime/context'
 import type { APIHandler } from '../helpers/api-handler'
 import { coordinated, isCoordinated } from '../coordinator'
 import { unsubscribe } from '../unsubscribe'
@@ -34,6 +36,8 @@ export function createApiApp() {
 
   root.notFound((c) => c.json({ message: `No API route ${c.req.method} ${c.req.path}` }, 404))
 
+  // The first request in this isolate loaded the API, for metrics.
+  let served = false
   app.use('*', async (c, next) => {
     // Defense in depth beside the SameSite=Lax session cookie: a write sent
     // from another site's page is refused. A script with an API key and the
@@ -48,6 +52,8 @@ export function createApiApp() {
     )
       throw new APIError(403, 'A request from another site is refused')
     const start = startTimings(c)
+    const cold = !served
+    served = true
     await next()
     const timing = serverTiming(c.get('timings') ?? [], start)
     try {
@@ -57,6 +63,20 @@ export function createApiApp() {
       c.res = new Response(c.res.body, c.res)
       setApiHeaders(c.res.headers, timing)
     }
+    recordMetric({
+      kind: 'api',
+      name: c.get('endpoint') ?? routeName(c.req.path),
+      outcome: String(c.res.status),
+      status: c.res.status,
+      userId: c.get('uid'),
+      source: tryGetContext()?.inProcessApi
+        ? 'page'
+        : c.get('credential') === 'key'
+          ? 'key'
+          : 'browser',
+      durationMs: elapsedSince(start),
+      cold,
+    })
   })
 
   // Says which version is serving, and which commit it was deployed from, so
@@ -101,6 +121,22 @@ export function createApiApp() {
   root.get(BRANDING_ASSET_PATHS.favicon, (c) => serveBrandingAsset(c, 'favicon'))
   root.get('/media/*', serveMedia)
   return root
+}
+
+// The routes that aren't endpoints of common/api/schema.ts. Sign-in's are
+// named by their path (auth/email-otp/send-verification-otp), with any
+// segment that isn't a plain word, such as a token, as :param. Anything
+// else that matched no route is one name, whatever its path.
+const OTHER_ROUTES = ['upload', 'unsubscribe', 'health']
+const WORD = /^[a-z][a-z-]{0,39}$/
+function routeName(path: string) {
+  const rest = path.replace(/^\/api\//, '')
+  if (rest.startsWith('auth/'))
+    return rest
+      .split('/')
+      .map((segment) => (WORD.test(segment) ? segment : ':param'))
+      .join('/')
+  return OTHER_ROUTES.includes(rest) ? rest : '(no route)'
 }
 
 function onError(error: Error, c: Context<AppEnv>) {

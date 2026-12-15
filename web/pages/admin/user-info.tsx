@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'react-hot-toast'
 
@@ -202,6 +203,12 @@ export default function AdminUserInfoPage() {
                 <div>
                   <div className="font-medium">@{selectedUser.username}</div>
                   <div className="text-ink-500 text-sm">ID: {selectedUser.id}</div>
+                  <Link
+                    href={`/admin/analytics?user=${encodeURIComponent(selectedUser.id)}`}
+                    className="text-primary-700 text-sm hover:underline"
+                  >
+                    Activity in Analytics
+                  </Link>
                 </div>
               </Row>
 

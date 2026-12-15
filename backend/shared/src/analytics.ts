@@ -5,10 +5,20 @@ import { tryGetContext } from 'shared/runtime/context'
 
 // Events go to Workers Analytics Engine, the ANALYTICS binding's dataset,
 // one data point each. The index is the event's name, and the blobs are
-// [name, user id, market id, other properties as JSON]. Query them with the
-// Analytics Engine SQL API, e.g.
+// [name, user id, market id, other properties as JSON]. Admin → Analytics
+// reads them (backend/api/src/analytics/queries.ts); the Analytics Engine SQL
+// API can too, e.g.
 //   SELECT blob1 AS event, SUM(_sample_interval) AS n FROM maniflare_events
 //   WHERE timestamp > NOW() - INTERVAL '1' DAY GROUP BY event
+// See ADR 0007.
+
+/** Each field's column in maniflare_events, for the queries that read it. */
+export const EVENT_COLUMNS = {
+  name: 'blob1',
+  userId: 'blob2',
+  contractId: 'blob3',
+  properties: 'blob4',
+} as const
 
 // A data point's blobs total at most 16 KB.
 const MAX_PROPERTIES_CHARS = 3000

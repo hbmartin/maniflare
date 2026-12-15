@@ -3,6 +3,7 @@ import type { GetServerSideProps, GetServerSidePropsContext } from 'next'
 import { test, vi } from 'vitest'
 
 import { SESSION_COOKIE_NAMES } from 'common/auth/session-cookie'
+import { PAGE_ROUTE_HEADER } from 'common/util/route-pattern'
 
 import {
   homePageProps,
@@ -91,6 +92,17 @@ test('a page sends an ended or deactivated session to sign-in', async () => {
     }
     vi.restoreAllMocks()
   }
+})
+
+test('a page names its route for the Worker\'s metrics', async () => {
+  answerWith({ status: 200, body: { id: 'u1' } })
+  const ctx = {
+    ...context('/alice/rain?tab=bets'),
+    params: { username: 'alice', contractSlug: 'rain' },
+  } as GetServerSidePropsContext
+  await page(ctx)
+  assert.equal(ctx.res.getHeader(PAGE_ROUTE_HEADER), '/[username]/[contractSlug]')
+  vi.restoreAllMocks()
 })
 
 test('a page still fails when the API does', async () => {

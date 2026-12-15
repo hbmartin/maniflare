@@ -19,6 +19,7 @@ import {
 } from 'common/auth/session-cookie'
 import type { User } from 'common/user'
 import { appendQuery, formatApiCall, type ApiCaller } from 'common/util/api'
+import { PAGE_ROUTE_HEADER, routePattern } from 'common/util/route-pattern'
 
 // The API for a page rendered on the server: the same endpoints the browser
 // calls, as the User whose request it is. In the Worker the API runs
@@ -95,6 +96,8 @@ export function withServerApi<P extends Record<string, any>>(
 ): GetServerSideProps<P> {
   return async (ctx) => {
     ctx.res.setHeader('Cache-Control', 'private, no-store')
+    // For the Worker's metrics, which group renders by page.
+    ctx.res.setHeader(PAGE_ROUTE_HEADER, routePattern(ctx.resolvedUrl, ctx.params))
     try {
       return await fn(ctx, serverApi(ctx))
     } catch (error) {
