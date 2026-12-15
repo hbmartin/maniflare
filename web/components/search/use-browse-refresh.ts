@@ -7,7 +7,15 @@ import { MINUTE_MS } from 'common/util/time'
 const NEW_MARKET_TOPICS = ['global/new-contract']
 const NEW_MARKET_REFRESH_DELAY_MS = 250
 
-export function useBrowseRefresh(enabled: boolean, visible: boolean, refresh: () => void) {
+export function useBrowseRefresh(
+  enabled: boolean,
+  visible: boolean,
+  refresh: () => void,
+  alreadyLoaded = false
+) {
+  const hasRun = useRef(false)
+  const returning = useRef(false)
+  const hasInitialResults = useEvent(() => alreadyLoaded)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const refreshVisible = useEvent(() => {
     if (enabled && visible && !document.hidden) refresh()
@@ -26,8 +34,13 @@ export function useBrowseRefresh(enabled: boolean, visible: boolean, refresh: ()
   })
 
   useEffect(() => {
-    if (!enabled || !visible) return
-    refreshVisible()
+    if (!enabled || !visible) {
+      returning.current = hasRun.current
+      return
+    }
+    if (returning.current || !hasInitialResults()) refreshVisible()
+    hasRun.current = true
+    returning.current = false
     const poll = setInterval(refreshVisible, MINUTE_MS)
     const onPageShow = (event: PageTransitionEvent) => {
       if (event.persisted) refreshVisible()
@@ -39,5 +52,5 @@ export function useBrowseRefresh(enabled: boolean, visible: boolean, refresh: ()
       timer.current = undefined
       window.removeEventListener('pageshow', onPageShow)
     }
-  }, [enabled, visible, refreshVisible])
+  }, [enabled, visible, refreshVisible, hasInitialResults])
 }

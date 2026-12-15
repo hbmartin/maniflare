@@ -1,68 +1,64 @@
-import { SetStateAction } from 'react'
-import { useApiSubscription } from './use-api-subscription'
-import { Contract, isMultiCpmmMechanism } from 'common/contract'
-import { Answer } from 'common/answer'
 import { uniqBy } from 'lodash'
+import type { SetStateAction } from 'react'
+
+import type { Answer } from 'common/answer'
+import type { ServerMessage } from 'common/api/websockets'
+import { type Contract, isMultiCpmmMechanism } from 'common/contract'
 import { mergeContractUpdate } from 'common/util/contract-update'
-export const useContractUpdates = <C extends Contract | Pick<Contract, 'id'>>(
+import { useApiSubscription } from './use-api-subscription'
+
+type ContractReference = Pick<Contract, 'id'> & { mechanism?: Contract['mechanism'] }
+
+export function contractUpdateTopics(contract: ContractReference) {
+  const topic = `contract/${contract.id}`
+  return contract.mechanism && isMultiCpmmMechanism(contract.mechanism)
+    ? [topic, `${topic}/new-answer`, `${topic}/updated-answers`]
+    : [topic]
+}
+
+export function applyContractBroadcast<C extends Pick<Contract, 'id'>>(
+  contract: C,
+  { topic, data }: ServerMessage<'broadcast'>
+): C {
+  if (topic === `contract/${contract.id}`) return mergeContractUpdate(contract, data.contract as C)
+  if (topic.endsWith('/new-answer')) {
+    return {
+      ...contract,
+      answers: uniqBy(
+        [...('answers' in contract ? (contract.answers as Answer[]) : []), data.answer as Answer],
+        'id'
+      ),
+    }
+  }
+  if (!('answers' in contract)) return contract
+  const updates = data.answers as (Partial<Answer> & { id: string })[]
+  return {
+    ...contract,
+    answers: (contract.answers as Answer[]).map((answer) => {
+      const update = updates.find((candidate) => candidate.id === answer.id)
+      if (!update) return answer
+      return {
+        ...answer,
+        ...update,
+        ...('resolution' in update ? { resolution: update.resolution ?? undefined } : {}),
+        ...('resolutionTime' in update
+          ? { resolutionTime: update.resolutionTime ?? undefined }
+          : {}),
+        ...('resolutionProbability' in update
+          ? { resolutionProbability: update.resolutionProbability ?? undefined }
+          : {}),
+        ...('resolverId' in update ? { resolverId: update.resolverId ?? undefined } : {}),
+      }
+    }),
+  }
+}
+
+export const useContractUpdates = <C extends ContractReference>(
   initial: C,
   setContract: (value: SetStateAction<C>) => void
 ) => {
   useApiSubscription({
-    topics: [`contract/${initial.id}/new-answer`],
-    enabled: 'mechanism' in initial && isMultiCpmmMechanism(initial.mechanism),
-    onBroadcast: ({ data }) => {
-      setContract((contract) => {
-        return {
-          ...contract,
-          answers: uniqBy(
-            [...('answers' in contract ? contract.answers : []), data.answer as Answer],
-            'id'
-          ),
-        }
-      })
-    },
-  })
-
-  useApiSubscription({
-    topics: [`contract/${initial.id}/updated-answers`],
-    enabled: 'mechanism' in initial && isMultiCpmmMechanism(initial.mechanism),
-    onBroadcast: ({ data }) => {
-      const newAnswerUpdates = data.answers as (Partial<Answer> & {
-        id: string
-      })[]
-      setContract((contract) => {
-        return {
-          ...contract,
-          answers: ('answers' in contract ? contract.answers : []).map((answer) => {
-            const update = newAnswerUpdates.find((newAnswer) => newAnswer.id === answer.id)
-            if (!update) return answer
-            return {
-              ...answer,
-              ...update,
-              ...('resolution' in update ? { resolution: update.resolution ?? undefined } : {}),
-              ...('resolutionTime' in update
-                ? { resolutionTime: update.resolutionTime ?? undefined }
-                : {}),
-              ...('resolutionProbability' in update
-                ? {
-                    resolutionProbability: update.resolutionProbability ?? undefined,
-                  }
-                : {}),
-              ...('resolverId' in update ? { resolverId: update.resolverId ?? undefined } : {}),
-            }
-          }),
-        }
-      })
-    },
-  })
-
-  useApiSubscription({
-    topics: [`contract/${initial.id}`],
-    onBroadcast: ({ data }) => {
-      setContract((contract) => {
-        return mergeContractUpdate(contract, data.contract as C)
-      })
-    },
+    topics: contractUpdateTopics(initial),
+    onBroadcast: (message) => setContract((contract) => applyContractBroadcast(contract, message)),
   })
 }

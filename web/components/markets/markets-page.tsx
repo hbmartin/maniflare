@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
+import { useEvent } from 'client-common/hooks/use-event'
 import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
 import { groupPath } from 'common/group'
 import { buildArray } from 'common/util/array'
@@ -10,17 +11,29 @@ import { HomeQuestions } from 'web/components/home/home-questions'
 import { Page } from 'web/components/layout/page'
 import { DowntimeBanner } from 'web/components/nav/banner'
 import { MobileClubHeader } from 'web/components/nav/mobile-club-header'
-import { useBrowseSearchQueryState } from 'web/components/search/search-query-state'
-import { useSearchResults } from 'web/components/search/use-search-results'
+import {
+  isDefaultMarketsSearch,
+  marketsSearchDefaults,
+  useBrowseSearchQueryState,
+} from 'web/components/search/search-query-state'
+import { type InitialMarketPage, useSearchResults } from 'web/components/search/use-search-results'
 import { LiveRegion } from 'web/components/widgets/live-region'
 import { LoadMoreUntilNotVisible } from 'web/components/widgets/visibility-observer'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { MarketControls } from './market-controls'
-import { MarketRow } from './market-row'
+import { MarketRowView } from './market-row'
 import { MemberAvatar } from './member-avatar'
+import { useMarketRowSnapshots } from './use-market-row-snapshots'
 
-export function MarketsPage({ home = false }: { home?: boolean }) {
+export function MarketsPage({
+  home = false,
+  initialMarkets,
+}: {
+  home?: boolean
+  initialMarkets?: InitialMarketPage
+}) {
   const user = useUser()
+  const initialPage = initialMarkets?.memberId === user?.id ? initialMarkets : undefined
   return (
     <Page
       trackPageView={home ? 'home' : 'questions page'}
@@ -34,17 +47,30 @@ export function MarketsPage({ home = false }: { home?: boolean }) {
       />
       <MobileClubHeader />
       <DowntimeBanner />
-      <HomeQuestions>{user && <Markets key={user.id} memberId={user.id} />}</HomeQuestions>
+      <HomeQuestions hasServerResults={!!initialPage}>
+        {user && <Markets key={user.id} memberId={user.id} initialMarkets={initialPage} />}
+      </HomeQuestions>
     </Page>
   )
 }
 
-const defaults = { defaultSort: 'newest', defaultFilter: 'open' } as const
-
-function Markets({ memberId }: { memberId: string }) {
+function Markets({
+  memberId,
+  initialMarkets,
+}: {
+  memberId: string
+  initialMarkets?: InitialMarketPage
+}) {
   const router = useRouter()
   const profile = usePrivateUser()
-  const [params, update, ready, reset] = useBrowseSearchQueryState(defaults, router.isReady)
+  const [params, update, routerReady, reset] = useBrowseSearchQueryState(
+    marketsSearchDefaults,
+    router.isReady
+  )
+  const initialPage = isDefaultMarketsSearch(params) ? initialMarkets : undefined
+  const [initialRenderTime, setInitialRenderTime] = useState(initialPage?.renderedAt)
+  useEffect(() => setInitialRenderTime(undefined), [])
+  const ready = routerReady && profile?.id === memberId
   const prefix = 'browse-' + memberId
   const controls = useRef<HTMLDivElement>(null)
   const results = useRef<HTMLDivElement>(null)
@@ -65,6 +91,7 @@ function Markets({ memberId }: { memberId: string }) {
   } = useSearchResults({
     persistPrefix: prefix,
     memberId,
+    initialPage,
     searchParams: params,
     includeUsersAndTopics: directory || (!!params.q && !params.t && !params.tf && !params.gids),
     isReady: ready,
@@ -90,25 +117,49 @@ function Markets({ memberId }: { memberId: string }) {
       }
     },
   })
+  const getMarketRow = useMarketRowSnapshots(contracts, ready)
   const scrollToTop = () => {
     controls.current?.closest('.page-scroll-container')?.scrollTo(0, 0)
     window.scrollTo(0, 0)
   }
-  // The page code is shared by all markets. Start loading it alongside
-  // the search request. Strict proxy prefetch keeps member data on demand.
   const warmed = useRef(false)
-  useSafeLayoutEffect(() => {
-    if (!ready || directory || warmed.current || document.hidden) return
+  const warmMarket = useEvent((priority = false) => {
+    if (warmed.current || document.hidden) return
     const { connection } = navigator as Navigator & {
       connection?: { saveData?: boolean; effectiveType?: string }
     }
-    if (connection?.saveData || connection?.effectiveType?.includes('2g')) return
+    if (
+      connection?.saveData ||
+      (!priority && connection?.effectiveType && connection.effectiveType !== '4g')
+    )
+      return
     warmed.current = true
-    void router.prefetch('/[username]/[contractSlug]', undefined, { priority: true }).catch(() => {
-      // A regular navigation can retry if the connection was interrupted.
+    void router.prefetch('/[username]/[contractSlug]', undefined, { priority }).catch(() => {
       warmed.current = false
     })
-  }, [ready, directory, router])
+  })
+  const warmMarketOnFocus = useEvent(() => warmMarket(true))
+  const firstMarket = contracts?.[0]?.id
+  useEffect(() => {
+    if (!routerReady || directory || !firstMarket || warmed.current) return
+    // The first frame paints the rows. After that, this shared route can wait for idle.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        idle =
+          typeof requestIdleCallback === 'function'
+            ? requestIdleCallback(() => warmMarket(), { timeout: 600 })
+            : undefined
+        if (idle === undefined) timer = setTimeout(() => warmMarket(), 0)
+      })
+    })
+    let idle: number | undefined
+    let timer: ReturnType<typeof setTimeout> | undefined
+    return () => {
+      cancelAnimationFrame(frame)
+      if (idle !== undefined) cancelIdleCallback(idle)
+      clearTimeout(timer)
+    }
+  }, [routerReady, directory, firstMarket, warmMarket])
   useSafeLayoutEffect(() => {
     const previous = anchor.current
     anchor.current = undefined
@@ -129,7 +180,13 @@ function Markets({ memberId }: { memberId: string }) {
   return (
     <>
       <div ref={controls} className="sticky top-0 z-10">
-        <MarketControls title={title} params={params} update={change} reset={reset} />
+        <MarketControls
+          title={title}
+          params={params}
+          update={change}
+          reset={reset}
+          disabled={!ready}
+        />
       </div>
       <div ref={results} id={prefix + '-search-results'} aria-busy={pending} className="min-w-0">
         <LiveRegion
@@ -203,11 +260,16 @@ function Markets({ memberId }: { memberId: string }) {
                 className="divide-ink-200 border-ink-200 bg-canvas-0 divide-y overflow-hidden border-y sm:rounded-2xl sm:border"
               >
                 {contracts.map((contract) => (
-                  <MarketRow key={contract.id} contract={contract} />
+                  <MarketRowView
+                    key={contract.id}
+                    {...getMarketRow(contract)}
+                    initialRenderTime={initialRenderTime}
+                    onFocus={warmMarketOnFocus}
+                  />
                 ))}
               </ul>
             )}
-            {shouldLoadMore && <LoadMoreUntilNotVisible loadMore={loadMoreContracts} />}
+            {ready && shouldLoadMore && <LoadMoreUntilNotVisible loadMore={loadMoreContracts} />}
             {!searchError && !shouldLoadMore && count === 0 && (
               <div className="bg-canvas-0 border-ink-200 flex flex-col items-center gap-3 border-y px-5 py-12 text-center sm:rounded-2xl sm:border">
                 <h2 className="text-xl font-bold">

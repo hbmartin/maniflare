@@ -57,9 +57,11 @@ import { PrivateUser, User, type UserRole } from '../user'
 import {
   FIRESTORE_DOC_REF_ID_REGEX,
   type FullMarketSearchResult,
+  MARKET_LIST_PAGE_SIZE,
   searchFollowedProps,
   searchProps,
 } from './market-search-types'
+import type { MarketRowData } from './market-row'
 import {
   FullMarket,
   createMarketProps,
@@ -839,6 +841,12 @@ export const API = (_apiTypeCheck = {
         ids: z.array(z.string()).max(100),
       })
       .strict(),
+  },
+  'market-row-snapshots': {
+    method: 'POST',
+    visibility: 'undocumented',
+    returns: {} as { rows: MarketRowData[]; heldIds: string[] },
+    props: z.object({ ids: z.array(z.string()).min(1).max(MARKET_LIST_PAGE_SIZE) }).strict(),
   },
   // deprecated. use /market/:id?lite=true instead
   'market/:id/lite': {

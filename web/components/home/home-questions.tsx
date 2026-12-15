@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Button } from 'web/components/buttons/button'
 import { useIsAuthorized, usePrivateUser, usePrivateUserLoadFailed } from 'web/hooks/use-user'
 
-export function HomeQuestions(props: { children: ReactNode }) {
+export function HomeQuestions(props: { children: ReactNode; hasServerResults?: boolean }) {
   const isAuthorized = useIsAuthorized() === true
   const privateUser = usePrivateUser()
   const profileLoadFailed = usePrivateUserLoadFailed()
@@ -18,7 +18,7 @@ export function HomeQuestions(props: { children: ReactNode }) {
       </div>
     )
 
-  if (isAuthorized && privateUser) return <>{props.children}</>
+  if (isAuthorized && (privateUser || props.hasServerResults)) return <>{props.children}</>
   return (
     <p role="status" className="text-ink-500 p-3">
       Loading questions…

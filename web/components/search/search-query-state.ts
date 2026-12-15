@@ -29,6 +29,8 @@ const urlParsers = {
   hb: parseAsString,
 } satisfies Record<keyof SearchParams, typeof parseAsString>
 
+export const marketsSearchDefaults = { defaultSort: 'newest', defaultFilter: 'open' } as const
+
 function getSearchDefaults(options: SearchQueryOptions): SearchParams {
   return {
     q: '',
@@ -71,6 +73,19 @@ function resolveSearch(values: SearchQueryValues, defaults: SearchParams): Searc
         : defaults.li,
     hb: values.hb === '1' ? '1' : defaults.hb,
   }
+}
+
+const defaultMarketsSearch = getSearchDefaults(marketsSearchDefaults)
+const searchKeys = Object.keys(urlParsers) as (keyof SearchParams)[]
+
+export function isDefaultMarketsSearch(params: SearchParams) {
+  return searchKeys.every((key) => params[key] === defaultMarketsSearch[key])
+}
+
+export function isDefaultMarketsSearchUrl(url: string) {
+  const query = new URL(url, 'http://localhost').searchParams
+  const values = Object.fromEntries(searchKeys.map((key) => [key, query.get(key)]))
+  return isDefaultMarketsSearch(resolveSearch(values, defaultMarketsSearch))
 }
 
 export function useSearchQueryState(options: SearchQueryOptions & { persistPrefix: string }) {

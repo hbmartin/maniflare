@@ -31,7 +31,13 @@ const initial = {
 } as const
 const views = ['Open', 'Closing soon', 'Following'] as const
 
-export function MarketControls({ title, params, update, reset }: Controls & { title: string }) {
+export function MarketControls({
+  title,
+  params,
+  update,
+  reset,
+  disabled,
+}: Controls & { title: string; disabled: boolean }) {
   const search = useRef<HTMLInputElement>(null)
   const filters = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
@@ -72,7 +78,7 @@ export function MarketControls({ title, params, update, reset }: Controls & { ti
     filters.current?.focus({ preventScroll: true })
   }
   return (
-    <div className="bg-canvas-0 px-4 pt-1 sm:px-0 lg:pt-8">
+    <fieldset disabled={disabled} className="bg-canvas-0 min-w-0 px-4 pt-1 sm:px-0 lg:pt-8">
       <div className="flex flex-wrap items-center gap-3 pb-2 sm:gap-5 sm:pb-3">
         <div className="flex items-center gap-1">
           <h1 className="text-ink-1000 text-[28px] font-bold leading-tight tracking-tight sm:text-[36px]">
@@ -192,7 +198,7 @@ export function MarketControls({ title, params, update, reset }: Controls & { ti
         <p className="text-ink-600 py-2 text-sm">Closing in the next 7 days, soonest first.</p>
       )}
       {open && <Filters params={params} update={update} reset={reset} close={close} />}
-    </div>
+    </fieldset>
   )
 }
 

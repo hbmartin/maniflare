@@ -1,18 +1,30 @@
 import { convertAnswer, convertContract } from 'common/db/convert'
+import { toMarketRowData } from 'common/api/market-row'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { contractColumnsToSelect } from 'shared/utils'
 import { CPMMMultiContract, isMultiCpmm } from 'common/contract'
 import { APIHandler } from './helpers/endpoint'
 import { sortBy } from 'lodash'
+import { readHeldMarketIds } from './position-stats'
 
-export const getMarketsByIds: APIHandler<'markets-by-ids'> = async (props) => {
+export const getMarketsByIds: APIHandler<'markets-by-ids'> = ({ ids }) => readMarketsByIds(ids)
+
+export const getMarketRowSnapshots: APIHandler<'market-row-snapshots'> = async ({ ids }, auth) => {
+  const [markets, heldIds] = await Promise.all([
+    readMarketsByIds(ids),
+    readHeldMarketIds(auth.uid, ids),
+  ])
+  return { rows: markets.map(toMarketRowData), heldIds }
+}
+
+async function readMarketsByIds(ids: string[]) {
   const pg = createSupabaseDirectClient()
   const results = await pg.multi(
     `select ${contractColumnsToSelect} from contracts
             where id in ($1:list);
             select * from answers where contract_id in ($1:list);
             `,
-    [props.ids]
+    [ids]
   )
   const contracts = results[0].map(convertContract)
   const answers = results[1].map(convertAnswer)

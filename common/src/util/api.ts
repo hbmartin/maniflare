@@ -1,4 +1,5 @@
-import { API, APIParams, APIPath, APIResponse } from 'common/api/schema'
+import { API_ROUTES } from 'common/api/routes'
+import type { APIParams, APIPath, APIResponse } from 'common/api/schema'
 import { APIError, ErrorCode, getApiUrl } from 'common/api/utils'
 import { forEach } from 'lodash'
 import { removeUndefinedProps } from 'common/util/object'
@@ -20,7 +21,7 @@ export type ApiCaller = <P extends APIPath>(
 /** Calls an endpoint from the browser, as the signed-in User. */
 export function unauthedApi<P extends APIPath>(path: P, params: APIParams<P>) {
   const { url, rest } = formatApiCall(path, params)
-  return baseApiCall(url, API[path].method, rest) as Promise<APIResponse<P>>
+  return baseApiCall(url, API_ROUTES[path].method, rest) as Promise<APIResponse<P>>
 }
 
 // The URL of a call, with the params that are part of its path (like

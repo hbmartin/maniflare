@@ -78,13 +78,44 @@ test('Markets separates deadlines and personal follows and opens one link per ro
     })
     expect(follow.ok(), await follow.text()).toBe(true)
 
+    await test.step('renders the first page before JavaScript and respects blocked markets', async () => {
+      const block = await page.request.post(`/api/v0/market/${first.id}/block`, { data: {} })
+      expect(block.ok()).toBe(true)
+      const context = await browser.newContext({
+        baseURL,
+        storageState: await page.context().storageState(),
+        javaScriptEnabled: false,
+      })
+      try {
+        const document = await context.newPage()
+        const response = await document.goto('/home?s=newest&f=open&ct=ALL&hb=0')
+        expect(response?.headers()['cache-control']).toContain('private')
+        const rows = document.getByRole('list', { name: 'Market results' })
+        await expect(rows.locator(`[data-market-id="${latest.id}"] a`)).toContainText(
+          latest.question
+        )
+        await expect(rows.getByText(first.question)).toHaveCount(0)
+        expect(await response?.text()).not.toContain(rule)
+      } finally {
+        await context.close()
+        const unblock = await page.request.post(`/api/v0/market/${first.id}/unblock`, { data: {} })
+        expect(unblock.ok()).toBe(true)
+      }
+    })
+
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
+    const startupRequests: string[] = []
+    const recordRequest = (request: { url: () => string }) => {
+      startupRequests.push(new URL(request.url()).pathname)
+    }
+    page.on('request', recordRequest)
     await page.setViewportSize({ width: 390, height: 844 })
     await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
     await page.goto('/home')
     await expect(page.getByRole('heading', { level: 1, name: 'Markets' })).toBeVisible()
     const odds = page.getByRole('button', { name: 'About Reading the odds' })
+    await expect(odds).toBeEnabled()
     await odds.press('Enter')
     const note = page.getByRole('dialog', { name: 'Reading the odds' })
     await expect(note).toContainText('7 times out of 10')
@@ -104,6 +135,11 @@ test('Markets separates deadlines and personal follows and opens one link per ro
       await expect(item.getByRole('button')).toHaveCount(0)
     }
     await expect(row(held)).toContainText('You hold shares')
+    page.off('request', recordRequest)
+    expect(startupRequests.filter((path) => path === '/api/market-row-snapshots')).toHaveLength(1)
+    expect(startupRequests).not.toContain('/api/search-markets-full')
+    expect(startupRequests).not.toContain('/api/markets-by-ids')
+    expect(startupRequests).not.toContain('/api/get-held-market-ids')
     await expect(row(latest)).toContainText('65%')
     await expect(row(team)).toContainText(/Otters\s*55%\s*Foxes\s*30%/)
     await expect(row(team)).not.toContainText('Owls')

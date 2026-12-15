@@ -61,6 +61,28 @@ describe('APIRealtimeClient', () => {
     expect(JSON.parse(FakeSocket.made[0].sent[0]).topics).toEqual(['global', 'other'])
   })
 
+  it('acknowledges all requested topics on the first connection and after reconnecting', async () => {
+    const client = new APIRealtimeClient('wss://x/ws')
+    const onAcknowledged = vi.fn()
+    const handler = vi.fn()
+    const topics = ['contract/market', 'contract/market/updated-answers']
+    await client.subscribe(topics, handler, onAcknowledged)
+    for (const index of [0, 1]) {
+      const socket = FakeSocket.made[index]
+      socket.open()
+      expect(onAcknowledged).toHaveBeenCalledTimes(index)
+      const { txid } = JSON.parse(socket.sent[0])
+      socket.onmessage?.({ data: JSON.stringify({ type: 'ack', txid }) })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(onAcknowledged).toHaveBeenCalledTimes(index + 1)
+      if (index === 0) {
+        socket.closed()
+        vi.advanceTimersByTime(5000)
+      }
+    }
+    await client.unsubscribe(topics, handler)
+  })
+
   it('waits longer each time it fails to reconnect, until it connects', () => {
     const client = new APIRealtimeClient('wss://x/ws')
     client.subscribe(['global'], () => {}).catch(() => {})
