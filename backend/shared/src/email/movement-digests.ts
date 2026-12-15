@@ -21,9 +21,9 @@ import { createSupabaseDirectClient, type SupabaseDirectClient } from 'shared/su
 import {
   deliverEmail,
   EmailConfigurationError,
-  EmailSendTimeoutError,
   isPermanentEmailRefusal,
   missingSender,
+  recordEmailDelivery,
   sendFailureFields,
   type DigestClaimRepair,
   type EmailJob,
@@ -652,6 +652,7 @@ export async function deliverMovementDigest(
     !getNotificationDestinationsForUser(privateUser, 'market_movements').sendToEmail
   ) {
     await failDigest(db, id)
+    recordEmailDelivery(env, job.template, 'skipped', 'digest')
     return undefined
   }
 
@@ -662,11 +663,7 @@ export async function deliverMovementDigest(
   }
 
   try {
-    await withTimeout(
-      deliverEmail(env, job),
-      QUEUED_EMAIL_TIMEOUT_MS,
-      () => new EmailSendTimeoutError()
-    )
+    await deliverEmail(env, job, { source: 'digest', timeoutMs: QUEUED_EMAIL_TIMEOUT_MS })
   } catch (err) {
     const code = err instanceof Error && 'code' in err ? err.code : undefined
     if (

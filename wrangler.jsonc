@@ -10,6 +10,8 @@
   "compatibility_flags": ["nodejs_compat"],
   "alias": {
     "open-next-worker": "./web/.open-next/worker.js",
+    // The web app's routes, which name page renders in the metrics.
+    "next-routes-manifest": "./web/.next/routes-manifest.json",
   },
   "assets": {
     "directory": "web/.open-next/assets",

@@ -12,14 +12,18 @@ import {
   isOnboardingError,
   type ErrorCode,
 } from 'common/api/utils'
-import { onboardingPath, safeNext, signInPath } from 'common/auth/auth-pages'
+import {
+  isUntrackedPage,
+  onboardingPath,
+  safeNext,
+  signInPath,
+} from 'common/auth/auth-pages'
 import {
   cookieHeaderHasSession,
   SESSION_COOKIE_NAMES,
 } from 'common/auth/session-cookie'
 import type { User } from 'common/user'
 import { appendQuery, formatApiCall, type ApiCaller } from 'common/util/api'
-import { PAGE_ROUTE_HEADER, routePattern } from 'common/util/route-pattern'
 
 // The API for a page rendered on the server: the same endpoints the browser
 // calls, as the User whose request it is. In the Worker the API runs
@@ -96,8 +100,8 @@ export function withServerApi<P extends Record<string, any>>(
 ): GetServerSideProps<P> {
   return async (ctx) => {
     ctx.res.setHeader('Cache-Control', 'private, no-store')
-    // For the Worker's metrics, which group renders by page.
-    ctx.res.setHeader(PAGE_ROUTE_HEADER, routePattern(ctx.resolvedUrl, ctx.params))
+    const reload = ownDocument(ctx)
+    if (reload) return reload
     try {
       return await fn(ctx, serverApi(ctx))
     } catch (error) {
@@ -182,6 +186,8 @@ export const signInPageProps: GetServerSideProps<SignInPageProps> = async (
   ctx
 ) => {
   ctx.res.setHeader('Cache-Control', 'private, no-store')
+  const reload = ownDocument(ctx)
+  if (reload) return reload
   const { next } = ctx.query
   const session = await sessionOf(ctx)
   const continueTo =
@@ -200,6 +206,8 @@ export const signInPageProps: GetServerSideProps<SignInPageProps> = async (
  */
 export const onboardingPageProps: GetServerSideProps = async (ctx) => {
   ctx.res.setHeader('Cache-Control', 'private, no-store')
+  const reload = ownDocument(ctx)
+  if (reload) return reload
   const { next } = ctx.query
   switch (await sessionOf(ctx)) {
     case 'member':
@@ -236,3 +244,22 @@ async function sessionOf(ctx: GetServerSidePropsContext): Promise<PageSession> {
 const redirect = (destination: string) => ({
   redirect: { destination, permanent: false },
 })
+
+/**
+ * A page with a credential in its address (isUntrackedPage) renders only as
+ * its own document, where no tracker loads (PageAnalytics). A tracker loaded
+ * by an earlier page follows client-side navigations, so one to such a page,
+ * by a link or by another page's redirect, is answered with a full page load
+ * of it instead: Next loads a redirect outside its base path as a document.
+ */
+function ownDocument(ctx: GetServerSidePropsContext) {
+  if (!isClientNavigation(ctx) || !isUntrackedPage(ctx.resolvedUrl)) return undefined
+  return {
+    redirect: { destination: ctx.resolvedUrl, permanent: false, basePath: false },
+  } as const
+}
+
+/** A data request from Next's router in the browser, not a document request. */
+const isClientNavigation = (ctx: GetServerSidePropsContext) =>
+  ctx.req.headers['x-nextjs-data'] === '1' ||
+  !!ctx.req.url?.startsWith('/_next/data/')

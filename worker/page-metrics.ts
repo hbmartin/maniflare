@@ -1,4 +1,3 @@
-import { PAGE_ROUTE_HEADER } from 'common/util/route-pattern'
 import { elapsedSince, recordMetric } from 'shared/metrics'
 
 // A page render's metric (shared/metrics.ts): its route, its status and how
@@ -6,29 +5,30 @@ import { elapsedSince, recordMetric } from 'shared/metrics'
 
 const DATA_PATH = /^\/_next\/data\/[^/]+(\/.*)\.json$/
 
-/**
- * Records the render of `request`, begun at `start`, and returns `response`
- * without the route header the page set for it.
- */
+type Route = { page: string; regex: string }
+/** The parts of web/.next/routes-manifest.json read here. */
+export type RoutesManifest = { staticRoutes: Route[]; dynamicRoutes: Route[] }
+
+/** Records the render of `request`, begun at `start`, by its page's route. */
 export function recordPageRender(
   request: Request,
   response: Response,
   start: number,
-  cold: boolean
+  cold: boolean,
+  routes: RoutesManifest
 ) {
   const { pathname } = new URL(request.url)
   const data = DATA_PATH.exec(pathname)
-  const route = response.headers.get(PAGE_ROUTE_HEADER)
+  const path = data ? pageOfData(data[1]) : pathname
   recordMetric({
     kind: 'page',
-    name: route || unnamedPage(response.status, data ? pageOfData(data[1]) : pathname),
+    name: pageRoute(routes, path) ?? unnamedPage(response.status, path),
     outcome: String(response.status),
     status: response.status,
     source: data ? 'data' : 'document',
     durationMs: elapsedSince(start),
     cold,
   })
-  return route === null ? response : withoutRouteHeader(response)
 }
 
 /** A page request sent to sign in first, without rendering. */
@@ -45,23 +45,28 @@ export function recordSignInRedirect(response: Response) {
 // /_next/data/<build>/index.json is the data of /.
 const pageOfData = (path: string) => (path === '/index' ? '/' : path)
 
-// Every page with a parameter in its route names itself (withServerApi in
-// web). One that doesn't has a fixed path, which names it when it rendered.
-// Anything else, such as a 404 for a mistyped link or a slash-trimming
-// redirect, could have a token or a scanner's guess in its path.
+const compiled = new WeakMap<RoutesManifest, { page: string; regex: RegExp }[]>()
+
+/**
+ * The route that serves `path`, as Next.js picks it: a page with a fixed
+ * path first, then the dynamic routes in the manifest's order, the most
+ * specific first. /topic/topic is /topic/[topicSlug], whatever its words.
+ */
+function pageRoute(manifest: RoutesManifest, path: string) {
+  let routes = compiled.get(manifest)
+  if (!routes) {
+    routes = [...manifest.staticRoutes, ...manifest.dynamicRoutes].map(({ page, regex }) => ({
+      page,
+      regex: new RegExp(regex),
+    }))
+    compiled.set(manifest, routes)
+  }
+  return routes.find((route) => route.regex.test(path))?.page
+}
+
+// A path no route serves names nothing, unless it rendered: then it is a
+// file with a fixed path. Anything else could have a scanner's guess in it.
 function unnamedPage(status: number, path: string) {
   if (status >= 200 && status < 300) return path
   return status === 404 ? '(no route)' : status < 400 ? '(redirect)' : '(error)'
-}
-
-function withoutRouteHeader(response: Response) {
-  try {
-    response.headers.delete(PAGE_ROUTE_HEADER)
-    return response
-  } catch {
-    // Headers that can't change: remove it from a copy.
-    const copy = new Response(response.body, response)
-    copy.headers.delete(PAGE_ROUTE_HEADER)
-    return copy
-  }
 }

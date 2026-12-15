@@ -8,11 +8,10 @@ import {
   EmailConfigurationError,
   emailLogMode,
   emailLogWarning,
-  EmailSendTimeoutError,
   isPermanentEmailRefusal,
+  recordEmailDelivery,
   sendFailureFields,
 } from 'shared/email/send'
-import { withTimeout } from 'shared/jobs/budget'
 import { log } from 'shared/monitoring/log'
 import type { Env } from 'shared/runtime/env'
 import { OTP_TTL_SECONDS } from './options'
@@ -55,16 +54,21 @@ export async function deliverSignInCode(
         warning: emailLogWarning(env),
       })
     )
+    recordEmailDelivery(env, 'sign-in-code', 'logged', 'direct')
     return
   }
   await send('sign-in code', email, () =>
-    deliverEmail(env, {
-      to: email,
-      subject: `Your sign-in code: ${code}`,
-      template: 'sign-in-code',
-      data: { code, url, minutes: String(OTP_TTL_SECONDS / 60) },
-      origin,
-    })
+    deliverEmail(
+      env,
+      {
+        to: email,
+        subject: `Your sign-in code: ${code}`,
+        template: 'sign-in-code',
+        data: { code, url, minutes: String(OTP_TTL_SECONDS / 60) },
+        origin,
+      },
+      { source: 'direct' }
+    )
   )
 }
 
@@ -87,19 +91,20 @@ export async function deliverInvitation(
         warning: emailLogWarning(env),
       })
     )
+    recordEmailDelivery(env, 'invitation', 'logged', 'direct')
     return 'logged'
   }
   try {
-    await withTimeout(
-      deliverEmail(env, {
+    await deliverEmail(
+      env,
+      {
         to: email,
         subject: `You're invited to ${instance}`,
         template: 'invitation',
         data: { signInUrl, inviterUsername: inviterUsername ?? '' },
         origin: instanceOrigin(),
-      }),
-      2 * MINUTE_MS,
-      () => new EmailSendTimeoutError()
+      },
+      { source: 'direct', timeoutMs: 2 * MINUTE_MS }
     )
     return 'sent'
   } catch (error) {

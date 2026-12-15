@@ -18,7 +18,8 @@
       "shared/*": ["../backend/shared/src/*"],
       "api/*": ["../backend/api/src/*"],
       "scheduler/*": ["../backend/scheduler/src/*"],
-      "open-next-worker": ["./open-next-worker.d.ts"]
+      "open-next-worker": ["./open-next-worker.d.ts"],
+      "next-routes-manifest": ["./next-routes-manifest.d.ts"]
     }
   },
   "include": ["./**/*.ts"],

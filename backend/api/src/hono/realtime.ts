@@ -1,6 +1,7 @@
 import type { Context } from 'hono'
 
 import { APIError } from 'common/api/utils'
+import { recordMetric } from 'shared/metrics'
 import {
   REALTIME_AUTH_GENERATION_HEADER,
   REALTIME_UID_HEADER,
@@ -16,13 +17,25 @@ import { requireMember, type AppEnv } from './auth'
 export async function connectRealtime(c: Context<AppEnv>) {
   if (c.req.header('upgrade')?.toLowerCase() !== 'websocket')
     return c.json({ message: 'Expected a websocket upgrade' }, 426)
-  // A browser sends the session cookie on a websocket opened from any site.
-  if (!fromThisSite(c.req.raw)) throw new APIError(403, 'Websockets from other sites are refused')
-  const { uid, authGeneration } = await requireMember(c)
+  const { uid, authGeneration } = await admit(c)
   const headers = new Headers(c.req.raw.headers)
   headers.set(REALTIME_UID_HEADER, uid)
   headers.set(REALTIME_AUTH_GENERATION_HEADER, String(authGeneration))
   return realtimeStub(c.env).fetch(new Request(c.req.raw, { headers }))
+}
+
+/** The member the socket is for; a refusal counts as a refused connection. */
+async function admit(c: Context<AppEnv>) {
+  try {
+    // A browser sends the session cookie on a websocket opened from any site.
+    if (!fromThisSite(c.req.raw)) throw new APIError(403, 'Websockets from other sites are refused')
+    return await requireMember(c)
+  } catch (error) {
+    // The Realtime object counts its own refusals, as of a deactivated User.
+    if (error instanceof APIError)
+      recordMetric({ kind: 'realtime', name: 'connect', outcome: 'refused' })
+    throw error
+  }
 }
 
 // The page's host, or no Origin at all, as from a script with an API key.

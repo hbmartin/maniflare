@@ -3,6 +3,11 @@
   "compilerOptions": {
     "types": ["node", "@cloudflare/vitest-plugin/types"]
   },
-  "include": ["./**/*.ts", "../worker-configuration.d.ts", "../open-next-worker.d.ts"],
+  "include": [
+    "./**/*.ts",
+    "../worker-configuration.d.ts",
+    "../open-next-worker.d.ts",
+    "../next-routes-manifest.d.ts"
+  ],
   "exclude": []
 }

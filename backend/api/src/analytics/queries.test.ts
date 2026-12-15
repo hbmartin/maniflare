@@ -3,20 +3,44 @@ import { describe, expect, it, vi } from 'vitest'
 import { analyticsQueries, analyticsReport, parseTime, type RunQuery } from './queries'
 
 // Admin → Analytics' queries, in the Analytics SQL API's dialect as the
-// binding answers it (checked against a live dataset when written): datasets
-// by schema-qualified name, every aggregate weighted by sampleInterval, no
+// binding answers it: datasets by schema-qualified name, aggregates the
+// binding weighs by sampleInterval itself, quantiles weighed explicitly, no
 // max(), and no ORDER BY on a renamed column.
 
 const allSql = (queries: Record<string, string | undefined>) =>
   Object.values(queries).filter((q): q is string => !!q)
 
 describe('analyticsQueries', () => {
-  it('weighs every count by the sample interval', () => {
+  it('leaves counts and sums to the binding to weigh, and weighs quantiles', () => {
     for (const sql of allSql(analyticsQueries('week'))) {
-      expect(sql).not.toMatch(/count\(\)|countIf\(|\bmax\(/i)
-      expect(sql).toContain('sampleInterval')
+      // Weighing again would count a sampled point sampleInterval² times.
+      expect(sql).not.toMatch(/sum\(sampleInterval|sumIf\(sampleInterval|\* sampleInterval/)
+      expect(sql).not.toMatch(/\bmax\(/i)
       expect(sql).toMatch(/FROM events\.analyticsEngine\."maniflare_(events|metrics)"/)
+      for (const quantile of sql.match(/quantile\w*\([^)]*\)\([^)]*\)/g) ?? [])
+        expect(quantile).toMatch(/, sampleInterval\)$/)
     }
+    expect(analyticsQueries('week').api).toContain('count() AS requests')
+  })
+
+  it("reads this instance's datasets, and only names it can quote", () => {
+    const queries = analyticsQueries('day', undefined, {
+      events: 'staging_events',
+      metrics: 'staging_metrics',
+    })
+    expect(queries.events).toContain('events.analyticsEngine."staging_events"')
+    expect(queries.api).toContain('events.analyticsEngine."staging_metrics"')
+    expect(() =>
+      analyticsQueries('day', undefined, { events: 'x"; DROP', metrics: 'staging_metrics' })
+    ).toThrow(/dataset name/)
+  })
+
+  it('lists every route, and times only the job runs that ran', () => {
+    const queries = analyticsQueries('week')
+    expect(queries.api).not.toContain('LIMIT')
+    expect(queries.pages).not.toContain('LIMIT')
+    expect(queries.jobs).not.toContain('quantile')
+    expect(queries.jobDurations).toContain(`blob3 != 'busy'`)
   })
 
   it("orders only by an aggregate's alias", () => {
@@ -66,9 +90,15 @@ describe('analyticsReport', () => {
     ],
     pages: [],
     jobs: [
-      { name: 'z-job', runs: 1, failed: 0, deferred: 0, busy: 0, p95Ms: 5 },
-      { name: 'a-job', runs: 2, failed: 1, deferred: 0, busy: 1, p95Ms: 9 },
+      { name: 'z-job', runs: 1, failed: 0, deferred: 0, busy: 0 },
+      { name: 'a-job', runs: 2, failed: 1, deferred: 0, busy: 1 },
     ],
+    jobDurations: [
+      { name: 'a-job', p95Ms: 9 },
+      { name: 'z-job', p95Ms: '5' },
+    ],
+    eventSampling: [{ maxInterval: 1 }],
+    metricSampling: [{ maxInterval: '4' }],
     emails: [
       { name: 'new-comment', outcome: 'sent', count: 4 },
       { name: 'digest', outcome: 'retried', count: 1 },
@@ -102,7 +132,11 @@ describe('analyticsReport', () => {
     ])
     expect(report.events).toEqual([{ name: 'view home', count: 17, members: 1 }])
     expect(report.api[0]).toEqual(answers.api[0])
-    expect(report.jobs.map((j) => j.name)).toEqual(['a-job', 'z-job'])
+    expect(report.jobs).toEqual([
+      { name: 'a-job', runs: 2, failed: 1, deferred: 0, busy: 1, p95Ms: 9 },
+      { name: 'z-job', runs: 1, failed: 0, deferred: 0, busy: 0, p95Ms: 5 },
+    ])
+    expect(report.sampled).toBe(true)
     expect(report.emails.map((e) => e.name)).toEqual(['digest', 'new-comment'])
     expect(report.realtime).toEqual({
       connects: 5,
@@ -113,14 +147,22 @@ describe('analyticsReport', () => {
       framesSent: 42,
       peakSockets: 4,
     })
-    expect(run).toHaveBeenCalledTimes(8)
+    expect(run).toHaveBeenCalledTimes(11)
   })
 
-  it('passes the User to every query it runs', async () => {
+  it('says whether any point was sampled', async () => {
+    const run: RunQuery = vi.fn(async (sql) =>
+      sql.includes('maxInterval') ? [{ maxInterval: 1 }] : []
+    )
+    expect((await analyticsReport(run, 'day')).sampled).toBe(false)
+  })
+
+  it("passes the User to every query it runs, but asks about sampling for everyone's points", async () => {
     const run: RunQuery = vi.fn(async () => [])
     await analyticsReport(run, 'week', 'u1')
-    expect(run).toHaveBeenCalledTimes(5)
-    for (const [, params] of vi.mocked(run).mock.calls) expect(params).toEqual({ user: 'u1' })
+    expect(run).toHaveBeenCalledTimes(7)
+    for (const [sql, params] of vi.mocked(run).mock.calls)
+      expect(params).toEqual(sql.includes('maxInterval') ? {} : { user: 'u1' })
   })
 })
 

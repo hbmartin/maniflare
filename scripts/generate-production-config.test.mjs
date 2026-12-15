@@ -109,6 +109,28 @@ test.each([true, false])('sets the Web Analytics regional exclusion to %s', (exc
   )
 })
 
+test('gives the instance its own Analytics Engine datasets, written and read', () => {
+  const analyticsDatasets = { events: 'staging_events', metrics: 'staging_metrics' }
+  const result = runGenerator(
+    {
+      ...base,
+      analytics_engine_datasets: [
+        { binding: 'ANALYTICS', dataset: 'maniflare_events' },
+        { binding: 'METRICS', dataset: 'maniflare_metrics' },
+      ],
+    },
+    JSON.stringify({ ...overrides, analyticsDatasets })
+  )
+  assert.equal(result.status, 0, result.stderr)
+  const config = JSON.parse(readFileSync(result.outputPath, 'utf8'))
+  assert.deepEqual(config.analytics_engine_datasets, [
+    { binding: 'ANALYTICS', dataset: 'staging_events' },
+    { binding: 'METRICS', dataset: 'staging_metrics' },
+  ])
+  assert.equal(config.vars.ANALYTICS_EVENTS_DATASET, 'staging_events')
+  assert.equal(config.vars.ANALYTICS_METRICS_DATASET, 'staging_metrics')
+})
+
 const marker = 'raw-input-marker'
 const missingDatabase = { ...overrides }
 delete missingDatabase.databaseId
@@ -138,6 +160,22 @@ test.each([
     'non-boolean Web Analytics regional exclusion',
     JSON.stringify({ ...overrides, webAnalyticsExcludeEeaUkCh: marker }),
     /webAnalyticsExcludeEeaUkCh must be a boolean/,
+  ],
+  [
+    'dataset name that is not an identifier',
+    JSON.stringify({
+      ...overrides,
+      analyticsDatasets: { events: `x"; ${marker}`, metrics: 'staging_metrics' },
+    }),
+    /analyticsDatasets must name two different datasets/,
+  ],
+  [
+    'one dataset for both',
+    JSON.stringify({
+      ...overrides,
+      analyticsDatasets: { events: 'staging', metrics: 'staging' },
+    }),
+    /analyticsDatasets must name two different datasets/,
   ],
   [
     'non-string branding var',

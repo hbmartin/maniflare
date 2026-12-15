@@ -69,14 +69,17 @@ describe('a page calling the API in-process', () => {
     const { cookie } = await operatorMember()
     expect(cookie).toContain('__Secure-maniflare.session_token=')
     const handler = createFetchHandler(async () => ({
-      fetch: async (page: Request) => {
-        const response = await inProcessApi()!(
-          new Request(`http://localhost:8787/api/${pathWithPrefix('me')}`, {
-            headers: { cookie: page.headers.get('cookie') ?? '' },
-          })
-        )
-        return new Response(String(response.status))
+      app: {
+        fetch: async (page: Request) => {
+          const response = await inProcessApi()!(
+            new Request(`http://localhost:8787/api/${pathWithPrefix('me')}`, {
+              headers: { cookie: page.headers.get('cookie') ?? '' },
+            })
+          )
+          return new Response(String(response.status))
+        },
       },
+      routes: { staticRoutes: [], dynamicRoutes: [] },
     }))
     const ctx = createExecutionContext()
     const response = await handler(

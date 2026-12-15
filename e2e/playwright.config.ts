@@ -18,6 +18,13 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',
     ...devices[webkit ? 'Desktop Safari' : 'Desktop Chrome'],
+    // The e2e server turns Web Analytics on (serve.mjs): its beacon goes
+    // nowhere, unless a test serves one.
+    ...(!webkit && {
+      launchOptions: {
+        args: ['--host-resolver-rules=MAP static.cloudflareinsights.com ~NOTFOUND'],
+      },
+    }),
   },
   webServer: {
     command: 'node e2e/serve.mjs',

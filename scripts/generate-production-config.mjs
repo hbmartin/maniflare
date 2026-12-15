@@ -24,6 +24,12 @@ const overridePatterns = {
 const optionalPatterns = {
   webAnalyticsToken: /^[a-f0-9]{32}$/i,
 }
+// Optional: this instance's own Analytics Engine datasets, for a Cloudflare
+// account that holds more than one instance. Every Worker in an account can
+// read every dataset, so two instances writing the same ones would each show
+// both on Admin → Analytics. Without it, maniflare_events and
+// maniflare_metrics. A name goes into Admin → Analytics' SQL as it is.
+const datasetName = /^[a-z][a-z0-9_]{0,62}$/
 
 function readOverrides() {
   const raw = process.env[variable]
@@ -43,6 +49,7 @@ function readOverrides() {
       (key) =>
         key !== 'branding' &&
         key !== 'webAnalyticsExcludeEeaUkCh' &&
+        key !== 'analyticsDatasets' &&
         !Object.hasOwn(overridePatterns, key) &&
         !Object.hasOwn(optionalPatterns, key)
     )
@@ -62,7 +69,23 @@ function readOverrides() {
       throw new Error(`${variable}.${key} is invalid.`)
     }
   }
-  const { branding, webAnalyticsExcludeEeaUkCh } = overrides
+  const { branding, webAnalyticsExcludeEeaUkCh, analyticsDatasets } = overrides
+  if (
+    analyticsDatasets !== undefined &&
+    (!analyticsDatasets ||
+      typeof analyticsDatasets !== 'object' ||
+      Array.isArray(analyticsDatasets) ||
+      Object.keys(analyticsDatasets).length !== 2 ||
+      !['events', 'metrics'].every(
+        (key) =>
+          typeof analyticsDatasets[key] === 'string' && datasetName.test(analyticsDatasets[key])
+      ) ||
+      analyticsDatasets.events === analyticsDatasets.metrics)
+  ) {
+    throw new Error(
+      `${variable}.analyticsDatasets must name two different datasets, events and metrics, in lowercase letters, digits and underscores.`
+    )
+  }
   if (webAnalyticsExcludeEeaUkCh !== undefined && typeof webAnalyticsExcludeEeaUkCh !== 'boolean') {
     throw new Error(`${variable}.webAnalyticsExcludeEeaUkCh must be a boolean.`)
   }
@@ -97,6 +120,7 @@ try {
     branding,
     webAnalyticsToken,
     webAnalyticsExcludeEeaUkCh,
+    analyticsDatasets,
   } = readOverrides()
   const { config, error } = ts.parseConfigFileTextToJson(inputPath, readFileSync(inputPath, 'utf8'))
   if (error) throw new Error(`${inputPath} could not be parsed.`)
@@ -112,11 +136,20 @@ try {
     ...(webAnalyticsExcludeEeaUkCh === undefined
       ? {}
       : { WEB_ANALYTICS_EXCLUDE_EEA_UK_CH: String(webAnalyticsExcludeEeaUkCh) }),
+    // Admin → Analytics reads the datasets the bindings below write.
+    ...(analyticsDatasets && {
+      ANALYTICS_EVENTS_DATASET: analyticsDatasets.events,
+      ANALYTICS_METRICS_DATASET: analyticsDatasets.metrics,
+    }),
     INSTANCE_URL: `https://${hostname}`,
   }
   getBinding(config.d1_databases, 'DB').database_id = databaseId
   getBinding(config.kv_namespaces, 'KV').id = kvNamespaceId
   getBinding(config.r2_buckets, 'MEDIA').bucket_name = mediaBucketName
+  if (analyticsDatasets) {
+    getBinding(config.analytics_engine_datasets, 'ANALYTICS').dataset = analyticsDatasets.events
+    getBinding(config.analytics_engine_datasets, 'METRICS').dataset = analyticsDatasets.metrics
+  }
 
   writeFileSync(outputPath, `${JSON.stringify(config, null, 2)}\n`, {
     mode: 0o600,
