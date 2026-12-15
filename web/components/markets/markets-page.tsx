@@ -117,7 +117,7 @@ function Markets({
       }
     },
   })
-  const getMarketRow = useMarketRowSnapshots(contracts, ready)
+  const getMarketRow = useMarketRowSnapshots(contracts, ready, prefix)
   const scrollToTop = () => {
     controls.current?.closest('.page-scroll-container')?.scrollTo(0, 0)
     window.scrollTo(0, 0)

@@ -22,6 +22,9 @@ export const CLIENT_MESSAGE_SCHEMAS = {
   }),
 } as const
 
+/** The most topics one connection may follow. The realtime hub refuses a subscribe past it. */
+export const MAX_TOPICS_PER_SOCKET = 1000
+
 // mqp: it may be not unusual for clients to subscribe to topics in ways such that they
 // receive multiple messages at the same time if there is something like a new bet.
 // in that case i'm not sure if it would be worthwhile to implement a message format

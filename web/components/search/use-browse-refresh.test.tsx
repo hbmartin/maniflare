@@ -61,3 +61,31 @@ test('refreshes on entry and return, batches new markets and polls only while vi
   assert.equal(refreshes, 4)
   assert.equal(unsubscribe.mock.calls.length, 1)
 })
+
+test('refreshes a server seed first shown after the page was hidden', () => {
+  vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockImplementation(async () => {})
+  vi.spyOn(APIRealtimeClient.prototype, 'unsubscribe').mockImplementation(async () => {})
+  let refreshes = 0
+  function Probe({ visible }: { visible: boolean }) {
+    useBrowseRefresh(true, visible, () => refreshes++, true)
+    return null
+  }
+  const mount = (visible: boolean) => {
+    const root = createRoot(document.createElement('div'))
+    act(() => root.render(<Probe visible={visible} />))
+    return {
+      show: () => act(() => root.render(<Probe visible />)),
+      unmount: () => act(() => root.unmount()),
+    }
+  }
+
+  const shown = mount(true)
+  assert.equal(refreshes, 0)
+  shown.unmount()
+
+  const hidden = mount(false)
+  assert.equal(refreshes, 0)
+  hidden.show()
+  assert.equal(refreshes, 1)
+  hidden.unmount()
+})
