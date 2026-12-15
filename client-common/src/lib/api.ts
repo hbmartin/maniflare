@@ -1,4 +1,5 @@
-import { API, APIParams, APIPath, APIResponse } from 'common/api/schema'
+import { API_ROUTES } from 'common/api/routes'
+import type { APIParams, APIPath, APIResponse } from 'common/api/schema'
 import {
   BaseApiCallOptions,
   baseApiCall,
@@ -31,7 +32,7 @@ export async function apiCall<P extends APIPath>(
   const { url, rest } = formatApiCall(path, params)
   return (await callApi(
     url,
-    API[path].method,
+    API_ROUTES[path].method,
     rest,
     options
   )) as Promise<APIResponse<P>>

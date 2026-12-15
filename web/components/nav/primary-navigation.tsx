@@ -124,6 +124,7 @@ function NavigationControl(props: {
   open: boolean
   onClick: (event: MouseEvent<HTMLElement>) => void
 }) {
+  const router = useRouter()
   const { item, desktop, active, open, onClick } = props
   const featured = item === create
   const selected = active || (item === more && open)
@@ -168,7 +169,14 @@ function NavigationControl(props: {
   return item.href ? (
     <Link
       href={item.href}
-      prefetch={item === inbox ? undefined : false}
+      prefetch={false}
+      onFocus={
+        item === inbox
+          ? () => {
+              void router.prefetch(inbox.href).catch(() => {})
+            }
+          : undefined
+      }
       aria-current={active ? 'page' : undefined}
       className={className}
       onClick={onClick}

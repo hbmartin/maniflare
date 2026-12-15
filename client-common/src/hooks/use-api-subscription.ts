@@ -10,6 +10,7 @@ const client = typeof window !== 'undefined' ? new APIRealtimeClient(getWebsocke
 export type SubscriptionOptions = {
   topics: string[]
   onBroadcast: (msg: ServerMessage<'broadcast'>) => void
+  onAcknowledged?: () => void
   onError?: (err: Error) => void
   enabled?: boolean
 }
@@ -21,6 +22,8 @@ export type SubscriptionOptions = {
  */
 export function useApiSubscription(opts: SubscriptionOptions) {
   const onBroadcast = useEvent(opts.onBroadcast)
+  const onAcknowledged = useEvent(() => opts.onAcknowledged?.())
+  const wantsAcknowledgment = !!opts.onAcknowledged
   const onError = useEvent((err: Error) =>
     opts.onError ? opts.onError(err) : console.error('Subscription failed', opts.topics, err)
   )
@@ -28,12 +31,16 @@ export function useApiSubscription(opts: SubscriptionOptions) {
   useEffect(() => {
     const ws = client
     if (ws != null && (opts.enabled ?? true)) {
-      ws.subscribe(opts.topics, onBroadcast).catch(onError)
+      ws.subscribe(
+        opts.topics,
+        onBroadcast,
+        wantsAcknowledgment ? onAcknowledged : undefined
+      ).catch(onError)
       return () => {
         ws.unsubscribe(opts.topics, onBroadcast).catch(onError)
       }
     }
     return undefined
     // eslint-disable-next-line react-hooks/exhaustive-deps -- subscriptions depend on the topic values and use stable event callbacks.
-  }, [opts.enabled, topicsKey, onBroadcast, onError])
+  }, [opts.enabled, topicsKey, onBroadcast, onError, onAcknowledged, wantsAcknowledgment])
 }

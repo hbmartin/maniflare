@@ -5,6 +5,7 @@ import type {
 } from 'next'
 
 import { inProcessApi } from 'common/api/in-process'
+import { MARKET_LIST_PAGE_SIZE } from 'common/api/market-search-types'
 import { API, type APIPath } from 'common/api/schema'
 import {
   APIError,
@@ -24,6 +25,8 @@ import {
 } from 'common/auth/session-cookie'
 import type { User } from 'common/user'
 import { appendQuery, formatApiCall, type ApiCaller } from 'common/util/api'
+import { isDefaultMarketsSearchUrl } from 'web/components/search/search-query-state'
+import type { InitialMarketPage } from 'web/components/search/use-search-results'
 
 // The API for a page rendered on the server: the same endpoints the browser
 // calls, as the User whose request it is. In the Worker the API runs
@@ -142,7 +145,7 @@ function expireSessionCookies(ctx: GetServerSidePropsContext) {
   ctx.res.setHeader('Set-Cookie', [...existing, ...expired])
 }
 
-export type HomePageProps = { auth?: User | null }
+export type HomePageProps = { auth?: User | null; initialMarkets?: InitialMarketPage }
 
 /**
  * Home's getServerSideProps: the signed-in User, so the page renders as them.
@@ -152,7 +155,29 @@ export type HomePageProps = { auth?: User | null }
  */
 export const homePageProps = withServerApi<HomePageProps>(async (ctx, api) => {
   try {
-    return { props: { auth: await api('me', {}) } }
+    const markets =
+      !isClientNavigation(ctx) && isDefaultMarketsSearchUrl(ctx.resolvedUrl)
+        ? api('search-markets-full', {
+            token: 'MANA',
+            sort: 'newest',
+            filter: 'open',
+            limit: MARKET_LIST_PAGE_SIZE,
+          }).catch(() => undefined)
+        : undefined
+    const [auth, contracts] = await Promise.all([api('me', {}), markets])
+    return {
+      props: {
+        auth,
+        ...(contracts && {
+          initialMarkets: {
+            memberId: auth.id,
+            contracts: contracts.map((contract) => ({ ...contract, description: '' })),
+            shouldLoadMore: contracts.length === MARKET_LIST_PAGE_SIZE,
+            renderedAt: Date.now(),
+          },
+        }),
+      },
+    }
   } catch (error) {
     if (isEndedSessionError(error)) {
       expireSessionCookies(ctx)

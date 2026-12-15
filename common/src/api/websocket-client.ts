@@ -31,6 +31,12 @@ type OutstandingTxn = {
   timeout?: NodeJS.Timeout
 }
 
+type SubscriptionAcknowledgment = {
+  topics: string[]
+  notify: () => void
+  socket?: WebSocket
+}
+
 /** Client for the API websocket realtime server. Automatically manages reconnection
  * and resubscription on disconnect, and allows subscribers to get a callback
  * when something is broadcasted. It connects on the first subscription, so a
@@ -43,6 +49,9 @@ export class APIRealtimeClient {
   txns: Map<number, OutstandingTxn>
   // subscribers by the topic they are subscribed to
   subscriptions: Map<string, BroadcastHandler[]>
+  private acknowledgedTopics = new Set<string>()
+  private pendingAcknowledgments = new Map<string, Promise<void>>()
+  private acknowledgments = new Map<BroadcastHandler, SubscriptionAcknowledgment>()
   connectTimeout?: NodeJS.Timeout
   heartbeat?: NodeJS.Timeout
   awaitingPong = false
@@ -101,9 +110,7 @@ export class APIRealtimeClient {
       this.awaitingPong = false
       this.heartbeat = setInterval(() => this.ping(), HEARTBEAT_MS)
       if (this.subscriptions.size > 0) {
-        this.sendMessage('subscribe', {
-          topics: Array.from(this.subscriptions.keys()),
-        }).catch(console.error)
+        this.subscribeOnSocket(Array.from(this.subscriptions.keys())).catch(console.error)
       }
     }
     ws.onclose = (ev) => {
@@ -120,14 +127,7 @@ export class APIRealtimeClient {
     }
   }
 
-  /**
-   * Stops the heartbeat and fails the messages awaiting an answer.
-   *
-   * mqp: we might need to change how the txn stuff works if we ever want to
-   * implement "wait until i am subscribed, and then do something" in a
-   * component. right now it cannot be reliably used to detect that in the
-   * presence of reconnects
-   */
+  /** Stops the heartbeat and fails the messages awaiting an answer. */
   private endSocket() {
     clearInterval(this.heartbeat)
     this.heartbeat = undefined
@@ -136,6 +136,8 @@ export class APIRealtimeClient {
       txn.reject(new Error('Websocket was closed.'))
     }
     this.txns.clear()
+    this.acknowledgedTopics.clear()
+    this.pendingAcknowledgments.clear()
   }
 
   /** Closes the socket and forgets it, so its late events are ignored. */
@@ -241,7 +243,8 @@ export class APIRealtimeClient {
     }
   }
 
-  async subscribe(topics: string[], handler: BroadcastHandler) {
+  async subscribe(topics: string[], handler: BroadcastHandler, onAcknowledged?: () => void) {
+    if (onAcknowledged) this.acknowledgments.set(handler, { topics, notify: onAcknowledged })
     // Register every topic locally first, then tell the server about the new
     // ones in a single message. (Returning from inside the loop used to drop
     // every topic after the first new one when several were passed at once.)
@@ -258,11 +261,47 @@ export class APIRealtimeClient {
     if (newTopics.length > 0) {
       // Once open, the socket subscribes to every topic held.
       this.ensureConnected()
-      return await this.sendMessage('subscribe', { topics: newTopics })
+      await this.subscribeOnSocket(newTopics)
+    }
+    this.notifyAcknowledgedSubscriptions()
+  }
+
+  private async subscribeOnSocket(topics: string[]) {
+    const socket = this.ws
+    if (socket?.readyState !== WebSocket.OPEN) return
+    const pending = this.sendMessage('subscribe', { topics })
+    for (const topic of topics) this.pendingAcknowledgments.set(topic, pending)
+    try {
+      await pending
+      if (socket !== this.ws || socket.readyState !== WebSocket.OPEN) return
+      for (const topic of topics) {
+        if (this.pendingAcknowledgments.get(topic) === pending) this.acknowledgedTopics.add(topic)
+      }
+      this.notifyAcknowledgedSubscriptions()
+    } finally {
+      for (const topic of topics) {
+        if (this.pendingAcknowledgments.get(topic) === pending)
+          this.pendingAcknowledgments.delete(topic)
+      }
+    }
+  }
+
+  private notifyAcknowledgedSubscriptions() {
+    const socket = this.ws
+    if (socket?.readyState !== WebSocket.OPEN) return
+    for (const acknowledgment of this.acknowledgments.values()) {
+      if (
+        acknowledgment.socket !== socket &&
+        acknowledgment.topics.every((topic) => this.acknowledgedTopics.has(topic))
+      ) {
+        acknowledgment.socket = socket
+        acknowledgment.notify()
+      }
     }
   }
 
   async unsubscribe(topics: string[], handler: BroadcastHandler) {
+    this.acknowledgments.delete(handler)
     const droppedTopics: string[] = []
     for (const topic of new Set(topics)) {
       const existingHandlers = this.subscriptions.get(topic)
@@ -274,6 +313,8 @@ export class APIRealtimeClient {
           this.subscriptions.set(topic, remainingHandlers)
         } else {
           this.subscriptions.delete(topic)
+          this.acknowledgedTopics.delete(topic)
+          this.pendingAcknowledgments.delete(topic)
           droppedTopics.push(topic)
         }
       }

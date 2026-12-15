@@ -125,6 +125,42 @@ test('Home gives the browser an ended or deactivated session to clear', async ()
   }
 })
 
+test('Home seeds the default document without exposing market descriptions', async () => {
+  const member = { id: 'member' }
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (request) => {
+    const url = new URL((request as Request).url)
+    if (url.pathname === '/api/v0/me') return Response.json(member)
+    assert.equal(url.pathname, '/api/search-markets-full')
+    assert.equal(url.searchParams.get('sort'), 'newest')
+    assert.equal(url.searchParams.get('filter'), 'open')
+    assert.equal(url.searchParams.get('limit'), '40')
+    return Response.json([{ id: 'market', description: 'A long description' }])
+  })
+  const url = '/home?s=newest&f=open&ct=ALL&hb=0'
+  const response = await render(homePageProps, url)
+  assert('props' in response)
+  const { auth, initialMarkets } = await response.props
+  assert.deepEqual(auth, member)
+  assert.equal(initialMarkets?.memberId, member.id)
+  assert.deepEqual(initialMarkets?.contracts, [{ id: 'market', description: '' }])
+  assert.equal(initialMarkets?.shouldLoadMore, false)
+
+  const client = context(url)
+  client.req.headers['x-nextjs-data'] = '1'
+  assert.deepEqual(await homePageProps(client), { props: { auth: member } })
+  assert.equal(fetch.mock.calls.length, 3)
+})
+
+test('Home falls back to client search if the initial list is unavailable', async () => {
+  const member = { id: 'member' }
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (request) =>
+    new URL((request as Request).url).pathname === '/api/v0/me'
+      ? Response.json(member)
+      : Response.json(DOWN.body, { status: DOWN.status })
+  )
+  assert.deepEqual(await render(homePageProps, '/home'), { props: { auth: member } })
+})
+
 test('Home leaves the User to the browser when the API fails', async () => {
   answerWith(DOWN)
   assert.deepEqual(await render(homePageProps), { props: {} })

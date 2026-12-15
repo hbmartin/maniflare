@@ -7,6 +7,7 @@ import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
 import {
   followedTopicsBasis,
   FullMarketSearchResult,
+  MARKET_LIST_PAGE_SIZE,
   MAX_MARKET_SEARCH_LIMIT,
   MAX_MARKET_SEARCH_OFFSET,
 } from 'common/api/market-search-types'
@@ -26,7 +27,7 @@ import { api, searchGroups } from 'web/lib/api/api'
 import { searchUsers } from 'web/lib/api/users'
 import { useBrowseRefresh } from './use-browse-refresh'
 
-const CONTRACTS_PER_SEARCH_PAGE = 40
+const CONTRACTS_PER_SEARCH_PAGE = MARKET_LIST_PAGE_SIZE
 const USERS_PER_PAGE = 100
 const TOPICS_PER_PAGE = 100
 
@@ -41,6 +42,13 @@ type SearchState = {
 }
 
 const EMPTY_SEARCH: SearchState = { shouldLoadMore: true }
+
+export type InitialMarketPage = {
+  memberId: string
+  contracts: FullMarketSearchResult[]
+  shouldLoadMore: boolean
+  renderedAt: number
+}
 
 type RequestKind = 'search' | 'more' | 'refresh'
 
@@ -62,6 +70,7 @@ export function useSearchResults(props: {
   enableLiveRefresh?: boolean
   // The full-page Markets directory supports people, topics and market follows.
   memberId?: string
+  initialPage?: InitialMarketPage
   additionalFilter?: SearchAdditionalFilter
   beforeRefreshCommit?: (scroll: 'preserve' | 'restart') => void
 }) {
@@ -72,11 +81,26 @@ export function useSearchResults(props: {
   const followedView =
     !!props.memberId && !directory && (!!following || searchParams.tf === 'followed')
   const live = !following && !directory && isLiveBrowseView(searchParams)
+  const key = JSON.stringify([searchParams, additionalFilter?.creatorId])
+  const [initialState] = useState<SearchState>(() =>
+    props.initialPage
+      ? {
+          key,
+          query: searchParams.q,
+          contracts: props.initialPage.contracts,
+          shouldLoadMore: props.initialPage.shouldLoadMore,
+        }
+      : EMPTY_SEARCH
+  )
   const [state, setState] = usePersistentInMemoryState(
-    EMPTY_SEARCH,
+    initialState,
     `${persistPrefix}-contract-search`
   )
-  const key = JSON.stringify([searchParams, additionalFilter?.creatorId])
+  const seeded = initialState !== EMPTY_SEARCH && initialState === state
+  useEffect(() => {
+    // A server seed can be the whole visit. Cache it before the reader comes back.
+    if (seeded) setState(initialState)
+  }, [initialState, seeded, setState])
   const hasCurrentResults = state.key === key
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState<{ key: string; kind: RequestKind }>()
@@ -106,7 +130,12 @@ export function useSearchResults(props: {
     return true
   })
   // Enqueue the live refresh before checking pending work on visibility.
-  useBrowseRefresh(!!props.enableLiveRefresh && isReady && live, visible, refreshBrowseResults)
+  useBrowseRefresh(
+    !!props.enableLiveRefresh && isReady && live,
+    visible,
+    refreshBrowseResults,
+    seeded && hasCurrentResults
+  )
 
   const readFollowedBasis = useEvent(async (signal: AbortSignal) => {
     const options = { signal, cache: 'no-store' } as const

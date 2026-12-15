@@ -263,6 +263,18 @@ describe('markets', () => {
       )
       expect(ownMarkets.find((market) => market.id === 'hidden')?.visibility).toBe('unlisted')
     })
+
+    it('returns compact Market rows with the caller’s holdings', async () => {
+      const ids = ['bin', 'multi', 'nope']
+      const snapshots = await json(await apiCall(bob, 'market-row-snapshots', { ids }))
+      expect(snapshots.heldIds.sort()).toEqual(['bin', 'multi'])
+      expect(snapshots.rows.map((row: Contract) => row.id).sort()).toEqual(['bin', 'multi'])
+      const market = snapshots.rows.find((row: Contract) => row.id === 'multi')
+      expect(market.description).toBeUndefined()
+      expect(market.answers.map((answer: { text: string }) => answer.text)).toEqual(['Red', 'Blue'])
+      const otherMember = await json(await apiCall(alice, 'market-row-snapshots', { ids }))
+      expect(otherMember.heldIds).toEqual(['bin'])
+    })
   })
 
   describe('bets and positions', () => {

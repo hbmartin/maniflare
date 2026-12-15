@@ -17,6 +17,16 @@ import { MemberAvatar } from './member-avatar'
 export const MarketRow = memo(function MarketRow(props: { contract: Contract }) {
   const market = useLiveContract(props.contract)
   const holding = useHasContractMetrics(market.id)
+  return <MarketRowView market={market} holding={holding} />
+})
+
+export const MarketRowView = memo(function MarketRowView(props: {
+  market: Contract
+  holding: boolean
+  initialRenderTime?: number
+  onFocus?: () => void
+}) {
+  const { market, holding, initialRenderTime, onFocus } = props
   const name = market.creatorName || market.creatorUsername
   const choices =
     market.outcomeType === 'MULTIPLE_CHOICE' &&
@@ -28,6 +38,7 @@ export const MarketRow = memo(function MarketRow(props: { contract: Contract }) 
       <Link
         href={contractPath(market)}
         prefetch={false}
+        onFocus={onFocus}
         className="group hover:bg-primary-50 focus-visible:bg-primary-50 focus-visible:outline-primary-500 flex min-h-[100px] items-center gap-3 px-4 py-3.5 transition-colors focus-visible:outline-solid focus-visible:-outline-offset-2 sm:gap-6 sm:px-6 sm:py-5"
       >
         <div className="min-w-0 flex-1">
@@ -40,7 +51,7 @@ export const MarketRow = memo(function MarketRow(props: { contract: Contract }) 
               <MemberAvatar name={name} url={market.creatorAvatarUrl} className="h-5 w-5 text-xs" />
               <span className="truncate">{name}</span>
             </span>
-            <Timing market={market} />
+            <Timing market={market} initialRenderTime={initialRenderTime} />
             {market.mechanism !== 'none' && (
               <span className="whitespace-nowrap">
                 <Dot />
@@ -55,7 +66,7 @@ export const MarketRow = memo(function MarketRow(props: { contract: Contract }) 
             {market.visibility !== 'public' && <span>Unlisted</span>}
           </div>
         </div>
-        {!choices && <MarketValue market={market} />}
+        {!choices && <MarketValue market={market} initialRenderTime={initialRenderTime} />}
       </Link>
     </li>
   )
@@ -69,7 +80,7 @@ function Dot() {
   )
 }
 
-function Timing({ market }: { market: Contract }) {
+function Timing({ market, initialRenderTime }: { market: Contract; initialRenderTime?: number }) {
   if (market.isResolved)
     return (
       <span>
@@ -77,13 +88,18 @@ function Timing({ market }: { market: Contract }) {
         Resolved
       </span>
     )
-  return market.closeTime ? <Deadline time={market.closeTime} /> : null
+  return market.closeTime ? (
+    <Deadline time={market.closeTime} initialRenderTime={initialRenderTime} />
+  ) : null
 }
 
-function Deadline({ time }: { time: number }) {
+function Deadline({ time, initialRenderTime }: { time: number; initialRenderTime?: number }) {
   const deadlines = useMemo(() => [time], [time])
-  const now = useNowAtDeadlines(deadlines)
-  const today = instanceDateString()
+  const deadlineNow = useNowAtDeadlines(deadlines)
+  const now = initialRenderTime ?? deadlineNow
+  const today = instanceDateString(
+    initialRenderTime === undefined ? undefined : new Date(initialRenderTime)
+  )
   const close = instanceDateString(new Date(time))
   // Compare calendar dates since a day with a DST transition can have 23 or 25 hours.
   const tomorrow = Date.parse(close) - Date.parse(today) === DAY_MS
@@ -142,7 +158,13 @@ function TopChoices({ market }: { market: MultiContract }) {
   )
 }
 
-function MarketValue({ market }: { market: Contract }) {
+function MarketValue({
+  market,
+  initialRenderTime,
+}: {
+  market: Contract
+  initialRenderTime?: number
+}) {
   if (market.resolution === 'CANCEL') return <Label text="Canceled" />
   if (market.outcomeType === 'BINARY' || market.outcomeType === 'STONK') {
     if (market.resolution === 'YES' || market.resolution === 'NO')
@@ -175,12 +197,14 @@ function MarketValue({ market }: { market: Contract }) {
             {formatPercent(probability)}
           </span>
         </div>
-        {!market.isResolved && !!change && Date.now() - market.createdTime >= DAY_MS && (
-          <span className="text-ink-600 mt-0.5 text-xs font-semibold tabular-nums">
-            {change > 0 ? '+' : '−'}
-            {Math.abs(change)} pts <span className="sr-only">over </span>24h
-          </span>
-        )}
+        {!market.isResolved &&
+          !!change &&
+          (initialRenderTime ?? Date.now()) - market.createdTime >= DAY_MS && (
+            <span className="text-ink-600 mt-0.5 text-xs font-semibold tabular-nums">
+              {change > 0 ? '+' : '−'}
+              {Math.abs(change)} pts <span className="sr-only">over </span>24h
+            </span>
+          )}
       </div>
     )
   }

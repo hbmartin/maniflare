@@ -1,4 +1,5 @@
-import { API, APIPath } from './schema'
+import { API_ROUTES } from './routes'
+import type { APIPath } from './schema'
 
 export type ErrorCode =
   | 400 // your input is bad (like zod is mad)
@@ -52,7 +53,7 @@ export const isEndedSessionError = (e: unknown): boolean =>
   (e instanceof APIError && e.code === 401) || isDeactivatedError(e)
 
 export function pathWithPrefix(path: APIPath) {
-  return API[path].visibility === 'public' ? `v0/${path}` : path
+  return API_ROUTES[path].public ? `v0/${path}` : path
 }
 
 /**
@@ -71,7 +72,7 @@ export function getWebsocketUrl() {
 
 /** An endpoint's path on the page's own origin, as `/api/v0/bets`. */
 export function getApiUrl(path: string) {
-  if (path in API) {
+  if (Object.hasOwn(API_ROUTES, path)) {
     path = pathWithPrefix(path as APIPath)
   }
   return `/api/${path}`

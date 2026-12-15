@@ -8,6 +8,7 @@ export const FIRESTORE_DOC_REF_ID_REGEX = /^[a-zA-Z0-9_-]{1,}$/
 
 export const MAX_MARKET_SEARCH_OFFSET = 1000
 export const MAX_MARKET_SEARCH_LIMIT = 1000
+export const MARKET_LIST_PAGE_SIZE = 40
 
 export const searchProps = z
   .object({
