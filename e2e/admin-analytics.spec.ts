@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test'
 
-import type { AnalyticsPeriod, AnalyticsReport } from 'common/api/admin-types'
 import { join, signIn } from './ui-members'
 
 // Admin → Analytics reads Workers Analytics Engine through the Analytics SQL
@@ -45,7 +44,7 @@ test('Admin Analytics waits for a fresh report after returning to a period', asy
   const adminAnalytics = /\/api\/admin-analytics\?/
   await page.route(adminAnalytics, async (route) => {
     const week = new URL(route.request().url()).searchParams.get('period') === 'week'
-    const period: AnalyticsPeriod = week ? 'week' : 'day'
+    const period = week ? 'week' : 'day'
     const name = week
       ? 'Week result'
       : ++dayRequests === 1
@@ -53,7 +52,7 @@ test('Admin Analytics waits for a fresh report after returning to a period', asy
         : 'Fresh day result'
     if (week) await holdWeek
     else if (dayRequests > 1) await holdDay
-    const report: AnalyticsReport = {
+    const report = {
       available: true,
       period,
       sampled: false,
