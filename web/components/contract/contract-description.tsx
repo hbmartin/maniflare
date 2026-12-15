@@ -66,9 +66,9 @@ export function ContractDescription({ contract }: { contract: Contract }) {
         </p>
       ) : (
         <CollapsibleContent
+          key={contract.id}
           mediaSize="md"
           content={description}
-          stateKey={`isCollapsed-contract-${contract.id}`}
           defaultCollapse
           showMorePlacement="bottom"
           fadeClassName="from-primary-50 via-primary-50"

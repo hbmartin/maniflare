@@ -7,13 +7,14 @@ const searchEndpoint = (url: URL) => url.pathname === '/api/search-markets-full'
 const snapshotEndpoint = (url: URL) =>
   url.pathname === '/api/get-daily-changed-metrics-and-contracts'
 
-async function createMarket(page: Page, question: string) {
+async function createMarket(page: Page, question: string, groupIds?: string[]) {
   const response = await page.request.post('/api/v0/market', {
     data: {
       question,
       outcomeType: 'BINARY',
       initialProb: 50,
       liquidityTier: 100,
+      groupIds,
     },
   })
   expect(response.ok(), await response.text()).toBe(true)
@@ -841,38 +842,36 @@ test('Browse resumes visible pagination after a live refresh', async ({ page }) 
 test('ranked Followed Browse refreshes after a same-count Topic swap', async ({ page }) => {
   await signIn(page, 'browse-followed')
   await join(page, 'browse-followed')
-  const question = 'Which followed topic is on this list?'
-  const { id } = await createMarket(page, question)
-  const result = await page.request.get('/api/search-markets-full', {
-    params: { sort: 'newest', term: question },
-  })
-  expect(result.ok()).toBe(true)
-  const [fixture] = (await result.json()).filter((market: { id: string }) => market.id === id)
 
-  // The member follows one Topic, and swaps it for another while away.
-  const topic = async (name: string) => {
+  const createTopic = async (name: string) => {
     const created = await page.request.post('/api/creategroup', {
       data: { name, memberIds: [], privacyStatus: 'public' },
     })
     expect(created.ok(), await created.text()).toBe(true)
     return (await created.json()).group.id as string
   }
-  const follow = async (groupId: string, follow: boolean) => {
+  const setFollowed = async (groupId: string, follow: boolean) => {
     const followed = await page.request.post('/api/follow-topic', { data: { groupId, follow } })
     expect(followed.ok(), await followed.text()).toBe(true)
   }
-  const first = await topic('Followed swap lakes')
-  const second = await topic('Followed swap trails')
-  await follow(second, false)
+  const firstTopic = await createTopic('Followed swap lakes')
+  const secondTopic = await createTopic('Followed swap trails')
+  const firstMarket = await createMarket(page, 'Will the lake trail open?', [firstTopic])
+  const secondMarket = await createMarket(page, 'Will the ridge trail open?', [secondTopic])
 
-  let groupId = 'formerly-followed'
-  await page.route(
-    (url) => url.pathname === '/api/get-my-group-roles',
-    (route) => route.fulfill({ json: [{ groupId, role: 'member' }] })
-  )
-  await page.route(searchEndpoint, (route) =>
-    route.fulfill({ json: [{ ...fixture, id: groupId }] })
-  )
+  // Creating a Topic joins its creator as an admin. Use the same member role
+  // before and after the swap so only the Topic ID changes.
+  await setFollowed(firstTopic, false)
+  await setFollowed(secondTopic, false)
+  await setFollowed(firstTopic, true)
+
+  const topicRoles = async () => {
+    const response = await page.request.get('/api/get-my-group-roles')
+    expect(response.ok(), await response.text()).toBe(true)
+    const roles: { groupId: string; role: string }[] = await response.json()
+    return roles.filter(({ groupId }) => groupId === firstTopic || groupId === secondTopic)
+  }
+  expect(await topicRoles()).toEqual([{ groupId: firstTopic, role: 'member' }])
 
   const setVisible = (visible: boolean) =>
     page.evaluate((visible) => {
@@ -891,29 +890,26 @@ test('ranked Followed Browse refreshes after a same-count Topic swap', async ({ 
         url.searchParams.get('sort') === 'score'
       )
     })
-  // The page notes which Topics the list was loaded with.
-  const roles = () =>
-    page.waitForResponse((res) => new URL(res.url()).pathname === '/api/get-my-group-roles')
-  await Promise.all([followedSearch(), roles(), page.goto('/browse?s=score&tf=followed')])
-  await expect(page.locator('[data-market-id="formerly-followed"]')).toBeVisible()
-  await setVisible(false)
-  groupId = 'newly-followed'
-  await follow(first, false)
-  await follow(second, true)
-  await Promise.all([followedSearch(), setVisible(true)])
-  await expect(page.locator('[data-market-id="newly-followed"]')).toBeVisible()
-  await expect(page.locator('[data-market-id="formerly-followed"]')).toHaveCount(0)
+  const firstRow = page.locator(`[data-market-id="${firstMarket.id}"]`)
+  const secondRow = page.locator(`[data-market-id="${secondMarket.id}"]`)
+  const [initialSearch] = await Promise.all([
+    followedSearch(),
+    page.goto('/browse?s=score&tf=followed'),
+  ])
+  expect(initialSearch.ok()).toBe(true)
+  // The first rendered result has committed together with its membership basis.
+  await expect(firstRow).toBeVisible()
+  await expect(secondRow).toHaveCount(0)
 
-  // Back with the same Topics, the list stays where it was.
-  let searches = 0
-  page.on('request', (request) => {
-    if (searchEndpoint(new URL(request.url()))) searches++
-  })
   await setVisible(false)
-  await setVisible(true)
-  await page.waitForTimeout(1000)
-  expect(searches).toBe(0)
-  await expect(page.locator('[data-market-id="newly-followed"]')).toBeVisible()
+  await setFollowed(firstTopic, false)
+  await setFollowed(secondTopic, true)
+  expect(await topicRoles()).toEqual([{ groupId: secondTopic, role: 'member' }])
+
+  const [refreshedSearch] = await Promise.all([followedSearch(), setVisible(true)])
+  expect(refreshedSearch.ok()).toBe(true)
+  await expect(secondRow).toBeVisible()
+  await expect(firstRow).toHaveCount(0)
 })
 
 test('preserves Browse topic focus across delayed search results', async ({ page }) => {

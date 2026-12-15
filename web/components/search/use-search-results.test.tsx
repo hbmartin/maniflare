@@ -200,6 +200,47 @@ test('default Followed topics stay where the reader is, without live refreshes',
   }
 })
 
+test('ranked Followed waits for membership and keeps its results on an unchanged return', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const setVisible = mockVisibility()
+  const membershipResponses: (() => void)[] = []
+  let searches = 0
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    if (String(input).includes('get-my-group-roles')) {
+      await new Promise<void>((resolve) => membershipResponses.push(resolve))
+      return Response.json([{ groupId: 'topic', role: 'member' }])
+    }
+    searches++
+    return Response.json([{ id: 'market', createdTime: 1 }])
+  })
+
+  const view = await mount('browse-followed-basis', (ms) => vi.advanceTimersByTime(ms), {
+    memberId: 'member',
+    s: 'score',
+    tf: 'followed',
+  })
+  try {
+    assert.equal(membershipResponses.length, 1)
+    assert.equal(searches, 0)
+    await act(async () => membershipResponses[0]())
+    assert.equal(searches, 1)
+    assert.deepEqual(view.ids(), ['market'])
+
+    await act(async () => setVisible(false))
+    assert.equal(membershipResponses.length, 1)
+    await act(async () => setVisible(true))
+    assert.equal(membershipResponses.length, 2)
+    await act(async () => membershipResponses[1]())
+    assert.equal(searches, 1)
+    assert.deepEqual(view.ids(), ['market'])
+    assert.equal(view.hasRefreshError(), false)
+  } finally {
+    await view.close()
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  }
+})
+
 test('a followed membership change stays pending across a failed refresh and remount', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const setVisible = mockVisibility()
