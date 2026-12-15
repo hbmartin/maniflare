@@ -71,8 +71,27 @@ export async function runJob(
   fn: JobFn,
   opts: RunJobOptions = {}
 ): Promise<'done' | 'busy'> {
-  const db = createSupabaseDirectClient()
   const startTime = Date.now()
+  let outcome: 'done' | 'busy' | 'deferred' | 'failed' = 'failed'
+  try {
+    outcome = await runJobAttempt(job, fn, opts, startTime)
+    return outcome
+  } catch (err) {
+    if (err instanceof JobDeferredError) outcome = 'deferred'
+    throw err
+  } finally {
+    recordMetric({
+      kind: 'job',
+      name: job,
+      outcome,
+      source: opts.owner ? 'workflow' : 'inline',
+      durationMs: outcome === 'busy' ? 0 : Date.now() - startTime,
+    })
+  }
+}
+
+async function runJobAttempt(job: JobName, fn: JobFn, opts: RunJobOptions, startTime: number) {
+  const db = createSupabaseDirectClient()
   const leaseUntil = startTime + LEASE_MS[opts.owner ? 'workflow' : JOBS[job].mode]
   const attempt = crypto.randomUUID()
   const owner = opts.owner ?? null
@@ -90,19 +109,8 @@ export async function runJob(
      returning job_name`,
     [job, leaseUntil, startTime, owner, attempt, !!opts.reserved]
   )
-  // A metric for each run (shared/metrics.ts): its outcome, and how long it took.
-  const source = owner ? 'workflow' : 'inline'
-  const measure = (outcome: 'done' | 'busy' | 'deferred' | 'failed') =>
-    recordMetric({
-      kind: 'job',
-      name: job,
-      outcome,
-      source,
-      durationMs: outcome === 'busy' ? 0 : Date.now() - startTime,
-    })
   if (!acquired.length) {
     log(`[${job}] Still running from an earlier firing; skipped.`)
-    measure('busy')
     return 'busy'
   }
   const prior = priorRows[0]
@@ -122,10 +130,8 @@ export async function runJob(
       const message = err instanceof Error ? err.message : String(err)
       if (err instanceof JobDeferredError) {
         log.warn(`[${job}] Deferred.`, { reason: message })
-        measure('deferred')
       } else {
         log.error(`[${job}] Failed.`, { err })
-        measure('failed')
       }
       await db.none(
         `update scheduler_info set ${owner ? 'lease_attempt = null' : release}, last_error = $3,
@@ -142,7 +148,6 @@ export async function runJob(
       [job, attempt, Date.now()]
     )
     log(`[${job}] Done in ${Date.now() - startTime} ms.`)
-    measure('done')
     return 'done' as const
   })
 }

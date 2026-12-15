@@ -1,4 +1,4 @@
-import { env } from 'cloudflare:test'
+import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
 import {
   afterEach,
   beforeAll,
@@ -10,15 +10,56 @@ import {
   type MockInstance,
 } from 'vitest'
 
+import type { AnalyticsReport } from 'common/api/admin-types'
 import { runWithContext } from 'shared/runtime/context'
 import type { Env } from 'shared/runtime/env'
+import { createFetchHandler } from '../fetch'
 import { recordPageRender, recordSignInRedirect, type RoutesManifest } from '../page-metrics'
-import { apiCall, call, captureLogs, json, member, operatorMember, type Member } from './helpers'
+import {
+  ORIGIN,
+  apiCall,
+  call,
+  captureLogs,
+  json,
+  member,
+  operatorMember,
+  type Member,
+} from './helpers'
 
 // Analytics through the Worker (ADR 0007): what each API request and
 // realtime connection records in Workers Analytics Engine, and Admin →
-// Analytics, which has no Analytics SQL binding here, as in local
-// development.
+// Analytics, with the local config or a stand-in for the deployed binding.
+
+const handle = createFetchHandler()
+
+async function requestReport(
+  who: Member,
+  query: (request: AnalyticsSQLQuery) => Promise<AnalyticsSQLResult>,
+  options: { userId?: string; disabled?: boolean } = {}
+) {
+  const params = new URLSearchParams({ period: 'week' })
+  if (options.userId) params.set('userId', options.userId)
+  const ctx = createExecutionContext()
+  const response = await handle(
+    new Request(ORIGIN + '/api/admin-analytics?' + params, { headers: { cookie: who.cookie } }),
+    {
+      ...(env as unknown as Env),
+      ANALYTICS_SQL: { query } as Env['ANALYTICS_SQL'],
+      ANALYTICS_SQL_DISABLED: options.disabled ? 'true' : undefined,
+      ANALYTICS_EVENTS_DATASET: 'fixture_events',
+      ANALYTICS_METRICS_DATASET: 'fixture_metrics',
+    },
+    ctx
+  )
+  await waitOnExecutionContext(ctx)
+  return response
+}
+
+const queryRows = (data: Record<string, unknown>[] = []): AnalyticsSQLResult => ({
+  data,
+  rows: data.length,
+  statistics: { elapsed_ms: 0, rows_read: data.length, bytes_read: 0 },
+})
 
 beforeAll(captureLogs)
 
@@ -211,11 +252,96 @@ describe('analytics', () => {
     ])
   })
 
-  it('tells an Admin that analytics are read only where the binding is', async () => {
+  it('keeps SQL disabled in the local Worker', async () => {
     await json(await apiCall(alice, 'admin-analytics', { period: 'week' }), 403)
     expect(await json(await apiCall(operator, 'admin-analytics', { period: 'week' }))).toEqual({
       available: false,
       reason: 'unbound',
     })
+  })
+
+  it('checks the Admin role and local override before calling SQL', async () => {
+    const query = vi.fn(async () => queryRows())
+    await json(await requestReport(alice, query), 403)
+    await json(await requestReport(alice, query, { disabled: true }), 403)
+    expect(await json(await requestReport(operator, query, { disabled: true }))).toEqual({
+      available: false,
+      reason: 'unbound',
+    })
+    expect(query).not.toHaveBeenCalled()
+  })
+
+  it('serves global and member reports through the configured binding', async () => {
+    const query = vi.fn(async ({ query, params }: AnalyticsSQLQuery) => {
+      if (query.includes('ORDER BY count DESC')) {
+        const filtered = params && 'user' in params
+        return queryRows([
+          { name: 'view home', count: filtered ? '2' : '5', members: filtered ? 1 : 2 },
+        ])
+      }
+      if (query.includes("blob1 = 'page'") && query.includes('AS requests')) {
+        return queryRows([
+          { name: '/home', requests: '5', clientErrors: 0, serverErrors: '1', p50Ms: 6, p95Ms: 14 },
+        ])
+      }
+      return queryRows()
+    })
+
+    const globalReport = await json<AnalyticsReport>(await requestReport(operator, query))
+    expect(globalReport).toMatchObject({
+      available: true,
+      period: 'week',
+      events: [{ name: 'view home', count: 5, members: 2 }],
+      pages: [{ name: '/home', requests: 5, serverErrors: 1, p95Ms: 14 }],
+    })
+    const globalQueries = query.mock.calls.map(([{ query, params }]) => {
+      expect(params).toEqual({})
+      return query
+    })
+    expect(
+      globalQueries.some((sql) => sql.includes('events.analyticsEngine."fixture_events"'))
+    ).toBe(true)
+    expect(
+      globalQueries.some((sql) => sql.includes('events.analyticsEngine."fixture_metrics"'))
+    ).toBe(true)
+    expect(globalQueries.join('\n')).not.toMatch(/maniflare_(events|metrics)/)
+
+    query.mockClear()
+    const memberReport = await json<AnalyticsReport>(
+      await requestReport(operator, query, { userId: alice.id })
+    )
+    expect(memberReport).toMatchObject({
+      available: true,
+      period: 'week',
+      events: [{ name: 'view home', count: 2, members: 1 }],
+      pages: [],
+      jobs: [],
+      emails: [],
+    })
+    const memberQueries = query.mock.calls.map(([{ query, params }]) => {
+      expect(params).toEqual(query.includes('$user') ? { user: alice.id } : {})
+      expect(query).not.toContain(alice.id)
+      return query
+    })
+    expect(
+      memberQueries.some((sql) => sql.includes('blob2 = $user') && sql.includes('"fixture_events"'))
+    ).toBe(true)
+    expect(
+      memberQueries.some(
+        (sql) => sql.includes('blob4 = $user') && sql.includes('"fixture_metrics"')
+      )
+    ).toBe(true)
+  })
+
+  it('returns an unavailable report when a deployed query fails', async () => {
+    const query = vi
+      .fn(async () => queryRows())
+      .mockRejectedValueOnce(new Error('SQL is unavailable'))
+    expect(await json(await requestReport(operator, query))).toEqual({
+      available: false,
+      reason: 'failed',
+      message: 'SQL is unavailable',
+    })
+    expect(query).toHaveBeenCalled()
   })
 })

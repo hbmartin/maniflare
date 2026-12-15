@@ -3,10 +3,10 @@
   "private": true,
   "scripts": {
     "dev": "pnpm run db:migrate:local && concurrently -k -n api,web -c cyan,magenta \"pnpm run dev:api\" \"pnpm run dev:web\"",
-    "dev:api": "wrangler dev worker/api-only.ts --local --test-scheduled --var EMAIL_DELIVERY:log",
+    "dev:api": "wrangler dev worker/api-only.ts --local --test-scheduled --var EMAIL_DELIVERY:log --var ANALYTICS_SQL_DISABLED:true",
     "dev:web": "NEXT_PUBLIC_WS_URL=ws://localhost:8787/ws pnpm --dir web run serve",
     "build": "pnpm run build:web",
-    "preview": "wrangler dev --local --test-scheduled --var EMAIL_DELIVERY:log",
+    "preview": "wrangler dev --local --test-scheduled --var EMAIL_DELIVERY:log --var ANALYTICS_SQL_DISABLED:true",
     "deploy": "node -- scripts/deploy.mjs",
     "check:bundle": "node scripts/check-bundle.mjs",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",

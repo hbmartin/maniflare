@@ -173,7 +173,7 @@ export async function analyticsReport(
       failed: num(r.failed),
       deferred: num(r.deferred),
       busy: num(r.busy),
-      p95Ms: num(durations[String(r.name)]?.p95Ms),
+      p95Ms: finiteNumber(durations[String(r.name)]?.p95Ms),
     })),
     emails: sortBy(
       emails,
@@ -189,10 +189,13 @@ export async function analyticsReport(
 }
 
 /** A number from a JSON value: 64-bit integers arrive as strings. */
-const num = (value: unknown) => {
+const finiteNumber = (value: unknown) => {
+  if (value == null) return null
   const n = Number(value)
-  return Number.isFinite(n) ? n : 0
+  return Number.isFinite(n) ? n : null
 }
+
+const num = (value: unknown) => finiteNumber(value) ?? 0
 
 /** Epoch milliseconds from a UTC DateTime, "2026-12-14 13:00:00". */
 export function parseTime(value: unknown) {

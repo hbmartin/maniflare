@@ -5,15 +5,15 @@ import { analyticsReport, DEFAULT_DATASETS } from './analytics/queries'
 import type { APIHandler } from './helpers/endpoint'
 
 // Admin → Analytics: what Workers Analytics Engine recorded, read through the
-// Analytics SQL binding. Local development and the tests run without remote
-// bindings, where the binding is missing or a stub that refuses every query;
-// the report says so.
+// Analytics SQL binding. The local scripts skip the binding because Wrangler
+// can supply a remote-only stub even when remote bindings are disabled.
 
 const REMOTE_ONLY = /needs to be run remotely/i
 
 export const adminAnalytics: APIHandler<'admin-analytics'> = async ({ period, userId }, auth) => {
   throwErrorIfNotAdmin(auth)
   const { env } = getContext()
+  if (env.ANALYTICS_SQL_DISABLED === 'true') return { available: false, reason: 'unbound' }
   const sql = env.ANALYTICS_SQL
   if (!sql) return { available: false, reason: 'unbound' }
   // The datasets this instance writes (scripts/generate-production-config.mjs).

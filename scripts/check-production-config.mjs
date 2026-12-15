@@ -21,7 +21,12 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 
 // These can be set outside Workers Builds. Test-only bindings are declared in
 // worker/test/env.d.ts and never participate in the production type check.
-const optionalRuntimeVars = new Set(['EMAIL_DELIVERY', 'GIPHY_KEY', 'UNSUBSCRIBE_SIGNING_KEY'])
+const optionalRuntimeVars = new Set([
+  'ANALYTICS_SQL_DISABLED',
+  'EMAIL_DELIVERY',
+  'GIPHY_KEY',
+  'UNSUBSCRIBE_SIGNING_KEY',
+])
 
 // Wrangler treats an explicit reference to this Worker's own name as local.
 const ownBindings = (config) =>

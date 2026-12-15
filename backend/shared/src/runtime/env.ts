@@ -42,6 +42,8 @@ export interface Env extends BrandingAssetVars {
   METRICS?: AnalyticsEngineDataset
   /** Reads both Analytics Engine datasets back, for Admin → Analytics. */
   ANALYTICS_SQL?: AnalyticsSQLBinding
+  /** Local commands set this to skip Wrangler's remote-only SQL stub. */
+  ANALYTICS_SQL_DISABLED?: string
   /**
    * The datasets ANALYTICS and METRICS write, for the queries that read them
    * back: maniflare_events and maniflare_metrics unless the production
