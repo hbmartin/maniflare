@@ -661,6 +661,20 @@ describe('markets', () => {
       expect(before.totalCount).toBe(3)
       expect(before.followFingerprint).toMatch(/^[a-f0-9]{64}$/)
       expect(await read(reader)).toEqual(before)
+      // The list's first page carries the same fingerprint as the check, or
+      // every check would start the list again.
+      const firstPage = await apiCall(reader, 'get-watched-markets', {
+        userId: reader.id,
+        limit: 40,
+        offset: 0,
+        includeFollowFingerprint: true,
+      }).then(json)
+      expect(firstPage.contracts.map((c: { id: string }) => c.id)).toEqual([
+        'multi',
+        'hidden',
+        'bin',
+      ])
+      expect(firstPage.followFingerprint).toBe(before.followFingerprint)
 
       const publicBefore = await read(bob)
       expect(publicBefore.totalCount).toBe(2)

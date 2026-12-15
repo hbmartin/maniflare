@@ -118,8 +118,7 @@ export function useSearchResults(props: {
       if (followFingerprint === undefined) throw new Error('Missing market follow fingerprint')
       return followFingerprint
     }
-    const memberships = await api('get-my-group-roles', {}, options)
-    return JSON.stringify(memberships.map(({ groupId }) => groupId).sort())
+    return await readMembershipBasis(signal)
   })
 
   const querySearchResults = useEvent(
@@ -174,30 +173,40 @@ export function useSearchResults(props: {
         hasBets: hb,
       }
       try {
-        // Read membership before the first page. Save it only with the results
+        // What a followed list was read from is saved only with the results
         // that commit, so a failed or abandoned refresh is retried on return.
-        const followedBasis =
-          kind === 'more'
-            ? state.followedBasis
-            : followedView
-              ? (checkedBasis ?? (await readFollowedBasis(controller.signal)))
-              : undefined
-        controller.signal.throwIfAborted()
-        const [page, users, topics] = await Promise.all([
-          directory
-            ? { contracts: [], shouldLoadMore: false }
-            : following
-              ? fetchFollowed(following, term, previous?.length ?? 0, controller.signal)
-              : loaded?.length
-                ? fetchLoadedWindow(params, loaded, controller.signal)
-                : fetchMarketWindow(params, previous, controller.signal),
+        // Following reads it with its first page. Followed topics reads its
+        // Topics alongside the page, and a failed read leaves the basis
+        // unknown: the list still loads, and the next check starts it again.
+        const membershipBasis =
+          kind === 'more' || !followedView || following
+            ? undefined
+            : (checkedBasis ??
+              readMembershipBasis(controller.signal).catch((error: unknown) => {
+                if (!controller.signal.aborted) {
+                  console.error('Could not check what the list follows', error)
+                }
+                return undefined
+              }))
+        const pageRead: ResultPage | Promise<ResultPage> = directory
+          ? { contracts: [], shouldLoadMore: false }
+          : following
+            ? fetchFollowed(following, term, previous?.length ?? 0, controller.signal)
+            : loaded?.length
+              ? fetchLoadedWindow(params, loaded, controller.signal)
+              : fetchMarketWindow(params, previous, controller.signal)
+        const [page, users, topics, readBasis] = await Promise.all([
+          pageRead,
           includePeopleAndTopics && searchParams.t !== 'Topics'
             ? searchUsers(term, USERS_PER_PAGE)
             : undefined,
           includePeopleAndTopics && searchParams.t !== 'Users'
             ? searchGroups({ term, limit: TOPICS_PER_PAGE, type: 'lite' })
             : undefined,
+          membershipBasis,
         ])
+        const followedBasis =
+          kind === 'more' ? state.followedBasis : following ? page.followFingerprint : readBasis
         if (active.current !== controller) {
           return shouldRetryStaleSearchRequest(
             kind !== 'more',
@@ -356,14 +365,34 @@ export function useSearchResults(props: {
   }
 }
 
-async function fetchFollowed(userId: string, term: string, offset: number, signal: AbortSignal) {
-  const { contracts, totalCount } = await api(
+/** The member's Topics, which the Followed topics list is read from. */
+async function readMembershipBasis(signal: AbortSignal) {
+  const memberships = await api('get-my-group-roles', {}, { signal, cache: 'no-store' })
+  return JSON.stringify(memberships.map(({ groupId }) => groupId).sort())
+}
+
+type ResultPage = {
+  contracts: FullMarketSearchResult[]
+  shouldLoadMore: boolean
+  // Following's first page: the follows it was read from. The server reads
+  // them before the page, so they're never newer than it.
+  followFingerprint?: string
+}
+
+async function fetchFollowed(
+  userId: string,
+  term: string,
+  offset: number,
+  signal: AbortSignal
+): Promise<ResultPage> {
+  const { contracts, totalCount, followFingerprint } = await api(
     'get-watched-markets',
     {
       userId,
       term,
       limit: CONTRACTS_PER_SEARCH_PAGE,
       offset,
+      ...(offset === 0 && { includeFollowFingerprint: true }),
     },
     { signal }
   )
@@ -371,6 +400,7 @@ async function fetchFollowed(userId: string, term: string, offset: number, signa
     contracts,
     shouldLoadMore:
       contracts.length > 0 && offset + contracts.length < Math.min(totalCount, MAX_WATCHED_MARKETS),
+    followFingerprint,
   }
 }
 

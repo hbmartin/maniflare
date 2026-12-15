@@ -6,7 +6,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { APIRealtimeClient } from 'common/api/websocket-client'
-import type { Filter, Sort } from 'web/components/search/search-filters'
+import type { Filter, SearchType, Sort } from 'web/components/search/search-filters'
 import { isLiveBrowseView, useSearchResults } from './use-search-results'
 
 const initialMarkets = Array.from({ length: 45 }, (_, index) => ({
@@ -246,6 +246,116 @@ test('a followed membership change stays pending across a failed refresh and rem
   }
 })
 
+test('Followed topics load when the membership read fails, and recheck on return', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const setVisible = mockVisibility()
+  let rolesFail = true
+  let listRequests = 0
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    if (String(input).includes('get-my-group-roles')) {
+      return rolesFail
+        ? Response.json({ message: 'Unavailable' }, { status: 503 })
+        : Response.json([{ groupId: 'topic' }])
+    }
+    listRequests++
+    return Response.json([{ id: 'market-' + listRequests, createdTime: 1 }])
+  })
+
+  const view = await mount('browse-followed-roles-fail', (ms) => vi.advanceTimersByTime(ms), {
+    memberId: 'member',
+    tf: 'followed',
+    s: 'score',
+  })
+  try {
+    assert.deepEqual(view.ids(), ['market-1'])
+    assert.equal(view.hasSearchError(), false)
+    assert.equal(view.hasRefreshError(), false)
+
+    // What the list was read from is unknown, so it starts again once.
+    rolesFail = false
+    await act(async () => setVisible(false))
+    await act(async () => setVisible(true))
+    assert.equal(listRequests, 2)
+    assert.deepEqual(view.ids(), ['market-2'])
+    await act(async () => setVisible(false))
+    await act(async () => setVisible(true))
+    assert.equal(listRequests, 2)
+  } finally {
+    await view.close()
+  }
+})
+
+test('Followed topics read membership alongside the first page', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  let releaseRoles: (() => void) | undefined
+  let listRequests = 0
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    if (String(input).includes('get-my-group-roles')) {
+      await new Promise<void>((resolve) => (releaseRoles = resolve))
+      return Response.json([{ groupId: 'topic' }])
+    }
+    listRequests++
+    return Response.json([{ id: 'followed', createdTime: 1 }])
+  })
+
+  const view = await mount('browse-followed-parallel', (ms) => vi.advanceTimersByTime(ms), {
+    memberId: 'member',
+    tf: 'followed',
+    s: 'score',
+  })
+  try {
+    assert.equal(listRequests, 1)
+    assert.deepEqual(view.ids(), [])
+    await act(async () => releaseRoles?.())
+    assert.deepEqual(view.ids(), ['followed'])
+  } finally {
+    await view.close()
+  }
+})
+
+test('Following reads what it follows with its first page', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const setVisible = mockVisibility()
+  let fingerprint = 'first'
+  const requests: URLSearchParams[] = []
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const params = new URL(String(input), window.location.origin).searchParams
+    requests.push(params)
+    return Response.json({
+      contracts: params.get('limit') === '0' ? [] : [{ id: fingerprint, createdTime: 1 }],
+      totalCount: 1,
+      ...(params.get('includeFollowFingerprint') === 'true' && { followFingerprint: fingerprint }),
+    })
+  })
+  const sent = () =>
+    requests.map((params) =>
+      [params.get('limit'), params.get('offset'), params.get('includeFollowFingerprint')].join()
+    )
+
+  const view = await mount('browse-following-fingerprint', (ms) => vi.advanceTimersByTime(ms), {
+    memberId: 'member',
+    t: 'Following',
+  })
+  try {
+    assert.deepEqual(sent(), ['40,0,true'])
+    assert.deepEqual(view.ids(), ['first'])
+
+    // An unchanged check keeps the list.
+    await act(async () => setVisible(false))
+    await act(async () => setVisible(true))
+    assert.deepEqual(sent(), ['40,0,true', '0,,true'])
+
+    fingerprint = 'second'
+    await act(async () => setVisible(false))
+    await act(async () => setVisible(true))
+    assert.deepEqual(sent(), ['40,0,true', '0,,true', '0,,true', '40,0,true'])
+    assert.deepEqual(view.ids(), ['second'])
+  } finally {
+    await view.close()
+  }
+})
+
 test('a late refresh cannot replace results for a new filter', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   let release: (() => void) | undefined
@@ -421,6 +531,7 @@ function Probe({
   persistPrefix,
   f,
   s,
+  t,
   tf,
   enableLiveRefresh,
   memberId,
@@ -428,6 +539,7 @@ function Probe({
   persistPrefix: string
   f: Filter
   s: Sort
+  t?: SearchType
   tf: string
   enableLiveRefresh?: boolean
   memberId?: string
@@ -440,7 +552,7 @@ function Probe({
       s,
       f,
       ct: 'ALL',
-      t: undefined,
+      t,
       tf,
       gids: '',
       li: '',
@@ -452,7 +564,7 @@ function Probe({
   })
   return (
     <>
-      <output data-more={String(result.shouldLoadMore)}>
+      <output data-more={String(result.shouldLoadMore)} data-error={String(result.searchError)}>
         {(result.contracts ?? []).map((market) => market.id).join(',')}
       </output>
       <button
@@ -478,9 +590,15 @@ function Probe({
 async function mount(
   persistPrefix: string,
   tick: (ms: number) => void,
-  options: { s?: Sort; tf?: string; enableLiveRefresh?: boolean; memberId?: string } = {}
+  options: {
+    s?: Sort
+    t?: SearchType
+    tf?: string
+    enableLiveRefresh?: boolean
+    memberId?: string
+  } = {}
 ) {
-  const { s = 'newest', tf = '', enableLiveRefresh, memberId } = options
+  const { s = 'newest', t, tf = '', enableLiveRefresh, memberId } = options
   const container = document.createElement('div')
   const root = createRoot(container)
   const render = async (f: Filter) => {
@@ -490,6 +608,7 @@ async function mount(
           persistPrefix={persistPrefix}
           f={f}
           s={s}
+          t={t}
           tf={tf}
           enableLiveRefresh={enableLiveRefresh}
           memberId={memberId}
@@ -504,6 +623,7 @@ async function mount(
     ids: () => (container.querySelector('output')?.textContent || '').split(',').filter(Boolean),
     refreshAccepted: () => container.querySelector<HTMLButtonElement>('#refresh')?.dataset.accepted,
     hasRefreshError: () => !!container.querySelector('#retry'),
+    hasSearchError: () => container.querySelector('output')?.dataset.error === 'true',
     shouldLoadMore: () => container.querySelector('output')?.dataset.more === 'true',
     click: (id: string, afterClick?: () => void) =>
       act(async () => {
