@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Col } from '../layout/col'
 import { Title } from '../widgets/title'
 import { User } from 'common/user'
+import { MANALINK_COPY_EVENT } from 'common/events'
 import { ManalinkInfo } from 'common/manalink'
 import { ManalinkCard } from 'web/components/manalink-card'
 import { Modal } from 'web/components/layout/modal'
@@ -206,7 +207,7 @@ function CreateManalinkForm(props: {
         <>
           <Title className="my-0!">Manalink Created!</Title>
           <ManalinkCard className="my-4" info={newManalink} numClaims={0} preview />
-          <CopyLinkRow url={url} eventTrackingName={'copy manalink'} />
+          <CopyLinkRow url={url} eventTrackingName={MANALINK_COPY_EVENT} />
         </>
       )}
     </>

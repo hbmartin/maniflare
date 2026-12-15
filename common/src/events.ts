@@ -24,13 +24,15 @@ export type ShareEvent = {
   name: ShareEventName
 }
 
+export const MANALINK_COPY_EVENT = 'copy manalink'
+
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const ShareEventNames = [
   'copy market link',
   'copy creator market link',
   'copy dream link',
   'copy group link',
-  'copy manalink',
+  MANALINK_COPY_EVENT,
   'copy ad link',
   'copy styles link',
   'copy comment link',

@@ -98,6 +98,23 @@ test('a page still fails when the API does', async () => {
   await assert.rejects(render(page, '/links'), { code: 503 })
 })
 
+test('a server-side auth redirect during client navigation loads a new document', async () => {
+  const next = '/links?from=auth'
+  for (const [answer, route] of [[ENDED, '/sign-in'], [ONBOARDING, '/onboarding']] as const) {
+    answerWith(answer)
+    const ctx = context(next)
+    ctx.req.headers['x-nextjs-data'] = '1'
+    assert.deepEqual(await page(ctx), {
+      redirect: {
+        destination: route + '?next=' + encodeURIComponent(next),
+        permanent: false,
+        basePath: false,
+      },
+    })
+    vi.restoreAllMocks()
+  }
+})
+
 test('Home gives the browser an ended or deactivated session to clear', async () => {
   for (const answer of [ENDED, DEACTIVATED]) {
     answerWith(answer)

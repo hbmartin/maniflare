@@ -80,6 +80,35 @@ describe('analytics', () => {
     expect(metrics()).toEqual([['api', '(cross-origin)', '403', '', 'browser']])
   })
 
+  it('stores only the sharing type for Manalink copy events from older clients', async () => {
+    const writeEvent = vi.spyOn(env.ANALYTICS, 'writeDataPoint')
+    try {
+      await json(
+        await apiCall(alice, 'track-events', {
+          events: [
+            {
+              name: 'copy manalink',
+              contractId: 'test-placeholder',
+              properties: { url: 'https://maniflare.test/link/test-placeholder', extra: 'fixture' },
+            },
+            { name: 'copy market link', properties: { url: 'https://maniflare.test/alice/rain' } },
+          ],
+        })
+      )
+      expect(writeEvent.mock.calls.map(([point]) => point?.blobs)).toEqual([
+        ['copy manalink', alice.id, '', JSON.stringify({ type: 'copy sharing link' })],
+        [
+          'copy market link',
+          alice.id,
+          '',
+          JSON.stringify({ url: 'https://maniflare.test/alice/rain' }),
+        ],
+      ])
+    } finally {
+      writeEvent.mockRestore()
+    }
+  })
+
   it('records a realtime connection and its User', async () => {
     const response = await call('/ws', {
       cookie: alice.cookie,

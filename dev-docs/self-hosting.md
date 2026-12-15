@@ -288,6 +288,21 @@ skips the beacon when that country is unavailable.
 The figures are in the dashboard's **Web Analytics**; Admin → Analytics links
 there.
 
+### Review past analytics for Manalink URLs
+
+If a previous release could have recorded redeemable Manalink URLs, the
+Operator checks which trackers and datasets were active during that period.
+Use aggregate counts in Analytics Engine and the enabled tracker dashboards
+to scope the exposure. Keep URLs, slugs, and exports containing them in
+restricted Operator systems.
+
+For confirmed exposure, check whether affected links can still be redeemed.
+Get Operator approval for scoped expiry of those links before replacing them
+through the usual creation flow. Record the affected time window and the
+actions taken without copying any claim URL into a ticket or log. Existing
+Analytics Engine records age out after
+[three months](https://developers.cloudflare.com/analytics/analytics-engine/limits/#data-retention).
+
 ## Running it
 
 - **Scheduled jobs** run from a cron trigger every minute; the long ones run
@@ -304,9 +319,14 @@ there.
   ([ADR 0007](./adr/0007-analytics.md)). Events are in the dataset
   `maniflare_events`, and the measurements in `maniflare_metrics`. An
   instance that shares its Cloudflare account with another names its own
-  instead, as `analyticsDatasets` in `MANIFLARE_PRODUCTION_OVERRIDES`
+  through `analyticsDatasets` in `MANIFLARE_PRODUCTION_OVERRIDES`
   (`{"events": "…_events", "metrics": "…_metrics"}`, lowercase letters, digits
-  and underscores): otherwise each instance's Admin → Analytics shows both.
+  and underscores). For command-line and Deploy to Cloudflare installs, set
+  the `ANALYTICS` and `METRICS` dataset bindings and their corresponding
+  `ANALYTICS_EVENTS_DATASET` and `ANALYTICS_METRICS_DATASET` vars together in
+  the instance's `wrangler.jsonc`. If instances already share a dataset pair,
+  use fresh pairs for the cutover and restrict the mixed history to the
+  Operator. Each new pair starts collecting its own history on deployment.
   The datasets can be read with the
   [SQL API](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/):
 

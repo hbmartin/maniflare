@@ -6,7 +6,7 @@ import { elapsedSince, recordMetric } from 'shared/metrics'
 const DATA_PATH = /^\/_next\/data\/[^/]+(\/.*)\.json$/
 
 type Route = { page: string; regex: string }
-/** The parts of web/.next/routes-manifest.json read here. */
+/** Page patterns copied into the OpenNext build artifact. */
 export type RoutesManifest = { staticRoutes: Route[]; dynamicRoutes: Route[] }
 
 /** Records the render of `request`, begun at `start`, by its page's route. */

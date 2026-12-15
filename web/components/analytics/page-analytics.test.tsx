@@ -3,13 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { PageAnalytics, UMAMI_SCRIPT, WEB_ANALYTICS_BEACON } from './page-analytics'
 
-// next/script and next/head render nothing on the server; plain elements
-// show their props.
+// next/script renders nothing on the server; a plain element shows its props.
 vi.mock('next/script', () => ({
   default: (props: Record<string, string>) => <script {...props} />,
-}))
-vi.mock('next/head', () => ({
-  default: (props: { children: React.ReactNode }) => <>{props.children}</>,
 }))
 
 const TOKEN = '0123456789abcdef0123456789abcdef'
@@ -36,14 +32,16 @@ describe('PageAnalytics', () => {
     expect(html).toContain(`data-website-id="${UMAMI}"`)
   })
 
-  it('stays off pages with a credential in their address, which pass on only the origin', () => {
+  it('stays off pages with a credential in their address, including error pages', () => {
     for (const [pathname, asPath] of [
       ['/sign-in', '/sign-in?next=%2Fhome'],
       ['/onboarding', '/onboarding'],
       ['/sign-in/', '/sign-in/'],
       ['/link/[slug]', '/link/secret-slug'],
+      ['/404', '/link/secret-slug'],
+      ['/500', '/link/secret-slug'],
     ]) {
-      expect(render(pathname, asPath)).toBe('<meta name="referrer" content="strict-origin"/>')
+      expect(render(pathname, asPath)).toBe('')
     }
   })
 

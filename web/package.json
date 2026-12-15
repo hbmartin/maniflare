@@ -9,7 +9,7 @@
     "disk-space-info": "du -hs ./node_modules && du -hs ./.next && du -hs ./.next/cache",
     "clear-nextjs-cache": "rm -rf ./.next/cache",
     "build": "next build --webpack",
-    "build:cloudflare": "opennextjs-cloudflare build --config ../wrangler.jsonc",
+    "build:cloudflare": "opennextjs-cloudflare build --config ../wrangler.jsonc && node ../scripts/stage-next-routes.mjs",
     "start": "next start",
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx --max-warnings=0",
     "lint-fix": "eslint . --ext .js,.jsx,.ts,.tsx --fix",

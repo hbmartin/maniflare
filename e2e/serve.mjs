@@ -58,10 +58,11 @@ const vars = {
     'deactivated@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
-  // Web Analytics on, so page-analytics.spec.ts can follow where its beacon
-  // loads. Playwright's browsers resolve its host to nowhere (playwright
-  // config), and that spec serves a stand-in.
-  WEB_ANALYTICS_TOKEN: '0123456789abcdef0123456789abcdef',
+  // The Chromium privacy spec serves local stand-ins for both trackers.
+  ...(!webkit && {
+    WEB_ANALYTICS_TOKEN: '0123456789abcdef0123456789abcdef',
+    UMAMI_WEBSITE_ID: '00000000-0000-4000-8000-000000000001',
+  }),
 }
 const branding = process.env.E2E_BRANDING ?? 'full'
 if (branding === 'full') {

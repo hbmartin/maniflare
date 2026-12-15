@@ -6,14 +6,17 @@ import { join, signIn } from './ui-members'
 // (PageAnalytics): a Mana Link, whose slug redeems it, or sign-in. Such a
 // page renders only as its own document, so a beacon that an earlier page
 // loaded, and that follows client-side navigations, is gone before it opens.
-// The e2e server turns Web Analytics on; this beacon is a stand-in that
-// writes down every address it would report.
+// Both trackers are served locally and write down the addresses they see.
 
-const BEACON = 'https://static.cloudflareinsights.com/beacon.min.js'
+const TRACKER =
+  /^https:\/\/(static\.cloudflareinsights\.com\/beacon\.min\.js|analytics\.umami\.is\/script\.js)$/
 const STAND_IN = `(() => {
   const record = () => {
     const seen = JSON.parse(localStorage.getItem('beacon-seen') || '[]')
-    localStorage.setItem('beacon-seen', JSON.stringify([...seen, location.pathname + location.search]))
+    localStorage.setItem('beacon-seen', JSON.stringify([...seen, {
+      address: location.pathname + location.search + location.hash,
+      referrer: document.referrer,
+    }]))
   }
   record()
   for (const method of ['pushState', 'replaceState']) {
@@ -28,7 +31,13 @@ const STAND_IN = `(() => {
 })()`
 
 const seen = (page: Page) =>
-  page.evaluate(() => JSON.parse(localStorage.getItem('beacon-seen') || '[]') as string[])
+  page.evaluate(
+    () =>
+      JSON.parse(localStorage.getItem('beacon-seen') || '[]') as {
+        address: string
+        referrer: string
+      }[]
+  )
 
 // Marks the document, to tell a client-side navigation from a page load.
 const mark = (page: Page) => page.evaluate(() => ((window as { marked?: true }).marked = true))
@@ -40,7 +49,7 @@ const navigate = (page: Page, url: string) =>
     ).next?.router.push(url)
   }, url)
 
-test('the beacon never sees a Mana Link or sign-in', async ({ page }) => {
+test('page trackers never see a Mana Link or sign-in', async ({ page, baseURL }) => {
   await signIn(page, 'page-analytics')
   await join(page, 'page-analytics')
   const created = await page.request.post('/api/v0/manalink', { data: { amount: 10 } })
@@ -49,22 +58,26 @@ test('the beacon never sees a Mana Link or sign-in', async ({ page }) => {
   const link = `/link/${slug}`
 
   let beacons = 0
-  await page.route(BEACON, (route) => {
+  await page.route(TRACKER, (route) => {
     beacons++
     return route.fulfill({ contentType: 'text/javascript', body: STAND_IN })
   })
 
   await page.goto('/home')
-  await expect.poll(() => beacons).toBe(1)
-  await expect.poll(() => seen(page)).toContain('/home')
+  await expect.poll(() => beacons).toBe(2)
+  await expect.poll(async () => (await seen(page)).map(({ address }) => address)).toContain('/home')
 
   // A client-side navigation to the link loads it as a new document.
   await mark(page)
+  const linkDocument = page.waitForResponse(
+    (response) =>
+      response.request().isNavigationRequest() && new URL(response.url()).pathname === link
+  )
   await navigate(page, link)
   await expect(page).toHaveURL(new RegExp(`${link}$`))
   await expect(page.getByRole('heading', { name: 'Mana link' })).toBeVisible()
   expect(await marked(page)).toBe(false)
-  await expect(page.locator('meta[name="referrer"]')).toHaveAttribute('content', 'strict-origin')
+  expect((await linkDocument).headers()['referrer-policy']).toBe('strict-origin')
 
   // A document that opened on the link loads no beacon, even after leaving it.
   await mark(page)
@@ -77,17 +90,36 @@ test('the beacon never sees a Mana Link or sign-in', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Mana link' })).toBeVisible()
   expect(await marked(page)).toBe(false)
 
-  // An ended session's client-side navigation opens sign-in as a new document.
+  const missingLink = await page.goto('/link/missing-test-link')
+  expect(missingLink?.status()).toBe(404)
+  expect(missingLink?.headers()['referrer-policy']).toBe('strict-origin')
+  expect(beacons).toBe(2)
+
+  // Keep a rejected cookie present so the SSR page runs past the Worker gate.
   await page.goto('/home')
-  await expect.poll(() => beacons).toBe(2)
+  await expect.poll(() => beacons).toBe(4)
   await mark(page)
   await page.context().clearCookies()
+  await page.context().addCookies([
+    {
+      name: 'maniflare.session_token',
+      value: 'ended.session',
+      url: baseURL!,
+      httpOnly: true,
+    },
+  ])
+  const rejectedSession = page.waitForResponse((response) =>
+    /^\/_next\/data\/[^/]+\/links\.json$/.test(new URL(response.url()).pathname)
+  )
   await navigate(page, '/links')
   await expect(page).toHaveURL(/\/sign-in/)
   expect(await marked(page)).toBe(false)
+  expect((await rejectedSession).status()).toBe(200)
 
-  expect(beacons).toBe(2)
-  const addresses = await seen(page)
-  expect(addresses.filter((address) => address.startsWith('/link/'))).toEqual([])
-  expect(addresses.filter((address) => address.startsWith('/sign-in'))).toEqual([])
+  expect(beacons).toBe(4)
+  const reported = (await seen(page)).flatMap(({ address, referrer }) => [
+    address,
+    referrer ? new URL(referrer).pathname + new URL(referrer).search : '',
+  ])
+  expect(reported.filter((path) => /^\/(link\/|sign-in)/.test(path))).toEqual([])
 })
