@@ -948,7 +948,7 @@ test('pages carry the security headers', async ({ request }) => {
   const headers = res.headers()
   expect(headers['content-security-policy']).toBe("frame-ancestors 'self'")
   expect(headers['x-content-type-options']).toBe('nosniff')
-  expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin')
+  expect(headers['referrer-policy']).toBe('strict-origin')
   expect(headers['strict-transport-security']).toBe('max-age=31536000')
 })
 

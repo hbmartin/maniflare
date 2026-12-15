@@ -63,7 +63,8 @@ test('page trackers never see a Mana Link or sign-in', async ({ page, baseURL })
     return route.fulfill({ contentType: 'text/javascript', body: STAND_IN })
   })
 
-  await page.goto('/home')
+  const home = await page.goto('/home')
+  expect(home?.headers()['referrer-policy']).toBe('strict-origin-when-cross-origin')
   await expect.poll(() => beacons).toBe(2)
   await expect.poll(async () => (await seen(page)).map(({ address }) => address)).toContain('/home')
 
