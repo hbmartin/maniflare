@@ -200,7 +200,7 @@ test('default Followed topics stay where the reader is, without live refreshes',
   }
 })
 
-test('ranked Followed waits for membership and keeps its results on an unchanged return', async () => {
+test('ranked Followed commits with its membership and keeps results on an unchanged return', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const setVisible = mockVisibility()
   const membershipResponses: (() => void)[] = []
@@ -221,7 +221,8 @@ test('ranked Followed waits for membership and keeps its results on an unchanged
   })
   try {
     assert.equal(membershipResponses.length, 1)
-    assert.equal(searches, 0)
+    assert.equal(searches, 1)
+    assert.deepEqual(view.ids(), [])
     await act(async () => membershipResponses[0]())
     assert.equal(searches, 1)
     assert.deepEqual(view.ids(), ['market'])

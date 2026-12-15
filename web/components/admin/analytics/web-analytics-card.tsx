@@ -10,14 +10,16 @@ const DASHBOARD = 'https://dash.cloudflare.com/?to=/:account/web-analytics'
  * Cloudflare dashboard. Says whether this instance sends them.
  */
 export function WebAnalyticsCard() {
-  const { webAnalyticsToken } = useInstance()
+  const { webAnalyticsToken, webAnalyticsExcluded } = useInstance()
   return (
     <Card className="flex flex-col gap-1 p-4">
       <span className="font-semibold">Pageviews and Web Vitals</span>
       <span className="text-ink-600 text-sm">
-        {webAnalyticsToken
-          ? 'Cloudflare Web Analytics records them on every page but sign-in.'
-          : 'Cloudflare Web Analytics is off. Set WEB_ANALYTICS_TOKEN to turn it on.'}
+        {webAnalyticsExcluded
+          ? 'Cloudflare Web Analytics is configured. The regional exclusion applies to this visit.'
+          : webAnalyticsToken
+            ? 'Cloudflare Web Analytics is on. The beacon skips sign-in.'
+            : 'Cloudflare Web Analytics is off. Set WEB_ANALYTICS_TOKEN to turn it on.'}
       </span>
       <a
         href={DASHBOARD}
