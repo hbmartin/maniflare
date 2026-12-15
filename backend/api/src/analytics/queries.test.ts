@@ -16,6 +16,7 @@ describe('analyticsQueries', () => {
       // Weighing again would count a sampled point sampleInterval² times.
       expect(sql).not.toMatch(/sum\(sampleInterval|sumIf\(sampleInterval|\* sampleInterval/)
       expect(sql).not.toMatch(/\bmax\(/i)
+      expect(sql).toContain('argMax(sampleInterval, sampleInterval) AS maxInterval')
       expect(sql).toMatch(/FROM events\.analyticsEngine\."maniflare_(events|metrics)"/)
       for (const quantile of sql.match(/quantile\w*\([^)]*\)\([^)]*\)/g) ?? [])
         expect(quantile).toMatch(/, sampleInterval\)$/)
@@ -158,11 +159,25 @@ describe('analyticsReport', () => {
   })
 
   it("passes the User to every query it runs, but asks about sampling for everyone's points", async () => {
+    const { eventSampling, metricSampling } = analyticsQueries('week', 'u1')
     const run: RunQuery = vi.fn(async () => [])
     await analyticsReport(run, 'week', 'u1')
     expect(run).toHaveBeenCalledTimes(7)
     for (const [sql, params] of vi.mocked(run).mock.calls)
-      expect(params).toEqual(sql.includes('maxInterval') ? {} : { user: 'u1' })
+      expect(params).toEqual(sql === eventSampling || sql === metricSampling ? {} : { user: 'u1' })
+  })
+
+  it('flags report rows sampled at a different tier from the dataset probes', async () => {
+    const queries = analyticsQueries('day')
+    const run: RunQuery = vi.fn(async (sql) => {
+      if (sql === queries.api) return [{ ...answers.api[0], maxInterval: '4' }]
+      if (sql === queries.eventSampling || sql === queries.metricSampling)
+        return [{ maxInterval: 1 }]
+      return []
+    })
+    const report = await analyticsReport(run, 'day')
+    expect(report.sampled).toBe(true)
+    expect(report.api).toEqual(answers.api)
   })
 })
 

@@ -174,6 +174,7 @@ function failedDelivery(err: unknown): DeliveryOutcome {
   if (err instanceof EmailConfigurationError) return 'unconfigured'
   if (isPermanentEmailRefusal(err)) return 'refused'
   const { code } = sendFailureFields(err)
+  if (code === 'E_EMAIL_SENDING_NOT_READY') return 'unconfigured'
   if (code === 'E_RATE_LIMIT_EXCEEDED' || code === 'E_DAILY_LIMIT_EXCEEDED') return 'rate-limited'
   return 'unknown'
 }

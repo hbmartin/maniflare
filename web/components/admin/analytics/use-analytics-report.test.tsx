@@ -11,11 +11,11 @@ import { useAnalyticsReport } from './use-analytics-report'
 afterEach(() => vi.restoreAllMocks())
 
 function Probe(props: { period: AnalyticsPeriod; userId?: string }) {
-  const { report, error, loading, retry } = useAnalyticsReport(props.period, props.userId, true)
+  const { report, error, retry } = useAnalyticsReport(props.period, props.userId)
   return (
     <>
       <output>
-        {loading ? 'loading' : error ? 'error' : report?.available ? report.period : 'unavailable'}
+        {error ? 'error' : !report ? 'loading' : report.available ? report.period : 'unavailable'}
       </output>
       <button onClick={retry}>Retry</button>
     </>
@@ -40,7 +40,10 @@ function holdRequests() {
 async function mount(props: { period: AnalyticsPeriod; userId?: string }) {
   const container = document.createElement('div')
   const root = createRoot(container)
-  const render = (next: typeof props) => act(async () => root.render(<Probe {...next} />))
+  const render = (next: typeof props) =>
+    act(async () =>
+      root.render(<Probe key={JSON.stringify([next.period, next.userId ?? null])} {...next} />)
+    )
   await render(props)
   return {
     render,
@@ -87,6 +90,26 @@ test('reads afresh when the page opens again', async () => {
     assert.equal(again.shown(), 'loading')
   } finally {
     await again.close()
+  }
+})
+
+test('loads a new report when returning to a previous selection mid-flight', async () => {
+  const pending = holdRequests()
+  const day = { period: 'day' as const, userId: 'member' }
+  const view = await mount(day)
+  try {
+    await act(async () => pending[0].answer())
+    assert.equal(view.shown(), 'day')
+    await view.render({ ...day, period: 'week' })
+    await view.render(day)
+    assert.equal(pending.length, 3)
+    assert.equal(view.shown(), 'loading')
+    await act(async () => pending[1].answer())
+    assert.equal(view.shown(), 'loading')
+    await act(async () => pending[2].answer())
+    assert.equal(view.shown(), 'day')
+  } finally {
+    await view.close()
   }
 })
 

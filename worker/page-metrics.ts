@@ -20,9 +20,11 @@ export function recordPageRender(
   const { pathname } = new URL(request.url)
   const data = DATA_PATH.exec(pathname)
   const path = data ? pageOfData(data[1]) : pathname
+  const redirected =
+    response.status >= 300 && response.status < 400 && response.headers.has('location')
   recordMetric({
     kind: 'page',
-    name: pageRoute(routes, path) ?? unnamedPage(response.status, path),
+    name: redirected ? '(redirect)' : (pageRoute(routes, path) ?? unnamedPage(response.status)),
     outcome: String(response.status),
     status: response.status,
     source: data ? 'data' : 'document',
@@ -64,9 +66,7 @@ function pageRoute(manifest: RoutesManifest, path: string) {
   return routes.find((route) => route.regex.test(path))?.page
 }
 
-// A path no route serves names nothing, unless it rendered: then it is a
-// file with a fixed path. Anything else could have a scanner's guess in it.
-function unnamedPage(status: number, path: string) {
-  if (status >= 200 && status < 300) return path
-  return status === 404 ? '(no route)' : status < 400 ? '(redirect)' : '(error)'
+// Unmatched addresses can contain private text, even on a successful response.
+function unnamedPage(status: number) {
+  return status === 404 || status < 400 ? '(no route)' : '(error)'
 }
