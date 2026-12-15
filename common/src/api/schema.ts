@@ -57,6 +57,7 @@ import { PrivateUser, User, type UserRole } from '../user'
 import {
   FIRESTORE_DOC_REF_ID_REGEX,
   type FullMarketSearchResult,
+  searchFollowedProps,
   searchProps,
 } from './market-search-types'
 import {
@@ -1062,6 +1063,14 @@ export const API = (_apiTypeCheck = {
     visibility: 'undocumented',
     returns: [] as Contract[],
     props: searchProps,
+  },
+  // Followed topics' Markets, with the caller's Topics they were read from
+  // (followedTopicsBasis), from the same read.
+  'search-followed-markets': {
+    method: 'GET',
+    visibility: 'undocumented',
+    returns: {} as { contracts: FullMarketSearchResult[]; followedBasis: string },
+    props: searchFollowedProps,
   },
   managram: {
     coordinated: true,

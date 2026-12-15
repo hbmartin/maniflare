@@ -4,6 +4,8 @@ import { openMoreMenu } from './navigation'
 import { join, signIn } from './ui-members'
 
 const searchEndpoint = (url: URL) => url.pathname === '/api/search-markets-full'
+// Followed topics' first page, with the Topics it was read from.
+const followedEndpoint = (url: URL) => url.pathname === '/api/search-followed-markets'
 const snapshotEndpoint = (url: URL) =>
   url.pathname === '/api/get-daily-changed-metrics-and-contracts'
 
@@ -884,11 +886,7 @@ test('ranked Followed Browse refreshes after a same-count Topic swap', async ({ 
   const followedSearch = () =>
     page.waitForResponse((res) => {
       const url = new URL(res.url())
-      return (
-        searchEndpoint(url) &&
-        url.searchParams.get('topicSlug') === 'followed' &&
-        url.searchParams.get('sort') === 'score'
-      )
+      return followedEndpoint(url) && url.searchParams.get('sort') === 'score'
     })
   const firstRow = page.locator(`[data-market-id="${firstMarket.id}"]`)
   const secondRow = page.locator(`[data-market-id="${secondMarket.id}"]`)
@@ -930,25 +928,27 @@ test('preserves Browse topic focus across delayed search results', async ({ page
   const partialResults = latch()
   const focusElsewhere = latch()
   let topicResults = { count: 10, ready: fullResults.ready }
+  const fixtures = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      ...market,
+      id: market.id + '-' + i,
+      question: 'Browse fixture ' + (i + 1),
+    }))
   await page.route(searchEndpoint, async (route) => {
     const { searchParams } = new URL(route.request().url())
     const term = searchParams.get('term')
     let count = term === 'ten markets' ? 10 : term === 'nine markets' ? 9 : 0
-    if (searchParams.get('topicSlug') === 'followed') {
-      count = topicResults.count
-      await topicResults.ready
-    } else if (searchParams.get('topicSlug') === 'local-art') {
+    if (searchParams.get('topicSlug') === 'local-art') {
       count = 1
     } else if (term === 'ten markets') {
       await ten.ready
     }
-    await route.fulfill({
-      json: Array.from({ length: count }, (_, i) => ({
-        ...market,
-        id: market.id + '-' + i,
-        question: 'Browse fixture ' + (i + 1),
-      })),
-    })
+    await route.fulfill({ json: fixtures(count) })
+  })
+  await page.route(followedEndpoint, async (route) => {
+    const { count, ready } = topicResults
+    await ready
+    await route.fulfill({ json: { contracts: fixtures(count), followedBasis: '[]' } })
   })
   await page.route('**/api/v0/group/local-art?*', (route) =>
     route.fulfill({
@@ -968,10 +968,9 @@ test('preserves Browse topic focus across delayed search results', async ({ page
     const applyTopic = async () => {
       await filters.press('Enter')
       await topic.selectOption('followed')
-      const requestWithTopic = page.waitForRequest((request) => {
-        const url = new URL(request.url())
-        return searchEndpoint(url) && url.searchParams.get('topicSlug') === 'followed'
-      })
+      const requestWithTopic = page.waitForRequest((request) =>
+        followedEndpoint(new URL(request.url()))
+      )
       await dialog.getByRole('button', { name: 'Apply filters' }).press('Enter')
       await requestWithTopic
       await expect(dialog).toBeHidden()

@@ -1,10 +1,11 @@
-import { uniqBy } from 'lodash'
+import { omit, uniqBy } from 'lodash'
 import { useEffect, useRef, useState } from 'react'
 
 import { useEvent } from 'client-common/hooks/use-event'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
 import {
+  followedTopicsBasis,
   FullMarketSearchResult,
   MAX_MARKET_SEARCH_LIMIT,
   MAX_MARKET_SEARCH_OFFSET,
@@ -122,7 +123,7 @@ export function useSearchResults(props: {
   })
 
   const querySearchResults = useEvent(
-    async (kind: RequestKind, withUsersAndTopics = kind === 'search', checkedBasis?: string) => {
+    async (kind: RequestKind, withUsersAndTopics = kind === 'search') => {
       if (!isReady) return true
       if (kind === 'more') {
         const action = getLoadMoreRequestAction(
@@ -175,27 +176,18 @@ export function useSearchResults(props: {
       try {
         // What a followed list was read from is saved only with the results
         // that commit, so a failed or abandoned refresh is retried on return.
-        // Following reads it with its first page. Followed topics reads its
-        // Topics alongside the page, and a failed read leaves the basis
-        // unknown: the list still loads, and the next check starts it again.
-        const membershipBasis =
-          kind === 'more' || !followedView || following
-            ? undefined
-            : (checkedBasis ??
-              readMembershipBasis(controller.signal).catch((error: unknown) => {
-                if (!controller.signal.aborted) {
-                  console.error('Could not check what the list follows', error)
-                }
-                return undefined
-              }))
+        // Both lists' first pages come with it, read with the page itself:
+        // the follows for Following, the member's Topics for Followed topics.
         const pageRead: ResultPage | Promise<ResultPage> = directory
           ? { contracts: [], shouldLoadMore: false }
           : following
             ? fetchFollowed(following, term, previous?.length ?? 0, controller.signal)
-            : loaded?.length
-              ? fetchLoadedWindow(params, loaded, controller.signal)
-              : fetchMarketWindow(params, previous, controller.signal)
-        const [page, users, topics, readBasis] = await Promise.all([
+            : followedView && kind !== 'more'
+              ? fetchFollowedTopics(params, controller.signal)
+              : loaded?.length
+                ? fetchLoadedWindow(params, loaded, controller.signal)
+                : fetchMarketWindow(params, previous, controller.signal)
+        const [page, users, topics] = await Promise.all([
           pageRead,
           includePeopleAndTopics && searchParams.t !== 'Topics'
             ? searchUsers(term, USERS_PER_PAGE)
@@ -203,10 +195,8 @@ export function useSearchResults(props: {
           includePeopleAndTopics && searchParams.t !== 'Users'
             ? searchGroups({ term, limit: TOPICS_PER_PAGE, type: 'lite' })
             : undefined,
-          membershipBasis,
         ])
-        const followedBasis =
-          kind === 'more' ? state.followedBasis : following ? page.followFingerprint : readBasis
+        const followedBasis = kind === 'more' ? state.followedBasis : page.followedBasis
         if (active.current !== controller) {
           return shouldRetryStaleSearchRequest(
             kind !== 'more',
@@ -286,7 +276,11 @@ export function useSearchResults(props: {
     }
   })
   const queueFollowedRefresh = useEvent((basis: string) => {
-    if (state.followedBasis === basis && !active.current) return
+    if (state.followedBasis === basis && !active.current) {
+      // The list is what the member follows now: an earlier failure is over.
+      if (failure === 'refresh') setFailed(undefined)
+      return
+    }
     pendingFollowedBasis.current = basis
     refreshBrowseResults()
   })
@@ -307,7 +301,7 @@ export function useSearchResults(props: {
         pendingFollowedBasis.current = undefined
         return
       }
-      void querySearchResults(live || followedView ? 'refresh' : 'search', false, basis)
+      void querySearchResults(live || followedView ? 'refresh' : 'search', false)
     } else if (failure === 'search') {
       void querySearchResults('search')
     }
@@ -368,15 +362,15 @@ export function useSearchResults(props: {
 /** The member's Topics, which the Followed topics list is read from. */
 async function readMembershipBasis(signal: AbortSignal) {
   const memberships = await api('get-my-group-roles', {}, { signal, cache: 'no-store' })
-  return JSON.stringify(memberships.map(({ groupId }) => groupId).sort())
+  return followedTopicsBasis(memberships.map(({ groupId }) => groupId))
 }
 
 type ResultPage = {
   contracts: FullMarketSearchResult[]
   shouldLoadMore: boolean
-  // Following's first page: the follows it was read from. The server reads
-  // them before the page, so they're never newer than it.
-  followFingerprint?: string
+  // A followed list's first page: what it was read from, in the same read as
+  // the page. Following's follows, or Followed topics' Topics.
+  followedBasis?: string
 }
 
 async function fetchFollowed(
@@ -400,8 +394,22 @@ async function fetchFollowed(
     contracts,
     shouldLoadMore:
       contracts.length > 0 && offset + contracts.length < Math.min(totalCount, MAX_WATCHED_MARKETS),
-    followFingerprint,
+    followedBasis: followFingerprint,
   }
+}
+
+/** Followed topics' first page, and the member's Topics it was read from. */
+async function fetchFollowedTopics(
+  params: APIParams<'search-markets-full'>,
+  signal: AbortSignal
+): Promise<ResultPage> {
+  const limit = CONTRACTS_PER_SEARCH_PAGE
+  const { contracts, followedBasis } = await api(
+    'search-followed-markets',
+    { ...omit(params, 'topicSlug', 'gids'), offset: 0, limit },
+    { signal }
+  )
+  return { contracts, shouldLoadMore: contracts.length === limit, followedBasis }
 }
 
 async function fetchMarketWindow(

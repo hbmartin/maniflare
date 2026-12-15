@@ -1,5 +1,6 @@
 import { convertContract } from 'common/db/convert'
 import {
+  followedTopicsBasis,
   getMarketSearchRoute,
   MAX_MARKET_SEARCH_OFFSET,
   searchProps,
@@ -37,7 +38,26 @@ export const getRecentMarkets: APIHandler<'recent-markets'> = async (props, auth
   return await search(props, auth.uid)
 }
 
-const search = async (props: z.infer<typeof searchProps>, userId: string): Promise<Contract[]> => {
+// Followed topics' first page, with the Topics it was read from. Browse
+// compares them with the caller's Topics when it comes back, so they must be
+// the ones this search used, not a separate read a follow could land between.
+export const searchFollowedMarkets: APIHandler<'search-followed-markets'> = async (props, auth) => {
+  const groupIds = await followedGroupIds(createSupabaseDirectClient(), auth.uid)
+  const contracts = await search({ ...props, topicSlug: 'followed' }, auth.uid, groupIds)
+  return { contracts, followedBasis: followedTopicsBasis(groupIds) }
+}
+
+const followedGroupIds = (pg: SupabaseDirectClient, userId: string) =>
+  pg.map('select group_id from group_members where member_id = $1', [userId], (r) =>
+    String(r.group_id)
+  )
+
+const search = async (
+  props: z.infer<typeof searchProps>,
+  userId: string,
+  // Followed topics: the caller's Topics, when already read.
+  followed?: string[]
+): Promise<Contract[]> => {
   const {
     term = '',
     filter,
@@ -75,11 +95,7 @@ const search = async (props: z.infer<typeof searchProps>, userId: string): Promi
     ? await getGroupIdFromSlug(topicSlugForGroupIdLookup, pg)
     : undefined
   const groupIds = isFollowed
-    ? await pg.map(
-        'select group_id from group_members where member_id = $1',
-        [userId],
-        (r) => r.group_id
-      )
+    ? (followed ?? (await followedGroupIds(pg, userId)))
     : await getAllSubTopicsForParentTopicIds(pg, gids)
   if (isFollowed && groupIds.length === 0) {
     return []

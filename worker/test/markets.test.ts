@@ -675,6 +675,26 @@ describe('markets', () => {
         'bin',
       ])
       expect(firstPage.followFingerprint).toBe(before.followFingerprint)
+      // Paged: the count and fingerprint cover every follow, and only the
+      // first page carries the fingerprint.
+      const shortPage = await apiCall(reader, 'get-watched-markets', {
+        userId: reader.id,
+        limit: 2,
+        offset: 0,
+        includeFollowFingerprint: true,
+      }).then(json)
+      expect(shortPage.contracts.map((c: { id: string }) => c.id)).toEqual(['multi', 'hidden'])
+      expect(shortPage.totalCount).toBe(3)
+      expect(shortPage.followFingerprint).toBe(before.followFingerprint)
+      const nextPage = await apiCall(reader, 'get-watched-markets', {
+        userId: reader.id,
+        limit: 2,
+        offset: 2,
+      }).then(json)
+      expect(nextPage).toEqual({
+        contracts: [expect.objectContaining({ id: 'bin' })],
+        totalCount: 3,
+      })
 
       const publicBefore = await read(bob)
       expect(publicBefore.totalCount).toBe(2)
