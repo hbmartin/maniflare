@@ -276,6 +276,12 @@ page but sign-in, which would otherwise report the sign-in link's code.
    off (**Web Analytics → Manage site**). Automatic setup injects a second
    beacon into every page, sign-in included.
 
+To keep Cloudflare's EEA, UK and Switzerland exclusion with the manual beacon,
+set `WEB_ANALYTICS_EXCLUDE_EEA_UK_CH` to the string `"true"` in `wrangler.jsonc`
+`vars`, or set `webAnalyticsExcludeEeaUkCh` to the JSON boolean `true` in
+`MANIFLARE_PRODUCTION_OVERRIDES`. The app uses Cloudflare's request country and
+skips the beacon when that country is unavailable.
+
 The figures are in the dashboard's **Web Analytics**; Admin → Analytics links
 there.
 

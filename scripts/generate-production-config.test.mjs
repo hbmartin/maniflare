@@ -97,6 +97,18 @@ test('turns on Web Analytics with its site token', () => {
   })
 })
 
+test.each([true, false])('sets the Web Analytics regional exclusion to %s', (excluded) => {
+  const result = runGenerator(
+    base,
+    JSON.stringify({ ...overrides, webAnalyticsExcludeEeaUkCh: excluded })
+  )
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(
+    JSON.parse(readFileSync(result.outputPath, 'utf8')).vars.WEB_ANALYTICS_EXCLUDE_EEA_UK_CH,
+    String(excluded)
+  )
+})
+
 const marker = 'raw-input-marker'
 const missingDatabase = { ...overrides }
 delete missingDatabase.databaseId
@@ -121,6 +133,11 @@ test.each([
     'bad Web Analytics token',
     JSON.stringify({ ...overrides, webAnalyticsToken: marker }),
     /webAnalyticsToken is invalid/,
+  ],
+  [
+    'non-boolean Web Analytics regional exclusion',
+    JSON.stringify({ ...overrides, webAnalyticsExcludeEeaUkCh: marker }),
+    /webAnalyticsExcludeEeaUkCh must be a boolean/,
   ],
   [
     'non-string branding var',

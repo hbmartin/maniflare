@@ -42,6 +42,7 @@ function readOverrides() {
     Object.keys(overrides).some(
       (key) =>
         key !== 'branding' &&
+        key !== 'webAnalyticsExcludeEeaUkCh' &&
         !Object.hasOwn(overridePatterns, key) &&
         !Object.hasOwn(optionalPatterns, key)
     )
@@ -61,7 +62,10 @@ function readOverrides() {
       throw new Error(`${variable}.${key} is invalid.`)
     }
   }
-  const { branding } = overrides
+  const { branding, webAnalyticsExcludeEeaUkCh } = overrides
+  if (webAnalyticsExcludeEeaUkCh !== undefined && typeof webAnalyticsExcludeEeaUkCh !== 'boolean') {
+    throw new Error(`${variable}.webAnalyticsExcludeEeaUkCh must be a boolean.`)
+  }
   if (
     branding !== undefined &&
     (!branding ||
@@ -92,6 +96,7 @@ try {
     mediaBucketName,
     branding,
     webAnalyticsToken,
+    webAnalyticsExcludeEeaUkCh,
   } = readOverrides()
   const { config, error } = ts.parseConfigFileTextToJson(inputPath, readFileSync(inputPath, 'utf8'))
   if (error) throw new Error(`${inputPath} could not be parsed.`)
@@ -104,6 +109,9 @@ try {
     ...config.vars,
     ...branding,
     ...(webAnalyticsToken ? { WEB_ANALYTICS_TOKEN: webAnalyticsToken } : {}),
+    ...(webAnalyticsExcludeEeaUkCh === undefined
+      ? {}
+      : { WEB_ANALYTICS_EXCLUDE_EEA_UK_CH: String(webAnalyticsExcludeEeaUkCh) }),
     INSTANCE_URL: `https://${hostname}`,
   }
   getBinding(config.d1_databases, 'DB').database_id = databaseId
