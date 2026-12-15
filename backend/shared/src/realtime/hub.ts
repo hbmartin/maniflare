@@ -47,7 +47,16 @@ export type HubState = {
   getWebSockets(tag?: string): RealtimeSocket[]
   /** When the runtime last answered this socket's ping, if it has. */
   lastPing(ws: RealtimeSocket): number | null
+  /** Records a metric of the hub's work (shared/metrics.ts). */
+  measure?: RealtimeMeasure
 }
+
+/** A realtime metric: the operation, how it went, and how many it touched. */
+export type RealtimeMeasure = (
+  name: 'connect' | 'subscribe' | 'close' | 'broadcast' | 'sweep',
+  outcome: string,
+  opts?: { count?: number; userId?: string }
+) => void
 
 /** Messages for the subscribers of each of their topics. */
 export type BroadcastBatch = { topics: string[]; data: BroadcastPayload }[]
@@ -165,8 +174,12 @@ export class RealtimeHub {
     const [{ n }] = this.state.sql
       .exec(`select count(*) as n from subscriptions where sid = ?`, socket.sid)
       .toArray() as { n: number }[]
-    if (n + allowed.length > MAX_TOPICS_PER_SOCKET)
+    const measure = (outcome: string) =>
+      this.state.measure?.('subscribe', outcome, { count: allowed.length, userId: socket.uid })
+    if (n + allowed.length > MAX_TOPICS_PER_SOCKET) {
+      measure('over-limit')
       return ack(txid, `A connection follows at most ${MAX_TOPICS_PER_SOCKET} topics`)
+    }
     if (allowed.length)
       this.state.sql.exec(
         `insert or ignore into subscriptions (topic, sid)
@@ -174,6 +187,7 @@ export class RealtimeHub {
         socket.sid,
         JSON.stringify(allowed)
       )
+    measure(refused.length ? 'refused' : 'ok')
     return refused.length
       ? ack(txid, refused.map((t) => topicRefusal(socket.uid, t)).join('; '))
       : ack(txid)
@@ -181,7 +195,9 @@ export class RealtimeHub {
 
   /** Forgets a socket's topics, once it has closed. */
   closed(ws: RealtimeSocket) {
-    this.forget([attachmentOf(ws).sid])
+    const { sid, uid } = attachmentOf(ws)
+    this.forget([sid])
+    this.state.measure?.('close', 'closed', { userId: uid })
   }
 
   /**
@@ -228,6 +244,7 @@ export class RealtimeHub {
     }
     // Sockets that went without a close event, as when the object restarted.
     this.forget(uniq(gone))
+    this.state.measure?.('broadcast', 'sent', { count: sent })
     return sent
   }
 
@@ -274,6 +291,8 @@ export class RealtimeHub {
       where sid not in (select value from json_each(?))`,
       JSON.stringify(open)
     )
+    // Once a minute while any are open: how many sockets are.
+    this.state.measure?.('sweep', 'open', { count: open.length })
     return open.length
   }
 

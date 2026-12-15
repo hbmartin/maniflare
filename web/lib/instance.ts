@@ -27,6 +27,11 @@ export type Instance = {
   timezone: string
   /** Umami pageview analytics, when the Operator sets UMAMI_WEBSITE_ID. */
   umamiWebsiteId?: string
+  /**
+   * Cloudflare Web Analytics, pageviews and Core Web Vitals, when the
+   * Operator sets WEB_ANALYTICS_TOKEN.
+   */
+  webAnalyticsToken?: string
 }
 
 export const DEFAULT_INSTANCE: Instance = {
@@ -47,6 +52,7 @@ type Vars = BrandingAssetVars & {
   INSTANCE_ACCENT_COLOR?: string
   INSTANCE_TIMEZONE?: string
   UMAMI_WEBSITE_ID?: string
+  WEB_ANALYTICS_TOKEN?: string
 }
 const fromVars = (vars: Vars): Instance => {
   return {
@@ -64,7 +70,14 @@ const fromVars = (vars: Vars): Instance => {
         ? vars.INSTANCE_TIMEZONE.trim()
         : DEFAULT_INSTANCE_TIMEZONE,
     umamiWebsiteId: vars.UMAMI_WEBSITE_ID?.trim() || undefined,
+    webAnalyticsToken: webAnalyticsToken(vars.WEB_ANALYTICS_TOKEN),
   }
+}
+
+/** A Web Analytics site token is 32 hex digits; anything else leaves it off. */
+const webAnalyticsToken = (value: string | undefined) => {
+  const token = value?.trim()
+  return token && /^[0-9a-f]{32}$/i.test(token) ? token : undefined
 }
 
 export const InstanceContext = createContext<Instance>(DEFAULT_INSTANCE)

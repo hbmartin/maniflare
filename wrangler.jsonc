@@ -58,8 +58,18 @@
   // instance deployed before it was required, most email is logged and
   // movement digests wait, up to 3 days, for a sender.
   "send_email": [{ "name": "EMAIL" }],
-  // What track() records: events, by name, user and market.
-  "analytics_engine_datasets": [{ "binding": "ANALYTICS", "dataset": "maniflare_events" }],
+  // Workers Analytics Engine (ADR 0007). ANALYTICS holds what track()
+  // records: events, by name, user and market. METRICS holds how the service
+  // runs: API requests, page renders, scheduled jobs, emails and realtime.
+  // Each dataset is created by its first write.
+  "analytics_engine_datasets": [
+    { "binding": "ANALYTICS", "dataset": "maniflare_events" },
+    { "binding": "METRICS", "dataset": "maniflare_metrics" },
+  ],
+  // Reads both datasets back for Admin → Analytics, through the account's
+  // Analytics SQL API. It needs no token, and has no local version: the
+  // local commands run with remote bindings off, and go without it.
+  "analytics": { "binding": "ANALYTICS_SQL", "remote": true },
   // Which Worker version is serving, for /api/health: its id, and the commit
   // scripts/deploy.mjs tags it with.
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
@@ -76,6 +86,9 @@
   // jobs' emails carry; otherwise the address requests last came to) and
   // UMAMI_WEBSITE_ID (Umami pageview analytics).
   "vars": {
+    // Cloudflare Web Analytics: the site's token, from Web Analytics → Add a
+    // site → Manual setup. Empty leaves it off.
+    "WEB_ANALYTICS_TOKEN": "",
     "INSTANCE_NAME": "Maniflare",
     // Set the filenames of objects in the MEDIA bucket's branding/ prefix.
     "INSTANCE_LOGO_FILE": "",

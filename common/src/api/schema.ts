@@ -79,7 +79,12 @@ import { Reaction } from 'common/reaction'
 import type { GroupMember } from 'common/group-member'
 import { MarketProbsHistory, PROBS_HISTORY_MIN_STEP_MS } from 'common/market-probs-history'
 import { DAY_MS, YEAR_MS } from 'common/util/time'
-import type { InstanceStats, JobStatus } from 'common/api/admin-types'
+import {
+  ANALYTICS_PERIODS,
+  type AnalyticsReport,
+  type InstanceStats,
+  type JobStatus,
+} from 'common/api/admin-types'
 import { MAX_WATCHED_MARKETS, WATCHED_MARKETS_PAGE_SIZE } from 'common/watched-markets'
 import { Dictionary } from 'lodash'
 
@@ -457,6 +462,19 @@ export const API = (_apiTypeCheck = {
     visibility: 'undocumented',
     props: z.object({}).strict(),
     returns: {} as InstanceStats,
+  },
+  // What Workers Analytics Engine recorded: events, API and page health,
+  // jobs, emails and realtime, for the period and optionally one User.
+  'admin-analytics': {
+    method: 'GET',
+    visibility: 'undocumented',
+    props: z
+      .object({
+        period: z.enum(ANALYTICS_PERIODS).default('day'),
+        userId: z.string().min(1).max(64).optional(),
+      })
+      .strict(),
+    returns: {} as AnalyticsReport,
   },
   // Revokes every session and API key and blocks sign-in; content stays.
   'admin-deactivate-user': {

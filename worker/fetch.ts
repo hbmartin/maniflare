@@ -2,9 +2,10 @@ import { setInProcessApi } from 'common/api/in-process'
 import { signInPathForPage } from 'common/auth/auth-pages'
 import { cookieHeaderHasSession, PUBLIC_PAGE_PATHS } from 'common/auth/session-cookie'
 import { createOutbox } from 'shared/realtime/outbox'
-import { runWithContext, tryGetContext } from 'shared/runtime/context'
+import { runWithContext, tryGetContext, type RuntimeContext } from 'shared/runtime/context'
 import type { Env } from 'shared/runtime/env'
 import { rememberOrigin } from './origin'
+import { recordPageRender, recordSignInRedirect } from './page-metrics'
 
 type Handler = {
   fetch(request: Request, env: Env, ctx: ExecutionContext): Response | Promise<Response>
@@ -21,6 +22,9 @@ const isApiPath = (pathname: string) =>
 // spares page-only isolates the API's setup, and the other way round.
 let api: Promise<Handler> | undefined
 const loadApi = () => (api ??= import('api/hono/app').then(({ createApiApp }) => createApiApp()))
+// Whether this isolate has served a page yet, for metrics: the first one
+// paid for loading the web app.
+let servedPage = false
 
 // Pages rendered on the server call the API in-process, in the context of
 // the page's request (server-api.ts in web).
@@ -38,40 +42,58 @@ export function createFetchHandler(loadWeb?: () => Promise<Handler>) {
   return (request: Request, env: Env, ctx: ExecutionContext) => {
     const waitUntil = (promise: Promise<unknown>) => ctx.waitUntil(promise)
     const { origin } = new URL(request.url)
-    return runWithContext(
-      {
-        env,
-        waitUntil,
-        outbox: createOutbox(env, waitUntil),
-        origin,
-        // A page's call comes addressed to the API process of `next dev`
-        // (server-api.ts in web). It goes to the API at the page's own
-        // origin, so better-auth reads the cookie the browser sent: over
-        // HTTPS, the session cookie's name has the __Secure- prefix.
-        api: async (apiRequest) => {
-          const { pathname, search } = new URL(apiRequest.url)
-          const sameOrigin = new Request(new URL(pathname + search, origin), apiRequest)
-          return (await loadApi()).fetch(sameOrigin, env, ctx)
-        },
+    const context: RuntimeContext = {
+      env,
+      waitUntil,
+      outbox: createOutbox(env, waitUntil),
+      origin,
+      cf: whereFrom(request),
+      // A page's call comes addressed to the API process of `next dev`
+      // (server-api.ts in web). It goes to the API at the page's own
+      // origin, so better-auth reads the cookie the browser sent: over
+      // HTTPS, the session cookie's name has the __Secure- prefix.
+      api: async (apiRequest) => {
+        const { pathname, search } = new URL(apiRequest.url)
+        const sameOrigin = new Request(new URL(pathname + search, origin), apiRequest)
+        const handler = await loadApi()
+        return runWithContext({ ...context, inProcessApi: true }, () =>
+          handler.fetch(sameOrigin, env, ctx)
+        )
       },
-      async () => {
-        const { pathname } = new URL(request.url)
-        if (isApiPath(pathname)) {
-          const cold = api === undefined
-          let response = await (await loadApi()).fetch(request, env, ctx)
-          if (cold && pathname !== '/ws') response = markApiLoad(response)
-          rememberOrigin(env, request, response, waitUntil)
-          return response
-        }
-        if (!loadWeb)
-          return new Response('This Worker serves only /api and /ws.', {
-            status: 404,
-          })
-        const signIn = signInRedirect(request)
-        if (signIn) return signIn
-        return (await loadWeb()).fetch(request, env, ctx)
+    }
+    return runWithContext(context, async () => {
+      const { pathname } = new URL(request.url)
+      if (isApiPath(pathname)) {
+        const cold = api === undefined
+        let response = await (await loadApi()).fetch(request, env, ctx)
+        if (cold && pathname !== '/ws') response = markApiLoad(response)
+        rememberOrigin(env, request, response, waitUntil)
+        return response
       }
-    )
+      if (!loadWeb)
+        return new Response('This Worker serves only /api and /ws.', {
+          status: 404,
+        })
+      const signIn = signInRedirect(request)
+      if (signIn) {
+        recordSignInRedirect(signIn)
+        return signIn
+      }
+      const start = performance.now()
+      const cold = !servedPage
+      servedPage = true
+      const response = await (await loadWeb()).fetch(request, env, ctx)
+      return recordPageRender(request, response, start, cold)
+    })
+  }
+}
+
+/** Where `request` reached Cloudflare: its data center and country. */
+function whereFrom(request: Request) {
+  const cf = (request as { cf?: { colo?: unknown; country?: unknown } }).cf
+  return {
+    colo: typeof cf?.colo === 'string' ? cf.colo : undefined,
+    country: typeof cf?.country === 'string' ? cf.country : undefined,
   }
 }
 

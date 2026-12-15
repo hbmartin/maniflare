@@ -20,6 +20,10 @@ const overridePatterns = {
   kvNamespaceId: /^[a-f0-9]{32}$/i,
   mediaBucketName: /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/,
 }
+// Optional: Cloudflare Web Analytics' site token, which turns it on.
+const optionalPatterns = {
+  webAnalyticsToken: /^[a-f0-9]{32}$/i,
+}
 
 function readOverrides() {
   const raw = process.env[variable]
@@ -36,7 +40,10 @@ function readOverrides() {
   }
   if (
     Object.keys(overrides).some(
-      (key) => key !== 'branding' && !Object.hasOwn(overridePatterns, key)
+      (key) =>
+        key !== 'branding' &&
+        !Object.hasOwn(overridePatterns, key) &&
+        !Object.hasOwn(optionalPatterns, key)
     )
   ) {
     throw new Error(`${variable} contains an unexpected field.`)
@@ -44,6 +51,14 @@ function readOverrides() {
   for (const [key, pattern] of Object.entries(overridePatterns)) {
     if (typeof overrides[key] !== 'string' || !pattern.test(overrides[key])) {
       throw new Error(`${variable}.${key} is missing or invalid.`)
+    }
+  }
+  for (const [key, pattern] of Object.entries(optionalPatterns)) {
+    if (
+      overrides[key] !== undefined &&
+      (typeof overrides[key] !== 'string' || !pattern.test(overrides[key]))
+    ) {
+      throw new Error(`${variable}.${key} is invalid.`)
     }
   }
   const { branding } = overrides
@@ -69,8 +84,15 @@ function getBinding(bindings, name) {
 
 try {
   rmSync(outputPath, { force: true })
-  const { accountId, hostname, databaseId, kvNamespaceId, mediaBucketName, branding } =
-    readOverrides()
+  const {
+    accountId,
+    hostname,
+    databaseId,
+    kvNamespaceId,
+    mediaBucketName,
+    branding,
+    webAnalyticsToken,
+  } = readOverrides()
   const { config, error } = ts.parseConfigFileTextToJson(inputPath, readFileSync(inputPath, 'utf8'))
   if (error) throw new Error(`${inputPath} could not be parsed.`)
 
@@ -81,6 +103,7 @@ try {
   config.vars = {
     ...config.vars,
     ...branding,
+    ...(webAnalyticsToken ? { WEB_ANALYTICS_TOKEN: webAnalyticsToken } : {}),
     INSTANCE_URL: `https://${hostname}`,
   }
   getBinding(config.d1_databases, 'DB').database_id = databaseId

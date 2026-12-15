@@ -111,6 +111,6 @@ export function testDatabase(opts: DbOptions = {}) {
     for (const statement of insertSql(table, list)) sqlite.exec(statement)
   }
   const query = <R = Record<string, unknown>>(sql: string) => sqlite.prepare(sql).all() as R[]
-  return { sqlite, d1, calls, db, run, insert, query }
+  return { sqlite, d1, calls, db, env, run, insert, query }
 }
 export type TestDatabase = ReturnType<typeof testDatabase>

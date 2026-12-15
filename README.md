@@ -63,7 +63,9 @@ One Worker serves everything:
 - a Durable Object for live updates over `/ws`
 - a cron trigger every minute for scheduled jobs, and Workflows for long ones
 - Email Service through a Queue, R2 for uploads, KV for sessions, and
-  Analytics Engine for events
+  Analytics Engine for events and for how the Worker runs, read on
+  Admin → Analytics
+- optional Cloudflare Web Analytics for pageviews and Core Web Vitals
 
 ## Working on it
 

@@ -3,6 +3,7 @@ import { compact, isPlainObject, partition, uniq } from 'lodash'
 
 import { DAY_MS } from 'common/util/time'
 import { D1_OPERATION_BUDGET_MS, withTimeout } from 'shared/jobs/budget'
+import { recordMetric } from 'shared/metrics'
 import { log } from 'shared/monitoring/log'
 import type { Env } from 'shared/runtime/env'
 import { createSupabaseDirectClient, type SupabaseDirectClient } from 'shared/supabase/init'
@@ -34,6 +35,26 @@ const RETRY_DELAY_SECONDS = new Map([
   ['E_DAILY_LIMIT_EXCEEDED', 60 * 60],
 ])
 const EMAIL_MAX_AGE_MS = 14 * DAY_MS
+
+type EmailOutcome =
+  | 'sent'
+  | 'logged'
+  | 'retried'
+  | 'dead-lettered'
+  | 'refused'
+  | 'unknown'
+  | 'expired'
+  | 'duplicate'
+  | 'waiting'
+  | 'failed'
+  // A movement digest went through without a retry: sent, or no longer due.
+  | 'settled'
+
+/** An email delivery's metric (shared/metrics.ts): its template and outcome. */
+const measureEmail = (name: string, outcome: EmailOutcome, attempts?: number) =>
+  recordMetric({ kind: 'email', name, outcome, count: attempts })
+
+const DIGEST = 'movement-digest'
 const EMAIL_CLAIM_RETENTION_MS = 15 * DAY_MS
 // One initial delivery and the ten retries configured in wrangler.jsonc
 // (send.test.ts checks that they match).
@@ -284,6 +305,7 @@ async function handleOrdinaryEmail(message: Message<QueuedEmail>, job: QueuedEma
     return
   }
   if (queuedEmailExpired(firstQueuedAt, deliveryId)) {
+    measureEmail(job.template, 'expired', attempts)
     message.ack()
     return
   }
@@ -333,6 +355,7 @@ async function handleOrdinaryEmail(message: Message<QueuedEmail>, job: QueuedEma
           deliveryId,
           attempt: attempts,
         })
+        measureEmail(job.template, 'duplicate', attempts)
         message.ack()
         return
       }
@@ -386,11 +409,12 @@ async function handleOrdinaryEmail(message: Message<QueuedEmail>, job: QueuedEma
   }
 
   try {
-    await withTimeout(
+    const delivered = await withTimeout(
       deliverEmail(env, job),
       QUEUED_EMAIL_TIMEOUT_MS,
       () => new EmailSendTimeoutError()
     )
+    measureEmail(job.template, delivered, attempts)
     message.ack()
   } catch (err) {
     const fields = sendFailureFields(err)
@@ -437,12 +461,14 @@ async function handleOrdinaryEmail(message: Message<QueuedEmail>, job: QueuedEma
       return
     }
 
-    log.error(isPermanentEmailRefusal(err) ? 'email not sent' : 'email send outcome unknown', {
+    const refused = isPermanentEmailRefusal(err)
+    log.error(refused ? 'email not sent' : 'email send outcome unknown', {
       to: job.to,
       deliveryId,
       template: job.template,
       ...fields,
     })
+    measureEmail(job.template, refused ? 'refused' : 'unknown', attempts)
     message.ack()
   }
 }
@@ -541,6 +567,7 @@ async function retryOrdinaryEmail(
   const lastAttempt = job.settleOnly || attempts >= MAX_ORDINARY_EMAIL_ATTEMPTS
   const exhausted = options.deadLetter || (lastAttempt && !options.heldByAnother)
   if (!claim && !lastAttempt && !exhausted) {
+    measureEmail(job.template, 'retried', attempts)
     message.retry({ delaySeconds })
     return
   }
@@ -570,6 +597,7 @@ async function retryOrdinaryEmail(
   }
   try {
     if (await publishFresh(queue, body, exhausted ? cooldown : delaySeconds)) {
+      measureEmail(job.template, exhausted ? 'dead-lettered' : 'retried', attempts)
       if (exhausted) {
         log.warn(
           options.deadLetter
@@ -613,6 +641,7 @@ async function retryOrdinaryEmail(
       })
     }
   }
+  measureEmail(job.template, 'retried', attempts)
   message.retry({ delaySeconds: secondsUntil(retryAt) })
 }
 
@@ -647,6 +676,7 @@ async function handleDigest(
           ...queueFailureFields(err),
         })
       }
+      measureEmail(DIGEST, 'waiting')
       if (requeued) {
         message.ack()
         await markDigestsRequeued([digestId], deadlineAt)
@@ -656,8 +686,10 @@ async function handleDigest(
         message.retry({ delaySeconds })
       }
     } else if (result?.kind === 'provider-retry') {
+      measureEmail(DIGEST, 'retried')
       message.retry({ delaySeconds: secondsUntil(result.retryAt) })
     } else {
+      measureEmail(DIGEST, 'settled')
       message.ack()
     }
   } catch (err) {
@@ -702,6 +734,7 @@ async function handleDigest(
       ...sendFailureFields(err),
     })
     // Back off, so a short D1 outage doesn't use up every retry.
+    measureEmail(DIGEST, 'failed', message.attempts)
     message.retry({ delaySeconds: 30 * message.attempts })
   }
 }
@@ -1003,6 +1036,7 @@ async function deadLetterUnreadable(messages: readonly Message<unknown>[], env: 
       })
       try {
         if (await publishUnreadable(env.EMAIL_DEAD_LETTERS, body, message.id)) {
+          measureEmail('(unreadable)', 'dead-lettered')
           message.ack()
           return
         }

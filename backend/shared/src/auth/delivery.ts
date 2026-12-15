@@ -24,7 +24,7 @@ import { OTP_TTL_SECONDS } from './options'
 // what local development and the end-to-end tests read. A logged sign-in
 // link is as good as its code.
 
-const send = async (what: string, to: string, run: () => Promise<void>) => {
+const send = async (what: string, to: string, run: () => Promise<unknown>) => {
   try {
     await run()
   } catch (error) {

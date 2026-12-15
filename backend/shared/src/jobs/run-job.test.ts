@@ -210,6 +210,38 @@ describeSqlite('scheduled job runs', () => {
     }
   })
 
+  it('records a metric for each outcome of a run', async () => {
+    const writeDataPoint = vi.fn()
+    Object.assign(t.env, { METRICS: { writeDataPoint } })
+    const outcomes = () => writeDataPoint.mock.calls.map(([point]) => point.blobs.slice(0, 3))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await t.run(async () => {
+        await runJob('unban-users', async () => {})
+        await expect(
+          runJob('unban-users', async () => {
+            throw new JobDeferredError('later')
+          })
+        ).rejects.toBeInstanceOf(JobDeferredError)
+        await expect(
+          runJob('unban-users', async () => {
+            throw new Error('broken')
+          })
+        ).rejects.toThrow('broken')
+      })
+    } finally {
+      warn.mockRestore()
+      error.mockRestore()
+    }
+    expect(outcomes()).toEqual([
+      ['job', 'unban-users', 'done'],
+      ['job', 'unban-users', 'deferred'],
+      ['job', 'unban-users', 'failed'],
+    ])
+    expect(writeDataPoint.mock.calls[0][0].blobs[4]).toBe('inline')
+  })
+
   it('starts one Workflow instance per firing', async () => {
     const created: string[] = []
     const workflow = {

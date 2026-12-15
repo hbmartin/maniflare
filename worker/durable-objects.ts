@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 
 import { createRunner, execCommand, runCommand, type Command } from 'shared/coordinator/commands'
+import { recordMetric } from 'shared/metrics'
 import { REALTIME_AUTH_GENERATION_HEADER, REALTIME_UID_HEADER } from 'shared/realtime/client'
 import {
   PING,
@@ -9,6 +10,7 @@ import {
   socketTags,
   STALE_MS,
   type BroadcastBatch,
+  type RealtimeMeasure,
 } from 'shared/realtime/hub'
 import { createOutbox } from 'shared/realtime/outbox'
 import { runWithContext, type RuntimeContext } from 'shared/runtime/context'
@@ -46,6 +48,9 @@ export class WriteCoordinator extends DurableObject<Env> {
  */
 export class Realtime extends DurableObject<Env> {
   private readonly hub: RealtimeHub
+  // The object runs outside a runtime context, so it hands over its own env.
+  private readonly measure: RealtimeMeasure = (name, outcome, opts) =>
+    recordMetric({ kind: 'realtime', name, outcome, ...opts }, this.env)
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
@@ -54,6 +59,7 @@ export class Realtime extends DurableObject<Env> {
       sql: ctx.storage.sql,
       getWebSockets: (tag) => ctx.getWebSockets(tag),
       lastPing: (ws) => ctx.getWebSocketAutoResponseTimestamp(ws as WebSocket)?.getTime() ?? null,
+      measure: this.measure,
     })
   }
 
@@ -75,14 +81,17 @@ export class Realtime extends DurableObject<Env> {
     // A Deactivation can close the User's sockets while D1 answers, before
     // this one is among them. The object's own storage reads synchronously,
     // so nothing runs between this check and the accept.
-    if (!user || !this.hub.admits(uid, authGeneration))
+    if (!user || !this.hub.admits(uid, authGeneration)) {
+      this.measure('connect', 'refused', { userId: uid })
       return new Response('Sign in to continue', { status: 403 })
+    }
     const [client, server] = Object.values(new WebSocketPair())
     const sid = crypto.randomUUID()
     this.ctx.acceptWebSocket(server, socketTags(sid, uid))
     server.serializeAttachment(this.hub.attachment(sid, uid, authGeneration))
     if ((await this.ctx.storage.getAlarm()) === null)
       await this.ctx.storage.setAlarm(Date.now() + STALE_MS)
+    this.measure('connect', 'accepted', { userId: uid })
     return new Response(null, { status: 101, webSocket: client })
   }
 

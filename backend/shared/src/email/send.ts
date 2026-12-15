@@ -148,7 +148,8 @@ export function unsubscribeHeaders(url: string | undefined) {
 }
 
 /** Sends one email now (or logs it). Email Service errors are thrown. */
-export async function deliverEmail(env: Env, job: EmailJob) {
+/** Sends `job`, or writes it to the logs; says which. */
+export async function deliverEmail(env: Env, job: EmailJob): Promise<'sent' | 'logged'> {
   const instanceName = env.INSTANCE_NAME?.trim() || DEFAULT_INSTANCE_NAME
   const { html, text } = renderEmail(job, instanceName, env.INSTANCE_ACCENT_COLOR)
   const from = env.EMAIL_FROM?.trim()
@@ -163,7 +164,7 @@ export async function deliverEmail(env: Env, job: EmailJob) {
         warning: emailLogWarning(env),
       })
     )
-    return
+    return 'logged'
   }
   if (!env.EMAIL) throw new EmailConfigurationError('EMAIL')
 
@@ -178,6 +179,7 @@ export async function deliverEmail(env: Env, job: EmailJob) {
     text,
     headers: unsubscribeHeaders(job.unsubscribeUrl),
   })
+  return 'sent'
 }
 
 // A queue batch holds at most 100 messages and 256 KB, and a message at most

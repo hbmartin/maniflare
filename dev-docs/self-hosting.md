@@ -75,9 +75,10 @@ repository with these settings:
 | Build variable          | `MANIFLARE_PRODUCTION_OVERRIDES` (below)                        |
 
 `MANIFLARE_PRODUCTION_OVERRIDES` is a JSON object with `accountId`,
-`hostname`, `databaseId`, `kvNamespaceId` and `mediaBucketName`, and an
-optional `branding` object ([Branding](#branding)). The build turns it and
-`wrangler.jsonc` into `.wrangler-production.json`.
+`hostname`, `databaseId`, `kvNamespaceId` and `mediaBucketName`, an
+optional `branding` object ([Branding](#branding)) and an optional
+`webAnalyticsToken` ([Web Analytics](#web-analytics)). The build turns it
+and `wrangler.jsonc` into `.wrangler-production.json`.
 
 Workers Builds doesn't wait for GitHub's checks. Require the
 `Typecheck, Lint, Format, Test & Build` check on `main`, with branches kept
@@ -225,6 +226,7 @@ the edge rule or resolve the DNS or certificate issue before proceeding.
 | `EMAIL_FROM`              | secret, required | The address emails come from, on the account’s Email Sending domain. Without it, sign-in codes and most emails are written to the Worker's logs.                                                                                         |
 | `INSTANCE_URL`            | var, recommended | The address links in scheduled jobs' emails use. Without it, the address a signed-in member's browser last used, which is right once members use one address. Set it if the Worker answers on several (a custom domain and workers.dev). |
 | `UMAMI_WEBSITE_ID`        | var, optional    | Turns on Umami pageview analytics.                                                                                                                                                                                                       |
+| `WEB_ANALYTICS_TOKEN`     | var, optional    | Turns on Cloudflare Web Analytics: pageviews and Core Web Vitals, without cookies. The site's token, 32 hex digits ([Web Analytics](#web-analytics)).                                                                                    |
 | `GIPHY_KEY`               | secret, optional | Turns on GIF search in the editor.                                                                                                                                                                                                       |
 | `UNSUBSCRIBE_SIGNING_KEY` | secret, optional | Signs unsubscribe links. Without it they are signed with a key derived from `BETTER_AUTH_SECRET`.                                                                                                                                        |
 | `EMAIL_DELIVERY`          | local override   | The local dev and test commands set `log` to write email to Wrangler’s output.                                                                                                                                                           |
@@ -259,14 +261,39 @@ string values in the optional `branding` object. These values take precedence
 over `wrangler.jsonc`. To restore the defaults, remove the overrides from
 your deployment configuration and redeploy.
 
+### Web Analytics
+
+Cloudflare Web Analytics counts pageviews and Core Web Vitals without
+cookies, beside Umami if that's on too. The Worker loads its beacon on every
+page but sign-in, which would otherwise report the sign-in link's code.
+
+1. In the Cloudflare dashboard, open **Web Analytics** and add a site for the
+   instance's hostname. Choose the manual JavaScript snippet, not automatic
+   setup, and copy the `token` from it.
+2. Set `WEB_ANALYTICS_TOKEN` to that token: in `wrangler.jsonc` `vars`, or as
+   `webAnalyticsToken` in `MANIFLARE_PRODUCTION_OVERRIDES`. Redeploy.
+3. If the hostname is a proxied zone, check that the site's automatic setup is
+   off (**Web Analytics → Manage site**). Automatic setup injects a second
+   beacon into every page, sign-in included.
+
+The figures are in the dashboard's **Web Analytics**; Admin → Analytics links
+there.
+
 ## Running it
 
 - **Scheduled jobs** run from a cron trigger every minute; the long ones run
   as Workflows. **Admin → Scheduled jobs** shows each job's last run and
   failure and can run one now.
 - **Stats:** **Admin → Stats** counts Users, trades, Markets and comments over
-  the last day, week and month. Events recorded by the app are in Workers
-  Analytics Engine, dataset `maniflare_events`, for its
+  the last day, week and month.
+- **Analytics:** **Admin → Analytics** shows what Workers Analytics Engine
+  recorded over the last day, week or month: members' activity and events,
+  each API endpoint's and page's traffic, errors and latency, each scheduled
+  job's runs, each email's outcomes and live-update totals. Admin → User info
+  links to one User's. It reads them through the `ANALYTICS_SQL` binding,
+  which needs nothing set and works only when deployed
+  ([ADR 0007](./adr/0007-analytics.md)). Events are in the dataset
+  `maniflare_events`, and the measurements in `maniflare_metrics`, for the
   [SQL API](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/):
 
   ```sql
@@ -281,6 +308,24 @@ your deployment configuration and redeploy.
     event
   ORDER BY
     n DESC
+  ```
+
+  ```sql
+  -- The slowest endpoints today: blob1 is the kind, blob2 the name, double1
+  -- the duration in ms.
+  SELECT
+    blob2 AS endpoint,
+    SUM(_sample_interval) AS requests,
+    quantileExactWeighted (0.95) (double1, _sample_interval) AS p95_ms
+  FROM
+    maniflare_metrics
+  WHERE
+    blob1 = 'api'
+    AND timestamp > NOW () - INTERVAL '1' DAY
+  GROUP BY
+    endpoint
+  ORDER BY
+    p95_ms DESC
   ```
 
 - **Emails that keep failing** end up in the `maniflare-email-dlq` queue.

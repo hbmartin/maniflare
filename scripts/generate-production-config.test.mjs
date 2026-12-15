@@ -86,6 +86,17 @@ test('applies optional branding vars to the generated Worker configuration', () 
   })
 })
 
+test('turns on Web Analytics with its site token', () => {
+  const webAnalyticsToken = 'c'.repeat(32)
+  const result = runGenerator(base, JSON.stringify({ ...overrides, webAnalyticsToken }))
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(JSON.parse(readFileSync(result.outputPath, 'utf8')).vars, {
+    ...base.vars,
+    WEB_ANALYTICS_TOKEN: webAnalyticsToken,
+    INSTANCE_URL: `https://${overrides.hostname}`,
+  })
+})
+
 const marker = 'raw-input-marker'
 const missingDatabase = { ...overrides }
 delete missingDatabase.databaseId
@@ -105,6 +116,11 @@ test.each([
     'unknown branding var',
     JSON.stringify({ ...overrides, branding: { INSTANCE_URL: marker } }),
     /branding must contain only supported branding vars/,
+  ],
+  [
+    'bad Web Analytics token',
+    JSON.stringify({ ...overrides, webAnalyticsToken: marker }),
+    /webAnalyticsToken is invalid/,
   ],
   [
     'non-string branding var',
