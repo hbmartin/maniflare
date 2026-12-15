@@ -59,6 +59,7 @@ const vars = {
     'deactivated@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
+  ANALYTICS_SQL_DISABLED: 'true',
   // The Chromium privacy spec serves local stand-ins for both trackers.
   ...(!webkit && {
     WEB_ANALYTICS_TOKEN: '0123456789abcdef0123456789abcdef',

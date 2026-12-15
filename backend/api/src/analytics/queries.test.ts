@@ -93,10 +93,13 @@ describe('analyticsReport', () => {
     jobs: [
       { name: 'z-job', runs: 1, failed: 0, deferred: 0, busy: 0 },
       { name: 'a-job', runs: 2, failed: 1, deferred: 0, busy: 1 },
+      { name: 'busy-job', runs: 0, failed: 0, deferred: 0, busy: 2 },
+      { name: 'fast-job', runs: 1, failed: 0, deferred: 0, busy: 0 },
     ],
     jobDurations: [
       { name: 'a-job', p95Ms: 9 },
       { name: 'z-job', p95Ms: '5' },
+      { name: 'fast-job', p95Ms: 0 },
     ],
     eventSampling: [{ maxInterval: 1 }],
     metricSampling: [{ maxInterval: '4' }],
@@ -135,6 +138,8 @@ describe('analyticsReport', () => {
     expect(report.api[0]).toEqual(answers.api[0])
     expect(report.jobs).toEqual([
       { name: 'a-job', runs: 2, failed: 1, deferred: 0, busy: 1, p95Ms: 9 },
+      { name: 'busy-job', runs: 0, failed: 0, deferred: 0, busy: 2, p95Ms: null },
+      { name: 'fast-job', runs: 1, failed: 0, deferred: 0, busy: 0, p95Ms: 0 },
       { name: 'z-job', runs: 1, failed: 0, deferred: 0, busy: 0, p95Ms: 5 },
     ])
     expect(report.sampled).toBe(true)

@@ -7,20 +7,22 @@ import { formatCount, formatMs } from './format'
 type Job = Extract<AnalyticsReport, { available: true }>['jobs'][number]
 
 /**
- * Each scheduled job's runs in the period and how they ended. Busy firings
- * found the job still running from an earlier one.
+ * Each scheduled job's attempts in the period, including Workflow retries.
+ * Busy firings found the job still running from an earlier one.
  */
 export function JobsTable(props: { jobs: Job[] }) {
   const { jobs } = props
   if (!jobs.length)
-    return <p className="text-ink-500 text-sm">No job runs recorded in this period yet.</p>
+    return (
+      <p className="text-ink-500 text-sm">No scheduled job activity recorded in this period yet.</p>
+    )
   return (
     <div className="overflow-x-auto">
       <Table>
         <thead>
           <tr>
             <th>Job</th>
-            <th className="text-right">Runs</th>
+            <th className="text-right">Attempts</th>
             <th className="text-right">Failed</th>
             <th className="text-right">Deferred</th>
             <th className="text-right">Busy</th>
@@ -39,7 +41,7 @@ export function JobsTable(props: { jobs: Job[] }) {
               </td>
               <td className="text-right">{formatCount(job.deferred)}</td>
               <td className="text-right">{formatCount(job.busy)}</td>
-              <td className="text-right">{formatMs(job.p95Ms)}</td>
+              <td className="text-right">{job.p95Ms == null ? '–' : formatMs(job.p95Ms)}</td>
             </tr>
           ))}
         </tbody>

@@ -60,7 +60,7 @@ test('Admin Analytics waits for a fresh report after returning to a period', asy
       events: [{ name, count: 1, members: 1 }],
       api: [],
       pages: [],
-      jobs: [],
+      jobs: [{ name: 'busy-job', runs: 0, failed: 0, deferred: 0, busy: 2, p95Ms: null }],
       emails: [],
       realtime: {
         connects: 0,
@@ -92,6 +92,13 @@ test('Admin Analytics waits for a fresh report after returning to a period', asy
     releaseWeek()
     releaseDay()
     await expect(page.getByText('Fresh day result')).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: 'Attempts' })).toBeVisible()
+    await expect(
+      page
+        .getByRole('row', { name: /busy-job/ })
+        .getByRole('cell')
+        .last()
+    ).toHaveText('–')
     await expect(page.getByText('Week result')).toHaveCount(0)
   } finally {
     releaseWeek()

@@ -102,7 +102,7 @@ export type AnalyticsReport =
         failed: number
         deferred: number
         busy: number
-        p95Ms: number
+        p95Ms: number | null
       }[]
       /** Each email's outcomes: where it was sent, and in the queue. */
       emails: { name: string; outcome: string; count: number }[]

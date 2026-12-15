@@ -210,6 +210,38 @@ describeSqlite('scheduled job runs', () => {
     }
   })
 
+  it.each([
+    { stage: 'acquiring the lease', event: 'insert', jobStarts: false },
+    { stage: 'recording completion', event: 'update of last_end_time', jobStarts: true },
+    {
+      stage: 'recording a deferral',
+      event: 'update of last_error_time',
+      jobStarts: true,
+      failure: new JobDeferredError('later'),
+    },
+  ])('records one failed attempt when $stage fails', async ({ event, jobStarts, failure }) => {
+    const writeDataPoint = vi.fn()
+    Object.assign(t.env, { METRICS: { writeDataPoint } })
+    t.sqlite.exec(`
+      create trigger reject_scheduler_write before ${event} on scheduler_info
+      begin
+        select raise(abort, 'scheduler write failed');
+      end;
+    `)
+    const job = vi.fn(async () => {
+      if (failure) throw failure
+    })
+
+    await expect(t.run(() => runJob('unban-users', job))).rejects.toThrow('scheduler write failed')
+    expect(job).toHaveBeenCalledTimes(jobStarts ? 1 : 0)
+    expect(writeDataPoint).toHaveBeenCalledTimes(1)
+    expect(writeDataPoint.mock.calls[0][0].blobs.slice(0, 3)).toEqual([
+      'job',
+      'unban-users',
+      'failed',
+    ])
+  })
+
   it('records a metric for each outcome of a run', async () => {
     const writeDataPoint = vi.fn()
     Object.assign(t.env, { METRICS: { writeDataPoint } })
@@ -229,6 +261,11 @@ describeSqlite('scheduled job runs', () => {
             throw new Error('broken')
           })
         ).rejects.toThrow('broken')
+        await t.db.none('update scheduler_info set lease_until = $1 where job_name = $2', [
+          Date.now() + MINUTE_MS,
+          'unban-users',
+        ])
+        expect(await runJob('unban-users', async () => {})).toBe('busy')
       })
     } finally {
       warn.mockRestore()
@@ -238,8 +275,10 @@ describeSqlite('scheduled job runs', () => {
       ['job', 'unban-users', 'done'],
       ['job', 'unban-users', 'deferred'],
       ['job', 'unban-users', 'failed'],
+      ['job', 'unban-users', 'busy'],
     ])
     expect(writeDataPoint.mock.calls[0][0].blobs[4]).toBe('inline')
+    expect(writeDataPoint.mock.calls[3][0].doubles[0]).toBe(0)
   })
 
   it('starts one Workflow instance per firing', async () => {

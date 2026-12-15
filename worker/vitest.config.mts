@@ -53,6 +53,7 @@ export default defineConfig(async () => ({
           BETTER_AUTH_SECRET: 'test-secret-that-is-at-least-32-characters',
           INITIAL_ADMIN_EMAILS: 'operator@example.test',
           EMAIL_DELIVERY: 'log',
+          ANALYTICS_SQL_DISABLED: 'true',
           ...propertyReplay,
         },
       },
