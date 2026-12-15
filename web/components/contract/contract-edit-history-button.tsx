@@ -164,7 +164,6 @@ export const ContractHistoryButton = (props: { contract: Contract; className?: s
                         <CollapsibleContent
                           content={edit.description}
                           mediaSize="md"
-                          stateKey={`isCollapsed-contract-${edit.id}`}
                           defaultCollapse
                         />
                       </div>
