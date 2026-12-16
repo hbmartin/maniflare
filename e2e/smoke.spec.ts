@@ -598,7 +598,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     }
   })
 
-  await test.step('the mobile market keeps auth prompts hidden during session lookup', async () => {
+  await test.step('the mobile market renders signed in from the server during session lookup', async () => {
     const coldMarket = await browser.newPage({
       baseURL,
       storageState: cookieOnly,
@@ -620,9 +620,11 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       await coldMarket.goto(marketPath)
       await profileRequested
       await expect(coldMarket.getByText('Will the end-to-end test pass?').first()).toBeVisible()
-      await expect(coldMarket.getByRole('link', { name: 'Create', exact: true })).toHaveCount(0)
-      releaseProfile()
+      // The page came with the Member, so it is signed in while the browser
+      // still loads the private profile, and never asks them to sign in.
       await expect(coldMarket.getByRole('link', { name: 'Create', exact: true })).toBeVisible()
+      await expectNoAuthPrompt(coldMarket)
+      releaseProfile()
       await expectNoAuthPrompt(coldMarket)
     } finally {
       releaseProfile()

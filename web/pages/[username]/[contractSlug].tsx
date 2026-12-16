@@ -1,6 +1,7 @@
 import { ContractParams, MaybeAuthedContractParams } from 'common/contract'
 import { getSeoDescription } from 'common/contract-seo'
 import { getContractParams } from 'common/contract-params'
+import type { User } from 'common/user'
 import { removeUndefinedProps } from 'common/util/object'
 import { ContractPageContent } from 'web/components/contract/contract-page'
 import { ContractSEO } from 'web/components/contract/contract-seo'
@@ -9,18 +10,26 @@ import { Title } from 'web/components/widgets/title'
 import { withServerApi } from 'web/lib/api/server-api'
 import Custom404 from '../404'
 
-export const getServerSideProps = withServerApi<MaybeAuthedContractParams>(async (ctx, api) => {
-  const contract = await api('get-contract', {
-    slug: String(ctx.params?.contractSlug),
-  })
+// The signed-in Member comes with the page, so what depends on them (the
+// Manage bar, their position) renders on the server rather than popping in.
+// If that read fails, the browser loads them as before.
+type MarketPageProps = MaybeAuthedContractParams & { auth?: User }
 
-  if (contract.deleted) return { props: { state: 'deleted' } }
+export const getServerSideProps = withServerApi<MarketPageProps>(async (ctx, api) => {
+  const [contract, auth] = await Promise.all([
+    api('get-contract', { slug: String(ctx.params?.contractSlug) }),
+    api('me', {}).catch(() => undefined),
+  ])
+  const signedIn = auth ? { auth } : {}
+
+  if (contract.deleted) return { props: { state: 'deleted', ...signedIn } }
 
   return {
     props: {
       state: 'authed',
       seoDescription: getSeoDescription(contract),
       params: removeUndefinedProps(await getContractParams(contract, api)),
+      ...signedIn,
     },
   }
 })
