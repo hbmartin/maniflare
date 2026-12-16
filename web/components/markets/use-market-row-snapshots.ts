@@ -13,7 +13,7 @@ import { applyMarketRowData, toMarketRowData, type MarketRowData } from 'common/
 import { MARKET_LIST_PAGE_SIZE } from 'common/api/market-search-types'
 import { MAX_TOPICS_PER_SOCKET, type ServerMessage } from 'common/api/websockets'
 import type { Contract } from 'common/contract'
-import { useIsPageVisible } from 'web/hooks/use-page-visible'
+import { useIsPageVisible, usePageShownCount } from 'web/hooks/use-page-visible'
 import { api } from 'web/lib/api/api'
 
 type Broadcast = ServerMessage<'broadcast'>
@@ -58,6 +58,9 @@ export function useMarketRowSnapshots(
   persistKey: string
 ) {
   const visible = useIsPageVisible()
+  // Changes each time the page is shown, even when React batched the hide with
+  // the show and so never rendered `visible` as false.
+  const shownCount = usePageShownCount()
   const [liveRows, setLiveRows] = usePersistentInMemoryState(NO_ROWS, `${persistKey}-market-rows`)
   const active = useRef<SnapshotRequest | undefined>(undefined)
   const fallback = useRef<Timer | undefined>(undefined)
@@ -86,14 +89,13 @@ export function useMarketRowSnapshots(
    * A targeted read consumes just the work for the rows it covers.
    */
   const read = useEvent(async (ids?: string[]) => {
-    // Even when it can't read now, a full read replaces the fallback's, so a
-    // fallback that fires while the page is hidden doesn't hold up `flush`.
+    // A read that can't start leaves a waiting fallback in place.
+    if (!canRead()) return
     if (!ids) {
       clearTimeout(fallback.current)
       fallback.current = undefined
+      failures.current.clear()
     }
-    if (!canRead()) return
-    if (!ids) failures.current.clear()
     const request: SnapshotRequest = { controller: new AbortController(), rows: new Map() }
     for (const id of ids ?? seen.current.keys()) {
       const search = seen.current.get(id)
@@ -113,17 +115,10 @@ export function useMarketRowSnapshots(
     )
     if (active.current !== request || request.controller.signal.aborted) return
     active.current = undefined
-    const now = performance.now()
-    if (!canRead()) {
-      // The page is hidden but hasn't rendered as hidden, so nothing aborted this
-      // request. Its rows wait for a later read.
-      for (const [id, { search }] of request.rows) {
-        if (seen.current.get(id) !== search || pending.current.has(id)) continue
-        pending.current.set(id, { due: now, reason: 'background' })
-      }
-      return
-    }
+    // Every row is read again once the page is shown or the hook is enabled.
+    if (!canRead()) return
     const current = shown()
+    const now = performance.now()
     const rows: RowState[] = []
     replies.forEach((reply, i) => {
       const result = reply.status === 'fulfilled' ? reply.value : undefined
@@ -241,7 +236,12 @@ export function useMarketRowSnapshots(
     // An HTTP snapshot still gives useful rows and holdings if a network blocks websockets.
     // A later acknowledgment catches up again once the socket is ready.
     if (acknowledgedTopics.current === topicsKey) void read()
-    else fallback.current = setTimeout(() => void read(), ACKNOWLEDGMENT_WAIT_MS)
+    else {
+      fallback.current = setTimeout(() => {
+        fallback.current = undefined
+        void read()
+      }, ACKNOWLEDGMENT_WAIT_MS)
+    }
     return () => {
       clearTimeout(fallback.current)
       fallback.current = undefined
@@ -249,7 +249,7 @@ export function useMarketRowSnapshots(
       active.current?.controller.abort()
       active.current = undefined
     }
-  }, [enabled, visible, topicsKey, read])
+  }, [enabled, visible, shownCount, topicsKey, read])
   useEffect(flush, [listKey, flush])
 
   useApiSubscription({
