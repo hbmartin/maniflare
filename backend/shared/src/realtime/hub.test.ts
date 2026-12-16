@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
+import { MAX_TOPICS_PER_SOCKET } from 'common/api/websockets'
 import { emptySqlite, sqliteAvailable, type SqliteDb } from 'shared/test/d1'
 import {
   CLOSE_DEACTIVATED,
   CLOSE_STALE,
-  MAX_TOPICS_PER_SOCKET,
   RealtimeHub,
   STALE_MS,
   socketTags,

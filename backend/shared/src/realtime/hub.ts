@@ -2,6 +2,7 @@ import { groupBy, uniq } from 'lodash'
 
 import {
   CLIENT_MESSAGE_SCHEMAS,
+  MAX_TOPICS_PER_SOCKET,
   type BroadcastPayload,
   type ClientMessage,
   type ServerMessage,
@@ -65,7 +66,6 @@ export const PING = 'ping'
 export const PONG = 'pong'
 /** A socket that has sent nothing, not even a ping, for this long is closed. */
 export const STALE_MS = 60_000
-export const MAX_TOPICS_PER_SOCKET = 1000
 const MAX_TOPIC_LENGTH = 200
 
 /**
