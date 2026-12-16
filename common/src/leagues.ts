@@ -144,10 +144,14 @@ const yearMonth = (at: Date) => {
 /** The season whose month (in the instance timezone) contains `at`. */
 export const seasonAt = (at: number) => yearMonth(new Date(at)) - yearMonth(LEAGUES_START) + 1
 
+/**
+ * The name of the month `season` runs in, the same on the server and in every
+ * browser: seasons are counted in months from LEAGUES_START (May 2023).
+ */
 export const getSeasonMonth = (season: number) => {
-  return dateTimeFormat('default', { month: 'long' }).format(
-    getApproximateSeasonDates(season).start
-  )
+  const months = 2023 * 12 + 4 + season - 1
+  const midMonth = Date.UTC(Math.floor(months / 12), months % 12, 15)
+  return dateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' }).format(midMonth)
 }
 
 // NOTE: This function calculates approximate dates for display purposes.

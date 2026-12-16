@@ -241,7 +241,8 @@ const getSmallestCohort = async (pg: SupabaseDirectClient, season: number, divis
 }
 
 const generateNewCohortName = async (pg: SupabaseDirectClient, season: number) => {
-  const cohortData = await pg.many<{ cohort: string }>(
+  // A season's first cohort has no others to avoid.
+  const cohortData = await pg.manyOrNone<{ cohort: string }>(
     `select distinct cohort from leagues where season = $1`,
     [season]
   )
@@ -255,17 +256,22 @@ const addUserToLeague = async (
   season: number,
   division: number
 ) => {
-  const data = await getSmallestCohort(pg, season, division)
-  if (!data) return
-  const { cohort: smallestCohort, count } = data
+  // A division with no cohort yet (every division of a new instance's first
+  // season, and one nobody has reached before) starts one, rather than
+  // leaving the bettor out of the season.
+  const smallest = await getSmallestCohort(pg, season, division)
+  const cohort =
+    !smallest || smallest.count >= MAX_COHORT_SIZE
+      ? await generateNewCohortName(pg, season)
+      : smallest.cohort
 
-  const cohort = count >= MAX_COHORT_SIZE ? await generateNewCohortName(pg, season) : smallestCohort
+  log('Inserting user', userId, 'into division', division, 'cohort', cohort)
 
-  console.log('Inserting user', userId, 'into division', division, 'cohort', cohort)
-
+  // Two bets at once may both get here: the second changes nothing.
   await pg.none(
     `insert into leagues (user_id, season, division, cohort)
-      values ($1, $2, $3, $4)`,
+      values ($1, $2, $3, $4)
+      on conflict (user_id, season) do nothing`,
     [userId, season, division, cohort]
   )
   return { season, division, cohort, userId }
@@ -296,9 +302,7 @@ export const addToLeagueIfNotInOne = async (pg: SupabaseDirectClient, userId: st
 
   const portfolio = await getCurrentPortfolio(pg, userId)
   const division = portfolio ? portfolioToDivision(portfolio) : 1
-  const data = await addUserToLeague(pg, userId, season, division)
-  if (!data) return
-  const cohort = data.cohort
+  const { cohort } = await addUserToLeague(pg, userId, season, division)
 
   await createLeagueChangedNotifications(pg, [
     {
@@ -309,4 +313,33 @@ export const addToLeagueIfNotInOne = async (pg: SupabaseDirectClient, userId: st
     },
   ])
   return { season, division, cohort }
+}
+
+/**
+ * Places the Members who bet this season but aren't in a league: those who
+ * bet before their division had a cohort (a new instance's first season), or
+ * whose bet's follow-up failed. At most `limit` a run.
+ */
+export const placeSeasonBettors = async (
+  pg: SupabaseDirectClient,
+  season: number,
+  seasonStart: number,
+  limit = 100
+) => {
+  const userIds = await pg.map(
+    `select distinct b.user_id as id
+    from contract_bets b
+    join users u on u.id = b.user_id
+    where b.created_time >= $1
+      and u.is_bot = false
+      and coalesce(u.data ->> '$.userDeleted', 0) = 0
+      and not exists (
+        select 1 from leagues l where l.user_id = b.user_id and l.season = $2
+      )
+    limit $3`,
+    [seasonStart, season, limit],
+    (r: { id: string }) => r.id
+  )
+  for (const userId of userIds) await addToLeagueIfNotInOne(pg, userId)
+  return userIds.length
 }
