@@ -1,5 +1,5 @@
-import { chunk, keyBy } from 'lodash'
-import { useEffect, useRef } from 'react'
+import { chunk, isEqual, keyBy } from 'lodash'
+import { useEffect, useMemo, useRef } from 'react'
 
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 import {
@@ -8,7 +8,8 @@ import {
 } from 'client-common/hooks/use-contract-updates'
 import { useEvent } from 'client-common/hooks/use-event'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
-import { applyMarketRowData } from 'common/api/market-row'
+import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
+import { applyMarketRowData, toMarketRowData, type MarketRowData } from 'common/api/market-row'
 import { MARKET_LIST_PAGE_SIZE } from 'common/api/market-search-types'
 import { MAX_TOPICS_PER_SOCKET, type ServerMessage } from 'common/api/websockets'
 import type { Contract } from 'common/contract'
@@ -17,17 +18,17 @@ import { api } from 'web/lib/api/api'
 
 type Broadcast = ServerMessage<'broadcast'>
 type RowState = { market: Contract; holding?: boolean }
+// The object itself identifies a committed version of a row from search.
+type SearchRow = { data: MarketRowData }
 type SnapshotRequest = {
   controller: AbortController
-  ids: Set<string>
-  // Broadcasts that reached the request's rows while it was out, in arrival order.
-  frames: Map<string, Broadcast[]>
+  rows: Map<string, { search: SearchRow; frames: Broadcast[] }>
 }
+type PendingRow = { due: number; reason: 'list' | 'background' }
 type Timer = ReturnType<typeof setTimeout>
 
 const ACKNOWLEDGMENT_WAIT_MS = 800
-// How long after a broadcast its row is read again. A busy row is read at most
-// this often, however many broadcasts arrive.
+// Broadcasts wait this long to settle. Automatic rounds are also spaced this far apart.
 const SETTLE_MS = 1000
 // The wait after a failed snapshot, doubled for each failure in a row.
 const RETRY_MS = 1000
@@ -40,15 +41,13 @@ export const ROW_TOPIC_BUDGET = MAX_TOPICS_PER_SOCKET - 200
 const NO_ROWS = new Map<string, RowState>()
 
 /**
- * Live rows for a list of markets: one subscription for every row's updates,
- * and HTTP snapshots of rows and holdings. Every row is read once the
- * subscription is acknowledged, and again when the page is shown or the socket
- * reconnects; a changed list reads only the rows it added or changed.
+ * Subscribe to row broadcasts up to the topic budget and read snapshots of
+ * rows and holdings. Every row is read when the subscription is acknowledged
+ * or the page is shown. List changes target added and changed rows.
  *
- * Nothing is ordered by time: a resolution can set a market's `lastUpdatedTime`
- * back to its close time, and a broadcast can arrive after a snapshot that
- * already includes its write. So a broadcast shows at once, and its row is read
- * again: a row is settled by a snapshot that started after its last broadcast.
+ * Search changes invalidate in-flight snapshots for the affected rows. Live
+ * broadcasts show at once, and a snapshot started after the last broadcast
+ * settles its row. A market's `lastUpdatedTime` can move backwards on resolution.
  * Rows are kept under `persistKey`, so a member who comes back sees them at once.
  */
 export function useMarketRowSnapshots(
@@ -62,51 +61,47 @@ export function useMarketRowSnapshots(
   const fallback = useRef<Timer | undefined>(undefined)
   const scheduled = useRef<{ timer: Timer; due: number } | undefined>(undefined)
   const acknowledgedTopics = useRef<string | undefined>(undefined)
-  // Rows waiting for a snapshot that started after their last broadcast.
-  const dirty = useRef(new Set<string>())
-  // Failed snapshots in a row, by market.
+  const pending = useRef(new Map<string, PendingRow>())
   const failures = useRef(new Map<string, number>())
-  // Each row's `lastUpdatedTime` in the last list seen, to tell what a new list changed.
-  const seen = useRef(new Map<string, number>())
-  const byId = keyBy(contracts, 'id')
-  const topics = liveTopics(contracts)
-  const topicsKey = JSON.stringify(topics)
-  // Changes when rows are shown or go, past the topic budget too, and when the
-  // search read a change. The time is only compared for equality.
-  const listKey = contracts?.map((c) => `${c.id}:${c.lastUpdatedTime ?? 0}`).join(',') ?? ''
-  // The latest render's rows, for code that runs after an await or a timer.
+  const seen = useRef(new Map<string, SearchRow>())
+  const lastAutomaticRead = useRef(-Infinity)
+  const { byId, searchRows, listKey, topics, topicsKey } = useMemo(() => {
+    const searchRows = contracts?.map(toMarketRowData) ?? []
+    const topics = liveTopics(contracts)
+    return {
+      byId: keyBy(contracts, 'id'),
+      searchRows,
+      listKey: JSON.stringify(searchRows),
+      topics,
+      topicsKey: JSON.stringify(topics),
+    }
+  }, [contracts])
   const shown = useEvent(() => byId)
-  const times = useEvent(
-    () => new Map(contracts?.map(({ id, lastUpdatedTime }) => [id, lastUpdatedTime ?? 0]))
-  )
-  const waiting = useEvent(() =>
-    [...dirty.current].filter((id) => (failures.current.get(id) ?? 0) < MAX_FAILURES)
-  )
+  const canRead = useEvent(() => enabled && visible && !document.hidden)
 
   /**
-   * Reads every row, or only `ids`. Only a read of every row replaces a request
-   * already out; a request is followed by a read of the rows still waiting.
+   * A full read starts a fresh retry window and replaces any active request.
+   * A targeted read consumes just the work for the rows it covers.
    */
   const read = useEvent(async (ids?: string[]) => {
-    if (ids && (active.current || fallback.current)) return
-    cancel(scheduled)
+    if (!canRead()) return
     if (!ids) {
       clearTimeout(fallback.current)
       fallback.current = undefined
+      failures.current.clear()
     }
-    if (!enabled || document.hidden || !contracts?.length) return
-    const batches = chunk(
-      ids?.filter((id) => byId[id]) ?? contracts.map(({ id }) => id),
-      MARKET_LIST_PAGE_SIZE
-    )
-    if (!batches.length) return
+    const request: SnapshotRequest = { controller: new AbortController(), rows: new Map() }
+    for (const id of ids ?? seen.current.keys()) {
+      const search = seen.current.get(id)
+      if (!search) continue
+      request.rows.set(id, { search, frames: [] })
+      pending.current.delete(id)
+    }
+    if (!request.rows.size) return
+    cancel(scheduled)
     active.current?.controller.abort()
-    const request: SnapshotRequest = {
-      controller: new AbortController(),
-      ids: new Set(batches.flat()),
-      frames: new Map(),
-    }
     active.current = request
+    const batches = chunk([...request.rows.keys()], MARKET_LIST_PAGE_SIZE)
     const replies = await Promise.allSettled(
       batches.map((batch) =>
         api('market-row-snapshots', { ids: batch }, { signal: request.controller.signal })
@@ -114,60 +109,123 @@ export function useMarketRowSnapshots(
     )
     if (active.current !== request || request.controller.signal.aborted) return
     active.current = undefined
+    if (!canRead()) return
     const current = shown()
+    const now = Date.now()
     const rows: RowState[] = []
     replies.forEach((reply, i) => {
+      const result = reply.status === 'fulfilled' ? reply.value : undefined
+      const returned = keyBy(result?.rows, 'id')
+      const held = new Set(result?.heldIds)
       for (const id of batches[i]) {
-        if (reply.status === 'rejected') {
-          dirty.current.add(id)
-          failures.current.set(id, (failures.current.get(id) ?? 0) + 1)
+        const requested = request.rows.get(id)
+        const initial = current[id]
+        if (!initial || !requested || seen.current.get(id) !== requested.search) continue
+        if (!result) {
+          const count = (failures.current.get(id) ?? 0) + 1
+          failures.current.set(id, count)
+          if (count < MAX_FAILURES) {
+            pending.current.set(id, {
+              due: now + RETRY_MS * 2 ** (count - 1),
+              reason: 'background',
+            })
+          } else {
+            pending.current.delete(id)
+          }
           continue
         }
         failures.current.delete(id)
-        if (!request.frames.has(id)) dirty.current.delete(id)
-      }
-      if (reply.status === 'rejected') return
-      const held = new Set(reply.value.heldIds)
-      for (const row of reply.value.rows) {
-        const initial = current[row.id]
-        if (!initial) continue
-        // The snapshot gives every field; the broadcasts that arrived while it
-        // was out go on top, in the order they came.
-        const market = (request.frames.get(row.id) ?? []).reduce(
+        const row = returned[id]
+        if (!row) continue
+        const market = requested.frames.reduce(
           (next, frame) => applyContractBroadcast(next, frame),
           applyMarketRowData(initial, row)
         )
-        rows.push({ market, holding: held.has(row.id) })
+        rows.push({ market, holding: held.has(id) })
       }
     })
-    setLiveRows((previous) => {
-      const next = new Map(previous)
-      for (const row of rows) next.set(row.market.id, row)
-      return next
-    })
-    schedule()
+    if (rows.length) {
+      setLiveRows((previous) => {
+        const next = new Map(previous)
+        for (const row of rows) next.set(row.market.id, row)
+        return next
+      })
+    }
+    flush()
   })
 
-  /** Reads the rows still waiting, after `delay` or the wait the soonest of them needs. */
-  const schedule = useEvent((delay?: number) => {
-    if (active.current || fallback.current) return
-    const ids = waiting()
-    if (!ids.length) return
-    const fewest = Math.min(...ids.map((id) => failures.current.get(id) ?? 0))
-    const due = Date.now() + (delay ?? (fewest ? RETRY_MS * 2 ** (fewest - 1) : SETTLE_MS))
-    if (scheduled.current && scheduled.current.due <= due) return
+  const flush = useEvent(() => {
+    if (!canRead() || active.current || fallback.current) return
+    const now = Date.now()
+    const nextAutomaticRead = lastAutomaticRead.current + SETTLE_MS
+    const ready: string[] = []
+    let includesBackground = false
+    let nextDue = Infinity
+    for (const [id, { due, reason }] of pending.current) {
+      const eligibleAt = reason === 'list' ? due : Math.max(due, nextAutomaticRead)
+      if (eligibleAt <= now) {
+        ready.push(id)
+        includesBackground ||= reason === 'background'
+      } else {
+        nextDue = Math.min(nextDue, eligibleAt)
+      }
+    }
+    if (ready.length) {
+      if (includesBackground) lastAutomaticRead.current = now
+      void read(ready)
+      return
+    }
+    if (scheduled.current?.due === nextDue) return
     cancel(scheduled)
+    if (nextDue === Infinity) return
     const timer = setTimeout(() => {
       scheduled.current = undefined
-      void read(waiting())
-    }, due - Date.now())
-    scheduled.current = { timer, due }
+      flush()
+    }, nextDue - now)
+    scheduled.current = { timer, due: nextDue }
   })
+
+  // Update revisions at commit, before an old HTTP response can use the new search list.
+  const reconcileList = useEvent(() => {
+    const previous = seen.current
+    const next = new Map<string, SearchRow>()
+    const now = Date.now()
+    let changed = false
+    for (const data of searchRows) {
+      const row = previous.get(data.id)
+      if (row && isEqual(row.data, data)) {
+        next.set(data.id, row)
+        continue
+      }
+      changed = true
+      next.set(data.id, { data })
+      failures.current.delete(data.id)
+      pending.current.set(data.id, { due: now, reason: 'list' })
+    }
+    seen.current = next
+    for (const id of previous.keys()) {
+      if (next.has(id)) continue
+      changed = true
+      pending.current.delete(id)
+      failures.current.delete(id)
+    }
+    if (changed) {
+      for (const [id, count] of failures.current) {
+        if (count < MAX_FAILURES) continue
+        failures.current.delete(id)
+        pending.current.set(id, { due: now, reason: 'list' })
+      }
+    }
+    setLiveRows((previous) => {
+      if ([...previous.keys()].every((id) => next.has(id))) return previous
+      return new Map([...previous].filter(([id]) => next.has(id)))
+    })
+  })
+  useSafeLayoutEffect(reconcileList, [listKey, reconcileList])
 
   // Every row, when the hook starts, the page is shown again or the topics change.
   useEffect(() => {
     if (!enabled || !visible) return
-    seen.current = times()
     // An HTTP snapshot still gives useful rows and holdings if a network blocks websockets.
     // A later acknowledgment catches up again once the socket is ready.
     if (acknowledgedTopics.current === topicsKey) void read()
@@ -179,24 +237,8 @@ export function useMarketRowSnapshots(
       active.current?.controller.abort()
       active.current = undefined
     }
-  }, [enabled, visible, topicsKey, read, times])
-
-  // Only the rows a new list added or changed, and those still waiting.
-  useEffect(() => {
-    const current = shown()
-    const next = times()
-    for (const [id, time] of next) if (seen.current.get(id) !== time) dirty.current.add(id)
-    seen.current = next
-    for (const id of dirty.current) if (!current[id]) dirty.current.delete(id)
-    for (const id of failures.current.keys()) if (!current[id]) failures.current.delete(id)
-    // A new list gives rows whose snapshots kept failing another chance.
-    for (const id of dirty.current) failures.current.delete(id)
-    setLiveRows((previous) => {
-      if ([...previous.keys()].every((id) => current[id])) return previous
-      return new Map([...previous].filter(([id]) => current[id]))
-    })
-    if (dirty.current.size) void read([...dirty.current])
-  }, [listKey, read, shown, times, setLiveRows])
+  }, [enabled, visible, topicsKey, read])
+  useEffect(flush, [listKey, flush])
 
   useApiSubscription({
     enabled: enabled && topics.length > 0,
@@ -208,16 +250,18 @@ export function useMarketRowSnapshots(
     onBroadcast: (update) => {
       const id = marketId(update)
       const initial = byId[id]
-      if (!initial) return
-      const request = active.current
-      if (request?.ids.has(id)) request.frames.set(id, [...(request.frames.get(id) ?? []), update])
-      dirty.current.add(id)
+      if (!enabled || !initial) return
+      const requested = active.current?.rows.get(id)
+      if (requested && requested.search === seen.current.get(id)) requested.frames.push(update)
       setLiveRows((previous) => {
         const row = previous.get(id)
         const market = applyContractBroadcast(row?.market ?? initial, update)
         return new Map(previous).set(id, { market, holding: row?.holding })
       })
-      schedule(SETTLE_MS)
+      if (!pending.current.has(id) && (failures.current.get(id) ?? 0) < MAX_FAILURES) {
+        pending.current.set(id, { due: Date.now() + SETTLE_MS, reason: 'background' })
+        flush()
+      }
     },
   })
 
