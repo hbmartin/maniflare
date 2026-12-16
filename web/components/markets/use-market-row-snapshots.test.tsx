@@ -106,7 +106,8 @@ const contractUpdate = (id: string, contract: Partial<Contract>) => ({
   data: { contract: { id, ...contract } },
 })
 
-const fakeTimers = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+const fakeTimers = () =>
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
 const advance = (ms: number) => act(async () => vi.advanceTimersByTime(ms))
 
 test('a broadcast during a snapshot goes on top of it, and the row is read again', async () => {
@@ -428,6 +429,87 @@ test('hiding the tab aborts its snapshot and discards the response', async () =>
     await advance(60_000)
     expect(requested()).toHaveLength(1)
     expect(row.container.textContent).toBe('0.5 false')
+  } finally {
+    await row.unmount()
+  }
+})
+
+test('a fallback that fires while the page is hidden leaves later reads to run', async () => {
+  fakeTimers()
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  const [a, b] = [binary('m1'), binary('m2')]
+  mockSocket()
+  const { requested } = mockSnapshots()
+  const row = renderRow([a, b], 'fallback-while-hidden')
+
+  try {
+    await row.mount()
+    // The socket never answers, as on a network that blocks websockets, and the
+    // page hides and comes back without rendering as hidden.
+    hidden.mockReturnValue(true)
+    await advance(800)
+    hidden.mockReturnValue(false)
+    expect(requested()).toEqual([])
+
+    await row.mount([a, { ...b, question: 'New title' }])
+    expect(requested()).toEqual([[a.id, b.id]])
+  } finally {
+    await row.unmount()
+  }
+})
+
+test('a snapshot that returns while the page is hidden leaves its rows for a later read', async () => {
+  fakeTimers()
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  const [a, b] = [binary('m1'), binary('m2')]
+  const socket = mockSocket()
+  const { deliver, requested } = mockSnapshots()
+  const row = renderRow([a, b], 'snapshot-while-hidden')
+
+  try {
+    await row.mount()
+    await act(async () => socket.acknowledge?.())
+    // The page hides and comes back without rendering as hidden.
+    hidden.mockReturnValue(true)
+    await act(async () => deliver([{ ...a, ...poolAt(0.6) }, b], [a.id]))
+    hidden.mockReturnValue(false)
+    expect(row.container.textContent).toBe('0.5 false')
+
+    await row.mount([a, { ...b, question: 'New title' }])
+    expect(requested()).toEqual([
+      [a.id, b.id],
+      [a.id, b.id],
+    ])
+    await act(async () => deliver([{ ...a, ...poolAt(0.6) }, b], [a.id]))
+    expect(row.container.textContent).toBe('0.6 true')
+  } finally {
+    await row.unmount()
+  }
+})
+
+test('setting the system clock back leaves settle and retry deadlines in place', async () => {
+  fakeTimers()
+  const initial = binary('m1')
+  const socket = mockSocket()
+  const { deliver, fail, requested } = mockSnapshots()
+  const row = renderRow([initial], 'clock-back')
+  const setClockBack = () => vi.setSystemTime(Date.now() - 60 * 60_000)
+
+  try {
+    await row.mount()
+    await act(async () => socket.acknowledge?.())
+    await act(async () => deliver([initial]))
+    await act(async () => socket.broadcast?.(contractUpdate('m1', poolAt(0.6))))
+    setClockBack()
+    await advance(1000)
+    expect(requested()).toHaveLength(2)
+
+    await act(async () => fail())
+    setClockBack()
+    await advance(1000)
+    expect(requested()).toHaveLength(3)
+    await act(async () => deliver([{ ...initial, ...poolAt(0.6) }]))
+    expect(row.container.textContent).toBe('0.6 false')
   } finally {
     await row.unmount()
   }
