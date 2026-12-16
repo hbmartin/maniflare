@@ -15,6 +15,7 @@ const MEMBER = 'member@e2e.test'
 const BRANDING_LOGO = 'img[src$="/media/branding/logo"]'
 const DESCRIPTION_EDITOR = '.ProseMirror[contenteditable="true"]'
 const PRIVATE_PROFILE = (url: URL) => url.pathname === '/api/v0/me/private'
+const SEARCH_MARKETS = (url: URL) => url.pathname === '/api/search-markets-full'
 
 async function watchAuthPrompts(page: Page) {
   await page.addInitScript(() => {
@@ -520,12 +521,13 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     const held = new Promise<void>((resolve) => {
       releaseProfile = resolve
     })
-    const searchRequests: string[] = []
-    freshHome.on('request', (request) => {
-      if (new URL(request.url()).pathname === '/api/search-markets-full')
-        searchRequests.push(request.url())
+    let profileRequested!: () => void
+    const requested = new Promise<void>((resolve) => {
+      profileRequested = resolve
     })
+    let profileAnswered = false
     await freshHome.route(PRIVATE_PROFILE, async (route) => {
+      profileRequested()
       await held
       const response = await route.fetch()
       const profile = await response.json()
@@ -533,6 +535,14 @@ test('sign in, invite, create a market, bet, and see it live', async ({
         response,
         json: { ...profile, blockedContractIds: [created.body.id] },
       })
+      profileAnswered = true
+    })
+    // A search the browser sends before it has the profile is intercepted
+    // before the profile's fulfillment is acknowledged, so it is caught here.
+    const searchesBeforeProfile: string[] = []
+    await freshHome.route(SEARCH_MARKETS, async (route) => {
+      if (!profileAnswered) searchesBeforeProfile.push(route.request().url())
+      await route.continue()
     })
 
     try {
@@ -540,22 +550,24 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       // the member's blocks applied in its search (ui-markets.spec.ts). The
       // block faked above is only in the browser, which any other list waits for.
       await freshHome.goto('/home?f=all')
+      // The sidebar and "Loading questions…" are in the server's HTML too.
+      // Once the profile is asked for, the page's own code is running.
+      await requested
       await expect(
         freshHome.getByRole('navigation', { name: 'Sidebar' }).getByRole('link', {
           name: /Inbox/,
         })
       ).toBeVisible()
       await expect(freshHome.getByText('Loading questions…')).toBeVisible()
-      expect(searchRequests).toEqual([])
 
       const firstSearch = freshHome.waitForResponse(
-        (response) =>
-          new URL(response.url()).pathname === '/api/search-markets-full' && response.ok()
+        (response) => SEARCH_MARKETS(new URL(response.url())) && response.ok()
       )
       releaseProfile()
       expect(await (await firstSearch).json()).toEqual(
         expect.arrayContaining([expect.objectContaining({ id: created.body.id })])
       )
+      expect(searchesBeforeProfile).toEqual([])
       const results = freshHome.locator('[id^="browse-"][id$="-search-results"]')
       await expect(results.getByText('Does publishing clear the draft?').first()).toBeVisible()
       await expect(results.getByText('Will the end-to-end test pass?')).toHaveCount(0)
