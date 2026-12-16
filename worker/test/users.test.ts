@@ -389,13 +389,18 @@ describe('users', () => {
     })
 
     it('shows portfolio history for a period, or all of it', async () => {
-      const weekly = await json<{ timestamp: number }[]>(
+      const weekly = await json<{ timestamp: number; balance: number }[]>(
         await apiCall(bob, 'get-user-portfolio-history', {
           userId: alice.id,
           period: 'weekly',
         })
       )
-      expect(weekly).toHaveLength(3)
+      // The week's three points, after the one that stood when it began,
+      // placed at its start.
+      expect(weekly).toHaveLength(4)
+      expect(weekly[0]).toMatchObject({ balance: 900 })
+      expect(weekly[0].timestamp).toBeGreaterThan(now - 8 * DAY_MS)
+      expect(weekly[0].timestamp).toBeLessThan(now - 2 * DAY_MS)
       const allTime = await json<{ timestamp: number }[]>(
         await apiCall(bob, 'get-user-portfolio-history', {
           userId: alice.id,
@@ -538,20 +543,25 @@ describe('users', () => {
 
   describe('leaderboards', () => {
     beforeAll(async () => {
-      // A trigger keeps this table from user_portfolio_history; set the
-      // profits directly.
+      // Profit and loss rank Betting profit, live: balance and open
+      // positions, minus the mana received other than from bets. A stale
+      // snapshot says otherwise, and is ignored.
       for (const [userId, profit] of [
         [alice.id, 50],
         [bob.id, -20],
-      ] as const)
+      ] as const) {
+        await env.DB.prepare(`update users set balance = total_deposits + ? where id = ?`)
+          .bind(profit, userId)
+          .run()
         await env.DB.prepare(
           `insert into user_portfolio_history_latest
              (user_id, ts, balance, investment_value, total_deposits, profit, last_calculated)
            values (?, ?, 0, 0, 0, ?, ?)
            on conflict (user_id) do update set profit = excluded.profit`
         )
-          .bind(userId, now, profit, now)
+          .bind(userId, now, -profit * 10, now)
           .run()
+      }
       await seed('user_contract_metrics', [
         {
           user_id: alice.id,
@@ -563,14 +573,26 @@ describe('users', () => {
       ])
     })
 
-    it('ranks by profit and loss', async () => {
-      const profit = await json(await apiCall(bob, 'leaderboard', { kind: 'profit' }))
-      expect(profit.slice(0, 2)).toEqual([
-        { userId: alice.id, score: 50 },
-        { userId: bob.id, score: -20 },
-      ])
+    it('ranks by Betting profit and loss, live', async () => {
+      const profit = await json<{ userId: string; score: number }[]>(
+        await apiCall(bob, 'leaderboard', { kind: 'profit' })
+      )
+      expect(profit[0]).toEqual({ userId: alice.id, score: 50 })
+      expect(profit.at(-1)).toEqual({ userId: bob.id, score: -20 })
       const loss = await json(await apiCall(bob, 'leaderboard', { kind: 'loss' }))
       expect(loss[0]).toEqual({ userId: bob.id, score: -20 })
+      // Total gain counts from the mana a Member started with.
+      const gain = await json<{ userId: string; score: number }[]>(
+        await apiCall(bob, 'leaderboard', { kind: 'total-gain' })
+      )
+      expect(gain.find((e) => e.userId === alice.id)?.score).toBe(
+        (await one<{ balance: number }>('select balance from users where id = ?', alice.id))
+          .balance - 1000
+      )
+      // A Member's own portfolio agrees with the leaderboard.
+      expect(
+        await json(await apiCall(bob, 'get-user-portfolio', { userId: alice.id }))
+      ).toMatchObject({ bettingProfit: 50, netWorth: expect.any(Number) })
     })
 
     it('ranks creators by traders and Users by volume', async () => {

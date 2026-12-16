@@ -112,10 +112,10 @@ function UserCalibrationContent({ user }: { user: User }) {
       {/* Performance Stats - 2 rows of 4 on desktop */}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <StatCard
-          label="Total Profit"
+          label="Betting profit"
           value={formatMoney(data.performanceStats.totalProfit)}
           color={data.performanceStats.totalProfit >= 0 ? 'teal' : 'scarlet'}
-          tooltip="Current net profit (balance + investments − deposits)"
+          tooltip="What bets have won or lost, all time: net worth minus mana received any other way"
         />
         <StatCard
           label="Total Volume"
@@ -140,10 +140,10 @@ function UserCalibrationContent({ user }: { user: User }) {
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <StatCard
-          label="Profit (1Y)"
+          label="Betting profit, last 12 months"
           value={formatMoney(data.performanceStats.profit365)}
           color={data.performanceStats.profit365 >= 0 ? 'teal' : 'scarlet'}
-          tooltip="Profit over the last year"
+          tooltip="Betting profit gained or lost in the last 12 months"
         />
         <StatCard
           label="Sharpe Ratio"

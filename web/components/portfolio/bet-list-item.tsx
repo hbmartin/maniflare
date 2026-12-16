@@ -7,7 +7,7 @@ import toast from 'react-hot-toast'
 import { clearAPIGetterCache } from 'client-common/hooks/use-api-getter'
 import type { Bet } from 'common/bet'
 import { instanceTimezone } from 'common/instance-timezone'
-import { formatMoneyPrecise, formatNumber } from 'common/util/format'
+import { formatMoney, formatMoneyChange, formatNumber, getMoneyNumber } from 'common/util/format'
 import { dateTimeFormat } from 'common/util/intl'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { api } from 'web/lib/api/api'
@@ -195,7 +195,7 @@ function PositionDetails({ position, userId }: { position: Position; userId: str
         {sold > 0 && <Value name="Sold for" amount={sold} />}
         {status !== 'sold' && (
           <Value
-            name={open ? 'Est. value' : status === 'cancelled' ? 'Refund' : 'Payout'}
+            name={open ? 'Value now' : status === 'cancelled' ? 'Refund' : 'Payout'}
             amount={payout}
             signed={status === 'cancelled'}
           />
@@ -208,7 +208,8 @@ function PositionDetails({ position, userId }: { position: Position; userId: str
 }
 
 function Value({ name, amount, signed }: { name: string; amount: number; signed?: boolean }) {
-  const sign = signed && Math.abs(amount) >= 1e-6 ? Math.sign(amount) : 0
+  // Whole mana, as everywhere else; the colour follows what is shown.
+  const sign = signed ? Math.sign(getMoneyNumber(amount)) : 0
   return (
     <div>
       <dt className="text-ink-600 text-sm">{name}</dt>
@@ -218,8 +219,7 @@ function Value({ name, amount, signed }: { name: string; amount: number; signed?
           sign > 0 ? 'text-teal-700' : sign < 0 ? 'text-scarlet-700' : 'text-ink-900'
         )}
       >
-        {sign > 0 && '+'}
-        {formatMoneyPrecise(amount)}
+        {signed ? formatMoneyChange(amount) : formatMoney(amount)}
       </dd>
     </div>
   )
@@ -276,9 +276,7 @@ function Trades({ position, userId }: { position: Position; userId: string }) {
                 <DateLabel time={bet.createdTime} exact />
               </span>
             </div>
-            <span className="font-semibold tabular-nums">
-              {formatMoneyPrecise(Math.abs(bet.amount))}
-            </span>
+            <span className="font-semibold tabular-nums">{formatMoney(Math.abs(bet.amount))}</span>
           </li>
         ))}
       </ol>

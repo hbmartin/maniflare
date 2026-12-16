@@ -1096,7 +1096,8 @@ test('keeps Home balance live and reconciles the narrow net-worth display', asyn
   const netWorth = summary.getByRole('button', { name: /Net worth/i })
   await expect(summary.getByText('Bronze', { exact: true })).toBeVisible()
   await expect(summary.getByText('Predictle', { exact: true })).toHaveCount(0)
-  await expect(netWorth).toContainText('964.5')
+  // Whole mana: 965 and −0.5 (rounded to −1) reconcile to 964.
+  await expect(netWorth).toContainText('964')
   await expect(netWorth).toContainText('+3')
   await expect
     .poll(async () => {
@@ -1115,8 +1116,8 @@ test('keeps Home balance live and reconciles the narrow net-worth display', asyn
   const details = page.getByRole('dialog')
   await expect(details.getByText('Balance at last refresh')).toBeVisible()
   await expect(details.getByText('Position value after loans')).toBeVisible()
-  await expect(details.locator('dd')).toHaveText([/965$/, /^-.*0\.5$/])
-  await expect(details.getByText(/964\.5$/)).toBeVisible()
+  await expect(details.locator('dd')).toHaveText([/965$/, /^\u2212.*1$/])
+  await expect(details.getByText(/964$/)).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(details).toBeHidden()
 

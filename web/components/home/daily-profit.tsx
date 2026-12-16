@@ -5,7 +5,7 @@ import { TrendingUpIcon } from '@heroicons/react/outline'
 import { User } from 'common/user'
 import { withTracking } from 'web/lib/service/analytics'
 import { Row } from 'web/components/layout/row'
-import { formatMoney, formatNumber, shortFormatNumber } from 'common/util/format'
+import { MINUS, formatMoney, formatNumber, shortFormatNumber } from 'common/util/format'
 import { shortenNumber } from 'common/util/formatNumber'
 import { ContractMetric } from 'common/contract-metric'
 import { CPMMContract, MarketContract } from 'common/contract'
@@ -41,7 +41,8 @@ type NetWorthSnapshot = {
   total: number
 }
 
-const SNAPSHOT_PRECISION = 3
+// Whole mana, as the style guide writes it.
+const SNAPSHOT_PRECISION = 0
 
 // Round each displayed component so the displayed total reconciles with it.
 function netWorthSnapshot(data: DailyProfitData): NetWorthSnapshot {
@@ -60,7 +61,7 @@ function formatSnapshotNumber(amount: number) {
 }
 
 function formatSnapshotMana(amount: number) {
-  const sign = amount < 0 ? '-' : ''
+  const sign = amount < 0 ? MINUS : ''
   return sign + ENV_CONFIG.moneyMoniker + formatSnapshotNumber(Math.abs(amount))
 }
 
@@ -125,7 +126,7 @@ export const DailyProfit = function DailyProfit(props: {
     'daily-profit-' + user?.id
   )
   const userId = user?.id
-  const balance = user ? Math.floor(user.balance) : undefined
+  const balance = user?.balance
   // The persistent setter switches to the new user's key in a layout effect
   // (useEvent). This one runs in the same commit, right after it, so a response
   // for the previous user is dropped rather than written under the new key, and
@@ -267,7 +268,7 @@ function DailyProfitModal(props: {
 
   const profitPercent =
     netWorth !== undefined && netWorth !== 0 && netWorth !== dailyProfit
-      ? ((dailyProfit / (netWorth - dailyProfit)) * 100).toFixed(2)
+      ? Math.round((dailyProfit / (netWorth - dailyProfit)) * 100).toString()
       : '0'
 
   return (

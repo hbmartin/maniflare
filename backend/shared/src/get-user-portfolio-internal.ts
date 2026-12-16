@@ -1,11 +1,12 @@
 import { getUser, log } from 'shared/utils'
 import { APIError } from 'common/api/utils'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { first, groupBy } from 'lodash'
+import { groupBy } from 'lodash'
 import { CPMMMultiContract } from 'common/contract'
-import { getPortfolioHistory } from 'shared/supabase/portfolio-metrics'
+import { getPortfolioAt } from 'shared/supabase/portfolio-metrics'
 import { DAY_MS } from 'common/util/time'
 import { LivePortfolioMetrics } from 'common/portfolio-metrics'
+import { getStartingMana, memberMoney } from './member-money'
 import {
   calculateNewPortfolioMetricsWithContractMetrics,
   getUnresolvedContractMetricsContractsAnswers,
@@ -36,7 +37,7 @@ export const getUserPortfolioInternal = async (userId: string) => {
   const newPortfolio = calculateNewPortfolioMetricsWithContractMetrics(user, contractsById, metrics)
   const { investmentValue, loanTotal } = newPortfolio
 
-  const dayAgoPortfolio = first(await getPortfolioHistory(userId, Date.now() - DAY_MS, 1, pg))
+  const dayAgoPortfolio = await getPortfolioAt(userId, Date.now() - DAY_MS, pg)
 
   const dayAgoProfit = dayAgoPortfolio
     ? dayAgoPortfolio.balance + dayAgoPortfolio.investmentValue - dayAgoPortfolio.totalDeposits
@@ -54,13 +55,26 @@ export const getUserPortfolioInternal = async (userId: string) => {
   )
 
   const { totalDeposits, balance } = user
+  const startingMana = await getStartingMana(pg, userId)
+  const money = memberMoney(
+    userId,
+    balance,
+    investmentValue,
+    loanTotal,
+    totalDeposits,
+    startingMana
+  )
   return {
     userId,
     loanTotal,
     investmentValue,
     balance,
     totalDeposits,
-    dailyProfit: investmentValue + balance - totalDeposits - dayAgoProfit,
+    netWorth: money.netWorth,
+    bettingProfit: money.bettingProfit,
+    startingMana,
+    totalGain: money.totalGain,
+    dailyProfit: money.bettingProfit - dayAgoProfit,
     timestamp: Date.now(),
-  } as LivePortfolioMetrics
+  } satisfies LivePortfolioMetrics
 }

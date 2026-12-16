@@ -36,19 +36,41 @@ export function formatWithToken(variables: {
   return formatMoney(amount)
 }
 
+/** A real minus sign, which a loss is written with: −Ṁ7. */
+export const MINUS = '\u2212'
+
+const signOf = (amount: number) => (amount < 0 ? MINUS : '')
+
+/**
+ * Mana as the style guide writes it: rounded to the nearest whole number
+ * (never truncated), grouped (Ṁ1,040), and a loss with a minus sign before
+ * the Ṁ (−Ṁ7).
+ */
 export function formatMoney(amount: number) {
   const newAmount = getMoneyNumber(amount)
-  return `${ENV_CONFIG.moneyMoniker}${formatNumber(newAmount)}`
+  return `${signOf(newAmount)}${ENV_CONFIG.moneyMoniker}${formatNumber(Math.abs(newAmount))}`
 }
 
+/**
+ * A change or a profit: always signed, +Ṁ6 or −Ṁ7, and Ṁ0 for nothing.
+ */
+export function formatMoneyChange(amount: number) {
+  const newAmount = getMoneyNumber(amount)
+  return `${newAmount > 0 ? '+' : ''}${formatMoney(newAmount)}`
+}
+
+/** formatMoney without the Ṁ, for beside a coin: 1,040 or −7. */
 export function formatMoneyNoMoniker(amount: number) {
   const newAmount = getMoneyNumber(amount)
-  return formatNumber(newAmount)
+  return `${signOf(newAmount)}${formatNumber(Math.abs(newAmount))}`
 }
 
+/** For tight chips only: shortened from Ṁ10,000 up (Ṁ12.5k). */
 function formatMoneyShort(amount: number) {
   const newAmount = getMoneyNumber(amount)
-  return ENV_CONFIG.moneyMoniker + shortFormatNumber(newAmount)
+  const abs = Math.abs(newAmount)
+  const text = abs < 10_000 ? formatNumber(abs) : shortFormatNumber(abs)
+  return `${signOf(newAmount)}${ENV_CONFIG.moneyMoniker}${text}`
 }
 
 export function formatMoneyNumberUSLocale(amount: number) {
@@ -57,16 +79,18 @@ export function formatMoneyNumberUSLocale(amount: number) {
 }
 
 export function formatMoneyNumber(amount: number) {
-  const newAmount = getMoneyNumber(amount)
-  return formatNumber(newAmount)
+  return formatMoneyNoMoniker(amount)
 }
 
-function getMoneyNumber(amount: number) {
-  // Handle 499.9999999999999 case
-  const plusEpsilon = (amount > 0 ? Math.floor : Math.ceil)(
-    amount + 0.00000000001 * Math.sign(amount)
-  )
-  return Math.round(plusEpsilon) === 0 ? 0 : plusEpsilon
+/**
+ * The whole number of mana shown for `amount`: rounded half away from zero,
+ * so −2.9 is −3 and 0.6 is 1. Never −0, and non-finite input reads as 0.
+ */
+export function getMoneyNumber(amount: number) {
+  if (!Number.isFinite(amount)) return 0
+  // 2.4999999999999996 is float noise for 2.5.
+  const rounded = Math.sign(amount) * Math.round(Math.abs(amount) + 1e-9)
+  return rounded === 0 ? 0 : rounded
 }
 
 export function getMoneyNumberToDecimal(amount: number) {
@@ -75,8 +99,13 @@ export function getMoneyNumberToDecimal(amount: number) {
     : amount.toFixed(1)
 }
 
+/** Two decimals, for inside the bet and sell dialogs: −Ṁ7.50. */
 export function formatMoneyWithDecimals(amount: number) {
-  return ENV_CONFIG.moneyMoniker + amount.toFixed(2)
+  const value = Math.abs(amount) < 0.005 ? 0 : amount
+  return `${signOf(value)}${ENV_CONFIG.moneyMoniker}${formatNumber(Math.abs(value), {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`
 }
 
 /** Below this, a non-zero amount is float dust (no fee or payout is that
@@ -90,9 +119,8 @@ const MONEY_PRECISE_DUST = 1e-6
  * Mana formatting for exact fractional financial values such as fees,
  * PnL, payouts and per-period funding. Values of at least 0.01 use cents;
  * smaller non-zero values use two significant digits so a real debit never
- * collapses to zero. Both go through formatNumber, so grouping and the
- * decimal separator follow the viewer's locale like formatMoney. The sign
- * goes before the moniker; non-finite input reads as zero.
+ * collapses to zero. Both go through formatNumber (en-US, as formatMoney).
+ * A loss has a minus sign before the moniker; non-finite input reads as zero.
  */
 export function formatMoneyPrecise(amount: number) {
   if (!Number.isFinite(amount)) return ENV_CONFIG.moneyMoniker + '0'
@@ -109,15 +137,36 @@ export function formatMoneyPrecise(amount: number) {
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
   })
-  return `${amount < 0 ? '-' : ''}${ENV_CONFIG.moneyMoniker}${numberText}`
+  return `${signOf(amount)}${ENV_CONFIG.moneyMoniker}${numberText}`
 }
 
 export function formatWithCommas(amount: number) {
   return formatNumber(Math.floor(amount))
 }
 
+/** A share count: one decimal, and whole numbers without one (36, 45.5). */
 export function formatShares(amount: number) {
-  return formatWithCommas(getMoneyNumber(amount))
+  const value = Math.abs(amount) < 0.05 ? 0 : amount
+  return `${signOf(value)}${formatNumber(Math.abs(value), { maximumFractionDigits: 1 })}`
+}
+
+/**
+ * A percentage worked out from the numbers shown beside it, so the arithmetic
+ * on screen checks out: Ṁ6 on Ṁ20 spent is +30%. Both are rounded as
+ * formatMoney rounds them first. Undefined when nothing was spent.
+ */
+export function formatPercentOfShown(amount: number, of: number) {
+  const shownOf = Math.abs(getMoneyNumber(of))
+  if (shownOf === 0) return undefined
+  const percent = Math.round((getMoneyNumber(amount) / shownOf) * 100)
+  return `${percent > 0 ? '+' : percent < 0 ? MINUS : ''}${Math.abs(percent)}%`
+}
+
+/** A Chance: a whole percent, with <1% and >99% at the ends. */
+export function formatChance(zeroToOne: number) {
+  if (zeroToOne > 0 && zeroToOne < 0.005) return '<1%'
+  if (zeroToOne < 1 && zeroToOne > 0.995) return '>99%'
+  return `${Math.round(zeroToOne * 100)}%`
 }
 
 export function formatPercentShort(zeroToOne: number) {
@@ -202,8 +251,9 @@ export function formatNumber(
     maximumFractionDigits?: number
   }
 ) {
-  // The runtime's locale, as toLocaleString would use, from a cached formatter.
-  return numberFormat(undefined, {
+  // One fixed locale, so the server and every browser write the same digits
+  // (the style guide's rule), from a cached formatter.
+  return numberFormat('en-US', {
     minimumFractionDigits: options?.minimumFractionDigits ?? 0,
     maximumFractionDigits: options?.maximumFractionDigits ?? 0,
   }).format(amount)

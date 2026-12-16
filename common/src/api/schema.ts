@@ -551,7 +551,9 @@ export const API = (_apiTypeCheck = {
         groupId: z.string().optional(),
         limit: z.coerce.number().min(1).max(100).default(50),
         token: z.enum(['MANA']).default('MANA'),
-        kind: z.enum(['creator', 'profit', 'loss', 'volume']),
+        // Within a topic, profit and Total gain are both the profit from
+        // that topic's markets.
+        kind: z.enum(['creator', 'profit', 'total-gain', 'loss', 'volume']),
       })
       .strict(),
   },
@@ -2582,7 +2584,13 @@ export const API = (_apiTypeCheck = {
     visibility: 'undocumented',
     // Rank by all-time profit and by unique traders on their markets; null
     // when the User has no portfolio yet.
-    returns: {} as { profitRank: number | null; creatorRank: number },
+    returns: {} as {
+      profitRank: number | null
+      totalGainRank: number | null
+      /** How many Members the money leaderboards rank. */
+      rankedCount: number
+      creatorRank: number
+    },
     props: z.object({ userId: z.string() }).strict(),
   },
   'get-unresolved-markets-count': {

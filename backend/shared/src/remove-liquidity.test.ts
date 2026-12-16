@@ -733,7 +733,7 @@ describeSqlite('removing liquidity', () => {
       setUnits(true)
       const refusal = invoke(1251)
       await expect(refusal).rejects.toMatchObject({ code: 403 })
-      await expect(refusal).rejects.toThrow(/at most \D*1250\.00 can be withdrawn/)
+      await expect(refusal).rejects.toThrow(/at most \D*1,250\.00 can be withdrawn/)
       expect(payments).toHaveLength(0)
       expect(updateAnswers).not.toHaveBeenCalled()
       expect(wrote()).toBe(false)

@@ -1,4 +1,5 @@
 import { APIHandler } from 'api/helpers/endpoint'
+import { getMoneyRanking } from 'shared/member-money'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import {
   renderSql,
@@ -26,20 +27,12 @@ export const getLeaderboard: APIHandler<'leaderboard'> = async ({
   const notBanned = where(`coalesce(u.data ->> '$.isBannedFromPosting', 0) = 0`)
   const ranked = where(`coalesce(c.data ->> '$.isRanked', 1) = 1`)
 
-  if ((kind == 'profit' || kind == 'loss') && !groupId) {
-    const query = renderSql(
-      from('user_portfolio_history_latest uph'),
-      join('users u on u.id = uph.user_id'),
-      select('uph.user_id as user_id'),
-      select('uph.profit as score'), // excludes unranked
-      notBanned,
-      orderBy(kind === 'loss' ? 'score asc' : 'score desc nulls last'),
-      limit(limitValue)
-    )
-    return await pg.map(query, [], (r) => ({
-      userId: r.user_id,
-      score: r.score,
-    }))
+  if ((kind == 'profit' || kind == 'loss' || kind == 'total-gain') && !groupId) {
+    // Live, the same figures profiles and My bets show.
+    const by = kind === 'total-gain' ? 'totalGain' : 'bettingProfit'
+    const ranking = await getMoneyRanking(pg, by)
+    const ordered = kind === 'loss' ? [...ranking].reverse() : ranking
+    return ordered.slice(0, limitValue).map((m) => ({ userId: m.userId, score: m[by] }))
   }
   if (kind === 'creator') {
     const query = renderSql(
@@ -69,7 +62,7 @@ export const getLeaderboard: APIHandler<'leaderboard'> = async ({
     ranked,
     notBanned,
 
-    (kind === 'profit' || kind === 'loss') && [
+    (kind === 'profit' || kind === 'total-gain' || kind === 'loss') && [
       select(`user_id, sum(profit) as score`),
       groupBy('user_id'),
     ],

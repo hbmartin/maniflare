@@ -458,19 +458,14 @@ describe('client reads', () => {
       const { count } = await get(alice, 'get-user-count')
       expect(count).toBeGreaterThanOrEqual(4)
 
-      const portfolio = (who: Member, profit: number) => ({
-        user_id: who.id,
-        ts: Date.now(),
-        balance: 1000,
-        investment_value: 0,
-        total_deposits: 1000,
-        profit,
-        last_calculated: Date.now(),
-      })
-      await env.DB.prepare(`delete from user_portfolio_history_latest where user_id in (?, ?, ?)`)
-        .bind(alice.id, bob.id, carol.id)
-        .run()
-      await seed('user_portfolio_history_latest', [portfolio(bob, 50), portfolio(carol, 100)])
+      // Ranked by Betting profit, live.
+      const setProfit = (who: Member, profit: number) =>
+        env.DB.prepare(`update users set balance = total_deposits + ? where id = ?`)
+          .bind(profit, who.id)
+          .run()
+      await setProfit(bob, 50_000)
+      await setProfit(carol, 100_000)
+      await setProfit(alice, -100_000)
       const creatorTraders = (who: Member, allTime: number) =>
         env.DB.prepare(
           `update users set data = json_set(data, '$.creatorTraders',
@@ -482,9 +477,19 @@ describe('client reads', () => {
       await creatorTraders(bob, 5)
 
       const ranks = (who: Member) => get(alice, 'get-user-ranks', { userId: who.id })
-      expect(await ranks(bob)).toEqual({ profitRank: 2, creatorRank: 2 })
-      expect(await ranks(carol)).toMatchObject({ profitRank: 1 })
-      expect(await ranks(alice)).toEqual({ profitRank: null, creatorRank: 1 })
+      expect(await ranks(bob)).toMatchObject({ profitRank: 2, totalGainRank: 2, creatorRank: 2 })
+      expect(await ranks(carol)).toMatchObject({ profitRank: 1, totalGainRank: 1 })
+      const last = await ranks(alice)
+      expect(last).toMatchObject({ profitRank: last.rankedCount, creatorRank: 1 })
+      // A bot isn't ranked.
+      await env.DB.prepare(`update users set is_bot = 1 where id = ?`).bind(alice.id).run()
+      expect(await ranks(alice)).toMatchObject({
+        profitRank: null,
+        totalGainRank: null,
+        rankedCount: last.rankedCount - 1,
+        creatorRank: 1,
+      })
+      await env.DB.prepare(`update users set is_bot = 0 where id = ?`).bind(alice.id).run()
     })
 
     it("counts a creator's closed markets awaiting resolution", async () => {

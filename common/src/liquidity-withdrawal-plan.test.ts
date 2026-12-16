@@ -1207,7 +1207,7 @@ describe('a market that keeps no LP shares yet is withdrawn from as before them'
     const all = refused(planFor(market, { amount: 1500 }, OFF))
     expect(all.code).toBe('net-total')
     expect(all.message).toBe(
-      'Liquidity providers have put Ṁ1500.00 into this market, so less than that can be withdrawn'
+      'Liquidity providers have put Ṁ1,500.00 into this market, so less than that can be withdrawn'
     )
     expect(all.mostWithdrawable).toBe(1499.99)
     const most = accepted(planFor(market, { amount: 1499.99 }, OFF))

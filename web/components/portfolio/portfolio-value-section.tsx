@@ -1,6 +1,6 @@
 'use client'
 import clsx from 'clsx'
-import { Period, periodDurations } from 'common/period'
+import { PERIOD_LABELS, Period, periodDurations } from 'common/period'
 import { LivePortfolioMetrics } from 'common/portfolio-metrics'
 import { last, sortBy } from 'lodash'
 import { ReactNode, memo, useMemo, useState } from 'react'
@@ -147,8 +147,14 @@ export const PortfolioValueSection = memo(function PortfolioValueSection(props: 
     },
   })
 
+  // Betting profit over the chosen period; all time, the live figure the
+  // leaderboard and My bets show.
   const profit =
-    currentTimePeriod === 'daily' && portfolio ? portfolio.dailyProfit : calculatedProfit
+    currentTimePeriod === 'daily' && portfolio
+      ? portfolio.dailyProfit
+      : currentTimePeriod === 'allTime' && portfolio
+        ? portfolio.bettingProfit
+        : calculatedProfit
 
   const portfolioValues = {
     balance,
@@ -271,7 +277,7 @@ function TwombaPortfolioValueSkeleton(props: {
               />
               <PortfolioGraphNumber
                 numberType={'investment'}
-                descriptor="invested"
+                descriptor="in positions"
                 portfolioFocus={portfolioFocus}
                 displayedAmount={displayAmounts(graphValues.invested, portfolioValues?.invested)}
                 className={clsx(
@@ -283,7 +289,7 @@ function TwombaPortfolioValueSkeleton(props: {
               />
               <PortfolioGraphNumber
                 numberType={'profit'}
-                descriptor="profit"
+                descriptor={`betting profit, ${PERIOD_LABELS[currentTimePeriod]}`}
                 portfolioFocus={portfolioFocus}
                 displayedAmount={displayAmounts(graphValues.profit, portfolioValues?.profit)}
                 className={clsx(
