@@ -2,7 +2,7 @@
 
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { expect, test, vi } from 'vitest'
+import { expect, test, vi, type MockInstance } from 'vitest'
 
 import type { Answer } from 'common/answer'
 import { toMarketRowData } from 'common/api/market-row'
@@ -109,6 +109,14 @@ const contractUpdate = (id: string, contract: Partial<Contract>) => ({
 const fakeTimers = () =>
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
 const advance = (ms: number) => act(async () => vi.advanceTimersByTime(ms))
+// Sends the hide event of a `hidden` already returning true, then shows the page,
+// in one batch: React never renders the page as hidden.
+const showAgain = (hidden: MockInstance<() => boolean>) =>
+  act(async () => {
+    document.dispatchEvent(new Event('visibilitychange'))
+    hidden.mockReturnValue(false)
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
 
 test('a broadcast during a snapshot goes on top of it, and the row is read again', async () => {
   fakeTimers()
@@ -458,30 +466,56 @@ test('a fallback that fires while the page is hidden leaves later reads to run',
   }
 })
 
-test('a snapshot that returns while the page is hidden leaves its rows for a later read', async () => {
+test('an acknowledgment while the page is hidden leaves the fallback to read', async () => {
+  fakeTimers()
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  const [a, b] = [binary('m1'), binary('m2')]
+  const socket = mockSocket()
+  const { requested } = mockSnapshots()
+  const row = renderRow([a, b], 'acknowledged-while-hidden')
+
+  try {
+    await row.mount()
+    // The page hides and comes back without rendering as hidden.
+    hidden.mockReturnValue(true)
+    await act(async () => socket.acknowledge?.())
+    hidden.mockReturnValue(false)
+    await advance(799)
+    expect(requested()).toEqual([])
+    await advance(1)
+    expect(requested()).toEqual([[a.id, b.id]])
+  } finally {
+    await row.unmount()
+  }
+})
+
+test('showing the page again reads every row, even if it never rendered as hidden', async () => {
   fakeTimers()
   const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
   const [a, b] = [binary('m1'), binary('m2')]
   const socket = mockSocket()
   const { deliver, requested } = mockSnapshots()
-  const row = renderRow([a, b], 'snapshot-while-hidden')
+  const row = renderRow([a, b], 'shown-again')
 
   try {
     await row.mount()
     await act(async () => socket.acknowledge?.())
-    // The page hides and comes back without rendering as hidden.
     hidden.mockReturnValue(true)
     await act(async () => deliver([{ ...a, ...poolAt(0.6) }, b], [a.id]))
-    hidden.mockReturnValue(false)
     expect(row.container.textContent).toBe('0.5 false')
 
-    await row.mount([a, { ...b, question: 'New title' }])
+    await showAgain(hidden)
     expect(requested()).toEqual([
       [a.id, b.id],
       [a.id, b.id],
     ])
+    await act(async () => socket.broadcast?.(contractUpdate(a.id, poolAt(0.7))))
     await act(async () => deliver([{ ...a, ...poolAt(0.6) }, b], [a.id]))
-    expect(row.container.textContent).toBe('0.6 true')
+    expect(row.container.textContent).toBe('0.7 true')
+    await advance(1000)
+    expect(requested().at(-1)).toEqual([a.id])
+    await act(async () => deliver([{ ...a, ...poolAt(0.7) }], [a.id]))
+    expect(row.container.textContent).toBe('0.7 true')
   } finally {
     await row.unmount()
   }
