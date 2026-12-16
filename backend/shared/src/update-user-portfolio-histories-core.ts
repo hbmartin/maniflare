@@ -189,15 +189,28 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
   log('Done.')
 }
 
-export const getUnresolvedContractMetricsContractsAnswers = async (
-  pg: SupabaseDirectClient,
-  userIds: string[]
-): Promise<{
+type UnresolvedPositions = {
   metrics: RankedContractMetric[]
   contracts: MarketContract[]
   answers: Answer[]
   updatedMetricsByContract: Dictionary<Omit<ContractMetric, 'id'>[]>
-}> => {
+}
+
+export const getUnresolvedContractMetricsContractsAnswers = async (
+  pg: SupabaseDirectClient,
+  userIds: string[]
+): Promise<UnresolvedPositions> => {
+  const results = await pg.multi(unresolvedPositionsStatements().join(';\n'), [userIds])
+  return readUnresolvedPositions(results)
+}
+
+/**
+ * The three reads behind getUnresolvedContractMetricsContractsAnswers, for
+ * the Members in $1. A caller that needs other rows from the same moment
+ * runs them in one batch with its own statements, then reads these results
+ * with readUnresolvedPositions.
+ */
+export function unresolvedPositionsStatements() {
   const sharedClauses = [
     where('ucm.user_id in ($1:list)'),
     where('c.resolution_time is null'),
@@ -230,14 +243,11 @@ export const getUnresolvedContractMetricsContractsAnswers = async (
     ...sharedClauses
   )
 
-  const results = await pg.multi(
-    `
-    ${metricsSql};
-    ${contractsSql};
-    ${answersSql};
-    `,
-    [userIds]
-  )
+  return [metricsSql, contractsSql, answersSql]
+}
+
+/** The positions from the results of unresolvedPositionsStatements, in order. */
+export function readUnresolvedPositions(results: any[][]): UnresolvedPositions {
   const allMetrics = results[0].map(
     (r) =>
       ({

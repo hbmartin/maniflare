@@ -150,15 +150,21 @@ export function ContractPageContent(props: ContractParams) {
   const [editingRules, setEditingRules] = useState(false)
   const [editingTopics, setEditingTopics] = useState(false)
   const resolverRef = useRef<HTMLDivElement>(null)
+  const overviewRef = useRef<HTMLDivElement>(null)
   const openResolver = useEvent(() => {
     setShowUnresolver(false)
     setShowResolver(true)
   })
-  // Bring the resolve panel into view when it opens below the chart (a
-  // multiple choice market's opens among its answers, near the top).
+  // Bring the resolve panel into view when it opens. A yes/no or numeric
+  // market's opens below the chart; any other market's takes the place of
+  // its answers, at the top of the overview.
+  const resolverBelowChart = outcomeType === 'BINARY' || outcomeType === 'PSEUDO_NUMERIC'
   useEffect(() => {
-    if (showResolver) resolverRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }, [showResolver])
+    if (!showResolver) return
+    if (resolverBelowChart)
+      resolverRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    else overviewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [showResolver, resolverBelowChart])
   const [showUnresolver, setShowUnresolver] = useState(false)
   const [imageError, setImageError] = useState(false)
   const [showReview, setShowReview] = useState(false)
@@ -307,7 +313,7 @@ export function ContractPageContent(props: ContractParams) {
               setEditing={setEditingRules}
             />
 
-            <Col className="min-w-0 gap-3">
+            <Col ref={overviewRef} className="min-w-0 scroll-mt-16 gap-3">
               <AnswerBetTrackingLocationContext.Provider value="contract page answer">
                 <ContractOverview
                   contract={liveContract}

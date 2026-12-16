@@ -109,7 +109,8 @@ export function ManageBar(props: {
           </Button>
         )}
         {user && (
-          <Link href={duplicateHref} className={buttonClass('xs', color)}>
+          // No prefetch: the create page is large, and few open it from here.
+          <Link href={duplicateHref} prefetch={false} className={buttonClass('xs', color)}>
             Duplicate
           </Link>
         )}
