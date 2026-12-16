@@ -61,7 +61,7 @@ import { useInstance } from 'web/lib/instance'
 import { MultipleAvatarIcons } from 'web/components/notifications/multiple-avatar-icons'
 import { unseenNotificationIds } from './mark-notification-seen'
 
-const ReviewPanel = dynamic(() => import('../reviews/stars').then((m) => m.ReviewPanel), {
+const ReviewPanel = dynamic(() => import('../reviews/review-panel').then((m) => m.ReviewPanel), {
   loading: () => <span role="status">Loading…</span>,
 })
 

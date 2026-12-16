@@ -114,6 +114,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm run check:bundle
 
+      - name: Check the client JavaScript budget
+        if: ${{ !cancelled() }}
+        run: pnpm run check:client-budget
+
       - name: Check the Workers Builds production config
         if: ${{ !cancelled() }}
         env:

@@ -15,7 +15,7 @@ import { Col } from '../layout/col'
 import { RelativeTimestamp } from '../relative-timestamp'
 import { UserHovercard } from '../user/user-hovercard'
 import { Avatar } from '../widgets/avatar'
-import { Content } from '../widgets/editor'
+import { Content } from '../widgets/read-content'
 import { Input } from '../widgets/input'
 import { PaginationNextPrev } from '../widgets/pagination'
 

@@ -9,6 +9,7 @@
     "preview": "wrangler dev --local --test-scheduled --var EMAIL_DELIVERY:log --var ANALYTICS_SQL_DISABLED:true",
     "deploy": "node -- scripts/deploy.mjs",
     "check:bundle": "node scripts/check-bundle.mjs",
+    "check:client-budget": "node scripts/check-client-budget.mjs",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
     "build:common": "pnpm --dir common run build",
     "build:shared": "pnpm --dir backend/shared run build",

@@ -2,16 +2,24 @@ import clsx from 'clsx'
 import { Contract } from 'common/contract'
 import { Group } from 'common/group'
 import { User } from 'common/user'
+import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
 import { getGroupContractIds } from 'web/lib/api/groups'
 import { SelectMarkets } from '../contract-select-modal'
 import { Col } from '../layout/col'
 import { Modal, SCROLLABLE_MODAL_CLASS } from '../layout/modal'
 import { UncontrolledTabs } from '../layout/tabs'
-import { NewContractPanel, NewQuestionParams } from '../new-contract/new-contract-panel'
+import type { NewQuestionParams } from '../new-contract/new-contract-panel'
+import { LoadingContent } from '../widgets/loading-content'
 import { AddContractToGroupPermissionType } from 'web/components/topics/add-contract-permission-type'
 import { DAY_MS } from 'common/util/time'
 import { MOD_ACTION_TEXT_CLASS, ModActionBadge, ModActionTag } from '../moderation/mod-action'
+
+// The create form is large: load it once someone opens the modal.
+const NewContractPanel = dynamic(
+  () => import('../new-contract/new-contract-panel').then((m) => m.NewContractPanel),
+  { loading: LoadingContent }
+)
 
 export function AddMarketToGroupModal(props: {
   group: Group
