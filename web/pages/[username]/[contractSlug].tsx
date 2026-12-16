@@ -45,7 +45,7 @@ function NonPrivateContractPage(props: { contractParams: ContractParams; seoDesc
   const { contract } = props.contractParams
 
   if (!contract) {
-    return <Custom404 customText="Unable to fetch question" />
+    return <Custom404 customText="This market couldn’t be loaded. Try again in a moment." />
   }
 
   return (

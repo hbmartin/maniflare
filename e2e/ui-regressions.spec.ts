@@ -255,7 +255,7 @@ test('opens Account from a missing profile on desktop and mobile', async ({ page
   for (const width of [1364, 390]) {
     await page.setViewportSize({ width, height: 844 })
     await page.goto('/404')
-    await expect(page.getByRole('heading', { name: '404: Oops!' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
     const menu = await openMoreMenu(page)
     for (const [name, href] of [
       ['Leagues', '/leagues'],

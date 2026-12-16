@@ -91,3 +91,54 @@ describe('a page calling the API in-process', () => {
     expect(await response.text()).toBe('200')
   })
 })
+
+// Under OpenNext, Next's own 404 is bare text: no html, title or lang. The
+// Worker serves the app's 404 page in its place, still with status 404.
+describe('a page that is not found', () => {
+  const cookie = 'maniflare.session_token=abc.def'
+  const handler = createFetchHandler(async () => ({
+    app: {
+      fetch: async (page: Request) =>
+        new URL(page.url).pathname === '/404'
+          ? new Response('<html lang="en"><title>Page not found</title></html>', {
+              status: 404,
+              headers: { 'content-type': 'text/html; charset=utf-8' },
+            })
+          : new Response('This page could not be found', {
+              status: 404,
+              headers: { 'referrer-policy': 'strict-origin', 'content-length': '28' },
+            }),
+    },
+    routes: { staticRoutes: [], dynamicRoutes: [] },
+  }))
+  const get = async (path: string, accept: string) => {
+    const ctx = createExecutionContext()
+    const response = await handler(
+      new Request(`${ORIGIN}${path}`, { headers: { cookie, accept } }),
+      env as unknown as Env,
+      ctx
+    )
+    await waitOnExecutionContext(ctx)
+    return response
+  }
+
+  it("gets the app's 404 page, with status 404", async () => {
+    const response = await get('/alice/no-such-market', 'text/html,application/xhtml+xml')
+    expect(response.status).toBe(404)
+    expect(await response.text()).toContain('<title>Page not found</title>')
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8')
+    // The route's own headers stay; those about the old body go.
+    expect(response.headers.get('referrer-policy')).toBe('strict-origin')
+    expect(response.headers.get('content-length')).toBeNull()
+  })
+
+  it('leaves data and asset requests alone', async () => {
+    expect(await (await get('/_next/data/b/alice.json', 'text/html')).text()).toBe(
+      'This page could not be found'
+    )
+    expect(await (await get('/missing.png', 'image/avif,image/*')).text()).toBe(
+      'This page could not be found'
+    )
+  })
+})
