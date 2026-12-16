@@ -32,10 +32,11 @@ function mockSnapshots() {
     .mockImplementation(async () => new Promise((resolve) => pending.push(resolve)))
   const deliver = (rows: Partial<Contract>[], heldIds: string[] = []) =>
     pending.shift()?.(Response.json({ rows, heldIds }))
+  const fail = () => pending.shift()?.(Response.json({ message: 'Unavailable' }, { status: 503 }))
   // The ids each snapshot request asked for, in order.
   const requested = () =>
     fetch.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).ids as string[])
-  return { fetch, deliver, requested }
+  return { fetch, deliver, fail, requested }
 }
 
 function renderRow(
@@ -83,43 +84,20 @@ const contractUpdate = (id: string, contract: Partial<Contract>) => ({
   data: { contract: { id, ...contract } },
 })
 
-test('a broadcast during a snapshot keeps the live value until a quiet snapshot', async () => {
-  const initial = binary('m1')
-  const socket = mockSocket()
-  const { fetch, deliver } = mockSnapshots()
-  const row = renderRow([initial], 'newer-broadcast')
+const fakeTimers = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
 
-  try {
-    await row.mount()
-    expect(socket.topics).toEqual([['contract/m1']])
-    expect(fetch).not.toHaveBeenCalled()
-    await act(async () => socket.acknowledge?.())
-    expect(fetch).toHaveBeenCalledTimes(1)
-    await act(async () =>
-      socket.broadcast?.(contractUpdate('m1', { prob: 0.8, lastUpdatedTime: 2 }))
-    )
-    await act(async () => deliver([{ ...initial, prob: 0.6, lastUpdatedTime: 1 }], ['m1']))
-    expect(row.container.textContent).toBe('0.8 true')
-
-    await act(async () => socket.acknowledge?.())
-    expect(fetch).toHaveBeenCalledTimes(2)
-    await act(async () => deliver([{ ...initial, prob: 0.9, lastUpdatedTime: 3 }], ['m1']))
-    expect(row.container.textContent).toBe('0.9 true')
-  } finally {
-    await row.unmount()
-  }
-})
-
-test('asks again for a row that changed during its snapshot', async () => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+test('a broadcast during a snapshot goes on top of it, and the row is read again', async () => {
+  fakeTimers()
   const initial = binary('m1')
   const others = [binary('m2'), binary('m3')]
   const socket = mockSocket()
   const { deliver, requested } = mockSnapshots()
-  const row = renderRow([initial, ...others], 'retry')
+  const row = renderRow([initial, ...others], 'during')
 
   try {
     await row.mount()
+    expect(socket.topics).toEqual([['contract/m1', 'contract/m2', 'contract/m3']])
+    expect(requested()).toEqual([])
     await act(async () => socket.acknowledge?.())
     // Bet 1's broadcast arrives during the fetch, but the snapshot read came after bet 2.
     await act(async () =>
@@ -139,33 +117,163 @@ test('asks again for a row that changed during its snapshot', async () => {
   }
 })
 
-test('stops asking again after three snapshots that each saw a change', async () => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+test('reads a row again after a broadcast that arrives after its snapshot', async () => {
+  fakeTimers()
   const initial = binary('m1')
   const socket = mockSocket()
   const { deliver, requested } = mockSnapshots()
-  const row = renderRow([initial], 'retry-limit')
-  const busySnapshot = async (prob: number) => {
-    await act(async () => socket.broadcast?.(contractUpdate('m1', { prob })))
-    await act(async () => deliver([{ ...initial, prob: 0.1 }]))
-  }
+  const row = renderRow([initial], 'late-broadcast')
 
   try {
     await row.mount()
     await act(async () => socket.acknowledge?.())
-    await busySnapshot(0.6)
-    for (const [wait, prob] of [
-      [1000, 0.61],
-      [2000, 0.62],
-      [4000, 0.63],
-    ]) {
+    await act(async () => deliver([{ ...initial, prob: 0.65, lastUpdatedTime: 2 }]))
+    expect(row.container.textContent).toBe('0.65 false')
+    // An earlier bet's broadcast, delivered after the snapshot that included it.
+    await act(async () =>
+      socket.broadcast?.(contractUpdate('m1', { prob: 0.55, lastUpdatedTime: 1 }))
+    )
+    expect(row.container.textContent).toBe('0.55 false')
+
+    await act(async () => vi.advanceTimersByTime(1000))
+    expect(requested()).toEqual([['m1'], ['m1']])
+    await act(async () => deliver([{ ...initial, prob: 0.65, lastUpdatedTime: 2 }]))
+    expect(row.container.textContent).toBe('0.65 false')
+    await act(async () => vi.advanceTimersByTime(60_000))
+    expect(requested()).toHaveLength(2)
+  } finally {
+    await row.unmount()
+  }
+})
+
+test('keeps the fields of a snapshot that a broadcast during it leaves out', async () => {
+  fakeTimers()
+  const initial = { ...binary('m1'), question: 'Old title' }
+  const socket = mockSocket()
+  const { deliver, requested } = mockSnapshots()
+  const row = renderRow(
+    [initial],
+    'partial-broadcast',
+    (market) => `${market.question} ${(market as BinaryContract).prob}`
+  )
+
+  try {
+    await row.mount()
+    await act(async () => socket.acknowledge?.())
+    // A bet's broadcast carries the odds, not the question.
+    await act(async () => socket.broadcast?.(contractUpdate('m1', { prob: 0.7 })))
+    await act(async () => deliver([{ ...initial, question: 'New title', prob: 0.6 }]))
+    expect(row.container.textContent).toBe('New title 0.7 false')
+
+    await act(async () => vi.advanceTimersByTime(1000))
+    expect(requested()).toEqual([['m1'], ['m1']])
+    await act(async () => deliver([{ ...initial, question: 'New title', prob: 0.7 }]))
+    expect(row.container.textContent).toBe('New title 0.7 false')
+  } finally {
+    await row.unmount()
+  }
+})
+
+test('reads a busy row again at most once a second', async () => {
+  fakeTimers()
+  const initial = binary('m1')
+  const socket = mockSocket()
+  const { deliver, requested } = mockSnapshots()
+  const row = renderRow([initial], 'busy')
+
+  try {
+    await row.mount()
+    await act(async () => socket.acknowledge?.())
+    await act(async () => deliver([initial]))
+    for (let i = 1; i <= 15; i++) {
+      await act(async () => socket.broadcast?.(contractUpdate('m1', { prob: i / 100 })))
+      await act(async () => deliver([{ ...initial, prob: i / 100 }]))
+      await act(async () => vi.advanceTimersByTime(200))
+    }
+    // Three seconds of bets: one read for each second.
+    expect(requested().length - 1).toBeLessThanOrEqual(3)
+    expect(row.container.textContent).toBe('0.15 false')
+
+    await act(async () => vi.advanceTimersByTime(1000))
+    await act(async () => deliver([{ ...initial, prob: 0.15 }]))
+    const settled = requested().length
+    await act(async () => vi.advanceTimersByTime(60_000))
+    expect(requested()).toHaveLength(settled)
+  } finally {
+    await row.unmount()
+  }
+})
+
+test('asks again for a row whose snapshot failed', async () => {
+  fakeTimers()
+  const initial = { ...binary('m1'), question: 'Old title' }
+  const renamed = { ...initial, question: 'New title', lastUpdatedTime: 1 }
+  const socket = mockSocket()
+  const { deliver, fail, requested } = mockSnapshots()
+  const row = renderRow([initial], 'failed', (market) => market.question)
+
+  try {
+    await row.mount()
+    await act(async () => socket.acknowledge?.())
+    await act(async () => deliver([initial], ['m1']))
+    // The search reads the new title, but the row's snapshot fails.
+    await row.mount([renamed])
+    expect(requested()).toEqual([['m1'], ['m1']])
+    await act(async () => fail())
+    expect(row.container.textContent).toBe('Old title true')
+
+    await act(async () => vi.advanceTimersByTime(1000))
+    expect(requested()).toHaveLength(3)
+    await act(async () => deliver([renamed], ['m1']))
+    expect(row.container.textContent).toBe('New title true')
+  } finally {
+    await row.unmount()
+  }
+})
+
+test('stops asking for a row after four failed snapshots, until the list changes', async () => {
+  fakeTimers()
+  const initial = binary('m1')
+  const socket = mockSocket()
+  const { deliver, fail, requested } = mockSnapshots()
+  const row = renderRow([initial], 'failing')
+
+  try {
+    await row.mount()
+    await act(async () => socket.acknowledge?.())
+    await act(async () => fail())
+    for (const wait of [1000, 2000, 4000]) {
       await act(async () => vi.advanceTimersByTime(wait))
-      await busySnapshot(prob)
+      await act(async () => fail())
     }
     expect(requested()).toHaveLength(4)
-    expect(row.container.textContent).toBe('0.63 false')
     await act(async () => vi.advanceTimersByTime(60_000))
     expect(requested()).toHaveLength(4)
+
+    await row.mount([{ ...initial, lastUpdatedTime: 1 }])
+    expect(requested()).toHaveLength(5)
+    await act(async () => deliver([{ ...initial, prob: 0.6, lastUpdatedTime: 1 }], ['m1']))
+    expect(row.container.textContent).toBe('0.6 true')
+  } finally {
+    await row.unmount()
+  }
+})
+
+test('a changed list reads only the rows it added or changed', async () => {
+  const contracts = [binary('m1'), binary('m2'), binary('m3')]
+  const socket = mockSocket()
+  const { deliver, requested } = mockSnapshots()
+  const row = renderRow(contracts, 'changed-list')
+
+  try {
+    await row.mount()
+    await act(async () => socket.acknowledge?.())
+    await act(async () => deliver(contracts))
+    expect(requested()).toEqual([['m1', 'm2', 'm3']])
+
+    const changed = [contracts[0], { ...contracts[1], lastUpdatedTime: 1 }, contracts[2]]
+    await row.mount(changed)
+    expect(requested()).toEqual([['m1', 'm2', 'm3'], ['m2']])
   } finally {
     await row.unmount()
   }
@@ -247,12 +355,8 @@ test('snapshots rows added past the topic budget', async () => {
 
     await row.mount([...first, ...more])
     expect(socket.topics).toHaveLength(1)
-    const batches = requested().slice(firstBatches)
-    expect(batches.flat()).toEqual([...first, ...more].map((contract) => contract.id))
-    for (const ids of batches) {
-      const added = ids.includes('x1')
-      await act(async () => deliver(added ? more : [], added ? ['x1'] : []))
-    }
+    expect(requested().slice(firstBatches)).toEqual([['x1', 'x2']])
+    await act(async () => deliver(more, ['x1']))
     expect(row.container.textContent).toBe('x1 true')
   } finally {
     await row.unmount()
