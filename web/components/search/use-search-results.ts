@@ -1,5 +1,5 @@
 import { omit, uniqBy } from 'lodash'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useEvent } from 'client-common/hooks/use-event'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
@@ -356,20 +356,24 @@ export function useSearchResults(props: {
     [isReady, key]
   )
 
-  const contracts =
-    hasCurrentResults && state.contracts
-      ? uniqBy(
-          state.contracts.filter(
-            (contract) =>
-              !additionalFilter?.excludeContractIds?.includes(contract.id) &&
-              !additionalFilter?.excludeGroupSlugs?.some((slug) =>
-                contract.groupSlugs?.includes(slug)
-              ) &&
-              !additionalFilter?.excludeUserIds?.includes(contract.creatorId)
-          ),
-          'id'
-        )
-      : undefined
+  const exclusionsKey = JSON.stringify([
+    additionalFilter?.excludeContractIds,
+    additionalFilter?.excludeGroupSlugs,
+    additionalFilter?.excludeUserIds,
+  ])
+  const contracts = useMemo(() => {
+    if (!hasCurrentResults || !state.contracts) return undefined
+    const [contractIds, groupSlugs, userIds] = JSON.parse(exclusionsKey) as (string[] | null)[]
+    return uniqBy(
+      state.contracts.filter(
+        (contract) =>
+          !contractIds?.includes(contract.id) &&
+          !groupSlugs?.some((slug) => contract.groupSlugs?.includes(slug)) &&
+          !userIds?.includes(contract.creatorId)
+      ),
+      'id'
+    )
+  }, [hasCurrentResults, state.contracts, exclusionsKey])
   const searchError = failure === 'search' || failure === 'more'
   return {
     contracts,
