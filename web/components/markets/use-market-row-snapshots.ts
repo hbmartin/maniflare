@@ -24,6 +24,8 @@ type SnapshotRequest = {
   controller: AbortController
   rows: Map<string, { search: SearchRow; frames: Broadcast[] }>
 }
+// `due` and `lastAutomaticRead` are `performance.now()` times: a monotonic
+// clock, so a change to the system clock doesn't move them.
 type PendingRow = { due: number; reason: 'list' | 'background' }
 type Timer = ReturnType<typeof setTimeout>
 
@@ -84,12 +86,14 @@ export function useMarketRowSnapshots(
    * A targeted read consumes just the work for the rows it covers.
    */
   const read = useEvent(async (ids?: string[]) => {
-    if (!canRead()) return
+    // Even when it can't read now, a full read replaces the fallback's, so a
+    // fallback that fires while the page is hidden doesn't hold up `flush`.
     if (!ids) {
       clearTimeout(fallback.current)
       fallback.current = undefined
-      failures.current.clear()
     }
+    if (!canRead()) return
+    if (!ids) failures.current.clear()
     const request: SnapshotRequest = { controller: new AbortController(), rows: new Map() }
     for (const id of ids ?? seen.current.keys()) {
       const search = seen.current.get(id)
@@ -109,9 +113,17 @@ export function useMarketRowSnapshots(
     )
     if (active.current !== request || request.controller.signal.aborted) return
     active.current = undefined
-    if (!canRead()) return
+    const now = performance.now()
+    if (!canRead()) {
+      // The page is hidden but hasn't rendered as hidden, so nothing aborted this
+      // request. Its rows wait for a later read.
+      for (const [id, { search }] of request.rows) {
+        if (seen.current.get(id) !== search || pending.current.has(id)) continue
+        pending.current.set(id, { due: now, reason: 'background' })
+      }
+      return
+    }
     const current = shown()
-    const now = Date.now()
     const rows: RowState[] = []
     replies.forEach((reply, i) => {
       const result = reply.status === 'fulfilled' ? reply.value : undefined
@@ -156,7 +168,7 @@ export function useMarketRowSnapshots(
 
   const flush = useEvent(() => {
     if (!canRead() || active.current || fallback.current) return
-    const now = Date.now()
+    const now = performance.now()
     const nextAutomaticRead = lastAutomaticRead.current + SETTLE_MS
     const ready: string[] = []
     let includesBackground = false
@@ -189,7 +201,7 @@ export function useMarketRowSnapshots(
   const reconcileList = useEvent(() => {
     const previous = seen.current
     const next = new Map<string, SearchRow>()
-    const now = Date.now()
+    const now = performance.now()
     let changed = false
     for (const data of searchRows) {
       const row = previous.get(data.id)
@@ -259,7 +271,7 @@ export function useMarketRowSnapshots(
         return new Map(previous).set(id, { market, holding: row?.holding })
       })
       if (!pending.current.has(id) && (failures.current.get(id) ?? 0) < MAX_FAILURES) {
-        pending.current.set(id, { due: Date.now() + SETTLE_MS, reason: 'background' })
+        pending.current.set(id, { due: performance.now() + SETTLE_MS, reason: 'background' })
         flush()
       }
     },
