@@ -536,7 +536,10 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     })
 
     try {
-      await freshHome.goto('/home?f=open')
+      // Not the default list: the server renders that one's first page, with
+      // the member's blocks applied in its search (ui-markets.spec.ts). The
+      // block faked above is only in the browser, which any other list waits for.
+      await freshHome.goto('/home?f=all')
       await expect(
         freshHome.getByRole('navigation', { name: 'Sidebar' }).getByRole('link', {
           name: /Inbox/,
