@@ -5,7 +5,8 @@ import type { User } from 'common/user'
 import type { SupabaseDirectClient } from 'shared/supabase/init'
 import {
   calculateNewPortfolioMetricsWithContractMetrics,
-  getUnresolvedContractMetricsContractsAnswers,
+  readUnresolvedPositions,
+  unresolvedPositionsStatements,
 } from './update-user-portfolio-histories-core'
 
 /**
@@ -37,19 +38,20 @@ export async function getMembersMoney(
   userIds: string[]
 ): Promise<Record<string, MemberMoney>> {
   if (userIds.length === 0) return {}
-  const [users, starts, positions] = await Promise.all([
-    pg.manyOrNone<{ id: string; balance: number; total_deposits: number }>(
+  // One batch, so the balances and the positions come from the same moment:
+  // a bet or resolution committing in between would otherwise count its
+  // mana twice or not at all.
+  const [users, starts, ...positionRows] = await pg.multi(
+    [
       `select id, balance, total_deposits from users where id in ($1:list)`,
-      [userIds]
-    ),
-    pg.manyOrNone<{ user_id: string; amount: number }>(
       `select to_id as user_id, sum(amount) as amount from txns
       where category = 'SIGNUP_BONUS' and to_type = 'USER' and to_id in ($1:list)
       group by to_id`,
-      [userIds]
-    ),
-    getUnresolvedContractMetricsContractsAnswers(pg, userIds),
-  ])
+      ...unresolvedPositionsStatements(),
+    ].join(';\n'),
+    [userIds]
+  )
+  const positions = readUnresolvedPositions(positionRows)
 
   const contractsById = keyBy(positions.contracts, (c) => c.id)
   for (const [contractId, answers] of Object.entries(
@@ -59,10 +61,12 @@ export async function getMembersMoney(
     if (contract) contract.answers = answers
   }
   const metricsByUserId = groupBy(positions.metrics, (m) => m.userId)
-  const startingManaByUserId = Object.fromEntries(starts.map((s) => [s.user_id, s.amount]))
+  const startingManaByUserId = Object.fromEntries(
+    (starts as { user_id: string; amount: number }[]).map((s) => [s.user_id, s.amount])
+  )
 
   return Object.fromEntries(
-    users.map((row) => {
+    (users as { id: string; balance: number; total_deposits: number }[]).map((row) => {
       const member = {
         id: row.id,
         balance: row.balance,
