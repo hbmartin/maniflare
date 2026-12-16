@@ -19,10 +19,13 @@ type Broadcast = ServerMessage<'broadcast'>
 type RowState = { market: Contract; holding?: boolean }
 type SnapshotRequest = {
   controller: AbortController
-  updates: Broadcast[]
+  // Markets a broadcast reached while the request was out.
+  touched: Set<string>
 }
 
 const ACKNOWLEDGMENT_WAIT_MS = 800
+const RETRY_MS = 1000
+const MAX_RETRIES = 3
 // Row topics stay this far under the socket's limit, which leaves room for the
 // page's other subscriptions. A subscribe past the limit is refused whole.
 export const ROW_TOPIC_BUDGET = MAX_TOPICS_PER_SOCKET - 200
@@ -30,8 +33,11 @@ const NO_ROWS = new Map<string, RowState>()
 
 /**
  * Live rows for a list of markets: one subscription for every row's updates,
- * and an HTTP snapshot of rows and holdings once it is acknowledged. Rows are
- * kept under `persistKey`, so a member who comes back sees them at once.
+ * and an HTTP snapshot of rows and holdings once it is acknowledged, and again
+ * whenever the list changes. A row shows its snapshot and the broadcasts since,
+ * and the search result only until then. Nothing is ordered by time: a
+ * resolution can set a market's `lastUpdatedTime` back to its close time.
+ * Rows are kept under `persistKey`, so a member who comes back sees them at once.
  */
 export function useMarketRowSnapshots(
   contracts: Contract[] | undefined,
@@ -42,35 +48,39 @@ export function useMarketRowSnapshots(
   const [liveRows, setLiveRows] = usePersistentInMemoryState(NO_ROWS, `${persistKey}-market-rows`)
   const active = useRef<SnapshotRequest | undefined>(undefined)
   const fallback = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const acknowledgedTopics = useRef<string | undefined>(undefined)
   const byId = keyBy(contracts, 'id')
   const topics = liveTopics(contracts)
   const topicsKey = JSON.stringify(topics)
+  // Changes when rows are shown or go, past the topic budget too, and when the
+  // search read a change. The time is only compared for equality.
+  const listKey = contracts?.map((c) => `${c.id}:${c.lastUpdatedTime ?? 0}`).join(',') ?? ''
 
-  const refresh = useEvent(async () => {
+  /**
+   * Snapshots every row, or only `retryIds`. The snapshot may have been read
+   * before or after a write whose broadcast arrived while it was out, so such a
+   * row keeps its live value and is asked for again on its own.
+   */
+  const refresh = useEvent(async (retryIds?: string[], attempt = 0) => {
+    // A request already out covers every row.
+    if (retryIds && active.current) return
     clearTimeout(fallback.current)
+    clearTimeout(retry.current)
     if (!enabled || document.hidden || !contracts?.length) return
+    const ids = retryIds?.filter((id) => byId[id]) ?? contracts.map(({ id }) => id)
+    if (!ids.length) return
     active.current?.controller.abort()
-    const request: SnapshotRequest = { controller: new AbortController(), updates: [] }
+    const request: SnapshotRequest = { controller: new AbortController(), touched: new Set() }
     active.current = request
-    const batches = chunk(
-      contracts.map(({ id }) => id),
-      MARKET_LIST_PAGE_SIZE
-    )
     const replies = await Promise.allSettled(
-      batches.map((ids) =>
-        api('market-row-snapshots', { ids }, { signal: request.controller.signal })
+      chunk(ids, MARKET_LIST_PAGE_SIZE).map((batch) =>
+        api('market-row-snapshots', { ids: batch }, { signal: request.controller.signal })
       )
     )
     if (active.current !== request || request.controller.signal.aborted) return
     active.current = undefined
-    const updates = new Map<string, Broadcast[]>()
-    for (const update of request.updates) {
-      const id = marketId(update)
-      const previous = updates.get(id)
-      if (previous) previous.push(update)
-      else updates.set(id, [update])
-    }
+    const { touched } = request
     setLiveRows((previous) => {
       const next = new Map(previous)
       for (const reply of replies) {
@@ -79,18 +89,25 @@ export function useMarketRowSnapshots(
         for (const row of reply.value.rows) {
           const initial = byId[row.id]
           if (!initial) continue
-          const snapshot = applyMarketRowData(initial, row)
-          const market = replayBuffered(snapshot, updates.get(row.id) ?? [])
+          const live = previous.get(row.id)
+          const market =
+            touched.has(row.id) && live ? live.market : applyMarketRowData(initial, row)
           next.set(row.id, { market, holding: held.has(row.id) })
         }
       }
       return next
     })
+    const contended = ids.filter((id) => touched.has(id))
+    if (contended.length && attempt < MAX_RETRIES)
+      retry.current = setTimeout(
+        () => void refresh(contended, attempt + 1),
+        RETRY_MS * 2 ** attempt
+      )
   })
 
-  const pendingIds = useEvent(() => new Set(Object.keys(byId)))
+  const shownIds = useEvent(() => new Set(Object.keys(byId)))
   useEffect(() => {
-    const ids = pendingIds()
+    const ids = shownIds()
     setLiveRows((previous) => {
       if ([...previous.keys()].every((id) => ids.has(id))) return previous
       return new Map([...previous].filter(([id]) => ids.has(id)))
@@ -102,10 +119,11 @@ export function useMarketRowSnapshots(
     else fallback.current = setTimeout(() => void refresh(), ACKNOWLEDGMENT_WAIT_MS)
     return () => {
       clearTimeout(fallback.current)
+      clearTimeout(retry.current)
       active.current?.controller.abort()
       active.current = undefined
     }
-  }, [enabled, visible, topicsKey, refresh, pendingIds])
+  }, [enabled, visible, listKey, topicsKey, refresh, shownIds])
 
   useApiSubscription({
     enabled: enabled && topics.length > 0,
@@ -118,10 +136,10 @@ export function useMarketRowSnapshots(
       const id = marketId(update)
       const initial = byId[id]
       if (!initial) return
-      active.current?.updates.push(update)
+      active.current?.touched.add(id)
       setLiveRows((previous) => {
         const row = previous.get(id)
-        const market = applyContractBroadcast(latestMarket(initial, row), update)
+        const market = applyContractBroadcast(row?.market ?? initial, update)
         return new Map(previous).set(id, { market, holding: row?.holding })
       })
     },
@@ -129,7 +147,7 @@ export function useMarketRowSnapshots(
 
   return (initial: Contract) => {
     const row = liveRows.get(initial.id)
-    return { market: latestMarket(initial, row), holding: row?.holding ?? false }
+    return { market: row?.market ?? initial, holding: row?.holding ?? false }
   }
 }
 
@@ -146,34 +164,4 @@ function liveTopics(contracts: Contract[] | undefined) {
     topics.push(...next)
   }
   return topics.sort()
-}
-
-/**
- * Applies the broadcasts that arrived during a snapshot's fetch, except those
- * for writes the snapshot already holds. A contract update older than the
- * snapshot is one. A bet's contract update carries the time and, on a multiple
- * choice market, every answer, so once the buffer holds a stale one, its answer
- * updates are skipped too: a newer bet's answers come in its own contract update.
- * A new answer the snapshot has already is kept as the snapshot has it.
- */
-function replayBuffered(snapshot: Contract, updates: Broadcast[]) {
-  const since = snapshot.lastUpdatedTime ?? 0
-  const isStale = ({ topic, data }: Broadcast) => {
-    if (topic !== `contract/${snapshot.id}`) return false
-    const time = (data.contract as Partial<Contract> | undefined)?.lastUpdatedTime
-    return time !== undefined && time < since
-  }
-  const holdsStaleWrite = updates.some(isStale)
-  return updates
-    .filter(
-      (update) =>
-        !isStale(update) && !(holdsStaleWrite && update.topic.endsWith('/updated-answers'))
-    )
-    .reduce(applyContractBroadcast, snapshot)
-}
-
-function latestMarket(initial: Contract, row: RowState | undefined) {
-  return row && (row.market.lastUpdatedTime ?? 0) >= (initial.lastUpdatedTime ?? 0)
-    ? row.market
-    : initial
 }

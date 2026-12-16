@@ -36,7 +36,8 @@ export function useBrowseRefresh(
   useEffect(() => {
     if (!enabled || !visible) {
       // Results first shown after the page was hidden may be long out of date.
-      returning.current = hasRun.current || !visible
+      // Held until the refresh can run, through a render that is shown but not yet ready.
+      returning.current ||= hasRun.current || !visible
       return
     }
     if (returning.current || !hasInitialResults()) refreshVisible()

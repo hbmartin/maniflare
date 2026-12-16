@@ -66,26 +66,37 @@ test('refreshes a server seed first shown after the page was hidden', () => {
   vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockImplementation(async () => {})
   vi.spyOn(APIRealtimeClient.prototype, 'unsubscribe').mockImplementation(async () => {})
   let refreshes = 0
-  function Probe({ visible }: { visible: boolean }) {
-    useBrowseRefresh(true, visible, () => refreshes++, true)
+  function Probe({ enabled, visible }: { enabled: boolean; visible: boolean }) {
+    useBrowseRefresh(enabled, visible, () => refreshes++, true)
     return null
   }
-  const mount = (visible: boolean) => {
+  const mount = () => {
     const root = createRoot(document.createElement('div'))
-    act(() => root.render(<Probe visible={visible} />))
     return {
-      show: () => act(() => root.render(<Probe visible />)),
+      render: (enabled: boolean, visible: boolean) =>
+        act(() => root.render(<Probe enabled={enabled} visible={visible} />)),
       unmount: () => act(() => root.unmount()),
     }
   }
 
-  const shown = mount(true)
+  const shown = mount()
+  shown.render(true, true)
   assert.equal(refreshes, 0)
   shown.unmount()
 
-  const hidden = mount(false)
+  const hidden = mount()
+  hidden.render(true, false)
   assert.equal(refreshes, 0)
-  hidden.show()
+  hidden.render(true, true)
   assert.equal(refreshes, 1)
   hidden.unmount()
+
+  // Shown before the member's profile has loaded, which the refresh waits for.
+  const waiting = mount()
+  waiting.render(false, false)
+  waiting.render(false, true)
+  assert.equal(refreshes, 1)
+  waiting.render(true, true)
+  assert.equal(refreshes, 2)
+  waiting.unmount()
 })
