@@ -870,7 +870,9 @@ function MarketClosedNotification(props: {
   isChildOfGroup?: boolean
 }) {
   const { notification, isChildOfGroup, highlighted } = props
-  const { sourceContractTitle } = notification
+  const { sourceContractTitle, data } = notification
+  // Notices from before the count was kept don't say how many.
+  const traders: number | undefined = data?.traders
   return (
     <NotificationFrame
       notification={notification}
@@ -883,21 +885,20 @@ function MarketClosedNotification(props: {
         />
       }
       subtitle={
-        <span>
-          Or, if this market closed too early, please extend the close time to reopen trading. If
-          you're not sure what to do, ask for help from traders on the question page.
-        </span>
+        <span>Resolve it to pay out, or extend the close date if it closed too early.</span>
       }
       link={getSourceUrl(notification)}
     >
       <span className="line-clamp-3">
-        If you can, please resolve
-        {!isChildOfGroup && (
-          <>
-            {' '}
-            <PrimaryNotificationLink text={sourceContractTitle} />
-          </>
-        )}
+        {isChildOfGroup ? 'Closed' : <PrimaryNotificationLink text={sourceContractTitle} />}
+        {isChildOfGroup ? '. ' : ' closed. '}
+        {traders === undefined
+          ? 'Please resolve it.'
+          : traders === 0
+            ? 'No one bet on it.'
+            : traders === 1
+              ? '1 Member is waiting for your answer.'
+              : `${traders} Members are waiting for your answer.`}
       </span>
     </NotificationFrame>
   )

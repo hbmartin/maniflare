@@ -1,35 +1,42 @@
-import { CheckIcon, XIcon, PencilIcon } from '@heroicons/react/solid'
+import { CheckIcon, XIcon } from '@heroicons/react/solid'
 import { Contract, MAX_QUESTION_LENGTH } from 'common/contract'
 import { ReactNode, useState } from 'react'
 import { updateMarket } from 'web/lib/api/api'
 import { IconButton } from '../buttons/button'
 import { ExpandingInput } from '../widgets/expanding-input'
-import clsx from 'clsx'
-import { MOD_ACTION_TEXT_CLASS } from '../moderation/mod-action'
 
+// The market's question, as its h1. The Manage bar opens the editor.
 export const EditableQuestionTitle = (props: {
   contract: Contract
-  canEdit?: boolean
-  // Can only edit because the user is a mod or admin
-  modAction?: boolean
+  isEditing: boolean
+  setEditing: (editing: boolean) => void
   prefix?: ReactNode
 }) => {
-  const { contract, canEdit, modAction, prefix } = props
+  const { contract, isEditing, setEditing, prefix } = props
+  return isEditing ? (
+    <QuestionEditor contract={contract} setEditing={setEditing} prefix={prefix} />
+  ) : (
+    <div className="text-[1.65rem] font-bold leading-[1.12] tracking-tight wrap-anywhere sm:text-[2.125rem]">
+      {prefix && <span className="mr-2 inline-flex align-baseline">{prefix}</span>}
+      <h1 className="inline">{contract.question}</h1>
+    </div>
+  )
+}
 
-  const [isEditing, setEditing] = useState(false)
-  const [text, setText] = useState(props.contract.question)
-
-  const edit = () => {
-    setEditing(true)
-    setText(contract.question)
-  }
+function QuestionEditor(props: {
+  contract: Contract
+  setEditing: (editing: boolean) => void
+  prefix?: ReactNode
+}) {
+  const { contract, setEditing, prefix } = props
+  const [text, setText] = useState(contract.question)
 
   const onSave = async (newText: string) => {
     setEditing(false)
     await updateMarket({ contractId: contract.id, question: newText })
   }
 
-  return isEditing ? (
+  return (
     <div className="flex items-center gap-2">
       {prefix}
       <ExpandingInput
@@ -56,24 +63,6 @@ export const EditableQuestionTitle = (props: {
       <IconButton aria-label="Cancel editing question" onClick={() => setEditing(false)} size="xs">
         <XIcon className="text-scarlet-400 h-4 w-4" />
       </IconButton>
-    </div>
-  ) : (
-    <div className="group text-[1.65rem] font-bold leading-[1.12] tracking-tight wrap-anywhere sm:text-[2.125rem]">
-      {prefix && <span className="mr-2 inline-flex align-baseline">{prefix}</span>}
-      <h1 className="inline">{contract.question}</h1>
-      {canEdit && (
-        <button
-          type="button"
-          aria-label="Edit question"
-          onClick={edit}
-          className={clsx(
-            'hover:bg-ink-100 ml-1 inline-flex rounded-sm p-1 align-middle transition-colors',
-            modAction ? MOD_ACTION_TEXT_CLASS : 'hover:text-ink-600 text-ink-500'
-          )}
-        >
-          <PencilIcon className="h-4 w-4 sm:h-5 sm:w-5" />
-        </button>
-      )}
     </div>
   )
 }

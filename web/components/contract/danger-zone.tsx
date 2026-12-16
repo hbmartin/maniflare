@@ -15,7 +15,6 @@ dayjs.extend(utc)
 
 export function DangerZone(props: {
   contract: Contract
-  showResolver: boolean
   setShowResolver: (showResolver: boolean) => void
   showUnresolver: boolean
   setShowUnresolver: (showUnresolver: boolean) => void
@@ -26,7 +25,6 @@ export function DangerZone(props: {
 }) {
   const {
     contract,
-    showResolver,
     setShowResolver,
     showUnresolver,
     setShowUnresolver,
@@ -36,7 +34,6 @@ export function DangerZone(props: {
     hasReviewed,
   } = props
   const {
-    closeTime,
     creatorId,
     outcomeType,
     mechanism,
@@ -51,7 +48,6 @@ export function DangerZone(props: {
   const isMod = useTrusted()
   const user = useUser()
   const isCreator = user?.id === creatorId
-  const isClosed = !!closeTime && closeTime < Date.now()
 
   const canReview =
     !!user &&
@@ -76,12 +72,6 @@ export function DangerZone(props: {
     isResolved &&
     resolution === 'CANCEL' &&
     (!uniqueBettorCount || uniqueBettorCount < 2)
-
-  const canResolve =
-    !isResolved &&
-    outcomeType !== 'STONK' &&
-    mechanism !== 'none' &&
-    (isCreator || isAdmin || isMod)
 
   const now = dayjs().utc()
   const creatorCanUnresolve =
@@ -115,23 +105,17 @@ export function DangerZone(props: {
     }
   }, [canReview, userHasBet, contract.resolutionTime])
 
+  // Close the resolve panel once the market resolves. Resolve itself is on
+  // the Manage bar and, once the market closes, the banner above it.
   useEffect(() => {
-    // Close resolve panel if you just resolved it.
     if (isResolved) setShowResolver(false)
-    // open by default if it is closed
-    else if (canResolve && isClosed) {
-      setShowResolver(true)
-    }
-  }, [isAdmin, isCreator, isMod, closeTime, isResolved])
-
-  const highlightResolver = isClosed && !showResolver
+  }, [isResolved])
 
   if (!user) return null
   if (
     !canReview &&
     !canUpdateReview &&
     !canDelete &&
-    !canResolve &&
     !canUnresolve &&
     !canUnresolveIndependentAnswers
   )
@@ -152,27 +136,6 @@ export function DangerZone(props: {
       )}
 
       {canDelete && <DeleteMarketButton contractId={contract.id} />}
-      {canResolve && !showResolver && (
-        <Button
-          color={
-            !isCreator
-              ? highlightResolver
-                ? 'purple'
-                : 'purple-outline'
-              : highlightResolver
-                ? 'indigo'
-                : 'gray'
-          }
-          size="xs"
-          onClick={() => {
-            setShowUnresolver(false)
-            setShowResolver(!showResolver)
-          }}
-        >
-          {!isCreator && <ModActionBadge className="mr-1" />}
-          {isCreator ? 'Resolve' : isAdmin ? 'Admin resolve' : isMod ? 'Mod resolve' : ''}
-        </Button>
-      )}
       {canUnresolve && (
         <UnresolveButton contractId={contract.id} modAction={!(isCreator && creatorCanUnresolve)} />
       )}
