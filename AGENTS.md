@@ -98,7 +98,7 @@ We prefer to have many smaller components that each represent one logical unit, 
 
 It's best to export the main component at the top of the file. We also try to name the component the same as the file name (manage-user.tsx exports ManageUser) so that it's easy to find.
 
-Every page renders on request, as the signed-in User: there is no static generation or ISR. A page gets its data in `getServerSideProps`, wrapped in `withServerApi`, which hands it the API as the User whose request it is (in the Worker the API runs in-process). A 401 goes to sign-in and a 404 to the page's 404. Here's `links.tsx`:
+Every page renders on request, as the signed-in Member: there is no static generation or ISR. A page gets its data in `getServerSideProps`, wrapped in `withServerApi`, which hands it the API as the Member whose request it is (in the Worker the API runs in-process). A 401 goes to sign-in and a 404 to the page's 404. Here's `links.tsx`:
 
 ```ts
 import { withServerApi } from 'web/lib/api/server-api'
@@ -165,7 +165,7 @@ import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useUser } from 'web/hooks/use-user'
 ```
 
-For live updates, we use websockets: the same-origin `/ws`, served by the `Realtime` Durable Object, which needs a session. Topics that carry one User's data (`private-user/`, `user-notifications/`, `user-notification-status/`) are only followed by that User's own sockets. In `use-api-subscription.ts`, we have this hook:
+For live updates, we use websockets: the same-origin `/ws`, served by the `Realtime` Durable Object, which needs a session. Topics that carry one Member's data (`private-user/`, `user-notifications/`, `user-notification-status/`) are only followed by that Member's own sockets. In `use-api-subscription.ts`, we have this hook:
 
 ```ts
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
@@ -326,7 +326,7 @@ export function broadcastUpdatedAnswers(
 
 ---
 
-Our backend is mostly a set of endpoints. We create new endpoints by adding to the schema in `common/src/api/schema.ts`. `visibility` only picks the URL: `public` endpoints are at `/api/v0/<name>`, the others at `/api/<name>`. There is no auth or cache setting: every endpoint gets the signed-in User, and no response is cached.
+Our backend is mostly a set of endpoints. We create new endpoints by adding to the schema in `common/src/api/schema.ts`. `visibility` only picks the URL: `public` endpoints are at `/api/v0/<name>`, the others at `/api/<name>`. There is no auth or cache setting: every endpoint gets the signed-in Member, and no response is cached.
 
 E.g. Here is the bet schema:
 
@@ -374,7 +374,7 @@ export const tradingHandlers: Handlers = {
 }
 ```
 
-Declare an endpoint that moves mana with `coordinated` in `common/src/api/schema.ts`, and add it to the list `scripts/mana-coordination.test.mjs` pins. The write coordinator runs those changes one at a time and commits each in one atomic batch. Use a predicate for mixed read and write routes, such as bet previews. Every endpoint needs a signed-in, active User (the instance is members-only), except `createuser`. Each domain has a test in `worker/test/<domain>.test.ts` that calls its endpoints through the Worker.
+Declare an endpoint that moves mana with `coordinated` in `common/src/api/schema.ts`, and add it to the list `scripts/mana-coordination.test.mjs` pins. The write coordinator runs those changes one at a time and commits each in one atomic batch. Use a predicate for mixed read and write routes, such as bet previews. Every endpoint needs a signed-in, active Member (the instance is members-only), except `createuser`. Each domain has a test in `worker/test/<domain>.test.ts` that calls its endpoints through the Worker.
 
 ---
 

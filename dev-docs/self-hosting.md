@@ -1,7 +1,7 @@
 # Self-hosting
 
 An instance is one Cloudflare Worker with its own database and storage, for a
-community of up to a few thousand Users. Its Operator deploys it, signs in as
+community of up to a few thousand Members. Its Operator deploys it, signs in as
 its first Admin, and invites everyone else. Nobody can sign up without an
 Invitation.
 
@@ -110,7 +110,7 @@ rows affected by the migration and its `verify({ sample, phase, query })`
 function checks the resulting data. An optional
 `smoke({ sample, phase, client })` function can exercise affected API reads
 and writes. The smoke functions receive either the `previous` or the
-`candidate` phase. Use the sample User IDs and market ID to link new rows to
+`candidate` phase. Use the sample Member IDs and market ID to link new rows to
 records already created through the Worker.
 
 ## Rolling back after a D1 migration
@@ -163,7 +163,7 @@ retry the build.
 2. Enter an address on the `INITIAL_ADMIN_EMAILS` list and use the link or the
    code sent to your inbox. When you open the link in another browser, confirm
    the displayed account on the sign-in page.
-3. Pick a username. You can invite Users from **Admin → Invitations**.
+3. Pick a username. You can invite Members from **Admin → Invitations**.
 
 With a configured sender, sign-in codes and invitations are sent immediately.
 Notification emails go through the email queue and are retried before they
@@ -308,13 +308,13 @@ Analytics Engine records age out after
 - **Scheduled jobs** run from a cron trigger every minute; the long ones run
   as Workflows. **Admin → Scheduled jobs** shows each job's last run and
   failure and can run one now.
-- **Stats:** **Admin → Stats** counts Users, trades, Markets and comments over
+- **Stats:** **Admin → Stats** counts Members, trades, Markets and comments over
   the last day, week and month.
 - **Analytics:** **Admin → Analytics** shows what Workers Analytics Engine
   recorded over the last day, week or month: members' activity and events,
   each API endpoint's and page's traffic, errors and latency, each scheduled
   job's runs, each email's outcomes and live-update totals. Admin → User info
-  links to one User's. It reads them through the `ANALYTICS_SQL` binding,
+  links to one Member's. It reads them through the `ANALYTICS_SQL` binding,
   which needs nothing set and works only when deployed
   ([ADR 0007](./adr/0007-analytics.md)). Events are in the dataset
   `maniflare_events`, and the measurements in `maniflare_metrics`. An
@@ -424,7 +424,7 @@ Analytics Engine records age out after
   (`pnpm exec wrangler d1 time-travel restore maniflare --timestamp <time>`), and
   `pnpm exec wrangler d1 export maniflare --remote --output backup.sql` writes a
   copy.
-- **Deactivating a User** (Admin → User info) signs them out, revokes their
+- **Deactivating a Member** (Admin → User info) signs them out, revokes their
   API keys and keeps them from signing in; their Markets, trades and comments
   stay. It can be reversed.
 - **Updating** an instance with a custom domain starts with
