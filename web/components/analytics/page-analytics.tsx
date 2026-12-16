@@ -30,7 +30,9 @@ export function PageAnalytics(props: {
   // Decided once, by the page the document opened on.
   const [trackedDocument] = useState(() => !isUntrackedPage(asPath))
 
-  if (isUntrackedPage(pathname) || !trackedDocument) return null
+  // The 404 page stands in for any address the Worker found nothing at, a
+  // Mana Link's included, so it never loads a tracker.
+  if (pathname === '/404' || isUntrackedPage(pathname) || !trackedDocument) return null
   return (
     <>
       {webAnalyticsToken && (

@@ -711,6 +711,7 @@ export const createMarketClosedNotification = async (
     sourceContractSlug: contract.slug,
     sourceSlug: contract.slug,
     sourceTitle: contract.question,
+    data: { traders: contract.uniqueBettorCount ?? 0 },
   }
   const pg = createSupabaseDirectClient()
   await insertNotificationToSupabase(notification, pg)

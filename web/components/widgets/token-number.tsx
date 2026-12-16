@@ -1,4 +1,9 @@
-import { formatMoneyNoMoniker, getMoneyNumberToDecimal } from 'common/util/format'
+import {
+  MINUS,
+  formatMoneyNoMoniker,
+  getMoneyNumber,
+  getMoneyNumberToDecimal,
+} from 'common/util/format'
 import { ManaCoin } from 'web/public/custom-components/manaCoin'
 import { Row } from '../layout/row'
 import { useAnimatedNumber } from 'web/hooks/use-animated-number'
@@ -28,7 +33,7 @@ export function TokenNumber(props: {
       )}
       style={style}
     >
-      {amount !== undefined && amount <= -1 && '-'}
+      {amount !== undefined && !hideAmount && getMoneyNumber(amount) < 0 && MINUS}
       <ManaCoin
         className={clsx(
           isInline &&

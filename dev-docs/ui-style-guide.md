@@ -28,3 +28,13 @@ How martins.club writes what Members read. The words themselves are defined in `
 - "mana" is lower case in a sentence. The amount is written with the Ṁ glyph.
 - No exclamation marks in interface text.
 - An empty state says why it is empty and gives one next step. "Clear your filters" appears only when filters are set.
+
+## Speed
+
+The budgets, for a mid-range phone on 4G:
+
+- Home's first visit downloads at most 320 KiB of JavaScript, gzipped. Any other route adds at most 120 KiB to the code every page shares.
+- A page's server data (its props) is at most 100 KiB.
+- Largest contentful paint 2.5 s at most, interaction delay 200 ms, layout shift 0.1. A warm request for `/` gets its first byte within 600 ms.
+
+`pnpm check:client-budget`, after `pnpm build`, measures the JavaScript and fails a route over its ceiling. The ceilings in `scripts/check-client-budget.mjs` come down as the work lands, until they reach the budgets; lower one when a change makes room, and never raise one to make a change fit. Each stage's pull request records a Lighthouse run (mobile) of Home and a market page.

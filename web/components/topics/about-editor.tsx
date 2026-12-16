@@ -1,14 +1,22 @@
 import { PencilIcon } from '@heroicons/react/solid'
 import { JSONContent } from '@tiptap/core'
-import { MAX_DESCRIPTION_LENGTH } from 'common/contract'
-import { useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
+import { useState } from 'react'
 import { Button } from '../buttons/button'
 import { JSONEmpty } from 'web/lib/util/rich-text'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
-import { Content, TextEditor, useTextEditor } from '../widgets/editor'
+import { Content } from '../widgets/read-content'
+import { LoadingContent } from '../widgets/loading-content'
 import { ModActionBadge, ModActionTag } from '../moderation/mod-action'
-import { useEvent } from 'client-common/hooks/use-event'
+
+// The editor loads only when someone edits the description.
+const AboutTextEditor = dynamic(
+  () => import('./about-text-editor').then((m) => m.AboutTextEditor),
+  {
+    loading: LoadingContent,
+  }
+)
 
 export const AboutEditor = (props: {
   initialContent?: JSONContent | string | undefined
@@ -67,35 +75,4 @@ export const AboutEditor = (props: {
         ))}
     </>
   )
-}
-
-function AboutTextEditor(props: {
-  initialContent: JSONContent | string | undefined
-  setContent: (content: JSONContent) => void
-}) {
-  const { setContent, initialContent } = props
-
-  const editor = useTextEditor({
-    size: 'lg',
-    max: MAX_DESCRIPTION_LENGTH,
-    placeholder: `Background info, question inclusion criteria, moderation policy.\nBe thorough or don't write at all.`,
-    defaultValue: initialContent,
-    autofocus: true,
-  })
-
-  // Follow the editor's own update event. getJSON() is a new object on every
-  // render, so an effect depending on it set the parent's state on every
-  // render, which re-rendered this editor: a loop.
-  const onChange = useEvent(setContent)
-  useEffect(() => {
-    if (!editor) return
-    const update = () => onChange(editor.getJSON())
-    update()
-    editor.on('update', update)
-    return () => {
-      editor.off('update', update)
-    }
-  }, [editor])
-
-  return <TextEditor editor={editor} className="border-none drop-shadow-md" />
 }

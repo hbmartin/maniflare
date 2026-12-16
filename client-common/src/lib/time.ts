@@ -1,6 +1,7 @@
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import { DAY_MS } from 'common/util/time'
+import { instanceTimezone } from 'common/instance-timezone'
 import { dateTimeFormat } from 'common/util/intl'
 
 dayjs.extend(relativeTime)
@@ -25,6 +26,18 @@ const FORMATTER_WITH_TIMEZONE = new Intl.DateTimeFormat('default', {
 })
 
 export const formatTime = FORMATTER.format
+
+/**
+ * A date and time in the instance's timezone and en-US, so the server and
+ * every browser render the same text: safe in server-rendered markup.
+ */
+export function formatInstanceTime(time: number | Date) {
+  return dateTimeFormat('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: instanceTimezone(),
+  }).format(time)
+}
 export const formatTimeWithTimezone = FORMATTER_WITH_TIMEZONE.format
 
 // Formatting today each call keeps the name right across a DST change.

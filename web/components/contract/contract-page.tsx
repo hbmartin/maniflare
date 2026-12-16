@@ -30,6 +30,8 @@ import { ContractSummaryStats } from 'web/components/contract/contract-summary-s
 import { ContractTabs } from 'web/components/contract/contract-tabs'
 import { VisibilityIcon } from 'web/components/contract/contract-status-label'
 import { DangerZone } from 'web/components/contract/danger-zone'
+import { ManageBar } from 'web/components/contract/manage-bar'
+import { ClosedMarketBanner } from 'web/components/contract/closed-market-banner'
 import { EditableQuestionTitle } from 'web/components/contract/editable-question-title'
 import { HeaderActions } from 'web/components/contract/header-actions'
 import { MarketTopics } from 'web/components/contract/market-topics'
@@ -42,7 +44,6 @@ import { ResolutionPanel } from 'web/components/resolution-panel'
 import type { Rating } from 'web/components/reviews/stars'
 import { ReviewPanel } from './market-editors'
 import { GradientContainer } from 'web/components/widgets/gradient-container'
-import { useAdmin, useTrusted } from 'web/hooks/use-admin'
 import { precacheAnswers } from 'web/hooks/use-answers'
 import { useLiveContractWithStatus } from 'web/hooks/use-contract'
 import { useGraphUserFromUrl } from 'web/hooks/use-graph-user'
@@ -140,13 +141,24 @@ export function ContractPageContent(props: ContractParams) {
   const { isResolved, outcomeType, resolution, closeTime, creatorId } = liveContract
   const { coverImageUrl } = liveContract
 
-  const isAdmin = useAdmin()
-  const isMod = useTrusted()
   const isCreator = creatorId === user?.id
   const deadlines = useMemo(() => (closeTime ? [closeTime] : []), [closeTime])
   const now = useNowAtDeadlines(deadlines)
   const isClosed = closeTime != null && closeTime <= now
   const [showResolver, setShowResolver] = useState(false)
+  const [editingQuestion, setEditingQuestion] = useState(false)
+  const [editingRules, setEditingRules] = useState(false)
+  const [editingTopics, setEditingTopics] = useState(false)
+  const resolverRef = useRef<HTMLDivElement>(null)
+  const openResolver = useEvent(() => {
+    setShowUnresolver(false)
+    setShowResolver(true)
+  })
+  // Bring the resolve panel into view when it opens below the chart (a
+  // multiple choice market's opens among its answers, near the top).
+  useEffect(() => {
+    if (showResolver) resolverRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [showResolver])
   const [showUnresolver, setShowUnresolver] = useState(false)
   const [imageError, setImageError] = useState(false)
   const [showReview, setShowReview] = useState(false)
@@ -257,8 +269,8 @@ export function ContractPageContent(props: ContractParams) {
                 <VisibilityIcon contract={props.contract} isLarge className="mr-1" />
                 <EditableQuestionTitle
                   contract={liveContract}
-                  canEdit={isAdmin || isCreator || isMod}
-                  modAction={!isCreator}
+                  isEditing={editingQuestion}
+                  setEditing={setEditingQuestion}
                 />
               </div>
             </Col>
@@ -271,14 +283,29 @@ export function ContractPageContent(props: ContractParams) {
                 creatorCreatedTime={props.contract.creatorCreatedTime}
                 resolverId={liveContract.resolverId}
               />
-              <ContractSummaryStats
-                contract={liveContract}
-                isClosed={isClosed}
-                editable={isCreator || isAdmin || isMod}
-                modAction={!isCreator}
-              />
+              <ContractSummaryStats contract={liveContract} isClosed={isClosed} />
             </Row>
-            <ContractDescription contract={liveContract} />
+            <ManageBar
+              contract={liveContract}
+              isClosed={isClosed}
+              hasAllAnswers={hasAllAnswers}
+              showResolver={showResolver}
+              onResolve={openResolver}
+              onEditQuestion={() => setEditingQuestion(true)}
+              onEditRules={() => setEditingRules(true)}
+              onEditTopics={() => setEditingTopics(true)}
+            />
+            <ClosedMarketBanner
+              contract={liveContract}
+              isClosed={isClosed}
+              showResolver={showResolver}
+              onResolve={openResolver}
+            />
+            <ContractDescription
+              contract={liveContract}
+              editing={editingRules}
+              setEditing={setEditingRules}
+            />
 
             <Col className="min-w-0 gap-3">
               <AnswerBetTrackingLocationContext.Provider value="contract page answer">
@@ -371,6 +398,7 @@ export function ContractPageContent(props: ContractParams) {
               </button>
             </div>
           )}
+          <div ref={resolverRef} className="scroll-mt-16" />
           {showResolver &&
             user &&
             (outcomeType === 'PSEUDO_NUMERIC' ? (
@@ -388,7 +416,6 @@ export function ContractPageContent(props: ContractParams) {
 
           <DangerZone
             contract={liveContract}
-            showResolver={showResolver}
             setShowResolver={setShowResolver}
             showUnresolver={showUnresolver}
             setShowUnresolver={setShowUnresolver}
@@ -404,7 +431,12 @@ export function ContractPageContent(props: ContractParams) {
             </>
           )}
           <Row className="mb-4 mt-2 items-center gap-2">
-            <MarketTopics contract={props.contract} topics={topics} />
+            <MarketTopics
+              contract={props.contract}
+              topics={topics}
+              editOpen={editingTopics}
+              setEditOpen={setEditingTopics}
+            />
           </Row>
 
           {!isResolved &&

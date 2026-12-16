@@ -5,7 +5,7 @@ import { useRouter } from 'next/router'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 
-import { formatTime, getCountdownStringHoursMinutes } from 'client-common/lib/time'
+import { formatInstanceTime, getCountdownStringHoursMinutes } from 'client-common/lib/time'
 import type { APIResponse } from 'common/api/schema'
 import { APIError } from 'common/api/utils'
 import type { User } from 'common/user'
@@ -233,7 +233,7 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
           </p>
           {seasonInfo?.standingsPublishedAt != null && (
             <p className="text-ink-500 text-sm">
-              Standings updated {formatTime(seasonInfo.standingsPublishedAt)}
+              Standings updated {formatInstanceTime(seasonInfo.standingsPublishedAt)}
             </p>
           )}
         </Col>
@@ -260,7 +260,7 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
                   </span>
                 </span>
               ) : seasonStatus === 'complete' ? (
-                <span className="text-ink-600 text-sm">Ended {formatTime(seasonEnd)}</span>
+                <span className="text-ink-600 text-sm">Ended {formatInstanceTime(seasonEnd)}</span>
               ) : (
                 <span className="text-ink-600 text-sm">
                   Ends in{' '}

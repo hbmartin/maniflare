@@ -85,11 +85,56 @@ export function createFetchHandler(
       const cold = !servedPage
       servedPage = true
       const { app, routes } = await loadWeb()
-      const response = await app.fetch(request, env, ctx)
+      let response = await app.fetch(request, env, ctx)
+      if (isBareNotFound(request, response))
+        response = await renderNotFound(app, request, response, env, ctx)
       recordPageRender(request, response, start, cold, routes)
       return response
     })
   }
+}
+
+/**
+ * Whether the web app answered a page request with Next's bare-text 404
+ * ("This page could not be found": no html, title or lang). Under OpenNext,
+ * Next's own 404 rendering finds no server context, both for a URL no page
+ * matches and for a page whose getServerSideProps returns `notFound`.
+ */
+function isBareNotFound(request: Request, response: Response) {
+  if (response.status !== 404) return false
+  if (request.method !== 'GET' && request.method !== 'HEAD') return false
+  const { pathname } = new URL(request.url)
+  if (pathname === '/404' || pathname.startsWith('/_next/')) return false
+  if (!(request.headers.get('accept') ?? '').includes('text/html')) return false
+  return !(response.headers.get('content-type') ?? '').includes('text/html')
+}
+
+/**
+ * The app's own 404 page, served with status 404 at the URL asked for. The
+ * headers stay the original response's (a route's own Referrer-Policy, say),
+ * except those that describe the body.
+ */
+async function renderNotFound(
+  app: Handler,
+  request: Request,
+  original: Response,
+  env: Env,
+  ctx: ExecutionContext
+) {
+  const notFound = new Request(new URL('/404', request.url), {
+    method: request.method,
+    headers: request.headers,
+  })
+  const page = await app.fetch(notFound, env, ctx)
+  await original.body?.cancel()
+  const headers = new Headers(original.headers)
+  for (const name of ['content-type', 'content-length', 'content-encoding', 'etag']) {
+    const value = page.headers.get(name)
+    if (value === null) headers.delete(name)
+    else headers.set(name, value)
+  }
+  headers.set('cache-control', 'private, no-store')
+  return new Response(page.body, { status: 404, statusText: 'Not Found', headers })
 }
 
 /** Where `request` reached Cloudflare: its data center and country. */

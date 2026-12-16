@@ -15,11 +15,18 @@ import { MOD_ACTION_TEXT_CLASS } from '../moderation/mod-action'
 type TopicRowProps = {
   contract: { id: string; creatorId: string }
   topics: Topic[]
+  // Set when the Manage bar opens the topics editor; its own button then
+  // shows only for a topic's admins who don't have the bar.
+  editOpen?: boolean
+  setEditOpen?: (open: boolean) => void
 }
 
 export function MarketTopics(props: TopicRowProps) {
-  const [open, setOpen] = useState(false)
-  const { contract } = props
+  const [ownOpen, setOwnOpen] = useState(false)
+  const { contract, editOpen, setEditOpen } = props
+  const managed = setEditOpen !== undefined
+  const open = managed ? !!editOpen : ownOpen
+  const setOpen = setEditOpen ?? setOwnOpen
   const user = useUser()
   const isCreator = contract.creatorId === user?.id
   const myEditableGroupIds = useGroupsWhereUserHasRole(user?.id)
@@ -49,7 +56,7 @@ export function MarketTopics(props: TopicRowProps) {
             }}
           />
         ))}
-        {user && canEdit && (
+        {user && canEdit && !(managed && (isCreator || isMod)) && (
           <button
             aria-label="Edit topics"
             onClick={(e) => {

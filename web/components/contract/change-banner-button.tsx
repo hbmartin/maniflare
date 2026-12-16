@@ -77,7 +77,7 @@ export function ChangeBannerButton(props: { contract?: Contract; className?: str
   )
 }
 
-const ChangeBannerModal = (props: {
+export const ChangeBannerModal = (props: {
   contract: Contract
   open: boolean
   setOpen: (open: boolean) => void

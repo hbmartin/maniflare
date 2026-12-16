@@ -6,8 +6,9 @@ import {
   updateSeasonStatus,
   seasonCalendarDay,
   getEffectiveCurrentSeason,
+  getSeasonStartAndEnd,
 } from 'shared/supabase/leagues'
-import { generateNextSeason, insertBots } from 'shared/generate-leagues'
+import { generateNextSeason, insertBots, placeSeasonBettors } from 'shared/generate-leagues'
 import { sendEndOfSeasonNotificationsAndBonuses } from 'shared/payout-leagues'
 import { updateLeague } from './update-league'
 import { log } from 'shared/utils'
@@ -76,6 +77,11 @@ export async function autoLeaguesCycle() {
     )
   } else {
     log(`Season ${currentSeason} end time has not yet passed.`)
+    const boundaries = await getSeasonStartAndEnd(pg, currentSeason)
+    if (boundaries) {
+      const placed = await placeSeasonBettors(pg, currentSeason, boundaries.seasonStart)
+      if (placed) log(`Placed ${placed} of season ${currentSeason}'s bettors in leagues.`)
+    }
   }
 }
 

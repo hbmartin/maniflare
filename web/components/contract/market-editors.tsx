@@ -7,9 +7,12 @@ export const DescriptionEditor = dynamic(
   () => import('./description-editor').then((m) => m.DescriptionEditor),
   { loading: LoadingContent }
 )
-export const ReviewPanel = dynamic(() => import('../reviews/stars').then((m) => m.ReviewPanel), {
-  loading: LoadingContent,
-})
+export const ReviewPanel = dynamic(
+  () => import('../reviews/review-panel').then((m) => m.ReviewPanel),
+  {
+    loading: LoadingContent,
+  }
+)
 export const EditCommentModal = dynamic(
   () => import('../comments/edit-comment-modal').then((m) => m.EditCommentModal),
   { loading: LoadingContent }

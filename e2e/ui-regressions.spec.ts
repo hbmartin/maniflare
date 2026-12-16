@@ -255,7 +255,7 @@ test('opens Account from a missing profile on desktop and mobile', async ({ page
   for (const width of [1364, 390]) {
     await page.setViewportSize({ width, height: 844 })
     await page.goto('/404')
-    await expect(page.getByRole('heading', { name: '404: Oops!' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
     const menu = await openMoreMenu(page)
     for (const [name, href] of [
       ['Leagues', '/leagues'],
@@ -1096,7 +1096,8 @@ test('keeps Home balance live and reconciles the narrow net-worth display', asyn
   const netWorth = summary.getByRole('button', { name: /Net worth/i })
   await expect(summary.getByText('Bronze', { exact: true })).toBeVisible()
   await expect(summary.getByText('Predictle', { exact: true })).toHaveCount(0)
-  await expect(netWorth).toContainText('964.5')
+  // Whole mana: 965 and −0.5 (rounded to −1) reconcile to 964.
+  await expect(netWorth).toContainText('964')
   await expect(netWorth).toContainText('+3')
   await expect
     .poll(async () => {
@@ -1115,8 +1116,8 @@ test('keeps Home balance live and reconciles the narrow net-worth display', asyn
   const details = page.getByRole('dialog')
   await expect(details.getByText('Balance at last refresh')).toBeVisible()
   await expect(details.getByText('Position value after loans')).toBeVisible()
-  await expect(details.locator('dd')).toHaveText([/965$/, /^-.*0\.5$/])
-  await expect(details.getByText(/964\.5$/)).toBeVisible()
+  await expect(details.locator('dd')).toHaveText([/965$/, /^\u2212.*1$/])
+  await expect(details.getByText(/964$/)).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(details).toBeHidden()
 
@@ -1226,5 +1227,82 @@ test('handles an in-flight notification rejection during sign-out', async ({ pag
   } finally {
     sendNotificationResponse.release()
     finishSignOut.release()
+  }
+})
+
+test("serves the app's 404 page for a missing market, profile or route", async ({ page }) => {
+  await signIn(page, 'not-found')
+  await join(page, 'not-found')
+  for (const [path, hint] of [
+    ['/nobody_here/no-such-market', 'This market may have been deleted'],
+    ['/nobody_here', 'Nothing lives at this address'],
+    ['/a/b/c', 'Nothing lives at this address'],
+  ] as const) {
+    const response = await page.goto(path)
+    expect(response?.status()).toBe(404)
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
+    await expect(page.getByText(hint)).toBeVisible()
+    await expect(page).toHaveTitle(/^Page not found · /)
+    expect(await page.locator('html').getAttribute('lang')).toBe('en')
+  }
+})
+
+test("gathers a market's tools in the Manage bar and says who a closed market waits for", async ({
+  browser,
+  baseURL,
+  page,
+}) => {
+  await signIn(page, 'manage')
+  const { username } = await join(page, 'manage')
+  const question = 'Will the Manage bar hold every tool?'
+  const created = await page.request.post('/api/v0/market', {
+    data: { question, outcomeType: 'BINARY', initialProb: 50, liquidityTier: 100 },
+  })
+  expect(created.ok(), await created.text()).toBe(true)
+  const { id, slug } = (await created.json()) as { id: string; slug: string }
+  const marketPath = `/${username}/${slug}`
+
+  await page.goto(marketPath)
+  const manage = page.getByRole('navigation', { name: 'Manage this market' })
+  await expect(manage).toBeVisible()
+  for (const name of ['Rules', 'Image', 'Topics', 'Add liquidity', 'Resolve early'])
+    await expect(manage.getByRole('button', { name, exact: true })).toBeVisible()
+  await expect(manage.getByRole('link', { name: 'Duplicate' })).toBeVisible()
+  // The scattered pencils and camera are gone.
+  for (const name of ['Edit question', 'Edit close time', 'Edit topics', 'Add banner'])
+    await expect(page.getByRole('button', { name })).toHaveCount(0)
+
+  await manage.getByRole('button', { name: 'Edit' }).click()
+  await page.getByRole('menuitem', { name: 'Question' }).click()
+  await expect(page.getByRole('textbox').first()).toHaveValue(question)
+  await page.getByRole('button', { name: 'Cancel editing question' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: question })).toBeVisible()
+
+  // A creator with no rules is asked for them.
+  await expect(page.getByText(/^No rules yet\. Say what counts/)).toBeVisible()
+  await page.getByRole('button', { name: 'Add rules' }).click()
+  await expect(page.getByRole('button', { name: 'Add rules' })).toHaveCount(0)
+
+  const closed = await page.request.post(`/api/v0/market/${id}/close`, { data: {} })
+  expect(closed.ok(), await closed.text()).toBe(true)
+  await page.goto(marketPath)
+  const banner = page.getByRole('status').filter({ hasText: /^Closed / })
+  await expect(banner).toContainText('No one bet on it.')
+  await expect(manage.getByRole('button', { name: 'Resolve early' })).toHaveCount(0)
+  await banner.getByRole('button', { name: 'Resolve', exact: true }).click()
+  await expect(banner.getByRole('button', { name: 'Resolve', exact: true })).toHaveCount(0)
+
+  const viewer = await browser.newPage({ baseURL })
+  try {
+    await signIn(viewer, 'manage-viewer')
+    await join(viewer, 'manage-viewer')
+    await viewer.goto(marketPath)
+    const waiting = viewer.getByRole('status').filter({ hasText: /^Closed / })
+    await expect(waiting).toContainText(`Waiting for ${username} to resolve it.`)
+    // The viewers here are Admins, who may resolve it for the creator.
+    await expect(waiting.getByRole('button', { name: 'Admin resolve' })).toBeVisible()
+    await expect(viewer.getByText('No rules yet · Ask the creator to clarify')).toBeVisible()
+  } finally {
+    await viewer.close()
   }
 })

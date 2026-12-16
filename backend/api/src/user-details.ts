@@ -2,6 +2,7 @@ import { NOW_MS } from 'shared/db/sql'
 import { seesUnlistedOf } from 'shared/helpers/auth'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import type { APIHandler } from './helpers/endpoint'
+import { getMoneyRanking, rankAt, type MemberMoney, type MoneyRanking } from 'shared/member-money'
 
 // Counts and rankings shown on profiles and leaderboards, and who follows
 // whom.
@@ -11,24 +12,33 @@ export const getUserCount: APIHandler<'get-user-count'> = async () =>
     `select count(*) as count from users where deactivated_time is null`
   )
 
-// A User's profit, as the leaderboards compute it.
-const PROFIT = `coalesce(profit, balance + investment_value - total_deposits)`
-
+// A Member's ranks by live Betting profit and Total gain, as the leaderboard
+// ranks them, and as a creator.
 export const getUserRanks: APIHandler<'get-user-ranks'> = async ({ userId }) => {
-  const [[profit], [creator]] = await createSupabaseDirectClient().multi(
-    `select case when mine.v is null then null else (
-         select count(*) + 1 from user_portfolio_history_latest
-         where ${PROFIT} > mine.v
-       ) end as rank
-     from (select (select ${PROFIT} from user_portfolio_history_latest
-       where user_id = $1) as v) mine;
-     select count(*) + 1 as rank from users
+  const pg = createSupabaseDirectClient()
+  const [byProfit, [creator]] = await Promise.all([
+    getMoneyRanking(pg, 'bettingProfit'),
+    pg.many<{ rank: number }>(
+      `select count(*) + 1 as rank from users
      where data ->> '$.creatorTraders.allTime' > (
        select data ->> '$.creatorTraders.allTime' from users where id = $1
-     );`,
-    [userId]
+     )`,
+      [userId]
+    ),
+  ])
+  const byGain = [...byProfit].sort(
+    (a, b) => b.totalGain - a.totalGain || a.userId.localeCompare(b.userId)
   )
-  return { profitRank: profit.rank, creatorRank: creator.rank }
+  const rankBy = (ranking: MemberMoney[], by: MoneyRanking) => {
+    const index = ranking.findIndex((m) => m.userId === userId)
+    return index === -1 ? null : rankAt(ranking, index, by)
+  }
+  return {
+    profitRank: rankBy(byProfit, 'bettingProfit'),
+    totalGainRank: rankBy(byGain, 'totalGain'),
+    rankedCount: byProfit.length,
+    creatorRank: creator.rank,
+  }
 }
 
 export const getUnresolvedMarketsCount: APIHandler<'get-unresolved-markets-count'> = async ({

@@ -1,4 +1,5 @@
 import { APIHandler } from './helpers/endpoint'
+import { getMembersMoney } from 'shared/member-money'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIError } from 'common/api/utils'
 import { sortBy } from 'lodash'
@@ -264,12 +265,22 @@ export const getUserCalibration: APIHandler<'get-user-calibration'> = async (pro
     profit: h.balance + h.investment_value - h.total_deposits,
   }))
 
-  // Calculate total profit from portfolio history (current profit, consistent with profile page)
-  const firstPoint = portfolioHistoryFormatted[0]
-  const lastPoint = portfolioHistoryFormatted[portfolioHistoryFormatted.length - 1]
-  const totalProfit = lastPoint?.profit ?? 0
-  // Profit over the 365-day window
-  const profit365 = (lastPoint?.profit ?? 0) - (firstPoint?.profit ?? 0)
+  // Betting profit, live, as the leaderboard, profile and My bets show it;
+  // over the last 12 months, measured from the snapshot that stood a year
+  // ago (0 for a Member who joined since).
+  const [money, yearAgo] = await Promise.all([
+    getMembersMoney(pg, [userId]),
+    pg.oneOrNone<{ balance: number; investment_value: number; total_deposits: number }>(
+      `select balance, investment_value, total_deposits from user_portfolio_history
+      where user_id = $1 and ts <= $2 order by ts desc limit 1`,
+      [userId, Date.now() - 365 * DAY_MS]
+    ),
+  ])
+  const totalProfit = money[userId]?.bettingProfit ?? 0
+  const yearAgoProfit = yearAgo
+    ? yearAgo.balance + yearAgo.investment_value - yearAgo.total_deposits
+    : 0
+  const profit365 = totalProfit - yearAgoProfit
 
   // Calculate volatility, Sharpe ratio, and max drawdown from portfolio history
   let volatility = 0

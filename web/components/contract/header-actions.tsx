@@ -17,7 +17,6 @@ import { FollowMarketButton } from '../buttons/follow-market-button'
 import { Row } from '../layout/row'
 import DropdownMenu from '../widgets/dropdown-menu'
 import { getLinkTarget } from '../widgets/linkify'
-import { ChangeBannerButton } from './change-banner-button'
 import { AddLiquidityModal, ContractInfoDialog, PaymentsModal } from './market-dialogs'
 
 export function HeaderActions(props: {
@@ -120,9 +119,6 @@ export function HeaderActions(props: {
 
   return (
     <Row className="shrink-0 items-center gap-0.5 sm:gap-1">
-      {!contract.coverImageUrl && isCreator && (
-        <ChangeBannerButton contract={contract} className="ml-3 first:ml-0" />
-      )}
       <FollowMarketButton key={user?.id} contract={contract} user={user} />
       <CopyLinkOrShareButton
         url={getShareUrl(contract, user?.username)}

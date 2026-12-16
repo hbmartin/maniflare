@@ -25,8 +25,8 @@ import { buildArray } from 'common/util/array'
 import Link from 'next/link'
 
 const LEADERBOARD_TYPES = [
-  { name: 'Profit', value: 'profit' },
-  { name: 'Loss', value: 'loss' },
+  { name: 'Betting profit', value: 'profit' },
+  { name: 'Total gain', value: 'total-gain' },
   { name: 'Volume', value: 'volume' },
   { name: 'Creators', value: 'creator' },
 ] as const
@@ -52,19 +52,14 @@ export default function Leaderboards() {
   useEffect(() => {
     if (!user) return
     ;(async () => {
-      const [{ profitRank, creatorRank }, p, { count: numUsers }] = await Promise.all([
+      const [{ profitRank, totalGainRank, creatorRank }, p] = await Promise.all([
         api('get-user-ranks', { userId: user.id }),
         api('get-user-portfolio', { userId: user.id }),
-        api('get-user-count', {}),
       ])
-      const manaProfit = p.profit ?? p.balance + p.investmentValue - p.totalDeposits
 
       setMyScores({
-        profit: { rank: profitRank ?? NaN, score: manaProfit },
-        loss: {
-          rank: profitRank == null ? NaN : numUsers - profitRank + 1,
-          score: manaProfit,
-        },
+        profit: { rank: profitRank ?? NaN, score: p.bettingProfit },
+        'total-gain': { rank: totalGainRank ?? NaN, score: p.totalGain },
         creator: { rank: creatorRank, score: user.creatorTraders.allTime },
       })
     })()
@@ -89,18 +84,9 @@ export default function Leaderboards() {
   const myEntry = shouldInsertMe && data ? { userId: user.id, ...data } : null
 
   const allColumns: { [key in LeaderboardType]: LeaderboardColumn<Entry>[] } = {
-    profit: [{ header: 'Profit', renderCell: (c) => formatMoney(c.score) }],
+    profit: [{ header: 'Betting profit', renderCell: (c) => formatMoney(c.score) }],
 
-    loss: [
-      {
-        header: 'Loss',
-        renderCell: (c) => (
-          <span className={c.score < 0 ? 'text-scarlet-500' : 'text-ink-400'}>
-            {formatMoney(c.score)}
-          </span>
-        ),
-      },
-    ],
+    'total-gain': [{ header: 'Total gain', renderCell: (c) => formatMoney(c.score) }],
 
     volume: [{ header: 'Volume', renderCell: (c) => formatMoney(c.score) }],
 
@@ -126,7 +112,13 @@ export default function Leaderboards() {
               Monthly leagues →
             </Link>
           </Row>
-          <p className="text-ink-500 text-sm">All-time top traders on {instanceName}</p>
+          <p className="text-ink-500 text-sm">
+            {type === 'total-gain'
+              ? `Net worth gained since joining ${instanceName}, from bets and everything else.`
+              : type === 'profit'
+                ? `What bets have won or lost on ${instanceName}, all time.`
+                : `All time, on ${instanceName}.`}
+          </p>
         </Col>
 
         {/* User's rank if available */}

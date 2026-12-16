@@ -27,6 +27,9 @@ const visitorAddresses = {
   analytics: '10.0.2.22',
   'page-analytics': '10.0.2.23',
   'analytics-refresh': '10.0.2.24',
+  'not-found': '10.0.2.25',
+  manage: '10.0.2.26',
+  'manage-viewer': '10.0.2.27',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {
