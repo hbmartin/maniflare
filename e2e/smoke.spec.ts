@@ -368,7 +368,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   const memberLink = await nextInvitationLink(MEMBER, previousInvitations)
   const beforeResend = invitationsSentTo(MEMBER)
   const memberInvitation = invitationRow(operator, MEMBER)
-  await memberInvitation.getByRole('button', { name: 'Re-send', exact: true }).click()
+  await memberInvitation.getByRole('button', { name: `Re-send ${MEMBER}`, exact: true }).click()
   await expect(
     memberInvitation.getByText('Invitation email written to Workers Logs.')
   ).toBeVisible()
@@ -1230,8 +1230,9 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     })
     expect(response.ok(), await response.text()).toBe(true)
     await user.reload()
-    const resend = user.getByRole('button', { name: 'Re-send', exact: true })
-    const revoke = user.getByRole('button', { name: 'Revoke', exact: true })
+    // Each row's buttons name the invitation's email after the visible word.
+    const resend = user.getByRole('button', { name: 'Re-send policy-resend@e2e.test', exact: true })
+    const revoke = user.getByRole('button', { name: 'Revoke policy-resend@e2e.test', exact: true })
     await expect(resend).toBeEnabled()
     await expectInvitesInMenu(user, true)
 

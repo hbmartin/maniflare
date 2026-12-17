@@ -103,7 +103,7 @@ export function InvitationSettingsForm(props: {
             Save
           </Button>
         </div>
-        <p className="text-ink-500 text-xs">
+        <p className="text-ink-600 text-sm">
           Mods can always invite. Invitations from Mods and members, and approved nominations, start
           the new member with this amount and no role.
         </p>

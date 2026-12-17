@@ -8,17 +8,19 @@ import type { Notification } from 'common/notification'
 import { Button } from 'web/components/buttons/button'
 import { AdminNominations } from 'web/components/invitations/admin-nominations'
 import { deliveryMessage } from 'web/components/invitations/delivery-message'
+import { EmailField, emailProblem } from 'web/components/invitations/email-field'
 import { InvitationSettingsForm } from 'web/components/invitations/invitation-settings-form'
 import { MadeBy } from 'web/components/invitations/made-by'
+import { Joined } from 'web/components/invitations/my-invitations'
 import { useRowAction } from 'web/components/invitations/use-row-action'
 import { Col } from 'web/components/layout/col'
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
+import { SectionHeading } from 'web/components/layout/section-heading'
 import { Row } from 'web/components/layout/row'
-import { NoSEO } from 'web/components/NoSEO'
+import { SEO } from 'web/components/SEO'
 import { DateTime } from 'web/components/widgets/date-time'
 import { Input } from 'web/components/widgets/input'
-import { Subtitle } from 'web/components/widgets/subtitle'
-import { Title } from 'web/components/widgets/title'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
@@ -93,9 +95,13 @@ export default function InvitationsPage() {
 
   return (
     <Page trackPageView={'admin invitations page'}>
-      <NoSEO />
-      <Col className="mx-auto w-full max-w-3xl gap-6 px-4">
-        <Title>Invitations</Title>
+      <SEO
+        title="Invitations"
+        description="Invite members, resend or revoke invitations."
+        url="/admin/invitations"
+      />
+      <Col className="w-full gap-6 px-4 pb-10 lg:px-8">
+        <PageHeader title="Invitations" className="pb-0" />
         <InvitationSettingsForm
           settings={settings.data}
           onSaved={(saved) => {
@@ -105,7 +111,7 @@ export default function InvitationsPage() {
         />
         <Col>
           <Row className="items-center justify-between gap-3">
-            <Subtitle>Nominations</Subtitle>
+            <SectionHeading>Nominations</SectionHeading>
             <Button
               size="xs"
               color="gray-outline"
@@ -127,24 +133,44 @@ export default function InvitationsPage() {
           {invitations.map((invitation) => (
             <InvitationRow key={invitation.id} invitation={invitation} onChange={refresh} />
           ))}
-          {data && !invitations.length && <p className="text-ink-500 py-4">No invitations yet.</p>}
+          {data && !invitations.length && <p className="text-ink-600 py-4">No invitations yet.</p>}
         </Col>
       </Col>
     </Page>
   )
 }
 
+/** Why a starting amount can't be used, or nothing. */
+const manaProblem = (value: string) => {
+  const amount = Number(value)
+  return value.trim() === '' || !Number.isFinite(amount) || amount < 0
+    ? 'Enter a starting amount of 0 or more.'
+    : undefined
+}
+
+// Errors show once a field is left or the form is sent, never while typing.
 function AdminInviteForm(props: { onInvited: () => void }) {
   const [email, setEmail] = useState('')
   const [startingMana, setStartingMana] = useState(String(STARTING_BALANCE))
   const [role, setRole] = useState<'' | 'admin' | 'mod'>('')
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<string>()
+  const [submitted, setSubmitted] = useState(false)
+  const [manaLeft, setManaLeft] = useState(false)
+  const [failure, setFailure] = useState<string>()
+  const [success, setSuccess] = useState<string>()
+  const emailInput = useRef<HTMLInputElement>(null)
+  const manaInput = useRef<HTMLInputElement>(null)
+  const manaError = manaProblem(startingMana)
+  const showManaError = !!manaError && (submitted || manaLeft)
 
   const invite = async (e: FormEvent) => {
     e.preventDefault()
+    setSubmitted(true)
+    setSuccess(undefined)
+    if (emailProblem(email)) return emailInput.current?.focus()
+    if (manaError) return manaInput.current?.focus()
     setBusy(true)
-    setMessage(undefined)
+    setFailure(undefined)
     try {
       const invitation = await api('admin-create-invitation', {
         email: email.trim(),
@@ -152,45 +178,54 @@ function AdminInviteForm(props: { onInvited: () => void }) {
         role: role || undefined,
         send: true,
       })
-      setMessage(deliveryMessage(invitation))
+      setSuccess(deliveryMessage(invitation))
+      setSubmitted(false)
       setEmail('')
       props.onInvited()
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Could not invite')
+      setFailure(err instanceof Error ? err.message : 'Could not invite')
     } finally {
       setBusy(false)
     }
   }
 
+  const labelClass = 'text-ink-900 flex min-w-0 flex-col gap-1.5 text-sm font-semibold'
   return (
-    <form onSubmit={invite}>
-      <Col className="@container bg-canvas-0 gap-3 rounded-lg p-4 shadow-xs">
-        <div className="@xl:grid-cols-[minmax(0,1fr)_8rem_7rem_auto] grid grid-cols-1 items-end gap-3">
-          <label className="text-ink-700 flex min-w-0 flex-col gap-1 text-sm">
-            Email
-            <Input
-              className="w-full min-w-0"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </label>
-          <label className="text-ink-700 flex min-w-0 flex-col gap-1 text-sm">
+    <form onSubmit={invite} noValidate>
+      <Col className="@container bg-canvas-0 border-ink-200 gap-3 rounded-2xl border p-4">
+        <div className="@xl:grid-cols-[minmax(0,1fr)_8rem_7rem_auto] grid grid-cols-1 items-start gap-3">
+          <EmailField
+            ref={emailInput}
+            label="Email"
+            value={email}
+            onChange={(value) => {
+              setEmail(value)
+              setFailure(undefined)
+              setSuccess(undefined)
+            }}
+            error={failure ?? emailProblem(email)}
+            submitted={submitted}
+            success={success}
+          />
+          <label className={labelClass}>
             Starting mana
             <Input
-              className="w-full min-w-0"
+              ref={manaInput}
+              className="w-full min-w-0 font-normal"
               type="number"
-              min={0}
-              required
+              inputMode="numeric"
+              error={showManaError}
+              aria-invalid={showManaError || undefined}
+              aria-describedby={showManaError ? 'admin-invite-mana-error' : undefined}
               value={startingMana}
               onChange={(e) => setStartingMana(e.target.value)}
+              onBlur={() => setManaLeft(true)}
             />
           </label>
-          <label className="text-ink-700 flex min-w-0 flex-col gap-1 text-sm">
+          <label className={labelClass}>
             Role
             <select
-              className="border-ink-300 bg-canvas-0 h-12 w-full min-w-0 rounded-md border pl-3 pr-8"
+              className="border-ink-300 bg-canvas-0 h-12 w-full min-w-0 rounded-md border pl-3 pr-8 font-normal"
               value={role}
               onChange={(e) => setRole(e.target.value as typeof role)}
             >
@@ -199,13 +234,19 @@ function AdminInviteForm(props: { onInvited: () => void }) {
               <option value="admin">Admin</option>
             </select>
           </label>
-          <Button type="submit" size="xl" className="h-12" loading={busy} disabled={!email}>
-            Invite
-          </Button>
+          <div className="flex flex-col gap-1.5">
+            {/* Lines the button up with the fields beside it. */}
+            <span aria-hidden className="@xl:block invisible hidden text-sm font-semibold">
+              Invite
+            </span>
+            <Button type="submit" size="xl" className="h-12" loading={busy}>
+              Invite
+            </Button>
+          </div>
         </div>
-        {message && (
-          <p role="status" className="text-ink-600 text-sm">
-            {message}
+        {showManaError && (
+          <p id="admin-invite-mana-error" role="alert" className="text-error text-sm">
+            {manaError}
           </p>
         )}
       </Col>
@@ -219,11 +260,11 @@ function InvitationRow(props: { invitation: Invitation; onChange: () => void }) 
   const { busy, message, act } = useRowAction(onChange)
 
   return (
-    <Row className="items-center gap-3 py-3" data-testid="admin-invitation-row">
-      <Col className="grow">
-        <span className="text-ink-900">{invitation.email}</span>
-        <span className="text-ink-500 text-xs">
-          {status}
+    <Row className="flex-wrap items-center gap-3 py-3" data-testid="admin-invitation-row">
+      <Col className="min-w-0 grow">
+        <span className="text-ink-900 wrap-anywhere">{invitation.email}</span>
+        <span className="text-ink-600 text-sm">
+          {status === 'accepted' ? <Joined userId={invitation.acceptedUserId} /> : status}
           {invitation.role ? ` · ${invitation.role}` : ''} · {formatMoney(invitation.startingMana)}
           {invitation.lastSentTime ? (
             <>
@@ -241,7 +282,7 @@ function InvitationRow(props: { invitation: Invitation; onChange: () => void }) 
           )}
         </span>
         {message && (
-          <span role="status" className="text-ink-600 text-xs">
+          <span role="status" className="text-ink-600 text-sm">
             {message}
           </span>
         )}
@@ -249,8 +290,10 @@ function InvitationRow(props: { invitation: Invitation; onChange: () => void }) 
       {status === 'pending' && (
         <>
           <Button
-            size="xs"
+            size="sm"
             color="gray-outline"
+            className="min-h-11 lg:min-h-0"
+            aria-label={`Re-send ${invitation.email}`}
             disabled={busy}
             onClick={() =>
               act(async () => {
@@ -266,8 +309,10 @@ function InvitationRow(props: { invitation: Invitation; onChange: () => void }) 
             Re-send
           </Button>
           <Button
-            size="xs"
-            color="red-outline"
+            size="sm"
+            color="gray-outline"
+            className="min-h-11 lg:min-h-0"
+            aria-label={`Revoke ${invitation.email}`}
             disabled={busy}
             onClick={() =>
               act(async () => {
