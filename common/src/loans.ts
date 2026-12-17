@@ -18,8 +18,8 @@ export const MAX_MARKET_LOAN_NET_WORTH_PERCENT = 0.05 // 5% of net worth per mar
 export const LOAN_DAILY_INTEREST_RATE = 0.0003 // 0.03% per day (margin loans only)
 export const FREE_LOAN_POSITION_PERCENT = 0.01 // 1% of position value for daily free loan
 export const MS_PER_DAY = 24 * 60 * 60 * 1000
-const MIN_TRADERS_FOR_MARKET_LOAN = 10
-const MIN_AGE_HOURS_FOR_MARKET_LOAN = 24
+export const MIN_TRADERS_FOR_MARKET_LOAN = 10
+export const MIN_AGE_HOURS_FOR_MARKET_LOAN = 24
 
 /** The start of the day in the instance timezone: free loans reset then. */
 export const getInstanceMidnight = (date: Date = new Date()): Date => new Date(startOfDayMs(date))

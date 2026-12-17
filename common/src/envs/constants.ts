@@ -11,7 +11,6 @@ const CONFIGS: { [env: string]: EnvConfig } = {
 
 export const TRADE_TERM = 'bet'
 export const TRADED_TERM = 'bet'
-export const TRADING_TERM = 'betting'
 
 export const ENV_CONFIG = CONFIGS[ENV]
 

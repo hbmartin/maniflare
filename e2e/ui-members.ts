@@ -59,6 +59,10 @@ const visitorAddresses = {
   'market-resolver': '10.0.10.3',
   'market-caller': '10.0.10.4',
   'market-latecomer': '10.0.10.5',
+  // Stage 5, How it works (e2e/ui-learn.spec.ts).
+  'learn-reader': '10.0.12.1',
+  'learn-bettor': '10.0.12.2',
+  'learn-simulator': '10.0.12.3',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {
