@@ -25,6 +25,14 @@ export const MIN_AGE_HOURS_FOR_MARKET_LOAN = 24
 export const getInstanceMidnight = (date: Date = new Date()): Date => new Date(startOfDayMs(date))
 
 /**
+ * When the next day starts in the instance timezone: the next free loan's
+ * earliest time. 36 hours past today's start is always within tomorrow,
+ * which is 23 to 25 hours long.
+ */
+export const nextInstanceMidnightMs = (now: Date, timeZone: string): number =>
+  startOfDayMs(new Date(startOfDayMs(now, timeZone) + 36 * 60 * 60 * 1000), timeZone)
+
+/**
  * Check if user can claim daily free loan (hasn't claimed since today's
  * midnight in the instance timezone).
  */
