@@ -57,9 +57,28 @@ test('a result is the time its market resolved, in its label’s words', () => {
   assert.deepEqual(
     items.map((item) => [item.id, item.kind === 'result' && item.outcome]),
     [
-      ['result-multi', 'Blue'],
-      ['result-yes', 'Yes'],
-      ['result-cancelled', 'N/A'],
+      ['result-multi-40', 'Blue'],
+      ['result-yes-30', 'Yes'],
+      ['result-cancelled-20', 'N/A'],
     ]
   )
+})
+
+test('a market resolved again is a new result, with its own key', () => {
+  const at = (resolutionTime: number) =>
+    latestItems(
+      {
+        bets: [],
+        comments: [],
+        newContracts: [],
+        relatedContracts: [],
+        resolvedContracts: [
+          { id: 'm', createdTime: 1, resolution: 'YES', resolutionTime } as Contract,
+        ],
+        answerTexts: {},
+        hasMore: false,
+      },
+      3
+    )[0].id
+  assert.notEqual(at(10), at(20))
 })
