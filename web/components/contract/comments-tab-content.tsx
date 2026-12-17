@@ -454,6 +454,7 @@ function DiscussionComposer(props: {
       {user && (
         <MemberAvatar
           name={user.name || user.username}
+          id={user.id}
           url={user.avatarUrl}
           className="h-7 w-7 text-sm"
         />

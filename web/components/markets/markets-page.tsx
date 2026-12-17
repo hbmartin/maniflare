@@ -272,7 +272,7 @@ function Markets({ user, initialMarkets, rowDetails, needsYou }: HomeData & { us
                     prefetch={false}
                     className="bg-canvas-0 border-ink-200 hover:bg-primary-50 inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 font-semibold wrap-anywhere"
                   >
-                    <MemberAvatar name={u.name || u.username} url={u.avatarUrl} />
+                    <MemberAvatar name={u.name || u.username} id={u.id} url={u.avatarUrl} />
                     {u.name || u.username}
                   </Link>
                 ))}

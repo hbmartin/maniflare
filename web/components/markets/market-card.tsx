@@ -137,7 +137,12 @@ export const MarketCard = memo(function MarketCard(props: {
         <div className="text-ink-600 mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-5">
           {!hideCreator && (
             <span className="inline-flex min-w-0 max-w-[40%] items-center gap-1.5">
-              <MemberAvatar name={name} url={market.creatorAvatarUrl} className="h-5 w-5 text-xs" />
+              <MemberAvatar
+                name={name}
+                id={market.creatorId}
+                url={market.creatorAvatarUrl}
+                className="h-5 w-5 text-xs"
+              />
               <span className="truncate">{name}</span>
             </span>
           )}

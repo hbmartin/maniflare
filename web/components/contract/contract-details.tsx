@@ -45,6 +45,7 @@ export function AuthorInfo(props: {
       <UserHovercard userId={creatorId} className="flex items-center gap-2">
         <MemberAvatar
           name={creatorName || creatorUsername}
+          id={creatorId}
           url={creatorAvatarUrl}
           className="h-7 w-7 text-sm"
         />

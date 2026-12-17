@@ -19,6 +19,7 @@ export function AvatarTrigger(props: { user: User; layout: AvatarMenuLayout }) {
     <span className={clsx('flex', iconStyles.profileAvatar)}>
       <MemberAvatar
         name={user.name}
+        id={user.id}
         url={user.avatarUrl}
         className={layout === 'sidebar' ? 'h-9 w-9 text-sm' : 'h-8 w-8 text-sm'}
       />
