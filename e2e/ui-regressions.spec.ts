@@ -1062,23 +1062,19 @@ test('keeps the Balance live in the phone header, the sidebar and Home', async (
 test('aligns Inbox and Invitations page headers', async ({ page }) => {
   await signIn(page, 'headers')
   await join(page, 'headers')
-  for (const [width, padding] of [
-    [1364, '24px'],
-    [390, '16px'],
-  ] as const) {
+  for (const width of [1364, 390]) {
     await page.setViewportSize({ width, height: 844 })
     await page.goto('/inbox')
-    const notifications = page.getByRole('heading', {
-      name: 'Inbox',
-      exact: true,
-    })
-    await expect(notifications.locator('..')).toHaveCSS('padding-top', padding)
+    const inbox = await page
+      .getByRole('heading', { level: 1, name: 'Inbox', exact: true })
+      .boundingBox()
     await page.goto('/me/invitations')
-    const invitations = page.getByRole('heading', {
-      name: 'Invitations',
-      exact: true,
-    })
-    await expect(invitations.locator('..')).toHaveCSS('padding-top', padding)
+    const invite = await page
+      .getByRole('heading', { level: 1, name: 'Invite', exact: true })
+      .boundingBox()
+    // One page header: the same left edge and the same height above it.
+    expect(invite!.x).toBeCloseTo(inbox!.x, 0)
+    expect(invite!.y).toBeCloseTo(inbox!.y, 0)
   }
 })
 

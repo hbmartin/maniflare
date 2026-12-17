@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ChartBarIcon, FireIcon, ShareIcon, Squares2X2Icon } from '@heroicons/react/24/outline'
 import { User } from 'common/user'
 import clsx from 'clsx'
 import { Row } from 'web/components/layout/row'
@@ -7,7 +8,6 @@ import { Modal } from 'web/components/layout/modal'
 import { Col } from 'web/components/layout/col'
 import { InfoTooltip } from '../widgets/info-tooltip'
 import { BettingStreakModal } from 'web/components/profile/betting-streak-modal'
-import { Title } from 'web/components/widgets/title'
 import { ProgressBar } from 'web/components/progress-bar'
 import { QUEST_DETAILS } from 'common/quest'
 import { useQuestStatus } from 'web/hooks/use-quest-status'
@@ -44,9 +44,9 @@ export function QuestsModal(props: {
     <Modal open={open} setOpen={setOpen} size={'lg'}>
       <div className="bg-canvas-0 text-ink-1000 rounded-lg p-3">
         <Col className={'mb-6 items-center justify-center gap-2'}>
-          <Title className={'mb-1!'}> Your quests</Title>
-          <span className="text-ink-700 text-sm">
-            {`🧭 ${totalQuestsCompleted}/${totalQuests}`} completed
+          <h2 className="text-ink-1000 text-xl font-bold">Your quests</h2>
+          <span className="text-ink-700 text-sm tabular-nums">
+            {totalQuestsCompleted} of {totalQuests} complete
           </span>
           <ProgressBar
             value={totalQuestsCompleted / totalQuests}
@@ -55,43 +55,43 @@ export function QuestsModal(props: {
           />
         </Col>
         <Col className={'mb-4 gap-6'}>
-          <Row className={'text-primary-700 '}>Daily</Row>
+          <h3 className="text-ink-700 font-semibold">Daily</h3>
           <QuestRow
-            emoji={'🔥'}
+            icon={FireIcon}
             title={
               (user.currentBettingStreak ?? 0) > 0
-                ? `Continue your ${user.currentBettingStreak}-day prediction streak`
-                : 'Make a prediction once per day'
+                ? `Continue your ${user.currentBettingStreak}-day betting streak`
+                : 'Bet once a day'
             }
             complete={streakStatus.currentCount >= streakStatus.requiredCount}
-            status={`(${streakStatus.currentCount}/${streakStatus.requiredCount})`}
+            status={`${streakStatus.currentCount} of ${streakStatus.requiredCount}`}
             onClick={() => setShowStreakModal(true)}
           />
           <QuestRow
-            emoji={'📤'}
+            icon={ShareIcon}
             title={`Share ${shareStatus.requiredCount} market today`}
             complete={shareStatus.currentCount >= shareStatus.requiredCount}
-            status={`(${shareStatus.currentCount}/${shareStatus.requiredCount})`}
+            status={`${shareStatus.currentCount} of ${shareStatus.requiredCount}`}
             reward={QUEST_DETAILS.SHARES.rewardAmount}
             info={'Share a market with a friend.'}
           />
           <Col className="gap-2">
-            <Row className={'text-primary-700'}>Weekly</Row>
+            <h3 className="text-ink-700 font-semibold">Weekly</h3>
             <PollsDontCountNotice />
           </Col>
           <QuestRow
-            emoji={'📈'}
+            icon={ChartBarIcon}
             title={`Create a market this week`}
             complete={createStatus.currentCount >= createStatus.requiredCount}
-            status={`(${createStatus.currentCount}/${createStatus.requiredCount})`}
+            status={`${createStatus.currentCount} of ${createStatus.requiredCount}`}
             reward={QUEST_DETAILS.MARKETS_CREATED.rewardAmount}
             href={'/create'}
           />
           <QuestRow
-            emoji={'🏗️'}
+            icon={Squares2X2Icon}
             title={`Create ${createThreeStatus.requiredCount} markets this week`}
             complete={createThreeStatus.currentCount >= createThreeStatus.requiredCount}
-            status={`(${createThreeStatus.currentCount}/${createThreeStatus.requiredCount})`}
+            status={`${createThreeStatus.currentCount} of ${createThreeStatus.requiredCount}`}
             reward={QUEST_DETAILS.MARKETS_CREATED_3.rewardAmount}
             href={'/create'}
           />
@@ -108,7 +108,7 @@ export function QuestsModal(props: {
 }
 
 const QuestRow = (props: {
-  emoji: string
+  icon: typeof FireIcon
   title: string
   complete: boolean
   status: string
@@ -117,20 +117,26 @@ const QuestRow = (props: {
   href?: string
   onClick?: () => void
 }) => {
-  const { title, complete, status, reward, emoji, info, href, onClick } = props
+  const { title, complete, status, reward, icon: Icon, info, href, onClick } = props
   return (
     <Row className={'justify-between'}>
       <Col>
         <Row className={'gap-4 sm:gap-6'}>
-          <span className={clsx('text-3xl sm:text-4xl', complete ? '' : 'grayscale')}>{emoji}</span>
+          <Icon
+            aria-hidden
+            className={clsx(
+              'mt-1 h-8 w-8 shrink-0',
+              complete ? 'text-primary-700' : 'text-ink-400'
+            )}
+          />
           <Col>
-            <span className={clsx('text-left sm:text-xl')}>
+            <span className={clsx('text-left sm:text-lg')}>
               {href ? (
-                <Link className={linkClass} href={href}>
+                <Link className={clsx(linkClass, 'inline-flex min-h-11 items-center')} href={href}>
                   {title}
                 </Link>
               ) : onClick ? (
-                <button className="text-left" onClick={onClick}>
+                <button type="button" className="min-h-11 text-left" onClick={onClick}>
                   {title}
                 </button>
               ) : (
@@ -138,7 +144,12 @@ const QuestRow = (props: {
               )}
               {info && <InfoTooltip className={'mb-1! ml-1 h-4! w-4!'} text={info} />}
             </span>
-            <span className={clsx('text-ink-500 text-sm', complete && 'text-indigo-500')}>
+            <span
+              className={clsx(
+                'text-sm tabular-nums',
+                complete ? 'text-primary-700 font-semibold' : 'text-ink-600'
+              )}
+            >
               {complete ? 'Complete' : status}
             </span>
           </Col>
@@ -146,7 +157,12 @@ const QuestRow = (props: {
       </Col>
       {reward !== undefined && (
         <Col className={''}>
-          <span className={clsx('text-lg sm:text-xl', complete ? 'text-teal-600' : 'text-ink-500')}>
+          <span
+            className={clsx(
+              'text-lg tabular-nums',
+              complete ? 'text-ink-1000 font-semibold' : 'text-ink-600'
+            )}
+          >
             +{formatMoney(reward)}
           </span>
         </Col>

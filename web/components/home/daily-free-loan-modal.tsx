@@ -1,8 +1,8 @@
-import clsx from 'clsx'
+import { BanknotesIcon, CheckCircleIcon } from '@heroicons/react/24/outline'
+
 import { FREE_LOAN_POSITION_PERCENT } from 'common/loans'
 import { User } from 'common/user'
 import { formatMoney } from 'common/util/format'
-import { GiOpenChest, GiTwoCoins } from 'react-icons/gi'
 import { Col } from 'web/components/layout/col'
 import { Modal } from 'web/components/layout/modal'
 import { Row } from 'web/components/layout/row'
@@ -42,163 +42,83 @@ export function DailyFreeLoanModal(props: {
   const alreadyClaimedToday = todaysClaim > 0
   const atMaxLoanLimit = freeLoanData.totalLoan >= freeLoanData.maxLoan && freeLoanData.maxLoan > 0
   const noEligiblePositions = !alreadyClaimedToday && !atMaxLoanLimit && freeLoanAvailable < 1
+  const claimable = canClaim && freeLoanAvailable >= 1
+  const Icon = alreadyClaimedToday ? CheckCircleIcon : BanknotesIcon
 
   return (
     <Modal open={isOpen} setOpen={setOpen} size="md">
       <Col className="bg-canvas-0 text-ink-1000 overflow-hidden rounded-xl">
-        {/* Hero Section */}
-        <div
-          className={clsx(
-            'relative px-6 py-8',
-            canClaim && freeLoanAvailable >= 1
-              ? 'bg-linear-to-br from-amber-400 via-yellow-400 to-orange-400'
-              : alreadyClaimedToday
-                ? 'bg-canvas-0'
-                : 'bg-linear-to-br from-slate-400 via-slate-500 to-slate-600'
-          )}
-        >
-          {/* Decorative coins */}
-          {!alreadyClaimedToday && (
-            <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-20">
-              <div className="absolute -right-4 -top-4 text-8xl">💰</div>
-              <div className="absolute -bottom-2 -left-2 text-6xl">🪙</div>
-            </div>
-          )}
-
-          <Col className="relative z-10 items-center gap-4">
-            {/* Icon */}
-            <div
-              className={clsx(
-                'flex h-20 w-20 items-center justify-center rounded-full',
-                canClaim && freeLoanAvailable >= 1
-                  ? 'animate-pulse bg-white/30 shadow-lg shadow-amber-600/30'
-                  : alreadyClaimedToday
-                    ? 'bg-amber-100 dark:bg-amber-900/40'
-                    : 'bg-white/20'
-              )}
-            >
-              {alreadyClaimedToday ? (
-                <GiOpenChest className="h-12 w-12 text-amber-700 dark:text-amber-500" />
-              ) : (
-                <GiTwoCoins className="h-12 w-12 text-white drop-shadow-md" />
-              )}
-            </div>
-
-            {/* Title */}
-            <Col className="items-center gap-1 text-center">
-              <h2
-                className={clsx(
-                  'text-2xl font-bold',
-                  alreadyClaimedToday ? 'text-ink-900' : 'text-white drop-shadow-xs'
-                )}
-              >
-                Daily loan
-              </h2>
-              <p
-                className={clsx('text-sm', alreadyClaimedToday ? 'text-ink-600' : 'text-white/80')}
-              >
-                Free loans every day
-              </p>
-            </Col>
+        <Row className="border-ink-200 items-center gap-4 border-b px-6 py-5">
+          <div className="bg-primary-50 text-primary-700 flex h-12 w-12 shrink-0 items-center justify-center rounded-full">
+            <Icon aria-hidden className="h-7 w-7" />
+          </div>
+          <Col className="gap-0.5">
+            <h2 className="text-ink-1000 text-xl font-bold">Daily loan</h2>
+            <p className="text-ink-600 text-sm">A free loan against your positions, once a day</p>
           </Col>
-        </div>
+        </Row>
 
-        {/* Stats Section */}
-        <div className="border-ink-100 border-b px-6 py-4">
-          <Row className="gap-4">
-            <Col className="flex-1 items-center gap-1 rounded-lg bg-linear-to-br from-green-50 to-emerald-50 p-3 dark:from-green-900/20 dark:to-emerald-900/20">
-              <span className="text-xs font-medium text-green-600 dark:text-green-400">
-                Claimed today
-              </span>
-              <span className="text-xl font-bold text-green-700 dark:text-green-300">
+        <div className="border-ink-200 border-b px-6 py-4">
+          <dl className="grid grid-cols-2 gap-4">
+            <div className="bg-canvas-50 rounded-lg p-3">
+              <dt className="text-ink-600 text-sm">Claimed today</dt>
+              <dd className="text-ink-1000 text-xl font-bold tabular-nums">
                 {formatMoney(todaysClaim)}
-              </span>
-            </Col>
-            <Col className="flex-1 items-center gap-1 rounded-lg bg-linear-to-br from-blue-50 to-indigo-50 p-3 dark:from-blue-900/20 dark:to-indigo-900/20">
-              <span className="text-xs font-medium text-blue-600 dark:text-blue-400">
-                Total loan
-              </span>
-              <span className="text-xl font-bold text-blue-700 dark:text-blue-300">
+              </dd>
+            </div>
+            <div className="bg-canvas-50 rounded-lg p-3">
+              <dt className="text-ink-600 text-sm">Total loan</dt>
+              <dd className="text-ink-1000 text-xl font-bold tabular-nums">
                 {formatMoney(totalLoan)}
-              </span>
-            </Col>
-          </Row>
-          <p className="text-ink-500 mt-2 text-center text-xs">
+              </dd>
+            </div>
+          </dl>
+          <p className="text-ink-600 mt-2 text-sm tabular-nums">
             {totalLoan > 0 && (
               <>
-                Free: {formatMoney(currentFreeLoan)} • Margin: {formatMoney(currentMarginLoan)}{' '}
-                •{' '}
+                Free {formatMoney(currentFreeLoan)} · Margin {formatMoney(currentMarginLoan)} ·{' '}
               </>
             )}
-            Max: {formatMoney(freeLoanData.maxLoan)}
+            Maximum {formatMoney(freeLoanData.maxLoan)}
           </p>
         </div>
 
-        {/* Action Hint */}
-        {canClaim && freeLoanAvailable >= 1 && (
-          <div className="bg-amber-50 px-6 py-3 dark:bg-amber-900/20">
-            <p className="text-center text-sm font-medium text-amber-800 dark:text-amber-200">
-              💡 Click the{' '}
-              <span className="inline-flex items-center gap-1">
-                <GiTwoCoins className="inline h-4 w-4" /> coins
-              </span>{' '}
-              on the stats bar to claim.
-            </p>
-          </div>
-        )}
+        <div className="bg-canvas-50 px-6 py-3">
+          <p className="text-ink-700 text-sm">
+            {claimable ? (
+              <>Select Loan on the stats bar to claim {formatMoney(freeLoanAvailable)}.</>
+            ) : atMaxLoanLimit ? (
+              <>
+                You’ve reached the maximum loan of {formatMoney(freeLoanData.maxLoan)}. Repay some
+                to borrow more.
+              </>
+            ) : noEligiblePositions ? (
+              <>
+                Hold positions in{' '}
+                <Tooltip text="Listed, ranked markets with 10 or more traders that are at least a day old">
+                  <span className="cursor-help underline decoration-dotted">eligible markets</span>
+                </Tooltip>{' '}
+                to start earning daily loans.
+              </>
+            ) : alreadyClaimedToday ? (
+              <>Your next loan is available tomorrow.</>
+            ) : (
+              <>Come back tomorrow.</>
+            )}
+          </p>
+        </div>
 
-        {/* Status message */}
-        {!(canClaim && freeLoanAvailable >= 1) && (
-          <div className="bg-canvas-50 px-6 py-3">
-            <p className="text-ink-600 text-center text-sm">
-              {atMaxLoanLimit ? (
-                <>
-                  🔒 Max loan ({formatMoney(freeLoanData.maxLoan)}) reached. Repay some to unlock
-                  more.
-                </>
-              ) : noEligiblePositions ? (
-                <>
-                  📊 Hold positions in{' '}
-                  <Tooltip text="Listed, ranked markets with 10+ traders that are 24+ hours old">
-                    <span className="cursor-help underline decoration-dotted">
-                      eligible markets
-                    </span>
-                  </Tooltip>{' '}
-                  to start earning daily loans.
-                </>
-              ) : alreadyClaimedToday ? (
-                <>🌙 Next loan available tomorrow</>
-              ) : (
-                <>⏰ Come back tomorrow.</>
-              )}
-            </p>
-          </div>
-        )}
-
-        {/* How it works */}
         <Col className="gap-3 px-6 py-4">
-          <h3 className="text-ink-900 text-xs font-semibold uppercase tracking-wide">
-            How it works
-          </h3>
-          <Row className="gap-3">
-            <div className="bg-canvas-50 flex-1 rounded-lg p-3 text-center">
-              <div className="mb-1 text-2xl">📈</div>
-              <p className="text-ink-700 text-xs font-medium">
-                {Math.round(FREE_LOAN_POSITION_PERCENT * 100)}% of positions
-              </p>
-              <p className="text-ink-500 text-xs">daily</p>
-            </div>
-            <div className="bg-canvas-50 flex-1 rounded-lg p-3 text-center">
-              <div className="mb-1 text-2xl">🎁</div>
-              <p className="text-ink-700 text-xs font-medium">0% interest</p>
-              <p className="text-ink-500 text-xs">forever</p>
-            </div>
-            <div className="bg-canvas-50 flex-1 rounded-lg p-3 text-center">
-              <div className="mb-1 text-2xl">✨</div>
-              <p className="text-ink-700 text-xs font-medium">Auto-repaid</p>
-              <p className="text-ink-500 text-xs">on resolution</p>
-            </div>
-          </Row>
+          <h3 className="text-ink-1000 font-semibold">How it works</h3>
+          <ul className="text-ink-700 list-disc space-y-1 pl-5 text-sm">
+            <li>
+              Each day you can borrow{' '}
+              <span className="tabular-nums">{Math.round(FREE_LOAN_POSITION_PERCENT * 100)}%</span>{' '}
+              of your positions’ value.
+            </li>
+            <li>Loans charge no interest.</li>
+            <li>A loan is repaid from the position when its market resolves.</li>
+          </ul>
         </Col>
       </Col>
     </Modal>

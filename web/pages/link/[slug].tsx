@@ -5,9 +5,9 @@ import type { APIResponse } from 'common/api/schema'
 import { formatMoney } from 'common/util/format'
 import { Button } from 'web/components/buttons/button'
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
 import { ManalinkCard } from 'web/components/manalink-card'
 import { SEO } from 'web/components/SEO'
-import { Title } from 'web/components/widgets/title'
 import { useNowAtDeadlines } from 'web/hooks/use-now-at-deadlines'
 import { useUser } from 'web/hooks/use-user'
 import { claimManalink } from 'web/lib/api/api'
@@ -61,8 +61,8 @@ function Claim({ link }: { link: ManaLink }) {
   return (
     <Page trackPageView="manalink slug page">
       <SEO title={title} description="Check and claim a mana link." url={'/link/' + link.slug} />
-      <div className="mx-auto w-full max-w-md px-4">
-        <Title>{title}</Title>
+      <div className="w-full max-w-md px-4 lg:px-8">
+        <PageHeader title={title} />
         <ManalinkCard info={link} numClaims={numClaims + Number(claimed)} />
         <p role="status" className="mb-3">
           {status ?? 'Select Claim to add this mana to your balance.'}
@@ -73,7 +73,10 @@ function Claim({ link }: { link: ManaLink }) {
           </p>
         )}
         {status ? (
-          <Link href="/me?tab=summary" className="text-primary-700 font-semibold underline">
+          <Link
+            href="/me/bets"
+            className="text-primary-700 inline-flex min-h-11 items-center font-semibold underline"
+          >
             View balance
           </Link>
         ) : (

@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react'
 import { SEO } from 'web/components/SEO'
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
 import { NewQuestionParams, NewContractPanel } from 'web/components/new-contract/new-contract-panel'
-import { Title } from 'web/components/widgets/title'
 import { useDefinedSearchParams } from 'web/hooks/use-defined-search-params'
 import { useUser } from 'web/hooks/use-user'
 
@@ -42,11 +42,10 @@ export default function Create() {
   if (user?.isBannedFromPosting)
     return (
       <Page trackPageView={'banned from create page'}>
-        <div className="mx-auto w-full max-w-2xl">
-          <div className="rounded-lg px-6 py-4 sm:py-0">
-            <Title>Create market</Title>
-            <p>You can’t create markets. Contact an Admin if you need help.</p>
-          </div>
+        <SEO title="Create" description="Create a market for your club." url="/create" />
+        <div className="w-full px-4 lg:px-8">
+          <PageHeader title="Create" />
+          <p>You can’t create markets. Contact an Admin if you need help.</p>
         </div>
       </Page>
     )
@@ -54,8 +53,9 @@ export default function Create() {
   return (
     <Page trackPageView={'create page'} hideFooter>
       <SEO
-        title="Create market"
+        title="Create"
         description="Create a market for your club and set the rules for deciding the result."
+        url="/create"
       />
       {user && <NewContractPanel params={params} creator={user} />}
     </Page>
