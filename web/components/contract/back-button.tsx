@@ -38,12 +38,13 @@ export function BackButton(props: { className?: string; size?: SizeType }) {
   if (mode === 'home') {
     return (
       <Link
-        // "/" sends members on to /home.
         href="/"
+        // Markets is Home: warmed on hover, not with the page that links it.
+        prefetch={false}
         className={clsx(buttonClass(size ?? 'md', 'gray-white'), 'rounded-sm', className)}
       >
         <ArrowLeftIcon className="h-5 w-5" aria-hidden />
-        <div className="sr-only">Back to home</div>
+        <div className="sr-only">Back to Markets</div>
       </Link>
     )
   }

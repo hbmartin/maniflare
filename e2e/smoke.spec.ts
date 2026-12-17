@@ -683,7 +683,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
 
   await test.step('signing in leaves no sign-in page to go back to', async () => {
     await expectFirstPageOfTab(member)
-    await expect(member.getByRole('link', { name: 'Back to home' })).toBeVisible()
+    await expect(member.getByRole('link', { name: 'Back to Markets' })).toBeVisible()
     await member.goBack()
     await expect(member).not.toHaveURL(/\/(sign-in|onboarding)/)
     // A member who opens a sign-in step anyway is sent on.

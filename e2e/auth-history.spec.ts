@@ -153,7 +153,7 @@ test(
         const [fresh] = await Promise.all([home.waitForEvent('popup'), profile.click()])
         await expect(fresh).toHaveURL(profilePath)
         expect(new URL(await fresh.evaluate(() => document.referrer)).pathname).toBe('/')
-        await expect(fresh.getByRole('link', { name: 'Back to home' })).toBeVisible()
+        await expect(fresh.getByRole('link', { name: 'Back to Markets' })).toBeVisible()
         await fresh.close()
         if (!(await profile.isVisible())) await openMoreMenu(home)
         await profile.evaluate((link) => link.removeAttribute('target'))
