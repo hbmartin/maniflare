@@ -6,6 +6,7 @@ import {
   isValidTimezone,
 } from 'common/instance-timezone'
 import { useEvent } from 'client-common/hooks/use-event'
+import { usePageShownCount } from 'web/hooks/use-page-visible'
 
 // Dates show in the Member's own timezone (dev-docs/ui-style-guide.md). The
 // browser saves its timezone to this cookie, so the server renders the same
@@ -69,16 +70,26 @@ export const isHydrated = () => hydrated
 /**
  * The timezone to render in: the one the page was rendered with, then the
  * browser's own, which it saves for the next page. A timezone chosen in
- * Settings stays.
+ * Settings stays. Each time the page is shown again (a laptop that travelled,
+ * a choice made in another tab), it reads the cookie and the browser again.
  */
 export function useTimezoneState(rendered: SavedTimezone | undefined, instanceTimezone: string) {
-  const [saved, setSaved] = useState(() => rendered ?? { timeZone: instanceTimezone, chosen: false })
+  const [saved, setSavedState] = useState(
+    () => rendered ?? { timeZone: instanceTimezone, chosen: false }
+  )
+  // Unchanged keeps the same object, so the page doesn't render again.
+  const setSaved = useEvent((next: SavedTimezone) =>
+    setSavedState((previous) =>
+      previous.timeZone === next.timeZone && previous.chosen === next.chosen ? previous : next
+    )
+  )
+  const shown = usePageShownCount()
   useEffect(() => {
     hydrated = true
     const cookie = readTimezoneCookie(document.cookie)
     if (cookie?.chosen) setSaved(cookie)
     else followBrowser(cookie, setSaved)
-  }, [])
+  }, [shown, setSaved])
   const chooseTimezone = useEvent((timeZone: string | undefined) => {
     if (timeZone === undefined) {
       followBrowser(undefined, setSaved)

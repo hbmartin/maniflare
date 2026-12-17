@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { getSourceUrl, Notification } from 'common/notification'
+import { getSourceUrl, Notification, notificationTitle } from 'common/notification'
 import Link from 'next/link'
 import { ComponentType, KeyboardEvent, MouseEvent, ReactNode, useContext } from 'react'
 import { RelativeTimestamp } from 'web/components/relative-timestamp'
@@ -112,7 +112,7 @@ export function QuestionOrGroupLink(props: {
     sourceTitle,
   } = notification
 
-  let title = sourceContractTitle || sourceTitle
+  let title = notificationTitle(notification)
   if (truncatedLength) {
     title = truncateText(title, truncatedLength)
   }
@@ -329,9 +329,7 @@ export function NotificationFrame(props: {
           href={link}
           aria-label={[
             'Open notification',
-            notification.sourceContractTitle ||
-              notification.sourceTitle ||
-              notification.sourceUserUsername,
+            notificationTitle(notification) || notification.sourceUserUsername,
           ]
             .filter(Boolean)
             .join(' about ')}

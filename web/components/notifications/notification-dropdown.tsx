@@ -8,7 +8,7 @@ import {
 } from '@heroicons/react/20/solid'
 import { useRequestGeneration } from 'client-common/hooks/use-request-generation'
 import { api } from 'web/lib/api/api'
-import { Notification } from 'common/notification'
+import { Notification, notificationTitle } from 'common/notification'
 import { getNotificationPreference } from 'common/user-notification-preferences'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { followMarket, unfollowMarket } from '../buttons/follow-market-button'
@@ -41,10 +41,7 @@ export default function NotificationDropdown(props: { notification: Notification
             <>
               <span className="sr-only">
                 {' '}
-                for{' '}
-                {notification.sourceContractTitle ||
-                  notification.sourceTitle ||
-                  notification.sourceUserUsername}
+                for {notificationTitle(notification) || notification.sourceUserUsername}
               </span>
               <EllipsisVerticalIcon className="h-4 w-4" />
             </>
