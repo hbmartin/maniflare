@@ -1,0 +1,222 @@
+/* The Club's motion (decision Q34), in one file: transform and opacity only.
+   Every animation and transition sits under no-preference, so with reduced
+   motion each change is instant. */
+
+/* A rolling figure: its text stays, unseen, for reading and copying; a
+   copy drawn from its data attributes rolls each digit's column over it. */
+.motion-number {
+  position: relative;
+  display: inline-block;
+  white-space: nowrap;
+  -webkit-text-fill-color: transparent;
+}
+.motion-roll {
+  position: absolute;
+  inset: 0;
+  -webkit-text-fill-color: currentColor;
+}
+.motion-roll > span::before {
+  content: attr(data-c);
+}
+.motion-digit {
+  position: relative;
+  display: inline-block;
+  clip-path: inset(0);
+}
+.motion-digit::before {
+  visibility: hidden;
+}
+.motion-digit::after {
+  position: absolute;
+  inset: 0 0 auto;
+  content: '0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9';
+  white-space: pre;
+  text-align: center;
+  transform: translateY(calc(var(--d) * -10%));
+}
+
+/* The Chance's move, tinted for the side it moved toward. */
+.motion-flash {
+  position: absolute;
+  inset: -0.08em -0.12em;
+  border-radius: 0.2em;
+  background: rgb(var(--color-yes-500) / 0.2);
+  opacity: 0;
+}
+.motion-flash[data-move='down'] {
+  background: rgb(var(--color-no-500) / 0.2);
+}
+
+/* The tab underline and the segmented control's pill, one element sliding
+   between choices once it's placed. */
+.motion-indicator {
+  position: absolute;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  opacity: 0;
+}
+[data-indicator] > .motion-indicator {
+  opacity: 1;
+}
+[data-indicator] > [aria-selected='true'] {
+  border-bottom-color: transparent;
+}
+[data-indicator] > [aria-checked='true'] {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+/* Get started's check, drawn stroke by stroke, and its sparkle. */
+.motion-check line {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+}
+.motion-sparkle i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px;
+  border-radius: 50%;
+  background: rgb(var(--color-primary-400));
+  opacity: 0;
+}
+.motion-sparkle i:nth-child(odd) {
+  background: #fbbf24;
+}
+
+/* Content that loads in a known shape: the shape, shimmering. */
+.motion-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+/* The market card's Chance, and a list's answer bars, follow the odds. */
+.market-bar {
+  transform-origin: left;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .motion-digit::after {
+    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .motion-flash {
+    animation: motion-flash 0.9s ease-out;
+  }
+  .motion-arrive {
+    animation: motion-arrive 0.32s ease-out;
+  }
+  .motion-indicator {
+    transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  /* Cards lift under the pointer and sink when pressed; buttons press in. */
+  .motion-lift {
+    transition:
+      transform 0.18s ease-out,
+      background-color 0.15s;
+  }
+  .motion-lift:active {
+    transform: scale(0.99);
+    transition-duration: 60ms;
+  }
+  @media (hover: hover) {
+    .motion-lift:hover:not(:active) {
+      transform: translateY(-2px);
+    }
+    .motion-lift:hover .market-chance {
+      transform: scale(1.08);
+    }
+  }
+  .motion-lift:has(:focus-visible) .market-chance {
+    transform: scale(1.08);
+  }
+  .motion-press {
+    transition: transform 0.15s ease-out;
+  }
+  .motion-press:enabled:active {
+    transform: scale(0.96);
+    transition-duration: 65ms;
+  }
+  button.action-button {
+    transition-property: color, background-color, border-color, scale;
+    transition-duration: 150ms;
+  }
+  button.action-button:enabled:active {
+    scale: 0.96;
+    transition-duration: 65ms;
+  }
+
+  .market-bar {
+    transition: transform 320ms ease-out;
+  }
+  .market-chance {
+    transition: transform 240ms cubic-bezier(0.2, 1.8, 0.4, 1);
+  }
+
+  .motion-check[data-draw] svg {
+    animation: motion-pop 0.24s ease-out both;
+  }
+  .motion-check[data-draw] line {
+    animation: motion-draw 0.14s 0.2s ease-in both;
+  }
+  .motion-check[data-draw] g + g line {
+    animation: motion-draw 0.2s 0.34s ease-out both;
+  }
+  .motion-sparkle i {
+    animation: motion-spark 0.7s 0.4s ease-out both;
+  }
+
+  .motion-shimmer::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    background: linear-gradient(90deg, #fff0, #ffffff80, #fff0);
+    animation: motion-sweep 1.4s ease-in-out infinite;
+  }
+  .dark .motion-shimmer::after {
+    background: linear-gradient(90deg, #fff0, #ffffff12, #fff0);
+  }
+}
+
+@keyframes motion-flash {
+  15% {
+    opacity: 1;
+  }
+}
+@keyframes motion-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@keyframes motion-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes motion-draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes motion-spark {
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--x), var(--y)) scale(0.5);
+  }
+}
+@keyframes motion-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}

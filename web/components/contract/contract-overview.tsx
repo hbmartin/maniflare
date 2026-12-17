@@ -30,7 +30,7 @@ import { getDefaultGraphedAnswerIds } from 'common/multi-chart'
 import { Period, periodDurations } from 'common/period'
 import { NEW_GRAPH_COLOR } from 'common/src/number'
 import { type ChartAnnotation } from 'common/chart-annotation'
-import { formatMoney, formatPercent } from 'common/util/format'
+import { formatMoney } from 'common/util/format'
 import { searchInAny } from 'common/util/search-text'
 import { isEqual } from 'lodash'
 import { ChartBarIcon } from '@heroicons/react/24/outline'
@@ -69,6 +69,7 @@ import { CancelLabel } from '../outcome-label'
 import { PollPanel } from '../poll/poll-panel'
 import { AlertBox } from '../widgets/alert-box'
 import { GradientContainer } from '../widgets/gradient-container'
+import { ChanceRoll } from '../motion/chance-roll'
 import { BetDialog } from '../bet/bet-dialog'
 import { isAdminOrMod } from 'common/user'
 
@@ -335,9 +336,10 @@ function BinaryOverview(props: BinaryOverviewProps) {
             <BinaryResolutionOrChance contract={contract} />
           ) : (
             <Row className="flex-wrap items-baseline gap-x-2">
-              <span className="text-primary-700 text-[2.75rem] font-bold leading-none tracking-tight tabular-nums sm:text-5xl">
-                {formatPercent(getDisplayProbability(contract))}
-              </span>
+              <ChanceRoll
+                prob={getDisplayProbability(contract)}
+                className="text-primary-700 text-[2.75rem] font-bold leading-none tracking-tight tabular-nums sm:text-5xl"
+              />
               <span className="text-ink-700 inline-flex items-center gap-1 text-lg font-semibold">
                 {totalBets ? 'chance of Yes' : 'starting chance of Yes'}
                 <InfoTip title="Chance">
@@ -360,7 +362,7 @@ function BinaryOverview(props: BinaryOverviewProps) {
             <button
               type="button"
               aria-haspopup="dialog"
-              className="flex-1 rounded-xl bg-teal-700 px-3 py-3 text-lg font-semibold text-white hover:bg-teal-800 dark:text-teal-50 motion-safe:transition-transform motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[.98]"
+              className="motion-press flex-1 rounded-xl bg-teal-700 px-3 py-3 text-lg font-semibold text-white hover:bg-teal-800 dark:text-teal-50"
               onClick={() => setOutcome('YES')}
             >
               Bet YES
@@ -368,7 +370,7 @@ function BinaryOverview(props: BinaryOverviewProps) {
             <button
               type="button"
               aria-haspopup="dialog"
-              className="flex-1 rounded-xl bg-scarlet-700 px-3 py-3 text-lg font-semibold text-white hover:bg-scarlet-800 dark:text-scarlet-50 motion-safe:transition-transform motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[.98]"
+              className="motion-press flex-1 rounded-xl bg-scarlet-700 px-3 py-3 text-lg font-semibold text-white hover:bg-scarlet-800 dark:text-scarlet-50"
               onClick={() => setOutcome('NO')}
             >
               Bet NO

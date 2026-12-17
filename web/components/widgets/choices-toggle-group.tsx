@@ -1,8 +1,12 @@
 import { RadioGroup } from '@headlessui/react'
 import clsx from 'clsx'
+import { useRef } from 'react'
+
+import { useSlidingIndicator } from 'web/components/motion/sliding-indicator'
 
 // The one segmented control: a grey track, and the choice made raised on it.
 // Colours only tint the choice made: teal for a YES choice, rose for a NO.
+// Once the page runs, one raised pill slides between the choices instead.
 const raised = 'aria-checked:bg-canvas-0 dark:aria-checked:bg-ink-200 aria-checked:shadow-sm'
 const selectedClasses = {
   neutral: clsx(raised, 'aria-checked:text-ink-1000'),
@@ -23,6 +27,8 @@ const colorTints = {
 } as const
 
 export type ChoiceToggleColor = keyof typeof colorTints
+
+const CHECKED = '[role="radio"][aria-checked="true"]'
 
 export function ChoicesToggleGroup(props: {
   currentChoice: number | string | boolean | undefined
@@ -51,11 +57,13 @@ export function ChoicesToggleGroup(props: {
     toggleClassName,
     ariaLabel,
   } = props
+  const pill = useRef<HTMLSpanElement>(null)
+  useSlidingIndicator(pill, CHECKED, String(currentChoice), true)
 
   return (
     <RadioGroup
       className={clsx(
-        'bg-ink-100 inline-flex flex-row gap-0.5 rounded-lg p-0.5 text-sm',
+        'bg-ink-100 relative inline-flex flex-row gap-0.5 rounded-lg p-0.5 text-sm',
         className,
         disabled && 'cursor-not-allowed! opacity-50'
       )}
@@ -64,6 +72,11 @@ export function ChoicesToggleGroup(props: {
       disabled={disabled}
       aria-label={ariaLabel}
     >
+      <span
+        ref={pill}
+        aria-hidden
+        className="motion-indicator bg-canvas-0 dark:bg-ink-200 top-0 rounded-md shadow-sm"
+      />
       {Object.entries(choicesMap).map(([choiceKey, choice]) => (
         <RadioGroup.Option
           key={choiceKey}
@@ -82,7 +95,7 @@ export function ChoicesToggleGroup(props: {
                     'text-ink-700 hover:text-ink-1000 cursor-pointer',
                     selectedClasses[colorTints[color]]
                   ),
-              'ring-primary-500 flex min-h-11 items-center justify-center rounded-md px-3 py-1.5 font-medium tabular-nums outline-hidden transition-colors focus-visible:ring-2 sm:min-h-9',
+              'ring-primary-500 relative flex min-h-11 items-center justify-center rounded-md px-3 py-1.5 font-medium tabular-nums outline-hidden transition-colors focus-visible:ring-2 sm:min-h-9',
               toggleClassName
             )
           }

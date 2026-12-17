@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import '../components/motion/motion.css';
 
 @config '../tailwind.config.js';
 
@@ -359,62 +360,4 @@
 
 text {
   font-family: icomoon, var(--font-main), emoji, sans-serif;
-}
-
-/* Touch animation: shrink then grow back */
-@keyframes bounce-press {
-  0% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(0.92);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-.touch-bounce {
-  animation: bounce-press 0.2s ease-in-out;
-}
-
-/* Alternative with active state for continuous press */
-.touch-scale-down {
-  transform: scale(0.95);
-  transition: transform 0.1s ease-in-out;
-}
-
-/* Keep the link still while its data responds to hover, focus and live odds. */
-.market-bar {
-  transform-origin: left;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .market-bar {
-    transition: transform 320ms ease-out;
-  }
-
-  .market-chance {
-    transition: transform 240ms cubic-bezier(0.2, 1.8, 0.4, 1);
-  }
-
-  a:focus-visible .market-chance {
-    transform: scale(1.08);
-  }
-
-  @media (hover: hover) {
-    a:hover .market-chance {
-      transform: scale(1.08);
-    }
-  }
-
-  button.action-button {
-    transition-property: color, background-color, border-color, scale;
-    transition-duration: 150ms;
-  }
-
-  button.action-button:enabled:active {
-    scale: 0.96;
-    transition-duration: 65ms;
-  }
 }

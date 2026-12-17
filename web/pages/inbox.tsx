@@ -50,7 +50,7 @@ import {
 import { NotificationItem } from 'web/components/notifications/notification-types'
 import { SEO } from 'web/components/SEO'
 import { ShowMoreLessButton } from 'web/components/widgets/show-more-less-button'
-import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
+import { SkeletonRows } from 'web/components/widgets/skeleton'
 import { Pagination } from 'web/components/widgets/pagination'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { useIsAuthorized, usePrivateUser, useUser } from 'web/hooks/use-user'
@@ -80,7 +80,7 @@ export default function InboxPage() {
           <>
             <InboxSEO title="Inbox" />
             <PageHeader title="Inbox" />
-            <LoadingIndicator />
+            <SkeletonRows rows={5} />
           </>
         )}
       </div>
@@ -373,7 +373,7 @@ function NotificationsList(props: {
   // year when it isn't the one the page was rendered in.
   const { timeZone, renderedAt } = useContext(DateContext)
   const [now] = useState(() => (isHydrated() ? Date.now() : renderedAt))
-  if (!groups) return loadFailed ? null : <LoadingIndicator />
+  if (!groups) return loadFailed ? null : <SkeletonRows rows={5} />
   const [title, explanation, href, action] = emptyStates[tab]
   const lastPage = Math.max(0, Math.ceil(groups.length / NOTIFICATIONS_PER_PAGE) - 1)
   const page = Math.min(requestedPage, lastPage)

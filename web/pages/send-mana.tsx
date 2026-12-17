@@ -279,7 +279,7 @@ function TransferRow(props: {
   const { transfer, from, to, me } = props
   if (!from || !to) {
     return (
-      <li aria-hidden className="flex animate-pulse items-center gap-4 px-4 py-4">
+      <li aria-hidden className="flex motion-shimmer items-center gap-4 px-4 py-4">
         <div className="bg-ink-200 h-10 w-10 rounded-full" />
         <div className="flex-1 space-y-2">
           <div className="bg-ink-200 h-4 w-32 rounded-sm" />

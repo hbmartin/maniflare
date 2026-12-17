@@ -182,7 +182,7 @@ export function ContractTopicsList(props: {
 
 function LoadingRow(props: { className: string }) {
   return (
-    <div className="flex w-full animate-pulse items-center px-4 py-2.5">
+    <div className="flex w-full motion-shimmer items-center px-4 py-2.5">
       <div className={clsx('bg-ink-200 h-4 rounded-full', props.className)} />
     </div>
   )

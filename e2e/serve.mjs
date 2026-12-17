@@ -112,6 +112,11 @@ const vars = {
     // Invitation instead.
     'ui-admin@e2e.test',
     'ui-admin-danger@e2e.test',
+    // Stage 5: motion (e2e/ui-motion.spec.ts).
+    'ui-motion-author@e2e.test',
+    'ui-motion-winner@e2e.test',
+    'ui-motion-loser@e2e.test',
+    'ui-motion-calm@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
   ANALYTICS_SQL_DISABLED: 'true',

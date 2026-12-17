@@ -67,6 +67,11 @@ const visitorAddresses = {
   'create-templates': '10.0.13.1',
   'create-rules': '10.0.13.2',
   'create-topics': '10.0.13.3',
+  // Stage 5, motion (ui-motion.spec.ts).
+  'motion-author': '10.0.15.1',
+  'motion-winner': '10.0.15.2',
+  'motion-loser': '10.0.15.3',
+  'motion-calm': '10.0.15.4',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {
