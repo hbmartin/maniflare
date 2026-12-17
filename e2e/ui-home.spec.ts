@@ -154,16 +154,49 @@ test('Home shows your line and what needs you above the markets, and the club’
       for (const item of await rows.all()) await expect(item.getByRole('link')).toHaveCount(1)
     })
 
-    await test.step('the sort control shows the order', async () => {
-      const sort = page.getByRole('combobox', { name: 'Sort by' })
+    await test.step('a phone gives the tabs the row and sorts in More filters', async () => {
+      // All four tabs fit, with nothing beside them.
+      for (const name of ['Open', 'Closing soon', 'Following', 'Resolved'])
+        await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
+      await expect(page.getByRole('combobox', { name: 'Sort by' })).toHaveCount(0)
+
+      await page.getByRole('button', { name: 'More filters' }).click()
+      const dialog = page.getByRole('dialog', { name: 'More filters' })
+      const sort = dialog.getByRole('combobox', { name: 'Sort by' })
       await expect(sort).toHaveValue('newest')
-      await expect(sort.locator('option:checked')).toHaveText('Newest')
       await sort.selectOption('most-popular')
+      await dialog.getByRole('button', { name: 'Apply filters' }).click()
       await expect(page).toHaveURL((url) => url.searchParams.get('s') === 'most-popular')
       await expect(page.getByRole('button', { name: 'Open', exact: true })).toHaveAttribute(
         'aria-pressed',
         'true'
       )
+      // The sort the Member chose shows with the filters, and can go.
+      const chosen = page.getByRole('button', { name: 'Remove sort Most traders' })
+      await expect(chosen).toBeVisible()
+      await chosen.click()
+      await expect(page).toHaveURL((url) => (url.searchParams.get('s') ?? 'newest') === 'newest')
+      await expect(chosen).toHaveCount(0)
+
+      // Scrolled to the end, only the tabs stay in view. The new results
+      // bring the list's start back into view when they land, so scroll
+      // again until they have.
+      await page.setViewportSize({ width: 390, height: 664 })
+      await expect(async () => {
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+        await expect(page.getByRole('searchbox', { name: 'Search markets' })).not.toBeInViewport({
+          timeout: 1000,
+        })
+      }).toPass()
+      await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeInViewport()
+      await page.evaluate(() => window.scrollTo(0, 0))
+
+      // Wider screens keep the sort beside the tabs.
+      await page.setViewportSize({ width: 1024, height: 844 })
+      const inline = page.getByRole('combobox', { name: 'Sort by' })
+      await expect(inline).toHaveValue('newest')
+      await expect(inline.locator('option:checked')).toHaveText('Newest')
+      await page.setViewportSize({ width: 390, height: 844 })
     })
 
     await test.step('resolved rows give the outcome, your result and the biggest winner', async () => {
@@ -189,7 +222,7 @@ test('Home shows your line and what needs you above the markets, and the club’
       const bar = page.getByRole('navigation', { name: 'Bottom navigation' })
       const applyBox = (await apply.boundingBox())!
       expect(applyBox.y + applyBox.height).toBeLessThanOrEqual((await bar.boundingBox())!.y)
-      await expect(dialog.getByRole('combobox', { name: 'Sort by' })).toHaveCount(0)
+      await expect(dialog.getByRole('combobox', { name: 'Sort by' })).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(dialog).toBeHidden()
     })

@@ -101,6 +101,13 @@ function Markets(props: HomeData & { user: User }) {
   const ready = routerReady && profile?.id === memberId
   const prefix = 'browse-' + memberId
   const controls = useRef<HTMLDivElement>(null)
+  // What stays in view of the controls: all of them from 640px up, only the
+  // tabs on a phone.
+  const pinnedControls = () => {
+    const all = controls.current
+    if (!all || getComputedStyle(all).position === 'sticky') return all
+    return all.querySelector<HTMLElement>('[data-pinned]') ?? all
+  }
   const results = useRef<HTMLDivElement>(null)
   const anchor = useRef<{ row: HTMLElement; top: number } | 'restart' | undefined>(undefined)
   const directory = params.t === 'Topics'
@@ -140,7 +147,7 @@ function Markets(props: HomeData & { user: User }) {
         return
       }
       if (!results.current || !window.scrollY) return
-      const edge = controls.current?.getBoundingClientRect().bottom ?? 0
+      const edge = pinnedControls()?.getBoundingClientRect().bottom ?? 0
       for (const row of results.current.querySelectorAll<HTMLElement>('[data-market-id]')) {
         const { top, bottom } = row.getBoundingClientRect()
         if (bottom > edge && top < window.innerHeight) {
@@ -159,7 +166,8 @@ function Markets(props: HomeData & { user: User }) {
     const start = listStart.current
     if (!start) return
     // The controls stick under the phone header, when it shows.
-    const header = controls.current ? parseFloat(getComputedStyle(controls.current).top) || 0 : 0
+    const pinned = pinnedControls()
+    const header = pinned ? parseFloat(getComputedStyle(pinned).top) || 0 : 0
     const offset = start.getBoundingClientRect().top - header
     if (offset < 0) window.scrollBy(0, offset)
   }
@@ -282,7 +290,7 @@ function Markets(props: HomeData & { user: User }) {
         </div>
       )}
       <div ref={listStart} />
-      <div ref={controls} className="sticky top-(--sticky-top) z-10">
+      <div ref={controls} className="max-sm:contents sm:sticky sm:top-(--sticky-top) sm:z-10">
         <MarketControls
           title={title}
           params={params}

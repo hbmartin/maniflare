@@ -2,7 +2,15 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import type { SearchParams } from 'web/components/search/search-filters'
-import { activeView, clearFilters, hasStatusFilter, sortOptions, viewChange } from './market-views'
+import {
+  activeView,
+  chosenSort,
+  clearFilters,
+  hasStatusFilter,
+  sortOptions,
+  startingSort,
+  viewChange,
+} from './market-views'
 
 const search = (changes: Partial<SearchParams> = {}): SearchParams => ({
   q: '',
@@ -68,4 +76,19 @@ test('the sort control names Newest first and keeps an address’s other sort', 
     true
   )
   assert.deepEqual(sortOptions(search({ s: 'score' })).at(-1), { value: 'score', label: 'Best' })
+})
+
+test('a sort other than the tab’s own is one the Member chose, and goes back to it', () => {
+  assert.equal(chosenSort(search()), undefined)
+  assert.equal(chosenSort(search({ s: 'most-popular' })), 'Most traders')
+  assert.deepEqual(startingSort(search({ s: 'most-popular' })), { s: 'newest' })
+  // Each tab starts from its own sort.
+  assert.equal(chosenSort(search({ f: 'closing-week', s: 'close-date' })), undefined)
+  assert.equal(chosenSort(search({ f: 'closing-week', s: 'newest' })), 'Newest')
+  assert.deepEqual(startingSort(search({ f: 'resolved', s: 'newest' })), { s: 'resolve-date' })
+  // A status no tab sets starts from Newest.
+  assert.equal(chosenSort(search({ f: 'closed', s: 'last-updated' })), 'Recent activity')
+  // Following, and the directories, have no sort to choose.
+  assert.equal(chosenSort(search({ t: 'Following', f: 'all', s: 'most-popular' })), undefined)
+  assert.equal(chosenSort(search({ t: 'Topics', s: 'most-popular' })), undefined)
 })
