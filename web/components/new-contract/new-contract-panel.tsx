@@ -22,7 +22,6 @@ import {
   usePersistentLocalState,
 } from 'web/hooks/use-persistent-local-state'
 import { api, APIError, searchContracts } from 'web/lib/api/api'
-import { celebrate } from 'web/lib/celebrate'
 import { track } from 'web/lib/service/analytics'
 import { validateContractForm, ValidationErrors } from 'web/lib/validation/contract-validation'
 import { POLL_SEE_RESULTS_ANSWER } from '../answers/answer-constants'
@@ -607,7 +606,6 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
           ' · ' +
           (isFreeMarket ? 'No charge' : formatMoney(cost) + ' paid')
       )
-      celebrate('create')
       // A completed purchase must never invite a second payment on a routing error.
       try {
         await Router.push(url)

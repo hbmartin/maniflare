@@ -5,7 +5,6 @@ import toast from 'react-hot-toast'
 import { Button } from 'web/components/buttons/button'
 import { FollowMarketModal } from 'web/components/contract/follow-market-modal'
 import { Contract } from 'common/contract'
-import { celebrate } from 'web/lib/celebrate'
 import { track } from 'web/lib/service/analytics'
 import { api } from 'web/lib/api/api'
 import { BookmarkIcon as FilledBookmarkIcon } from '@heroicons/react/20/solid'
@@ -61,7 +60,6 @@ export const FollowMarketButton = (props: {
     try {
       await (following ? unfollowMarket : followMarket)(contract.id, contract.slug)
       setFollowing(!following)
-      if (!following) celebrate('follow')
       if (!following && !user.hasSeenContractFollowModal) {
         setOpen(true)
         await api('me/update', { hasSeenContractFollowModal: true })

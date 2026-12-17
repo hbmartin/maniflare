@@ -217,7 +217,6 @@ test(
     const code = page.getByLabel('Code', { exact: true })
     const submit = page.getByRole('button', { name: 'Sign in', exact: true })
     await expect(code).toBeFocused()
-    await expect(page.getByTestId('sign-in-confetti')).toHaveCount(0)
     await expect(code).toHaveAttribute('autocomplete', 'one-time-code')
     const otp = page.locator('[data-input-otp-container]')
     const slots = otp.locator('[data-slot="input-otp-slot"]')

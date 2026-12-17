@@ -63,7 +63,6 @@
     "nuqs": "2.10.3",
     "prosemirror-state": "1.4.2",
     "react": "19.0.1",
-    "react-confetti": "6.1.0",
     "react-dom": "19.0.1",
     "react-expanding-textarea": "2.3.6",
     "react-hot-toast": "2.4.1",

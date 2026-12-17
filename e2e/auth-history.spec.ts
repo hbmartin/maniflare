@@ -49,7 +49,6 @@ test(
       const pending = await context.newPage()
       const member = await context.newPage()
       // Headless Chromium draws all three tabs' backgrounds in software.
-      // Keep motion enabled for the sign-in and onboarding confetti checks.
       if (browserName === 'chromium')
         await Promise.all([requester, pending, member].map(withoutWebGL))
       await requester.goto('/onboarding?next=' + encodeURIComponent(DESTINATION))
@@ -126,8 +125,6 @@ test(
           await username.fill(paddedUsername)
           await username.press('Enter')
           await expect(join).toHaveAttribute('aria-busy', 'true')
-          // Confetti is for a win, not for joining (decision Q34).
-          await expect(member.getByTestId('sign-in-confetti')).toHaveCount(0)
         } finally {
           releaseJoin()
         }
@@ -135,7 +132,6 @@ test(
         await expect(member).toHaveURL('/welcome?next=' + encodeURIComponent(DESTINATION))
         await member.getByRole('button', { name: 'Skip', exact: true }).click()
         await expect(member).toHaveURL(DESTINATION)
-        await expect(member.getByTestId('sign-in-confetti')).toHaveCount(0)
         await expect(member.getByTestId('auth-background')).toHaveCount(0)
 
         await returnToTab(requester)
