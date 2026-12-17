@@ -1,8 +1,8 @@
 import { orderBy, sortBy } from 'lodash'
 import { Answer } from './answer'
 import { getAnswerProbability } from './calculate'
-import { MultiPoints } from './chart'
-import { MultiContract } from './contract'
+import { MultiPoints, thinPoints } from './chart'
+import { isBinaryMulti, MultiContract } from './contract'
 
 // Pure helpers for the multiple choice market chart.
 
@@ -71,6 +71,14 @@ export const getDefaultGraphedAnswerIds = (
   }
   return ranked.filter((a) => chosen.has(a.id)).map((a) => a.id)
 }
+
+// The answers a multiple choice chart draws when the page opens: both of a
+// market of two, otherwise the ones it draws until the Member picks their own.
+// The page comes with these lines.
+export const getChartAnswerIds = (contract: MultiContract) =>
+  isBinaryMulti(contract)
+    ? contract.answers.map((a) => a.id)
+    : getDefaultGraphedAnswerIds(contract, contract.answers)
 
 // The value of a step line at time t: the y of its last point at or before t.
 // Undefined if the line has not started by then. `points` must be sorted by x.
@@ -165,30 +173,6 @@ const NO_LINE_POINTS: LinePoints = []
 
 const isInTimeOrder = (points: { x: number }[]) =>
   points.every((p, i) => i === 0 || points[i - 1].x <= p.x)
-
-// Thins points to a few from each of at most `stretches` runs of equal
-// length: the first, the last, the lowest and the highest of the run. Only
-// points that are there are kept, in the order they were in, so the last
-// point of all is always one of them and nothing is placed at a time the
-// line was not at.
-export const thinPoints = <P extends { x: number; y: number }>(points: P[], stretches: number) => {
-  const size = Math.max(1, Math.ceil(points.length / Math.max(1, stretches)))
-  const kept: P[] = []
-  for (let start = 0; start < points.length; start += size) {
-    const end = Math.min(start + size, points.length)
-    let lowest = start
-    let highest = start
-    for (let i = start; i < end; i++) {
-      if (points[i].y < points[lowest].y) lowest = i
-      if (points[i].y > points[highest].y) highest = i
-    }
-    const indexes = [start, lowest, highest, end - 1].sort((a, b) => a - b)
-    indexes.forEach((index, i) => {
-      if (i === 0 || index !== indexes[i - 1]) kept.push(points[index])
-    })
-  }
-  return kept
-}
 
 // A line cut down to at most `max` points: the newest half as it is, and the
 // rest thinned to fit in the other half.

@@ -1,4 +1,4 @@
-import { first, last, mapValues, meanBy } from 'lodash'
+import { mapValues } from 'lodash'
 
 export type Point<X, Y, T = unknown> = { x: X; y: Y; obj?: T }
 export type HistoryPoint<T = unknown> = Point<number, number, T>
@@ -73,34 +73,61 @@ export const maxMinBin = <P extends HistoryPoint>(points: P[], bins: number) => 
   return result
 }
 
-export function binAvg<P extends HistoryPoint>(sorted: P[], limit = 100) {
-  const length = sorted.length
-  if (length <= limit) {
-    return sorted
-  }
-
-  const min = first(sorted)?.x ?? 0
-  const max = last(sorted)?.x ?? 0
-  const binWidth = Math.ceil((max - min) / limit)
-
-  const newPoints = []
-
-  let lastY: number | undefined = sorted[0].y
-
-  for (let i = 0; i < limit; i++) {
-    const binStart = min + i * binWidth
-    const binEnd = binStart + binWidth
-    const binPoints = sorted.filter((p) => p.x >= binStart && p.x < binEnd)
-
-    if (binPoints.length > 0) {
-      const avg = meanBy(binPoints, 'y')
-      lastY = last(binPoints)!.y
-      newPoints.push({ x: binEnd, y: avg })
-    } else if (lastY != undefined) {
-      newPoints.push({ x: binEnd, y: lastY })
-      lastY = undefined
+// Thins points to a few from each of at most `stretches` runs of equal
+// length: the first, the last, the lowest and the highest of the run. Only
+// points that are there are kept, in the order they were in, so the last
+// point of all is always one of them and nothing is placed at a time the
+// line was not at.
+export const thinPoints = <P extends { x: number; y: number }>(points: P[], stretches: number) => {
+  const size = Math.max(1, Math.ceil(points.length / Math.max(1, stretches)))
+  const kept: P[] = []
+  for (let start = 0; start < points.length; start += size) {
+    const end = Math.min(start + size, points.length)
+    let lowest = start
+    let highest = start
+    for (let i = start; i < end; i++) {
+      if (points[i].y < points[lowest].y) lowest = i
+      if (points[i].y > points[highest].y) highest = i
     }
+    const indexes = [start, lowest, highest, end - 1].sort((a, b) => a - b)
+    indexes.forEach((index, i) => {
+      if (i === 0 || index !== indexes[i - 1]) kept.push(points[index])
+    })
   }
+  return kept
+}
 
-  return newPoints
+// The most chart points a market page carries. A chart with more is thinned on
+// the server, and the Member's range or zoom fetches the rest of a window.
+export const MAX_PAGE_CHART_POINTS = 500
+
+// A line cut down to at most `limit` points, keeping the highs and lows of
+// every stretch, its first point and its last one exactly. A line that fits is
+// returned as it is.
+export const thinToLimit = <P extends { x: number; y: number }>(points: P[], limit: number) => {
+  if (points.length <= limit) return points
+  if (limit <= 0) return []
+  const lastPoint = points[points.length - 1]
+  if (limit === 1) return [lastPoint]
+  // Each stretch keeps up to four points: its first, last, lowest and highest.
+  if (limit < 4) return [points[0], lastPoint]
+  return thinPoints(points, Math.floor(limit / 4))
+}
+
+// Several lines cut down to at most `limit` points in all. Each line gets an
+// equal share, and a line that needs less than its share leaves the rest to
+// the others.
+export const thinLines = <P extends { x: number; y: number }>(
+  lines: { [id: string]: P[] },
+  limit: number
+) => {
+  const ids = Object.keys(lines).sort((a, b) => lines[a].length - lines[b].length)
+  const thinned: { [id: string]: P[] } = {}
+  let left = limit
+  ids.forEach((id, i) => {
+    const share = Math.floor(left / (ids.length - i))
+    thinned[id] = thinToLimit(lines[id], share)
+    left -= thinned[id].length
+  })
+  return thinned
 }
