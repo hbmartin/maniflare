@@ -11,7 +11,12 @@ import type { ContractMetric } from 'common/contract-metric'
 import { getNewContract } from 'common/new-contract'
 import type { User } from 'common/user'
 import { AuthContext } from 'web/lib/auth/auth-context'
-import { useAllSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
+import {
+  SavedContractMetrics,
+  SeededContractMetrics,
+  useAllSavedContractMetrics,
+  useSavedContractMetricsStatus,
+} from 'web/hooks/use-saved-contract-metrics'
 import {
   clearPersistentLocalState,
   flushPersistentLocalState,
@@ -63,6 +68,7 @@ beforeEach(() => {
     const url = new URL(String(input), window.location.href)
     assert.match(url.pathname, /\/market\/saved-metrics\/positions$/)
     const userId = url.searchParams.get('userId') ?? ''
+    if (userId === 'broken') return Response.json({ message: 'down' }, { status: 500 })
     const metrics = await new Promise<ContractMetric[]>((resolve) => {
       pending[userId] = resolve
     })
@@ -160,4 +166,59 @@ test('returning to an account discards the response from the previous visit', as
     'contract-metrics-alice-saved-metrics-undefined-saved'
   )
   assert.equal(saved?.[0]?.totalShares.YES, 10)
+})
+
+function Status(props: { seen: SavedContractMetrics[]; seed?: SeededContractMetrics }) {
+  props.seen.push(useSavedContractMetricsStatus(contract, undefined, props.seed))
+  return null
+}
+
+function mountStatus(userId: string, seed?: SeededContractMetrics) {
+  const root = createRoot(document.createElement('div'))
+  roots.push(root)
+  const seen: SavedContractMetrics[] = []
+  act(() =>
+    root.render(
+      <AuthContext.Provider
+        value={{ user: userOf(userId), privateUser: undefined, authLoaded: true }}
+      >
+        <Status seen={seen} seed={seed} />
+      </AuthContext.Provider>
+    )
+  )
+  return seen
+}
+
+test("the server's positions show on the first render, as this resolution's", async () => {
+  const seed = { userId: 'alice', resolution: null, metrics: [positionOf('alice', 7)] }
+  const seen = mountStatus('alice', seed)
+  assert.equal(seen[0].metrics?.[0]?.totalShares.YES, 7)
+  assert.equal(seen[0].fresh, true)
+  // The browser's read still lands, and replaces the seed.
+  await answer('alice', [positionOf('alice', 8)])
+  assert.equal(seen.at(-1)?.metrics?.[0]?.totalShares.YES, 8)
+  assert.equal(seen.at(-1)?.fresh, true)
+})
+
+test("a seed for another Member, or a stored copy, isn't fresh until the read lands", async () => {
+  const seen = mountStatus('alice', {
+    userId: 'bob',
+    resolution: null,
+    metrics: [positionOf('bob')],
+  })
+  assert.deepEqual(owners(seen[0].metrics), [])
+  assert.equal(seen[0].fresh, false)
+  await answer('alice', [])
+  assert.equal(seen.at(-1)?.fresh, true)
+  assert.deepEqual(seen.at(-1)?.metrics, [])
+})
+
+test('a failed read says so, rather than reading as no bets', async () => {
+  const seen = mountStatus('broken')
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  const last = seen.at(-1)
+  assert.equal(last?.fresh, false)
+  assert.equal(last?.failed, true)
 })

@@ -53,7 +53,10 @@ import { useNowAtDeadlines } from 'web/hooks/use-now-at-deadlines'
 import { useReview } from 'web/hooks/use-review'
 import { useSaveCampaign } from 'web/hooks/use-save-campaign'
 import { useSaveContractVisitsLocally } from 'web/hooks/use-save-visits'
-import { useAllSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
+import {
+  SeededContractMetrics,
+  useSavedContractMetricsStatus,
+} from 'web/hooks/use-saved-contract-metrics'
 import { useTracking } from 'web/hooks/use-tracking'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { useDisplayUserById } from 'web/hooks/use-users'
@@ -72,6 +75,8 @@ export function ContractPageContent(
   props: ContractParams & {
     // Read with the page; undefined if that read failed.
     details?: MarketPageDetails
+    // The viewer's positions, read with the page.
+    myMetrics?: SeededContractMetrics
   }
 ) {
   const {
@@ -94,8 +99,14 @@ export function ContractPageContent(
 
   const user = useUser()
 
-  const allMetrics = useAllSavedContractMetrics(liveContract)
+  const {
+    metrics: allMetrics,
+    fresh: metricsFresh,
+    failed: metricsFailed,
+    retry: retryMetrics,
+  } = useSavedContractMetricsStatus(liveContract, undefined, props.myMetrics)
   const myContractMetrics = allMetrics?.find(isSummary)
+  const metricState = metricsFresh ? 'ready' : metricsFailed ? 'failed' : 'loading'
   const topContractMetrics = props.topContractMetrics
 
   const privateUser = usePrivateUser()
@@ -144,24 +155,32 @@ export function ContractPageContent(
 
   const { isResolved, outcomeType, resolution, closeTime, creatorId } = liveContract
 
-  // What the page shows beyond the market. Read again if the page came
-  // without it, or if the market resolved while open: its results are new.
-  const [details, setDetails] = useState(props.details)
-  const resolvedSinceLoad = !!isResolved && !props.contract.isResolved
-  const needsDetails = !props.details || resolvedSinceLoad
+  // What the page shows beyond the market, for the resolution it was read
+  // at. Read again if the page came without it, or when the market resolves,
+  // unresolves or resolves again: its results are new. Until then the old
+  // results aren't shown under the new outcome.
+  const resolutionTime = liveContract.resolutionTime ?? null
+  const [readDetails, setReadDetails] = useState({
+    forResolutionTime: props.contract.resolutionTime ?? null,
+    details: props.details,
+  })
+  const detailsCurrent = readDetails.forResolutionTime === resolutionTime
+  const details = detailsCurrent ? readDetails.details : undefined
+  const needsDetails = !detailsCurrent || !readDetails.details
   useEffect(() => {
     if (!needsDetails) return
     let cancelled = false
+    const forResolutionTime = resolutionTime
     api('market/:id/page-details', { id: props.contract.id })
       .then((read) => {
-        if (!cancelled) setDetails(read)
+        if (!cancelled) setReadDetails({ forResolutionTime, details: read })
       })
       .catch((error) => console.error(error))
     return () => {
       cancelled = true
     }
-  }, [needsDetails, resolvedSinceLoad, props.contract.id])
-  const hasApiBets = !!details?.hasApiBets || bets.some((bet) => bet.isApi)
+  }, [needsDetails, resolutionTime, props.contract.id])
+  const hasApiBets = !!readDetails.details?.hasApiBets || bets.some((bet) => bet.isApi)
 
   const resultsShown = showsResultsCard(liveContract)
   const positionCard = useMemo(
@@ -182,12 +201,14 @@ export function ContractPageContent(
         contract={liveContract}
         details={details}
         metric={myContractMetrics}
+        metricState={metricState}
+        onRetryMetric={retryMetrics}
         user={user}
         yourNewBets={yourNewBets}
         chart={chart}
       />
     ),
-    [liveContract, details, myContractMetrics, user, yourNewBets]
+    [liveContract, details, myContractMetrics, metricState, retryMetrics, user, yourNewBets]
   )
   const { coverImageUrl } = liveContract
 

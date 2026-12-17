@@ -53,6 +53,38 @@ test('the outcome, in words', () => {
   assert.deepEqual(marketOutcome(multi('MKT')), { text: 'Several answers' })
 })
 
+test('a weighted resolution names its answers and how the payout split', () => {
+  const red = { id: 'red', text: 'Red' } as Answer
+  const weighted = {
+    ...multi('CHOOSE_MULTIPLE'),
+    answers: [blue, red, other],
+    resolutions: { blue: 25, red: 60, other: 15 },
+  } as unknown as Contract
+  assert.deepEqual(marketOutcome(weighted), {
+    text: 'Several answers',
+    answers: 'Red 60% · Blue 25% · Other 15%',
+  })
+})
+
+test('an independent market lists the answers that resolved YES, and partly', () => {
+  const independent = {
+    ...multi('MKT'),
+    shouldAnswersSumToOne: false,
+    answers: [
+      { ...blue, resolution: 'YES' },
+      { id: 'red', text: 'Red', resolution: 'MKT', resolutionProbability: 0.3 },
+      { id: 'green', text: 'Green', resolution: 'YES' },
+      { id: 'grey', text: 'Grey', resolution: 'NO' },
+    ],
+  } as unknown as Contract
+  assert.equal(marketOutcome(independent).answers, 'Blue, Green YES · Red 30%')
+  const allNo = {
+    ...independent,
+    answers: [{ ...blue, resolution: 'NO' }],
+  } as unknown as Contract
+  assert.equal(marketOutcome(allNo).answers, 'No answer resolved YES')
+})
+
 test("the Member's result: won, lost or even, by the profit shown", () => {
   assert.deepEqual(yourResult(binary(), metric({ profit: 16, payout: 36 })), {
     kind: 'won',
@@ -85,6 +117,12 @@ test('a cancelled market refunds what was put in, less what sales returned', () 
     text({ totalAmountInvested: 20, totalAmountSold: 20 }),
     'Nothing to refund: your sales returned what you paid'
   )
+  // Less than a mana either way still settles, and says how much exactly.
+  assert.equal(text({ totalAmountInvested: 20, totalAmountSold: 19.75 }), 'Ṁ0.25 refunded')
+  assert.equal(
+    text({ totalAmountInvested: 20, totalAmountSold: 20.4 }),
+    'Ṁ0.40 taken back: your sales returned more than you paid'
+  )
 })
 
 test('no result for a Member who never bet', () => {
@@ -105,5 +143,30 @@ test('the first caller: their side, the answer, and the Chance then', () => {
   assert.equal(
     firstCallerText(multi('blue'), { ...caller, answerId: 'blue', prob: 0.45 }),
     'bet YES on Blue at 45%'
+  )
+})
+
+test('on a versus market the first caller backs an answer, whichever it was stored on', () => {
+  const red = { id: 'red', text: 'Red' } as Answer
+  const versus = {
+    ...multi('red'),
+    answers: [blue, red],
+    addAnswersMode: 'DISABLED',
+    shouldAnswersSumToOne: true,
+  } as unknown as Contract
+  const caller = {
+    id: 'u',
+    username: 'carol',
+    name: 'Carol',
+    outcome: 'NO',
+    answerId: 'blue',
+    prob: 0.6,
+    time: 0,
+  } as FirstCaller
+  // NO on Blue at Blue's 60% backs Red at 40%.
+  assert.equal(firstCallerText(versus, caller), 'bet on Red at 40%')
+  assert.equal(
+    firstCallerText(versus, { ...caller, outcome: 'YES', answerId: 'red', prob: 0.4 }),
+    'bet on Red at 40%'
   )
 })
