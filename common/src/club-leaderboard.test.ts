@@ -37,6 +37,21 @@ describe('rankScores', () => {
     expect(ranked.map((r) => r.rank)).toEqual([1, 1])
   })
 
+  it('ties scores by their value to a millionth of a Mana, not by closeness to a neighbour', () => {
+    const rank = (scores: number[]) =>
+      rankScores(scores.map((score, i) => ({ userId: String(i), score }))).map((r) => r.rank)
+    // A few billionths apart: one score, whether or not another lies between.
+    expect(rank([10, 10 - 0.8e-9, 10 - 1.6e-9])).toEqual([1, 1, 1])
+    expect(rank([10, 10 - 1.6e-9])).toEqual([1, 1])
+    // Each a hair below the last, but the run spans more than a millionth.
+    const run = rank(Array.from({ length: 3000 }, (_, i) => 10 - i * 0.9e-9))
+    expect(run[0]).toBe(1)
+    expect(run.at(-1)).toBeGreaterThan(1)
+    // More than a millionth apart: separate scores.
+    expect(rank([10, 10 - 2e-6, 10 - 4e-6])).toEqual([1, 2, 3])
+    expect(rank([-10, -10 - 2e-6])).toEqual([1, 2])
+  })
+
   it('gives a large group of equal scores one rank, in one pass', () => {
     const zeros = Array.from({ length: 50_000 }, (_, i) => ({ userId: `z${i}`, score: 0 }))
     const ranked = rankScores([{ userId: 'top', score: 5 }, ...zeros, { userId: 'low', score: -1 }])

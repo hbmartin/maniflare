@@ -152,12 +152,19 @@ export const seasonAt = (at: number) => yearMonth(new Date(at)) - yearMonth(LEAG
 export const clubSeasonNumber = (season: number, firstSeason: number) => season - firstSeason + 1
 
 /**
+ * Season 1's year and month (1–12): LEAGUES_START's in the instance timezone.
+ * That is May 2023, or April where clocks ran behind Pacific time, as in Honolulu.
+ */
+const firstSeasonMonth = () => instanceDateString(LEAGUES_START).split('-').map(Number)
+
+/**
  * The name of the month `season` runs in, the same on the server and in every
- * browser: seasons are counted in months from LEAGUES_START (May 2023).
+ * browser. Counted from season 1's month as seasonCalendarDay counts, so the
+ * name always matches the dates the season runs between.
  */
 export const getSeasonMonth = (season: number) => {
-  const months = 2023 * 12 + 4 + season - 1
-  const midMonth = Date.UTC(Math.floor(months / 12), months % 12, 15)
+  const [year, month] = firstSeasonMonth()
+  const midMonth = Date.UTC(year, month + season - 2, 15)
   return dateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' }).format(midMonth)
 }
 
@@ -169,7 +176,7 @@ export const getSeasonMonth = (season: number) => {
  * The stored end times (get-season-info) are the actual boundaries.
  */
 export const seasonCalendarDay = (season: number, day = 1) => {
-  const [year, month] = instanceDateString(LEAGUES_START).split('-').map(Number)
+  const [year, month] = firstSeasonMonth()
   const target = Date.UTC(year, month + season - 2, day)
   const noon = target + 12 * HOUR_MS
   // At UTC noon, far eastern timezones may already be on the following day.
