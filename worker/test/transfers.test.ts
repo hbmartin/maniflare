@@ -181,7 +181,7 @@ describe('transfers', () => {
       const comment = await json(
         await apiCall(ben, 'comment', {
           contractId: questionId,
-          markdown: 'The moon pulls on the sea.',
+          content: 'The moon pulls on the sea.',
         })
       )
       commentId = comment.id
