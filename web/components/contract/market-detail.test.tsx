@@ -72,7 +72,7 @@ test('market charts show only useful periods and retain the reset option when zo
       />
     )
   assert.equal(periods(HOUR_MS - 1), '')
-  assert.match(periods(HOUR_MS - 1, true), />ALL</)
+  assert.match(periods(HOUR_MS - 1, true), />All</)
   const day = periods(DAY_MS)
   assert.match(day, /Chart time range/)
   assert.match(day, />1D</)
