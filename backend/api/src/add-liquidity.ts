@@ -46,7 +46,7 @@ export const addContractLiquidity = async (
   const pg = createSupabaseDirectClient()
   return await pg.tx(async (tx) => {
     const contract = await getContract(tx, contractId)
-    if (!contract) throw new APIError(404, 'Contract not found')
+    if (!contract) throw new APIError(404, 'Market not found')
     assertManaMarket(contract)
 
     const token = contract.token ?? 'MANA'
@@ -57,7 +57,7 @@ export const addContractLiquidity = async (
     )
     // No row (a fresh instance) means trading is on.
     if (systemStatus && !systemStatus.status) {
-      throw new APIError(403, `Trading with ${token} is currently disabled.`)
+      throw new APIError(403, `Betting with ${token} is currently disabled.`)
     }
 
     // isMultiCpmm covers both cpmm-multi-1 and cpmm-multi-2; the subsidy lands in
@@ -66,7 +66,7 @@ export const addContractLiquidity = async (
     // float-p add for cpmm-multi-2; see 2b.6).
     // Only markets of neither kind reach this, so the message needn't name cpmm-multi-2.
     if (contract.mechanism !== 'cpmm-1' && !isMultiCpmm(contract))
-      throw new APIError(403, 'Only cpmm-1 and cpmm-multi-1 are supported')
+      throw new APIError(403, "Liquidity can't be added to this kind of market")
 
     // A resolved market has paid out its pools and pending subsidy, and would
     // strand this subsidy. Resolving the whole market leaves each answer's
@@ -91,20 +91,20 @@ export const addContractLiquidity = async (
           "Liquidity can't be added to a single answer on this market: it was created before multiple choice markets supported it."
         )
       answer = contract.answers.find((a) => a.id === answerId)
-      if (!answer) throw new APIError(404, 'Answer not found on this contract')
+      if (!answer) throw new APIError(404, 'Answer not found on this market')
       // A resolved answer has paid out its pools and subsidy, and never pays
       // out again, so a subsidy added to it would be lost.
       if (answer.resolution) throw new APIError(403, 'This answer is already resolved')
     }
 
     const { closeTime } = contract
-    if (closeTime && Date.now() > closeTime) throw new APIError(403, 'Trading is closed')
+    if (closeTime && Date.now() > closeTime) throw new APIError(403, 'This market is closed')
 
     if (!isFinite(amount)) throw new APIError(400, 'Invalid amount')
 
     const user = await getUser(userId, tx)
-    if (!user) throw new APIError(401, 'Your account was not found')
-    if (user.userDeleted) throw new APIError(403, 'Your account has been deleted')
+    if (!user) throw new APIError(401, "We couldn't find you. Sign in again.")
+    if (user.userDeleted) throw new APIError(403, 'Your profile has been deleted')
 
     if (user.balance < amount) throw new APIError(403, 'Insufficient balance')
 

@@ -14,8 +14,8 @@ export const setbotstatus: APIHandler<'set-bot-status'> = async (props, auth) =>
     throwErrorIfNotMod(auth)
   }
   const user = await getUser(userId)
-  if (!user) throw new APIError(404, 'User not found')
-  if (user.role === 'admin') throw new APIError(403, 'Cannot modify admin bot status')
+  if (!user) throw new APIError(404, 'Member not found')
+  if (user.role === 'admin') throw new APIError(403, "An Admin's bot status can't be changed")
 
   const pg = createSupabaseDirectClient()
   await updateUser(pg, userId, { isBot })

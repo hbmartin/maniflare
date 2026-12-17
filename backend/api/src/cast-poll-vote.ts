@@ -42,17 +42,17 @@ type VoteInput = {
 const castPollVoteMain = async (contractId: string, userId: string, voteInput: VoteInput) => {
   const user = await getUser(userId)
   if (!user) {
-    throw new APIError(404, 'User not found')
+    throw new APIError(404, "We couldn't find you. Sign in again.")
   }
   const pg = createSupabaseDirectClient()
   const res = await pg.tx(async (t) => {
     const contract = (await getContract(t, contractId)) as PollContract | null
     if (!contract) {
-      throw new APIError(404, 'Contract not found')
+      throw new APIError(404, 'Market not found')
     }
 
     if (contract.outcomeType !== 'POLL') {
-      throw new APIError(403, 'This contract is not a poll')
+      throw new APIError(403, 'This market is not a poll')
     }
     // poll-poll-resolutions counts the votes once the poll closes.
     if (

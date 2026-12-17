@@ -23,11 +23,11 @@ export const seesUnlistedOf = (viewer: Actor | undefined, userId: string | undef
   !!viewer && (isAdmin(viewer) || (!!userId && viewer.uid === userId))
 
 export const throwErrorIfNotMod = (actor: Actor) => {
-  if (!isAdminOrModActor(actor)) throw new APIError(403, 'Only an admin or mod can do this.')
+  if (!isAdminOrModActor(actor)) throw new APIError(403, 'Only an Admin or Mod can do this.')
 }
 
 export const throwErrorIfNotAdmin = (actor: Actor) => {
-  if (!isAdmin(actor)) throw new APIError(403, 'Only an admin can do this.')
+  if (!isAdmin(actor)) throw new APIError(403, 'Only an Admin can do this.')
 }
 
 /** Another User's role: null for none, or for no such User. */

@@ -36,7 +36,7 @@ export const awardBountyCommand = command(
     const pg = createSupabaseDirectClient()
 
     const user = await getUser(fromUserId)
-    if (!user) throw new APIError(404, 'User not found')
+    if (!user) throw new APIError(404, "We couldn't find you. Sign in again.")
 
     // Fetch bans for the user
     const userBans = await pg.manyOrNone<UserBan>(
@@ -51,13 +51,13 @@ export const awardBountyCommand = command(
 
     const contract = await getContractSupabase(contractId)
 
-    if (!contract) throw new APIError(404, 'Contract not found')
+    if (!contract) throw new APIError(404, 'Market not found')
     if (contract.mechanism !== 'none' || contract.outcomeType !== 'BOUNTIED_QUESTION') {
-      throw new APIError(400, 'Invalid contract, only bountied questions are supported')
+      throw new APIError(400, "This market doesn't have a bounty")
     }
 
     if (contract.creatorId !== fromUserId) {
-      throw new APIError(403, 'A bounty can only be given by the creator of the question')
+      throw new APIError(403, "Only the market's creator can give a bounty")
     }
 
     return await pg.tx(async (tx) => {
@@ -73,7 +73,7 @@ export const awardBountyCommand = command(
       }
       const comment = await getComment(tx, commentId)
       if (comment.contractId !== contractId)
-        throw new APIError(404, 'Comment not found on this question')
+        throw new APIError(404, 'Comment not found on this market')
       const txn = await runAwardBountyTxn(tx, {
         fromId: contractId,
         fromType: 'CONTRACT',

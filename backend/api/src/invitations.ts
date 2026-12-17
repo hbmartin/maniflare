@@ -39,7 +39,7 @@ export const createInvitationForUser: APIHandler<'create-invitation'> = async (
   let mode: InviteMode = null
   try {
     if (auth.creds.kind === 'key')
-      throw new APIError(403, 'Invite people from the site, not with an API key')
+      throw new APIError(403, 'Invite people in your browser, not with an API key')
     await throwIfBannedFromAction(db, auth.uid, 'invite')
     const settings = await getInvitationSettings(db)
     mode = inviteModeFor(auth.role, settings.policy)
@@ -114,7 +114,7 @@ export const getMyInvitations: APIHandler<'my-invitations'> = async (_, auth) =>
 
 export const resendMyInvitation: APIHandler<'resend-my-invitation'> = async ({ id }, auth, req) => {
   if (auth.creds.kind === 'key')
-    throw new APIError(403, 'Send invitations from the site, not with an API key')
+    throw new APIError(403, 'Send invitations in your browser, not with an API key')
   const db = getDb()
   await throwIfBannedFromAction(db, auth.uid, 'invite')
   const invitation = await resendOwnInvitation(db, getContext().env, id, auth.uid, signInUrl(req))

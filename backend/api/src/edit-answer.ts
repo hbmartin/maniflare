@@ -17,15 +17,16 @@ export const editanswercpmm: APIHandler<'edit-answer-cpmm'> = async (props, auth
 
   // Check for bans
   const user = await getUser(auth.uid)
-  if (!user) throw new APIError(404, 'User not found')
-  if (user.userDeleted) throw new APIError(403, 'Your account has been deleted')
+  if (!user) throw new APIError(404, "We couldn't find you. Sign in again.")
+  if (user.userDeleted) throw new APIError(403, 'Your profile has been deleted')
   const userBans = await getActiveUserBans(auth.uid)
   if (isUserBanned(userBans, 'marketControl') || user.isBannedFromPosting)
     throw new APIError(403, 'You are banned from editing answers')
   const contract = await getContract(pg, contractId)
-  if (!contract) throw new APIError(404, 'Contract not found')
+  if (!contract) throw new APIError(404, 'Market not found')
 
-  if (!isMultiCpmm(contract)) throw new APIError(403, 'Requires a cpmm multiple choice contract')
+  if (!isMultiCpmm(contract))
+    throw new APIError(403, 'Only answers on multiple choice markets can be edited')
 
   const isModOrAdmin = isAdmin(auth) || isMod(auth)
 
@@ -46,10 +47,10 @@ export const editanswercpmm: APIHandler<'edit-answer-cpmm'> = async (props, auth
     !isModOrAdmin &&
     answer.createdTime < Date.now() - HOUR_MS
   )
-    throw new APIError(403, 'Answerer can only edit answer within 1 hour of creation')
+    throw new APIError(403, 'You can only edit your answer within an hour of adding it')
 
   if (answer.userId !== auth.uid && contract.creatorId !== auth.uid && !isModOrAdmin)
-    throw new APIError(403, 'Contract owner, mod, or answer owner required')
+    throw new APIError(403, "Only the market's creator, a Mod or the answer's author can edit it")
 
   const update = removeUndefinedProps({ text, color })
   await updateAnswer(pg, answerId, update)

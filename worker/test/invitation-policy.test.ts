@@ -27,7 +27,7 @@ import {
 // policy. The policy is the instance's, so the steps share one database (a
 // file of their own) and run in order.
 
-const NEUTRAL = 'That email already has an account or an invitation'
+const NEUTRAL = 'That email already belongs to a member or has an invitation'
 
 const notification = (userId: string, id: string) =>
   env.DB.prepare(

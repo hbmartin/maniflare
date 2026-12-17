@@ -19,7 +19,7 @@ const checkAccess = async (contractId: string, auth: AuthedUser) => {
   const pg = createSupabaseDirectClient()
   const contract = (await getContract(pg, contractId)) as PollContract
   if (!contract) {
-    throw new APIError(404, 'Contract not found')
+    throw new APIError(404, 'Market not found')
   }
   const isCreator = auth.uid === contract.creatorId
   const canShowVoters =

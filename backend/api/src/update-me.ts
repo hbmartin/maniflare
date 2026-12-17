@@ -23,16 +23,19 @@ export const updateMe: APIHandler<'me/update'> = async (props, auth) => {
   const userId = targetUserId ?? auth.uid
   const user = await getUser(userId)
   if (!user)
-    throw new APIError(404, isAdminUpdate ? 'Target user not found' : 'Your account was not found')
+    throw new APIError(
+      404,
+      isAdminUpdate ? 'Member not found' : "We couldn't find you. Sign in again."
+    )
 
   // If admin update, check admin permissions
   if (isAdminUpdate) {
     throwErrorIfNotAdmin(auth)
   } else {
-    if (user.userDeleted) throw new APIError(403, 'Your account is deleted')
+    if (user.userDeleted) throw new APIError(403, 'Your profile has been deleted')
     // Only check bans for self-updates, allow admins to update banned users
     if (user.isBannedFromPosting) {
-      throw new APIError(403, 'Your account is banned')
+      throw new APIError(403, 'You are banned from posting')
     }
   }
 
@@ -41,7 +44,7 @@ export const updateMe: APIHandler<'me/update'> = async (props, auth) => {
     if (!isAdminUpdate && user.canChangeUsername === false) {
       throw new APIError(
         403,
-        'You are not allowed to change your username. Contact support if you believe this is an error.'
+        'You are not allowed to change your username. Ask an Admin if you think this is a mistake.'
       )
     }
     const cleanedUsername = cleanUsername(update.username)

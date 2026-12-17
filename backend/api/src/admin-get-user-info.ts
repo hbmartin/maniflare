@@ -13,13 +13,13 @@ export const adminGetUserInfo: APIHandler<'get-user-info'> = async (body, auth) 
   // Get the user to verify they exist
   const user = await getUser(userId)
   if (!user) {
-    throw new APIError(404, 'User not found')
+    throw new APIError(404, 'Member not found')
   }
 
   // Get private user info
   const privateUser = await getPrivateUser(userId)
   if (!privateUser) {
-    throw new APIError(404, 'Private user not found')
+    throw new APIError(404, "Member's private data not found")
   }
 
   const pg = createSupabaseDirectClient()

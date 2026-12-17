@@ -28,7 +28,7 @@ export async function writeReaction(
     (r: { owner: string } | null) => r?.owner ?? null
   )
   if (!ownerId && !remove)
-    throw new APIError(404, `Failed to find ${contentType === 'comment' ? 'comment' : 'contract'}`)
+    throw new APIError(404, `Failed to find ${contentType === 'comment' ? 'comment' : 'market'}`)
 
   const values = { contentType, contentId, userId, type, ownerId }
   const mine = `content_type = $<contentType> and content_id = $<contentId>

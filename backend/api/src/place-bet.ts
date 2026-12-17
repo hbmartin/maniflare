@@ -122,10 +122,7 @@ const calculateBetResult = (
     if (limitProb !== undefined && outcomeType === 'BINARY') {
       const isRounded = floatingEqual(Math.round(limitProb * 100), limitProb * 100)
       if (!isRounded)
-        throw new APIError(
-          400,
-          'limitProb must be in increments of 0.01 (i.e. whole percentage points)'
-        )
+        throw new APIError(400, 'limitProb must be a whole percent (a multiple of 0.01)')
 
       limitProb = Math.round(limitProb * 100) / 100
     }
@@ -170,7 +167,7 @@ const calculateBetResult = (
       expiresMillisAfter
     )
   } else {
-    throw new APIError(400, 'Contract type/mechanism not supported (or is no longer)')
+    throw new APIError(400, "Bets on this kind of market aren't supported")
   }
 }
 
@@ -454,7 +451,7 @@ const assertLegWritable = (leg: NewBetResult, contract: MarketContract, isMulti:
     mechanism == 'cpmm-1' &&
     (!newP || !isFinite(newP) || Math.min(...Object.values(newPool ?? {})) < CPMM_MIN_POOL_QTY)
   ) {
-    throw new APIError(403, 'Trade too large for current liquidity pool.')
+    throw new APIError(403, "This bet is too large for the market's liquidity.")
   }
   // A cpmm-multi-2 answer's p can sit as far from 0.5 as a binary market's, and a
   // big enough trade drains a pool side outright. Refuse it as a binary market
@@ -466,7 +463,7 @@ const assertLegWritable = (leg: NewBetResult, contract: MarketContract, isMulti:
       (pool) => pool && isDrainedPool(pool)
     )
   ) {
-    throw new APIError(403, 'Trade too large for current liquidity pool.')
+    throw new APIError(403, "This bet is too large for the market's liquidity.")
   }
   // A single-answer cpmm-multi-2 trade the arbitrage couldn't price leaves the
   // probabilities missing summing to one, as one through an answer split off a

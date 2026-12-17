@@ -88,10 +88,11 @@ export const banuser: APIHandler<'ban-user'> = async (props, auth) => {
   } = props
   const pg = createSupabaseDirectClient()
   throwErrorIfNotMod(auth)
-  if ((await getUserRole(pg, userId)) === 'admin') throw new APIError(403, 'Cannot ban admin')
+  if ((await getUserRole(pg, userId)) === 'admin')
+    throw new APIError(403, 'Admins cannot be banned')
 
   const user = await getUser(userId)
-  if (!user) throw new APIError(404, 'User not found')
+  if (!user) throw new APIError(404, 'Member not found')
 
   // Handle clearing a specific mod alert by ID
   if (clearAlertId !== undefined) {

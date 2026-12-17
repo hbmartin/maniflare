@@ -21,7 +21,7 @@ export const getContractIdFromSlug = async (pg: SupabaseDirectClient, slug?: str
     [slug],
     (r) => r?.id as string
   )
-  if (!id) throw new APIError(400, 'No contract found with that slug')
+  if (!id) throw new APIError(400, 'No market found with that slug')
   return id
 }
 

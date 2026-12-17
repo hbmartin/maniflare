@@ -461,13 +461,13 @@ describe('membership', () => {
 
     // The existing session no longer works, and pages can tell why,
     expect(await json(await call('/api/v0/me', { cookie: bobCookie }), 403)).toMatchObject({
-      message: 'This account is deactivated',
+      message: "You've been deactivated",
       details: { deactivated: true },
     })
     // a code sent before Deactivation doesn't sign in,
     expect(await json(await verify('bob@example.test', code), 403)).toMatchObject({
       code: SIGN_IN_ACCOUNT_DEACTIVATED,
-      message: 'This account is deactivated',
+      message: 'This email belongs to a deactivated member',
     })
     // and no new code is sent.
     const after = await requestCode('bob@example.test')

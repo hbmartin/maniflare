@@ -163,7 +163,7 @@ describe('signed links', () => {
       vi.clearAllMocks()
       await call(method, { id: user.id, type: 'tagged_user', sig: signature })
       expectNoChange()
-      expect(sent()).toContain('/notifications?tab=settings&amp;section=tagged_user')
+      expect(sent()).toContain('/inbox?tab=settings&amp;section=tagged_user')
       expect(sent()).not.toContain(user.email!)
     }
   })
@@ -213,7 +213,7 @@ describe('signed links', () => {
   it('links to notification settings when no signing key is configured', () => {
     delete process.env.UNSUBSCRIBE_SIGNING_KEY
     expect(getUnsubscribeUrl(user.id, 'tagged_user')).toMatch(
-      /\/notifications\?tab=settings&section=tagged_user$/
+      /\/inbox\?tab=settings&section=tagged_user$/
     )
   })
 })

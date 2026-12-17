@@ -14,19 +14,18 @@ const deleteMarketMain = async (contractId: string, actor: Actor) => {
   const userId = actor.uid
   const pg = createSupabaseDirectClient()
   const contract = await getContract(pg, contractId)
-  if (!contract) throw new APIError(404, 'Contract not found')
+  if (!contract) throw new APIError(404, 'Market not found')
   const { creatorId } = contract
 
   if (creatorId !== userId && !isAdmin(actor))
-    throw new APIError(403, 'User is not creator of contract')
+    throw new APIError(403, "Only the market's creator can delete it")
 
   const { resolution, uniqueBettorCount } = contract
 
-  if (resolution !== 'CANCEL')
-    throw new APIError(403, 'Contract must be resolved N/A to be deleted')
+  if (resolution !== 'CANCEL') throw new APIError(403, 'Resolve the market N/A before deleting it')
 
   if (uniqueBettorCount && uniqueBettorCount >= 2)
-    throw new APIError(403, 'Contract must have less than 2 bettors to be deleted')
+    throw new APIError(403, 'Only a market with fewer than 2 traders can be deleted')
 
   await updateContract(pg, contractId, { deleted: true })
 

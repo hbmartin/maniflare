@@ -91,7 +91,7 @@ export function createAuth(
             if (session && normalizeEmail(session.user.email) !== normalizeEmail(email))
               throw APIError.from('CONFLICT', {
                 code: SIGN_IN_CONFIRMATION_REQUIRED,
-                message: 'Confirm before switching accounts.',
+                message: 'Confirm before signing in as someone else.',
               })
           }),
         },
@@ -114,7 +114,7 @@ export function createAuth(
                 if (await isDeactivated(db, session.userId))
                   throw APIError.from('FORBIDDEN', {
                     code: SIGN_IN_ACCOUNT_DEACTIVATED,
-                    message: 'This account is deactivated',
+                    message: 'This email belongs to a deactivated member',
                   })
               },
             },

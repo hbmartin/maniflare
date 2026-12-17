@@ -19,11 +19,11 @@ export const createchartannotation: APIHandler<'create-chart-annotation'> = asyn
   } = props
 
   const contract = await getContractSupabase(contractId)
-  if (!contract) throw new APIError(404, `Contract ${contractId} not found`)
+  if (!contract) throw new APIError(404, `Market ${contractId} not found`)
   if (contract.creatorId !== auth.uid) await throwErrorIfNotMod(auth)
 
   const creator = await getUser(auth.uid)
-  if (!creator) throw new APIError(404, 'Your account was not found')
+  if (!creator) throw new APIError(404, "We couldn't find you. Sign in again.")
   const pg = createSupabaseDirectClient()
 
   const comment = commentId ? await getComment(pg, commentId) : null

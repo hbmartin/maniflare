@@ -23,7 +23,7 @@ export const getUserCalibration: APIHandler<'get-user-calibration'> = async (pro
   // Check if user exists
   const user = await pg.oneOrNone(`SELECT id, balance FROM users WHERE id = $1`, [userId])
   if (!user) {
-    throw new APIError(404, 'User not found')
+    throw new APIError(404, 'Member not found')
   }
 
   // Run all independent queries in parallel for better performance

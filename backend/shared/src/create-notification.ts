@@ -277,7 +277,7 @@ export const createManaPaymentNotification = async (
       message: message ?? '',
       token,
     },
-    sourceTitle: 'User payments',
+    sourceTitle: 'Transfers',
   }
   const pg = createSupabaseDirectClient()
   await insertNotificationToSupabase(notification, pg)

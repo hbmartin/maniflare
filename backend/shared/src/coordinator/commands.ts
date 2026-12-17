@@ -115,7 +115,7 @@ export async function runCommand(runner: Runner, cmd: Command) {
     },
     {
       timeoutMs: WAIT_MS,
-      onTimeout: () => new APIError(503, 'Too many trades at once. Try again in a moment.'),
+      onTimeout: () => new APIError(503, 'The club is busy. Try again in a moment.'),
     }
   )
   // Its writes are committed: start the work it left for afterwards.
@@ -166,6 +166,6 @@ async function assertActive(uid: string) {
   const user = await createSupabaseDirectClient().oneOrNone<{
     deactivated_time: number | null
   }>(`select deactivated_time from users where id = $1`, [uid])
-  if (!user) throw new APIError(404, 'User not found.')
-  if (user.deactivated_time !== null) throw new APIError(403, 'Your account is deactivated.')
+  if (!user) throw new APIError(404, "We couldn't find you. Sign in again.")
+  if (user.deactivated_time !== null) throw new APIError(403, "You've been deactivated")
 }

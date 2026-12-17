@@ -51,7 +51,7 @@ export const claimmanalink: APIHandler<'claimmanalink'> = async (props, auth) =>
 
     const fromUser = await getUser(creator_id, tx)
     if (!fromUser) {
-      throw new APIError(500, `User ${creator_id} not found`)
+      throw new APIError(500, "The manalink's creator was not found")
     }
 
     // Fetch bans for the sender
@@ -64,7 +64,7 @@ export const claimmanalink: APIHandler<'claimmanalink'> = async (props, auth) =>
 
     const toUser = await getUser(auth.uid, tx)
     if (!toUser) {
-      throw new APIError(401, 'Your account was not found')
+      throw new APIError(401, "We couldn't find you. Sign in again.")
     }
 
     const data = {

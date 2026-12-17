@@ -3,6 +3,7 @@ import { keyBy } from 'lodash'
 import { APIError } from 'common/api/utils'
 import type { Insert } from 'common/db/types'
 import { Txn } from 'common/txn'
+import { formatMoney } from 'common/util/format'
 import { removeUndefinedProps } from 'common/util/object'
 import { randomHex } from 'common/util/random'
 import { SupabaseDirectClient } from 'shared/supabase/init'
@@ -62,7 +63,7 @@ export async function runTxns(
     const toSelf = txns.some(
       (t) => t.fromType === 'USER' && t.toType === 'USER' && t.fromId === id && t.toId === id
     )
-    if (!updates[id] && !toSelf) throw new APIError(404, `User ${id} not found`)
+    if (!updates[id] && !toSelf) throw new APIError(404, `Member ${id} not found`)
   }
   if (!opts.ignoreBalance) {
     for (const t of txns) {
@@ -71,7 +72,7 @@ export async function runTxns(
       if (from && from.balance < 0)
         throw new APIError(
           403,
-          `Insufficient balance: needed ${t.amount} but had ${from.balance + t.amount}`
+          `Insufficient balance: needed ${formatMoney(t.amount)} but had ${formatMoney(from.balance + t.amount)}`
         )
     }
   }

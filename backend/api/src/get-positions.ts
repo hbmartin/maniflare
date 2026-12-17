@@ -10,7 +10,7 @@ export const getPositions: APIHandler<'market/:id/positions'> = async (props, _)
   const { id: contractId } = props
 
   if (contractId === 'U3zLgOZkGUE7cvG98961') {
-    throw new APIError(404, `We're done with whales vs minnows, sorry!`)
+    throw new APIError(404, "This market's positions aren't available")
   }
   const pg = createSupabaseDirectClient()
 

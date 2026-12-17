@@ -46,7 +46,7 @@ export const verifyUnsubscribe = (userId: string, type: string, signature: unkno
 }
 
 export const getNotificationSettingsUrl = (type?: string) =>
-  instanceUrl('/notifications?tab=settings' + (type ? `&section=${encodeURIComponent(type)}` : ''))
+  instanceUrl('/inbox?tab=settings' + (type ? `&section=${encodeURIComponent(type)}` : ''))
 
 // Without a signing key there is no one-click link; the settings page (which
 // requires signing in) is the fallback.

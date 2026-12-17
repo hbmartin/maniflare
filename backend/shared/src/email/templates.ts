@@ -82,13 +82,12 @@ export const TEMPLATES = {
   'market-close': ({ name, question, volume, url }, { accentText, accentButton }) =>
     html`${para(greeting(name))}
     ${para(
-      html`Your question ${link(url, question, accentText)} has closed. It attracted ${volume} in
-      trades.`
+      html`Your market ${link(url, question, accentText)} has closed, with ${volume} in bets.`
     )}
     ${para(
-      `If you know the answer, please resolve it. If it closed too early, extend its close time to reopen trading.`
+      `If you know the answer, resolve it: the Members who bet are waiting. If it closed too early, move its close date to reopen betting.`
     )}
-    ${button(url, 'View question', accentButton)}`,
+    ${button(url, 'Resolve market', accentButton)}`,
 
   'market-answer': ({ name, answer, marketUrl }, { accentButton }) =>
     html`${para(`${name} added an answer:`)} ${quote(answer)}
@@ -97,7 +96,7 @@ export const TEMPLATES = {
   'new-unique-traders': (data, { accentText, accentButton }) =>
     html`${para(greeting(data.name))}
       ${para(
-        html`Your question ${link(data.marketUrl, data.marketTitle, accentText)} now has
+        html`Your market ${link(data.marketUrl, data.marketTitle, accentText)} now has
         ${data.totalPredictors} traders, ${data.newPredictors} of them new. The newest:`
       )}
       <ul style="margin:0 0 16px;padding-left:20px;line-height:1.6">
@@ -105,21 +104,21 @@ export const TEMPLATES = {
           (i) => html`<li>${data[`bettor${i}Name`]} ${data[`bet${i}Description`]}</li>`
         )}
       </ul>
-      ${button(data.marketUrl, 'View question', accentButton)}`,
+      ${button(data.marketUrl, 'View market', accentButton)}`,
 
   'market-resolved-bulk': (data, { accentText, accentButton }) =>
     html`${para(greeting(data.name))}
     ${para(
-      html`${data.creatorName}'s question ${link(data.url, data.question, accentText)} resolved
+      html`${data.creatorName}'s market ${link(data.url, data.question, accentText)} resolved
         <b>${data.outcome}</b>.`
     )}
-    ${para(`You put in ${data.investment}. Your payout is ${data.payout}.`)}
+    ${para(`You spent ${data.investment}. Your payout is ${data.payout}.`)}
     ${button(data.url, 'View market', accentButton)}`,
 
   'market-resolved-no-bets-bulk': (data, { accentText, accentButton }) =>
     html`${para(greeting(data.name))}
     ${para(
-      html`${data.creatorName}'s question ${link(data.url, data.question, accentText)}, which you
+      html`${data.creatorName}'s market ${link(data.url, data.question, accentText)}, which you
         follow, resolved <b>${data.outcome}</b>.`
     )}
     ${button(data.url, 'View market', accentButton)}`,
@@ -135,13 +134,13 @@ export const TEMPLATES = {
   'new-market-from-followed-user-bulk': (data, { accentText, accentButton }) =>
     html`${para(greeting(data.name))}
     ${para(
-      html`${data.creatorName}, whom you follow, asked a new question:
+      html`${data.creatorName}, whom you follow, created a new market:
       ${link(data.questionUrl, data.questionTitle, accentText)}`
     )}
-    ${button(data.questionUrl, 'View question', accentButton)}`,
+    ${button(data.questionUrl, 'View market', accentButton)}`,
 
   'market-movement-bulk': (data, { accentText }) =>
-    html`${para(greeting(data.name))} ${para(`Some questions you follow have moved:`)}
+    html`${para(greeting(data.name))} ${para(`Some markets you follow have moved:`)}
       <table role="presentation" style="border-collapse:collapse;margin:0 0 16px;width:100%">
         ${numbered(data, (i) => `question${i}Title`, 6).map((i) => {
           const up = data[`question${i}Up`] === '1'

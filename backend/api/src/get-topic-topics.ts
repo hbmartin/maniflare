@@ -10,7 +10,7 @@ export const getTopicTopics = async (props: { slug: string } | { id: string }) =
     id = props.id
   } else {
     const group = await pg.oneOrNone(`select id from groups where slug = $1`, [props.slug])
-    if (!group) throw new APIError(404, 'Group not found')
+    if (!group) throw new APIError(404, 'Topic not found')
     id = group.id
   }
 

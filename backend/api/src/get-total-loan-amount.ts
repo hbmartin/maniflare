@@ -10,7 +10,7 @@ export const getTotalLoanAmount: APIHandler<'get-total-loan-amount'> = async (_,
   const pg = createSupabaseDirectClient()
   const user = await getUser(auth.uid)
   if (!user) {
-    throw new APIError(404, `User ${auth.uid} not found`)
+    throw new APIError(404, "We couldn't find you. Sign in again.")
   }
 
   const now = Date.now()

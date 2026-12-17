@@ -31,7 +31,7 @@ const placeMultiBetMain = async (
     await fetchContractBetDataAndValidate(pg, { ...body, outcome: 'YES' }, uid, isApi)
 
   if (!isMultiCpmm(contract) || !('shouldAnswersSumToOne' in contract)) {
-    throw new APIError(400, 'Contract type/mechanism not supported')
+    throw new APIError(400, "Buying several answers at once isn't supported on this market")
   }
   if (!answers) throw new APIError(404, 'Answers not found')
 

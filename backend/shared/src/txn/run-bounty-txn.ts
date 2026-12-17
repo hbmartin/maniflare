@@ -1,6 +1,7 @@
 import { APIError } from 'common/api/utils'
 import { BountiedQuestionContract } from 'common/contract'
 import { BountyAddedTxn, BountyAwardedTxn, BountyCanceledTxn } from 'common/txn'
+import { formatMoney } from 'common/util/format'
 import { createSupabaseDirectClient, SupabaseTransaction } from 'shared/supabase/init'
 import { updateData } from 'shared/supabase/utils'
 import { getContract, getUser } from 'shared/utils'
@@ -17,9 +18,9 @@ const getBountiedQuestion = async (
   status: 400 | 403 = 400
 ) => {
   const contract = await getContract(tx, contractId)
-  if (!contract) throw new APIError(404, `Contract ${contractId} not found`)
+  if (!contract) throw new APIError(404, `Market ${contractId} not found`)
   if (contract.outcomeType !== 'BOUNTIED_QUESTION')
-    throw new APIError(status, 'Invalid contract, only bountied questions are supported')
+    throw new APIError(status, "This market doesn't have a bounty")
   return contract as BountiedQuestionContract
 }
 
@@ -58,7 +59,7 @@ export async function runAwardBountyTxn(
   if (bountyLeft < amount) {
     throw new APIError(
       400,
-      `There is only M${bountyLeft} of bounty left to award, which is less than M${amount}`
+      `Only ${formatMoney(bountyLeft)} of this bounty is left to give, less than ${formatMoney(amount)}`
     )
   }
   const txn = await runTxn(tx, txnData)
@@ -75,13 +76,13 @@ export async function runCancelBountyTxn(
   return await pg.tx(async (tx) => {
     const contract = await getBountiedQuestion(tx, fromId)
     const user = await getUser(toId, tx)
-    if (!user) throw new APIError(404, `User ${toId} not found`)
+    if (!user) throw new APIError(404, `Member ${toId} not found`)
 
     const amount = contract.bountyLeft
     if (amount != txnData.amount) {
       throw new APIError(
         500,
-        'Amount changed since bounty transaction concluded. possible duplicate call'
+        'The bounty changed while it was being given, possibly by a duplicate request.'
       )
     }
     const txn = await runTxn(tx, txnData)

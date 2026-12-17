@@ -20,7 +20,7 @@ const getUser = async (props: { id: string } | { username: string }) => {
 
   const result = await pg.oneOrNone(`select * from users where ${whereColumn} = $1`, [whereValue])
 
-  if (!result) throw new APIError(404, 'User not found')
+  if (!result) throw new APIError(404, 'Member not found')
 
   return toUserAPIResponse(convertUser(result))
 }
@@ -33,7 +33,7 @@ export const getLiteUser = async (props: { id: string } | { username: string }) 
             where ${'id' in props ? 'id' : 'username'} = $1`,
     ['id' in props ? props.id : props.username]
   )
-  if (!liteUser) throw new APIError(404, 'User not found')
+  if (!liteUser) throw new APIError(404, 'Member not found')
 
   return toDisplayUser(liteUser)
 }

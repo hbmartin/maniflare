@@ -31,13 +31,13 @@ export const multiSell: APIHandler<'multi-sell'> = async (props, auth) => {
   const pg = createSupabaseDirectClient()
 
   const user = await getUser(uid)
-  if (!user) throw new APIError(401, 'Your account was not found')
+  if (!user) throw new APIError(401, "We couldn't find you. Sign in again.")
 
   const contract = await getContract(pg, contractId)
-  if (!contract) throw new APIError(404, 'Contract not found')
+  if (!contract) throw new APIError(404, 'Market not found')
   await assertCanTrade(pg, uid, contract, isApi)
   if (!isMultiCpmm(contract) || !('shouldAnswersSumToOne' in contract))
-    throw new APIError(400, 'Contract type/mechanism not supported')
+    throw new APIError(400, "Selling several answers at once isn't supported on this market")
   // Selling every answer at once redeems full sets at M$1 each, which is
   // only sound when the answers are constrained to sum to one. On an
   // independent market the answer probabilities can add up to less than 1,
@@ -113,7 +113,7 @@ export const multiSell: APIHandler<'multi-sell'> = async (props, auth) => {
   const unpriceable = () =>
     new APIError(
       403,
-      "This sale can't be priced accurately at these odds. Try selling each answer on its own."
+      "This sale can't be priced accurately at these chances. Try selling each answer on its own."
     )
   let betResults: ReturnType<typeof getCpmmMultiSellSharesInfo>
   try {

@@ -12,7 +12,7 @@ const VIEW_COLUMNS = {
 export const recordContractView: APIHandler<'record-contract-view'> = async (body, auth) => {
   const { userId } = body
   if (userId !== auth.uid) {
-    throw new APIError(401, 'Can only insert views for own user ID.')
+    throw new APIError(401, 'You can only record your own views.')
   }
 
   // Each request records its own view after responding. A queue shared by

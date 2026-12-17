@@ -11,7 +11,7 @@ export const addOrRemoveTopicFromTopic: APIHandler<'group/by-id/:topId/group/:bo
   const pg = createSupabaseDirectClient()
 
   if (!isMod(auth) && !isAdmin(auth)) {
-    throw new APIError(403, 'You do not have permission to update group relationships')
+    throw new APIError(403, 'You do not have permission to update topic relationships')
   }
 
   if (remove) {

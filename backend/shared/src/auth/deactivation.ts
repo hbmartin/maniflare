@@ -33,7 +33,7 @@ export async function deactivateUser(
   try {
     await db.tx(async (tx) => {
       const user = await tx.oneOrNone('select id from users where id = $1', [userId])
-      if (!user) throw new APIError(404, 'User not found')
+      if (!user) throw new APIError(404, 'Member not found')
       if (opts.adminId) {
         tx.assert(
           `select 1 where exists (select 1 from users where id = $1 and role = 'admin')
@@ -169,5 +169,5 @@ export async function reactivateUser(db: Queryable, env: CleanupBindings, userId
   if (await db.oneOrNone('select id from users where id = $1', [userId]))
     // Deactivated again meanwhile, with a new cleanup to finish.
     throw new APIError(409, 'Their sessions are still being revoked. Try again.')
-  throw new APIError(404, 'User not found')
+  throw new APIError(404, 'Member not found')
 }

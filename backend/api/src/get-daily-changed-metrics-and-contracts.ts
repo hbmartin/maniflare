@@ -32,7 +32,7 @@ export function createDailyChangesLoader<T, P extends { userId: string }>(
       async () => {
         const release = slots.tryAcquire(signal, props.userId)
         if (!release)
-          throw new APIError(503, 'Daily Profit is busy. Try again in a moment.', { busy: true })
+          throw new APIError(503, 'Daily changes are busy. Try again in a moment.', { busy: true })
         try {
           return await compute(props)
         } finally {

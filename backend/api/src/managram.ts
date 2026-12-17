@@ -1,5 +1,6 @@
 import { canSendMana } from 'common/can-send-mana'
 import { buildArray } from 'common/util/array'
+import { formatMoney } from 'common/util/format'
 import { createManaPaymentNotification } from 'shared/create-notification'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import {
@@ -25,11 +26,11 @@ export const managram: APIHandler<'managram'> = onlyUsersWhoCanPerformAction(
     const fromId = auth.uid
 
     if (IS_PAUSED && !isAdmin(auth)) {
-      throw new APIError(403, 'Managrams are paused')
+      throw new APIError(403, 'Transfers are paused')
     }
 
     if (!isAdmin(auth) && amount < 10) {
-      throw new APIError(403, 'Only admins can send less than 10 mana')
+      throw new APIError(403, `Only Admins can send less than ${formatMoney(10)}`)
     }
     if (!(amount > 0)) throw new APIError(400, 'Amount must be positive.')
     if (toIds.includes(fromId)) {
@@ -37,7 +38,7 @@ export const managram: APIHandler<'managram'> = onlyUsersWhoCanPerformAction(
     }
 
     if (toIds.length <= 0) {
-      throw new APIError(400, 'Destination users not found.')
+      throw new APIError(400, 'Choose who to send mana to')
     }
 
     // In the write coordinator: reads, then the transfer in one batch.
@@ -45,7 +46,7 @@ export const managram: APIHandler<'managram'> = onlyUsersWhoCanPerformAction(
     const fromUser = await pg.tx(async (tx) => {
       const fromUser = await getUser(fromId, tx)
       if (!fromUser) {
-        throw new APIError(401, `User ${fromId} not found`)
+        throw new APIError(401, "We couldn't find you. Sign in again.")
       }
 
       // Fetch bans for canSendMana check (handles other validations beyond bans)
@@ -64,13 +65,13 @@ export const managram: APIHandler<'managram'> = onlyUsersWhoCanPerformAction(
       if (balance < total) {
         throw new APIError(
           403,
-          `Insufficient balance: ${fromUser.name} needed ${total} but only had ${balance} `
+          `Your balance is too low: this transfer needs ${formatMoney(total)} and you have ${formatMoney(balance)}`
         )
       }
 
       const toUsers = await getUsers(toIds, tx)
       if (toUsers.length !== toIds.length) {
-        throw new APIError(404, 'Some destination users not found.')
+        throw new APIError(404, "Some of the members you're sending to weren't found")
       }
 
       // Mana sent to the burn account leaves circulation.

@@ -20,7 +20,7 @@ export const getGroup = async (props: { id: string } | { slug: string }) => {
         (COLLISION_SUFFIX.test(props.slug)
           ? await find('slug', props.slug.replace(COLLISION_SUFFIX, ''))
           : null))
-  if (!group) throw new APIError(404, 'Group not found')
+  if (!group) throw new APIError(404, 'Topic not found')
 
   return group
 }

@@ -4,7 +4,7 @@ import { isAdmin } from 'shared/helpers/auth'
 
 export const getUserPrivateData: APIHandler<'get-user-private-data'> = async ({ userId }, auth) => {
   if (!isAdmin(auth)) {
-    throw new APIError(403, 'Only admins can access user private data')
+    throw new APIError(403, "Only Admins can see a member's private data")
   }
 
   const pg = createSupabaseDirectClient()
@@ -14,6 +14,6 @@ export const getUserPrivateData: APIHandler<'get-user-private-data'> = async ({ 
     [userId],
     (r) => r?.data
   )
-  if (!privateUser) throw new APIError(404, 'User not found')
+  if (!privateUser) throw new APIError(404, 'Member not found')
   return privateUser
 }
