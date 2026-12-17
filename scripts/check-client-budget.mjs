@@ -16,7 +16,7 @@ const NEXT_DIR = resolve(import.meta.dirname, '../web/.next')
 
 // Home: everything its first visit downloads (the app's shared code and the
 // page's own).
-export const HOME_ROUTES = ['/', '/home']
+export const HOME_ROUTES = ['/']
 export const HOME_CEILING_KIB = 320
 export const HOME_TARGET_KIB = 320
 // Any other route: what it adds to the shared code.

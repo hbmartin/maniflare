@@ -13,6 +13,12 @@ it('selects web checks for client changes and skips execution for a documentatio
   expect(tasks([])).toEqual([])
 })
 
+it('checks interface words for web changes and for a change to the glossary', () => {
+  expect(tasks(['web/components/bet/bet-panel.tsx'])).toContainEqual(['check:ui-words'])
+  expect(tasks(['GLOSSARY.md'])).toEqual([['check:ui-words'], ['format:check']])
+  expect(tasks(['backend/api/src/place-bet.ts'])).not.toContainEqual(['check:ui-words'])
+})
+
 it('runs all Worker suites for an API change, including suites that call it over HTTP', () => {
   const api = 'backend/api/src/place-bet.ts'
   expect(workerTasks([api])).toEqual([['test:worker']])

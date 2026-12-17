@@ -11,6 +11,12 @@ const cases = [
     'n.toLocaleString(); dateTimeFormat("en-US", options).format(d)',
   ],
   [
+    'mana-format',
+    'const a = ENV_CONFIG.moneyMoniker + n; const b = `Ṁ${n}`; const c = "M$100+"; const d = "Ṁ" + n; const e = <p>Cost: Ṁ{n}</p>',
+    5,
+    'const a = formatMoney(n); const b = { token: "M$" }; const c = "Each share pays Ṁ1"; const d = <p>Mana (Ṁ) is play money</p>',
+  ],
+  [
     'persistent-local-storage',
     'window["localStorage"].clear(); localStorage.removeItem("draft"); const storage = window.localStorage; storage.clear()',
     3,
@@ -32,10 +38,10 @@ const cases = [
 ]
 
 it.each(cases)('enforces %s with ESLint', (id, forbidden, count, allowed) => {
-  expect(lintMechanical(forbidden, 'web/example.ts', [id]).map((result) => result.ruleId)).toEqual(
+  expect(lintMechanical(forbidden, 'web/example.tsx', [id]).map((result) => result.ruleId)).toEqual(
     Array(count).fill(id)
   )
-  expect(lintMechanical(allowed, 'web/example.ts', [id])).toEqual([])
+  expect(lintMechanical(allowed, 'web/example.tsx', [id])).toEqual([])
 })
 
 it('recognizes aliased setters and permits a storage key with independent ownership', () => {

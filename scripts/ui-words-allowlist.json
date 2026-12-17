@@ -1,0 +1,76 @@
+{
+  "words": {
+    "delete": "Deleting a comment, market or draft removes content; it isn't a Member's Deactivation.",
+    "like": "The heart is a reaction (Like), not a Tip.",
+    "block": "Blocking a Member or market hides them from you; it isn't a Ban."
+  },
+  "files": {
+    "web/components/answers/create-answer-panel.tsx": {
+      "order": "'Original order' is the answers' sort sequence, not a Bet."
+    },
+    "web/components/answers/numeric-sell-panel.tsx": {
+      "profit": "Profit on the shares being sold: one Position's figure, which the glossary allows."
+    },
+    "web/components/bet/bet-panel.tsx": {
+      "price": "'New stock price' on a stonk market, whose value is a stock price, not a Chance.",
+      "points": "'percentage points': how far a bet may move the Chance, not mana.",
+      "profit": "The profit of the one bet being placed ('Estimated profit if right', the worked example): a single Position's figure."
+    },
+    "web/components/bet/contract-bets-table.tsx": {
+      "price": "'Stock price' column for stonk markets, whose value is a stock price, not a Chance."
+    },
+    "web/components/bet/sell-panel.tsx": {
+      "price": "'Stock price' row for stonk markets, whose value is a stock price, not a Chance.",
+      "profit": "Profit on the shares being sold: one Position's figure, which the glossary allows."
+    },
+    "web/components/bet/share-bet.tsx": {
+      "profit": "The shared bet card's profit on one bet: a single Position's figure."
+    },
+    "web/components/bet/user-bet-summary.tsx": {
+      "profit": "Profit on the Member's Position in this one market: a single Position's figure."
+    },
+    "web/components/contract/bountied-question.tsx": {
+      "award": "The verb for paying out a Bounty ('Award bounty'), as GLOSSARY.md's Bounty entry says 'awarded to the authors'; not an Achievement."
+    },
+    "web/components/contract/contract-info-dialog.tsx": {
+      "contract": "The Mod/Admin debug row shows the literal SQL 'select * from contracts…' against the D1 table name."
+    },
+    "web/components/contract/contracts-table.tsx": {
+      "profit": "Profit and 1d profit are columns of the viewer's single Position in each market, which GLOSSARY.md allows."
+    },
+    "web/components/contract/creator-banned-from-betting-info.tsx": {
+      "profit": "Profit on the creator's own Position (per answer) in this one market, which GLOSSARY.md allows."
+    },
+    "web/components/contract/editable-question-title.tsx": {
+      "question": "'Save question' edits a market's question text (its title), the field the Manage bar's Edit → Question opens; not a Market."
+    },
+    "web/components/contract/feed-contract-card.tsx": {
+      "profit": "The footer shows the viewer's single Position in the market (Position, Profit), which GLOSSARY.md allows."
+    },
+    "web/components/contract/user-positions-table.tsx": {
+      "profit": "Holders sorted by Profit/Loss on their Position in this one market, which GLOSSARY.md allows."
+    },
+    "web/components/home/daily-profit.tsx": {
+      "profit": "The modal's Position | Profit column is each single position's profit today."
+    },
+    "web/components/leagues/prizes-modal.tsx": {
+      "prize": "League prizes: GLOSSARY.md's League definition says \"with Mana prizes\"; the Avoid on prize belongs to Bounty."
+    },
+    "web/components/markets/market-controls.tsx": {
+      "points": "'5 percentage points' is the size of a move in Chance, not Mana."
+    },
+    "web/components/new-contract/market-preview.tsx": {
+      "question": "The create form's Question field (label, placeholder, 'Enter a question.') is the market's question text, as the Manage bar's Edit → Question; not a Market."
+    },
+    "web/pages/how-it-works.tsx": {
+      "profit": "\"Profit if correct\" is the figure for the one simulated bet (a single position).",
+      "pool": "The simulator's Advanced section exposes Maniswap's raw AMM inputs (Yes pool, No pool, weight) and links the whitepaper; web/lib/bet-simulator.ts's validation messages use the same words."
+    },
+    "web/pages/leagues/[[...leagueSlugs]].tsx": {
+      "prize": "League prizes: GLOSSARY.md's League definition says \"with Mana prizes\"; the Avoid on prize belongs to Bounty."
+    },
+    "web/pages/me/bets.tsx": {
+      "profit": "Each row shows a single position's Profit; the sort options (Highest/Lowest profit) and the Profit InfoTip explain that per-position figure."
+    }
+  }
+}
