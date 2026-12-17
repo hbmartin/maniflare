@@ -1,0 +1,181 @@
+import { groupBy, keyBy, sortBy } from 'lodash'
+
+import type { MarketRowDetails, RowFace, RowPosition } from 'common/api/market-row'
+import {
+  calculateProfitMetricsAtProbOrCancel,
+  calculateUpdatedMetricsForContracts,
+} from 'common/calculate-metrics'
+import { type Contract, type CPMMMultiContract, isMultiCpmm } from 'common/contract'
+import { type ContractMetric, getMaxSharesOutcome, isSummary } from 'common/contract-metric'
+import { convertAnswer, convertContract, convertContractMetric } from 'common/db/convert'
+import { DEFAULT_AVATAR_URL } from 'common/user'
+import { floatingEqual } from 'common/util/math'
+import type { SupabaseDirectClient } from 'shared/supabase/init'
+import { contractColumnsToSelect } from 'shared/utils'
+
+// A row shows at most this many of its latest bettors.
+const MAX_ROW_FACES = 3
+
+type FaceRow = {
+  contract_id: string
+  name: string | null
+  username: string
+  avatar_url: string | null
+}
+
+/**
+ * Markets for a page of rows, each with what its row shows (MarketRowDetails),
+ * for `userId`. One D1 batch, so the Markets, the caller's Positions and the
+ * other Members' come from one moment: a page costs one read, not one a row.
+ */
+export async function readMarketRows(pg: SupabaseDirectClient, ids: string[], userId: string) {
+  const [contractRows, answerRows, metricRows, bettorRows, commentRows, seenRows, winnerRows] =
+    await pg.multi(
+      [
+        `select ${contractColumnsToSelect} from contracts where id in ($1:list)`,
+        `select * from answers where contract_id in ($1:list)`,
+        `select data, loan, margin_loan from user_contract_metrics
+        where user_id = $2 and contract_id in ($1:list)`,
+        // Each market's latest bettors, by their last bet.
+        `select x.contract_id, x.yes, x.no, u.username,
+          u.data ->> '$.name' as name, u.data ->> '$.avatarUrl' as avatar_url
+        from (
+          select contract_id, user_id, total_shares_yes as yes, total_shares_no as no,
+            row_number() over (
+              partition by contract_id
+              order by data ->> '$.lastBetTime' desc, user_id
+            ) as rank
+          from user_contract_metrics
+          where contract_id in ($1:list) and answer_id is null
+        ) x
+        join users u on u.id = x.user_id
+        where x.rank <= ${MAX_ROW_FACES}
+        order by x.contract_id, x.rank`,
+        `select contract_id, count(*) as count from contract_comments
+        where contract_id in ($1:list)
+          and coalesce(data ->> '$.hidden', 0) = 0
+          and coalesce(data ->> '$.deleted', 0) = 0
+        group by contract_id`,
+        `select contract_id from user_contract_views
+        where user_id = $2 and contract_id in ($1:list) and page_views > 0`,
+        // A resolved market's biggest winner: the Member whose Position made the most.
+        `select x.contract_id, x.profit, u.username,
+          u.data ->> '$.name' as name, u.data ->> '$.avatarUrl' as avatar_url
+        from (
+          select m.contract_id, m.user_id, m.profit,
+            row_number() over (partition by m.contract_id order by m.profit desc, m.user_id) as rank
+          from user_contract_metrics m
+          join contracts c on c.id = m.contract_id
+          where m.contract_id in ($1:list) and m.answer_id is null
+            and c.resolution_time is not null and m.profit > 0
+        ) x
+        join users u on u.id = x.user_id
+        where x.rank = 1`,
+      ].join(';\n'),
+      [ids, userId]
+    )
+
+  const contracts: Contract[] = contractRows.map(convertContract)
+  const answersByContract = groupBy(answerRows.map(convertAnswer), (a) => a.contractId)
+  for (const contract of contracts) {
+    if (isMultiCpmm(contract))
+      (contract as CPMMMultiContract).answers = sortBy(
+        answersByContract[contract.id] ?? [],
+        (a) => a.index
+      )
+  }
+  const metricsByContract = groupBy(
+    metricRows.map(convertContractMetric),
+    (m: ContractMetric) => m.contractId
+  )
+  const bettorsByContract = groupBy(
+    bettorRows as (FaceRow & { yes: number | null; no: number | null })[],
+    (r) => r.contract_id
+  )
+  const comments = Object.fromEntries(
+    (commentRows as { contract_id: string; count: number }[]).map((r) => [r.contract_id, r.count])
+  )
+  const seen = new Set((seenRows as { contract_id: string }[]).map((r) => r.contract_id))
+  const winners = keyBy(winnerRows as (FaceRow & { profit: number })[], (r) => r.contract_id)
+
+  const details = contracts.map((contract): MarketRowDetails => {
+    const binary = contract.outcomeType === 'BINARY'
+    const position = rowPosition(contract, metricsByContract[contract.id] ?? [])
+    const winner = winners[contract.id]
+    return {
+      id: contract.id,
+      comments: comments[contract.id] ?? 0,
+      seen: seen.has(contract.id) || contract.creatorId === userId,
+      bettors: (bettorsByContract[contract.id] ?? []).map((r) => ({
+        ...face(r),
+        ...(binary && sideOf(r.yes ?? 0, r.no ?? 0)),
+      })),
+      ...(position && { position }),
+      ...(winner && { winner: { ...face(winner), profit: winner.profit } }),
+    }
+  })
+  const heldIds = contracts
+    .filter((c) => metricsByContract[c.id]?.some((m) => isSummary(m) && m.hasShares))
+    .map((c) => c.id)
+  return { contracts, details, heldIds }
+}
+
+function face(row: FaceRow): RowFace {
+  const avatarUrl = row.avatar_url && row.avatar_url !== DEFAULT_AVATAR_URL ? row.avatar_url : null
+  return { name: row.name || row.username, ...(avatarUrl && { avatarUrl }) }
+}
+
+const sideOf = (yes: number, no: number) =>
+  floatingEqual(yes, no) ? undefined : { side: yes > no ? ('YES' as const) : ('NO' as const) }
+
+/**
+ * The caller's Position in `contract`, from their metrics on it: at the
+ * current Chance while the market is open, as resolution left it after.
+ * Undefined when they hold nothing (or, once resolved, never bet).
+ */
+export function rowPosition(
+  contract: Contract,
+  metrics: ContractMetric[]
+): RowPosition | undefined {
+  const summary = metrics.find(isSummary)
+  const answerMetrics = metrics.filter((m) => !isSummary(m))
+  const held = isMultiCpmm(contract)
+    ? answerMetrics.filter((m) => m.hasShares)
+    : summary?.hasShares
+      ? [summary]
+      : []
+  const side = (metric: ContractMetric) => {
+    const outcome = getMaxSharesOutcome(metric)
+    return outcome === 'YES' || outcome === 'NO' ? outcome : undefined
+  }
+  const words = (): Pick<RowPosition, 'outcome' | 'answer' | 'answerCount'> => {
+    if (!isMultiCpmm(contract)) {
+      const outcome = contract.outcomeType === 'BINARY' && held[0] ? side(held[0]) : undefined
+      return outcome ? { outcome } : {}
+    }
+    if (held.length > 1) return { answerCount: held.length }
+    const answer = held[0] && contract.answers.find((a) => a.id === held[0].answerId)
+    if (!answer) return {}
+    const outcome = side(held[0])
+    return { answer: answer.text, ...(outcome && { outcome }) }
+  }
+
+  if (contract.isResolved) {
+    if (!summary || floatingEqual(summary.totalAmountInvested ?? 0, 0)) return undefined
+    return { value: summary.payout, profit: summary.profit, ...words() }
+  }
+  if (!held.length) return undefined
+  if (contract.mechanism === 'cpmm-1' && summary) {
+    const live = calculateProfitMetricsAtProbOrCancel(contract.prob, summary)
+    return { value: live.payout, profit: live.profit, ...words() }
+  }
+  if (isMultiCpmm(contract)) {
+    const { metricsByContract } = calculateUpdatedMetricsForContracts([
+      { contract, metrics: answerMetrics },
+    ])
+    const live = metricsByContract[contract.id]?.find(isSummary)
+    if (!live) return undefined
+    return { value: live.payout, profit: live.profit, ...words() }
+  }
+  return undefined
+}

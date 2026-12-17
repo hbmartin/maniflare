@@ -1,6 +1,7 @@
 import { adminHandlers } from './worker-routes/admin'
 import { commentsHandlers } from './worker-routes/comments'
 import { gamificationHandlers } from './worker-routes/gamification'
+import { homeHandlers } from './worker-routes/home'
 import { loansHandlers } from './worker-routes/loans'
 import { manalinksHandlers } from './worker-routes/manalinks'
 import { marketSetupHandlers } from './worker-routes/market-setup'
@@ -23,6 +24,7 @@ export const workerHandlers = mergeHandlers({
   membership: membershipHandlers,
   users: usersHandlers,
   markets: marketsHandlers,
+  home: homeHandlers,
   search: searchHandlers,
   comments: commentsHandlers,
   topics: topicsHandlers,
