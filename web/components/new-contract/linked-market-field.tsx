@@ -1,10 +1,10 @@
 import { LinkIcon, XIcon } from '@heroicons/react/solid'
+import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { Contract, contractPath } from 'common/contract'
 import { MARKET_LINK_RELATION_LABELS, MarketLinkRelation } from 'common/market-links'
 import { removeEmojis } from 'common/util/string'
-import { SelectMarkets } from 'web/components/contract-select-modal'
 import { DeadlineText } from 'web/components/widgets/countdown'
 import { Col } from 'web/components/layout/col'
 import { Modal } from 'web/components/layout/modal'
@@ -17,6 +17,12 @@ import {
   isLinkedCloseTimePending,
   shouldApplyLinkedMarketCloseTime,
 } from './utils/linked-market-state'
+
+// The picker brings the market search, with its result table and bet
+// buttons: it loads when a creator opens it, not with /create.
+const SelectMarkets = dynamic(() =>
+  import('web/components/contract-select-modal').then((m) => m.SelectMarkets)
+)
 
 /**
  * "This is about…": the market a new market is linked to. A linked market

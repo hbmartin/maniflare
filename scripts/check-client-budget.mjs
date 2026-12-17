@@ -20,7 +20,7 @@ export const HOME_ROUTES = ['/']
 export const HOME_CEILING_KIB = 320
 export const HOME_TARGET_KIB = 320
 // Any other route: what it adds to the shared code.
-export const ROUTE_CEILING_KIB = 430
+export const ROUTE_CEILING_KIB = 350
 export const ROUTE_TARGET_KIB = 120
 
 const kib = (bytes) => bytes / 1024
