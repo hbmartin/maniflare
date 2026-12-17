@@ -95,13 +95,13 @@ export function Page(props: {
           {banner}
           {user && <BanBanner bans={bans} />}
           {renderContent ? renderContent(null) : children}
-          {!props.hideFooter && <Footer />}
         </main>
         {rightSidebar && (
           <aside className="sticky top-0 hidden max-h-dvh self-start overflow-y-auto px-4 lg:block">
             {rightSidebar}
           </aside>
         )}
+        {!props.hideFooter && <Footer />}
       </Col>
     </>
   )

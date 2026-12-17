@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page, type Request, type Route } from 
 
 import { codesSentTo, invitationsSentTo, nextCode, nextInvitationLink } from './codes'
 import { expectPageIdle } from './idle'
-import { openMoreMenu } from './navigation'
+import { openAvatarMenu } from './navigation'
 import { withoutWebGL } from './webgl'
 
 // The instance end to end: the Operator signs in with a logged code and
@@ -743,7 +743,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       [marketPath, question],
       ['/operator', tab.getByText('@operator', { exact: true }).first()],
       // Shown once the signed-in notifications have mounted.
-      ['/inbox', tab.getByRole('tab', { name: 'Activity' })],
+      ['/inbox', tab.getByRole('tab', { name: 'All' })],
       ['/club', question],
       // The member's profile.
       ['/invite', tab.getByText('@invite', { exact: true }).first()],
@@ -862,7 +862,7 @@ test('clears both rejected session cookie variants from Browse and SSR pages', a
   baseURL,
 }) => {
   const browse = '/?f=open'
-  const links = '/links?from=old-session'
+  const links = '/admin/manalinks?from=old-session'
   const addCookie = (name: string) =>
     context.addCookies([
       {
@@ -894,7 +894,7 @@ test('clears both rejected session cookie variants from Browse and SSR pages', a
 
     await addCookie(cookie)
     const [response] = await Promise.all([
-      page.waitForResponse((response) => new URL(response.url()).pathname === '/links'),
+      page.waitForResponse((response) => new URL(response.url()).pathname === '/admin/manalinks'),
       page.goto(links),
     ])
     expect(response.status()).toBe(307)
@@ -1000,8 +1000,8 @@ test('static files named by their content are cached for a year', async ({ reque
 
 async function expectInvitesInMenu(page: Page, visible: boolean, checkMobile = false) {
   const check = async (view: Page) => {
-    const menu = await openMoreMenu(view)
-    const invites = menu.getByRole('link', { name: 'Invitations', exact: true })
+    const menu = await openAvatarMenu(view)
+    const invites = menu.getByRole('menuitem', { name: 'Invite', exact: true })
     if (visible) await expect(invites).toHaveAttribute('href', '/me/invitations')
     else await expect(invites).toHaveCount(0)
     await view.keyboard.press('Escape')
@@ -1186,15 +1186,15 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
   })
 
   await test.step('Invites stays while a page checks it, and while a nomination is pending', async () => {
-    const sidebar = user.getByRole('navigation', { name: 'Sidebar' })
-    const profileLink = sidebar.locator('a[href="/invite"]')
+    const openProfile = async () =>
+      (await openAvatarMenu(user)).getByRole('menuitem', { name: 'Your profile' }).click()
     const profile = user.getByText('@invite', { exact: true }).first()
     await user.bringToFront()
     await expectInvitesInMenu(user, true)
 
     // The next page shows the last answer while it asks again.
     await withHeldInvitationsRead(user, async (hasStarted) => {
-      await profileLink.click()
+      await openProfile()
       await expect(profile).toBeVisible()
       await expect.poll(hasStarted).toBe(true)
       await expectInvitesInMenu(user, true)
@@ -1202,10 +1202,10 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
 
     // Under Admins only, the pending Nomination keeps the way to withdraw it.
     await updatePolicy(admin, 'admins')
-    const menu = await openMoreMenu(user)
+    const menu = await openAvatarMenu(user)
     const [read] = await Promise.all([
       myInvitationsRead(user),
-      menu.getByRole('link', { name: 'Invitations', exact: true }).click(),
+      menu.getByRole('menuitem', { name: 'Invite', exact: true }).click(),
     ])
     expect(await read.json()).toMatchObject({
       settings: { policy: 'admins' },
@@ -1217,7 +1217,7 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     await expect(user.getByText('withdrawn', { exact: true })).toBeVisible()
 
     // With nothing pending, the next page leaves it out.
-    await Promise.all([myInvitationsRead(user), profileLink.click()])
+    await Promise.all([myInvitationsRead(user), openProfile()])
     await expect(profile).toBeVisible()
     await expectInvitesInMenu(user, false, true)
     await user.goto('/me/invitations')

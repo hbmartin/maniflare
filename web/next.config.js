@@ -182,6 +182,8 @@ module.exports = {
         destination: '/club/leaderboard',
         permanent: true,
       },
+      // Stage 3, Shell and Inbox: Manalinks are an Admin tool.
+      { source: '/links', destination: '/admin/manalinks', permanent: true },
       // NOTE: add any external redirects at common/envs/constants.ts and update native apps.
     ]
   },

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-import { openMoreMenu } from './navigation'
+import { openAvatarMenu } from './navigation'
 import { join, signIn } from './ui-members'
 
 const searchEndpoint = (url: URL) => url.pathname === '/api/search-markets-full'
@@ -283,18 +283,14 @@ test('opens Account from a missing profile on desktop and mobile', async ({ page
     await page.setViewportSize({ width, height: 844 })
     await page.goto('/404')
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
-    const menu = await openMoreMenu(page)
-    for (const [name, href] of [
-      ['Leagues', '/leagues'],
-      ['Explore', '/explore'],
-      ['Topics', '/?t=Topics'],
-      ['Members', '/?t=Users'],
-      ['Balance & net worth', '/me?tab=summary'],
-    ]) {
-      await expect(menu.getByRole('link', { name, exact: true })).toHaveAttribute('href', href)
+    if (width > 1024) {
+      const menu = await openAvatarMenu(page)
+      await menu.getByRole('menuitem', { name: 'Settings', exact: true }).click()
+      await expect(menu).toHaveCount(0)
+    } else {
+      // A phone reaches Settings from the footer.
+      await page.getByRole('contentinfo').getByRole('link', { name: 'Settings' }).click()
     }
-    await menu.getByRole('link', { name: 'Settings', exact: true }).click()
-    await expect(menu).toHaveCount(0)
     await expect(page).toHaveURL(/\/settings$/)
     await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
@@ -378,7 +374,11 @@ test('keeps navigation mounted and animating during desktop and mobile tab switc
   expect(sidebarBox.x + sidebarBox.width).toBeCloseTo(mainBox.x, 1)
   await expect(home).toHaveAttribute('aria-current', 'page')
   await expect(notifications.locator('[data-nav-icon="bell"]')).toBeVisible()
-  await expect(sidebar.getByRole('button', { name: 'More', exact: true })).toBeVisible()
+  await expect(sidebar.getByRole('link', { name: 'Club', exact: true })).toHaveAttribute(
+    'href',
+    '/club'
+  )
+  await expect(sidebar.locator('button[data-avatar-menu]')).toBeVisible()
   await home.hover()
   await home.focus()
   expect(await activeAnimations(homeIcon)).toBe(0)
@@ -409,19 +409,17 @@ test('keeps navigation mounted and animating during desktop and mobile tab switc
     await mobile.goto('/')
     const bar = mobile.getByRole('navigation', { name: 'Bottom navigation' })
     const newBet = bar.getByRole('link', { name: 'Create', exact: true })
-    const more = bar.getByRole('button', { name: 'More', exact: true })
-    const menuIcon = mobile.locator(
-      'nav[aria-label="Bottom navigation"] [data-nav-icon="hamburger-menu"]'
-    )
-    const drawer = mobile.getByRole('dialog', { name: 'More menu' })
+    const club = bar.getByRole('link', { name: 'Club', exact: true })
+    const avatar = mobile.locator('header button[data-avatar-menu]')
+    const drawer = mobile.getByRole('menu')
     const mobileHome = bar.getByRole('link', { name: 'Markets', exact: true })
     const myBets = bar.getByRole('link', { name: 'My bets', exact: true })
     const inbox = bar.getByRole('link', { name: /Inbox/ })
-    await expect(more).toBeVisible()
+    await expect(club).toBeVisible()
     const bounds = (await bar.boundingBox())!
     expect(bounds.height).toBe(64)
     expect(bounds.y + bounds.height).toBe(844)
-    for (const [i, control] of [mobileHome, myBets, newBet, inbox, more].entries()) {
+    for (const [i, control] of [mobileHome, myBets, newBet, club, inbox].entries()) {
       const box = (await control.boundingBox())!
       expect(box.x + box.width / 2).toBeCloseTo((i + 0.5) * 64, 1)
       expect(box.height).toBeGreaterThanOrEqual(44)
@@ -429,20 +427,20 @@ test('keeps navigation mounted and animating during desktop and mobile tab switc
     }
     await expect(newBet.locator('[data-nav-icon="plus-circled"]')).toBeVisible()
 
-    await more.tap()
+    await avatar.tap()
     await expect(drawer).toBeVisible()
-    await expect(drawer.getByRole('heading', { name: 'More menu' })).toBeVisible()
-    await expect.poll(() => activeAnimations(menuIcon)).toBeGreaterThan(0)
+    await expect(drawer.getByRole('menuitem', { name: 'Settings' })).toBeVisible()
+    await expect.poll(() => activeAnimations(avatar)).toBeGreaterThan(0)
     await mobile.keyboard.press('Escape')
     await expect(drawer).toHaveCount(0)
-    await expect(more).toBeFocused()
+    await expect(avatar).toBeFocused()
 
     const frames = await watchBottomBar(bar)
     const newBetAnimation = await watchNavigationAnimation(newBet)
     await newBet.tap()
     await expect(mobile).toHaveURL(/\/create$/)
     await expect(mobile.getByPlaceholder("What's your question?")).toBeFocused()
-    await expect(more).toBeVisible()
+    await expect(club).toBeVisible()
     await expect.poll(() => newBetAnimation.evaluate((motion) => motion.endedOn)).toBe('/create')
 
     const tradesAnimation = await watchNavigationAnimation(myBets)
@@ -475,11 +473,10 @@ test('keeps navigation mounted and animating during desktop and mobile tab switc
     await mobile.setViewportSize({ width: 390, height: 844 })
     await mobile.goto('/')
     await expect(mobileHome).toHaveAttribute('aria-current', 'page')
-    await more.tap()
+    await avatar.tap()
     await expect(drawer).toBeVisible()
-    await expect(drawer.getByRole('heading', { name: 'More menu' })).toBeVisible()
-    expect(await activeAnimations(menuIcon)).toBe(0)
-    await drawer.getByRole('button', { name: 'Close menu' }).tap()
+    expect(await activeAnimations(avatar)).toBe(0)
+    await mobile.keyboard.press('Escape')
     await expect(drawer).toHaveCount(0)
     await newBet.tap()
     await expect(mobile).toHaveURL(/\/create$/)
@@ -500,7 +497,7 @@ test('keeps navigation mounted and animating during desktop and mobile tab switc
     const embed = mobile.frameLocator('iframe[title="Navigation embed"]')
     await expect(embed.getByRole('searchbox', { name: 'Search markets' })).toBeVisible()
     await expect(embed.getByRole('navigation', { name: 'Bottom navigation' })).toHaveCount(0)
-    await expect(embed.getByRole('button', { name: 'More', exact: true })).toHaveCount(0)
+    await expect(embed.getByRole('link', { name: 'Club', exact: true })).toHaveCount(0)
   } finally {
     await mobile.close()
   }
@@ -1054,9 +1051,9 @@ test('keeps Home balance live and reconciles the narrow net-worth display', asyn
 
   await page.setViewportSize({ width: 320, height: 844 })
   await page.goto('/')
-  const chip = page.locator('a[href="/me?tab=summary"]:visible')
+  const chip = page.locator('a[href="/me/bets"]:visible')
   await expect(chip).toBeVisible()
-  await chip.click()
+  await page.goto('/me?tab=summary')
   await expect(page).toHaveURL('/' + username + '?tab=summary')
   const summary = page.getByRole('tabpanel', { name: 'Summary' })
   const balance = summary.locator('dl').filter({
@@ -1093,7 +1090,7 @@ test('keeps Home balance live and reconciles the narrow net-worth display', asyn
   await page.setViewportSize({ width: 1364, height: 844 })
   const sidebarProfile = page
     .getByRole('navigation', { name: 'Sidebar' })
-    .locator('a[href="/' + username + '"]')
+    .locator('button[data-avatar-menu]')
   const formattedBalance = async () => {
     const response = await page.request.get('/api/v0/me')
     expect(response.ok()).toBe(true)
@@ -1133,9 +1130,7 @@ test('aligns Inbox and Invitations page headers', async ({ page }) => {
       exact: true,
     })
     await expect(notifications.locator('..')).toHaveCSS('padding-top', padding)
-    const menu = await openMoreMenu(page)
-    await menu.getByRole('link', { name: 'Invitations' }).click()
-    await expect(menu).toHaveCount(0)
+    await page.goto('/me/invitations')
     const invitations = page.getByRole('heading', {
       name: 'Invitations',
       exact: true,
