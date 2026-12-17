@@ -17,7 +17,7 @@ import {
   formatNumberExpectedValue,
   getNumberExpectedValue,
 } from 'common/src/number'
-import { formatLargeNumber, formatPercent } from 'common/util/format'
+import { formatLargeNumber, formatMoney, formatPercent } from 'common/util/format'
 import { getLocalTimezone } from 'common/util/intl'
 import { getTextColor } from 'web/components/contract/text-color'
 import { Row } from 'web/components/layout/row'
@@ -245,9 +245,7 @@ export function StonkPrice(props: { contract: StonkContract; className?: string 
   const spring = useAnimatedNumber(value)
   return (
     <Row className={clsx('text-ink-1000 items-baseline text-3xl', className)}>
-      <Row>
-        Ṁ<animated.div>{spring.to((val) => Math.round(val))}</animated.div>
-      </Row>
+      <animated.div>{spring.to(formatMoney)}</animated.div>
       <div className="ml-2 text-base">per share</div>
     </Row>
   )
