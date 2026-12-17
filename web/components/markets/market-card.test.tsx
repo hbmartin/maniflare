@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 
 import type { MarketRowDetails } from 'common/api/market-row'
 import type { Contract } from 'common/contract'
 import { DateContext } from 'web/lib/member-timezone'
 import { MarketCard, MarketResult, marketCardVariant } from './market-card'
+
+vi.mock('web/hooks/use-users', () => ({
+  useDisplayUserById: (id: string | undefined) =>
+    id === 'moddy' ? { id, name: 'Moddy', username: 'moddy' } : undefined,
+}))
 
 const DAY = 86_400_000
 const HOUR = 3_600_000
@@ -184,4 +189,47 @@ test('the compact result line names the Member’s result and the biggest winner
   assert.match(text(html), /Your bets were refunded/)
   assert.match(text(html), /Biggest winner.*Bob \+Ṁ12/)
   assert.equal(render(<MarketResult market={market()} details={details()} />), '')
+})
+
+test('a weighted or independent result shows its answers, not the kind of market', () => {
+  const answers = [
+    { id: 'a', text: 'Alpha', index: 0 },
+    { id: 'b', text: 'Beta', index: 1 },
+    { id: 'c', text: 'Gamma', index: 2 },
+  ]
+  const weighted = render(
+    <MarketCard
+      market={market({
+        outcomeType: 'MULTIPLE_CHOICE',
+        mechanism: 'cpmm-multi-1',
+        isResolved: true,
+        resolution: 'CHOOSE_MULTIPLE',
+        answers,
+        resolutions: { a: 50, b: 30, c: 20 },
+      } as unknown as Partial<Contract>)}
+      holding={false}
+    />
+  )
+  assert.match(text(weighted), /Alpha 50% · Beta 30% · \+1 more/)
+  assert.doesNotMatch(text(weighted), /Choice/)
+})
+
+test('a market resolved by someone other than its creator names them', () => {
+  const resolved = (resolverId: string) =>
+    text(
+      render(
+        <MarketCard
+          market={market({
+            isResolved: true,
+            resolution: 'YES',
+            creatorId: 'alice',
+            resolverId,
+            resolutionTime: Date.now() - HOUR,
+          })}
+          holding={false}
+        />
+      )
+    )
+  assert.match(resolved('moddy'), /Resolved by Moddy \d/)
+  assert.doesNotMatch(resolved('alice'), /Resolved by/)
 })
