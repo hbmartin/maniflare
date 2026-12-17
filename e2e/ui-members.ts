@@ -30,6 +30,7 @@ const visitorAddresses = {
   'not-found': '10.0.2.25',
   manage: '10.0.2.26',
   'manage-viewer': '10.0.2.27',
+  redirects: '10.0.2.28',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {

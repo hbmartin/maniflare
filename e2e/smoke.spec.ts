@@ -1143,7 +1143,8 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     await updatePolicy(admin, 'approval')
     await user.bringToFront()
     await user.goto('/me/invitations')
-    await expect(user.getByText(/12\.345/)).toBeVisible()
+    // Mana shows rounded, as every amount does: 12.345 reads Ṁ12.
+    await expect(user.getByText(/The current amount is Ṁ12\./)).toBeVisible()
     await expectInvitesInMenu(user, true, true)
     await fillUntilEnabled(user, 'Email', nomineeEmail, 'Nominate')
     await updatePolicy(admin, 'users')

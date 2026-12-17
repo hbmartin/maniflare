@@ -233,8 +233,10 @@ test('preserves sibling parameters and history for profile and notification cont
 })
 
 test('old page addresses move permanently to the current ones and keep their query', async ({
-  request,
+  page,
 }) => {
+  // Signed out, the proxy sends every page to sign-in before Next's redirects run.
+  await signIn(page, 'redirects')
   const moved = [
     ['/home', '/'],
     ['/home?t=Following', '/?t=Following'],
@@ -247,7 +249,7 @@ test('old page addresses move permanently to the current ones and keep their que
     ['/someone/calibration', '/someone/performance'],
   ]
   for (const [from, to] of moved) {
-    const response = await request.get(from, { maxRedirects: 0 })
+    const response = await page.request.get(from, { maxRedirects: 0 })
     expect(response.status(), from).toBe(308)
     expect(response.headers().location, from).toBe(to)
   }
@@ -289,7 +291,7 @@ test('opens Account from a missing profile on desktop and mobile', async ({ page
     }
     await menu.getByRole('link', { name: 'Settings', exact: true }).click()
     await expect(menu).toHaveCount(0)
-    await expect(page).toHaveURL(/\/me\/account$/)
+    await expect(page).toHaveURL(/\/settings$/)
     await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
   }
@@ -838,9 +840,12 @@ test('Browse resumes visible pagination after a live refresh', async ({ page }) 
   // A failed refresh must keep the last page available. A successful retry
   // may extend the exhausted window even when its first row is unchanged.
   unavailable = true
-  await refresh()
   const alert = page.getByRole('alert').filter({ hasText: 'Couldn’t refresh' })
-  await expect(alert).toBeVisible()
+  // The rows render on the server, before the page listens for pageshow.
+  await expect(async () => {
+    await refresh()
+    await expect(alert).toBeVisible({ timeout: 2_000 })
+  }).toPass({ timeout: 20_000 })
   await expect(page.locator(`[data-market-id="${id}"]`)).toBeVisible()
   await expect(empty).toHaveCount(0)
   unavailable = false

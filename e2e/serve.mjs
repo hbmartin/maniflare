@@ -59,6 +59,7 @@ const vars = {
     'ui-not-found@e2e.test',
     'ui-manage@e2e.test',
     'ui-manage-viewer@e2e.test',
+    'ui-redirects@e2e.test',
     'deactivated@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
