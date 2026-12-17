@@ -348,7 +348,7 @@ export function LeagueChangedNotification(props: {
           <span>You placed rank {previousLeague.rank} this season.</span>
         ) : undefined
       }
-      link={'/leagues'}
+      link={'/club/leagues'}
     >
       <div className="line-clamp-3">
         <span>

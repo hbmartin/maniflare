@@ -87,7 +87,7 @@ const Accuracy = ({ onClick }: { onClick: (sectionTitle: string) => void }) => (
   >
     <div className="pb-2">
       Markets that more members bet on tend to be better calibrated. The{' '}
-      <Link className="text-primary-700 hover:underline" href="/calibration">
+      <Link className="text-primary-700 hover:underline" href="/club/calibration">
         calibration page
       </Link>{' '}
       compares the forecasts here with how their markets resolved.

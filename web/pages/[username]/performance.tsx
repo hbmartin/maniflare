@@ -189,7 +189,7 @@ function UserCalibrationContent({ user }: { user: User }) {
               of 10. The closer the dots are to the diagonal, the better the match.
             </InfoTip>
             <Link
-              href="/calibration"
+              href="/club/calibration"
               className="text-primary-700 ml-auto font-semibold hover:underline"
             >
               Club calibration

@@ -59,7 +59,6 @@ export const CohortTable = (props: {
   const prevDivisionName = DIVISION_NAMES[prevDivision]
 
   const noPromotionDemotion = cohort === 'bots'
-  const shouldTruncateZeros = division === 1 || division === 2 || division === 3
 
   // Cap counts so demotion zone never overlaps promotion zone in small cohorts
   const capped = capPromotionDemotion(
@@ -109,12 +108,11 @@ export const CohortTable = (props: {
               )
             : { zone: 'stay' as const, classes: '' }
 
-          const shouldShow =
-            !shouldTruncateZeros || !!row.mana_earned || highlightedUserId === user.id
-
+          // Everyone in the standings shows, Ṁ0 included: hiding those who
+          // haven't earned yet left a new Club's divisions looking empty.
           return (
             <Fragment key={user.id}>
-              {user && shouldShow && (
+              {user && (
                 <UserRow
                   {...row}
                   user={user}
@@ -126,12 +124,6 @@ export const CohortTable = (props: {
                   isLast={i === sortedRows.length - 1}
                 />
               )}
-              {user &&
-                shouldTruncateZeros &&
-                row.mana_earned === 0 &&
-                (i === sortedRows.length - 1 || sortedRows[i + 1].mana_earned !== 0) && (
-                  <Row className="text-ink-400 justify-center py-3 text-sm">···</Row>
-                )}
               {!noPromotionDemotion && (
                 <>
                   {adjustedDoublePromotionCount > 0 && i + 1 === adjustedDoublePromotionCount && (

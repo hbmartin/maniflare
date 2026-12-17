@@ -98,6 +98,8 @@ describe('gamification', () => {
     it('tells when a season starts and ends', async () => {
       expect(await json(await apiCall(bob, 'get-season-info', { season: 2 }))).toEqual({
         season: 2,
+        // The Club's seasons are numbered from its first.
+        firstSeason: 1,
         startTime: season1End,
         endTime: null, // a secret while the season runs
         status: 'active',
@@ -106,6 +108,7 @@ describe('gamification', () => {
       expect((await json(await apiCall(bob, 'get-season-info', {}))).season).toBe(2)
       expect(await json(await apiCall(bob, 'get-season-info', { season: 1 }))).toEqual({
         season: 1,
+        firstSeason: 1,
         startTime: getApproximateSeasonDates(1).start.getTime(),
         endTime: season1End,
         status: 'complete',

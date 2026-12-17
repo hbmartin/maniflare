@@ -2041,6 +2041,8 @@ export const API = (_apiTypeCheck = {
     }),
     returns: {} as {
       season: number
+      /** The Club's first season: its seasons are numbered from it. */
+      firstSeason: number
       standingsPublishedAt: number | null
       startTime: number // epoch ms
       endTime: number | null // epoch ms, null if a *mystery* for clients
