@@ -58,90 +58,6 @@ function onTabKeyDown(
   focusTab(nextIndex)
 }
 
-function MinimalistTabs(props: TabProps & { activeIndex: number }) {
-  const { tabs, activeIndex, labelClassName, onClick, className, renderAllTabs, trackingName } =
-    props
-
-  const hasRenderedIndexRef = useRef(new Set<number>())
-  const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
-  hasRenderedIndexRef.current.add(activeIndex)
-
-  const focusTab = (index: number) => {
-    requestAnimationFrame(() => tabRefs.current[index]?.focus())
-  }
-
-  return (
-    <>
-      <Carousel
-        role="tablist"
-        className={clsx('border-ink-200 border-b pb-1', className)}
-        aria-label="Tabs"
-      >
-        {tabs.map((tab, i) => (
-          <button
-            type="button"
-            key={tab.queryString ?? tab.title}
-            ref={(el) => {
-              tabRefs.current[i] = el
-            }}
-            role="tab"
-            id={`minimal-tab-${i}`}
-            aria-selected={activeIndex === i}
-            aria-controls={`minimal-tabpanel-${i}`}
-            tabIndex={activeIndex === i ? 0 : -1}
-            onClick={() => {
-              onClick?.(tab.queryString?.toLowerCase() ?? tab.title.toLowerCase(), i)
-              if (trackingName) {
-                track(trackingName, {
-                  tab: tab.title,
-                })
-              }
-            }}
-            onKeyDown={(e) =>
-              onTabKeyDown(
-                e,
-                activeIndex,
-                tabs.length,
-                (index) =>
-                  onClick?.(
-                    tabs[index].queryString?.toLowerCase() ?? tabs[index].title.toLowerCase(),
-                    index
-                  ),
-                focusTab
-              )
-            }
-            className={clsx(
-              activeIndex === i ? 'text-primary-600' : 'text-ink-400 hover:text-ink-700',
-              'cursor-pointer whitespace-nowrap text-lg ',
-              labelClassName
-            )}
-          >
-            <Tooltip text={tab.tooltip}>
-              <Row className={'items-center'}>{tab.titleElement ?? tab.title}</Row>
-            </Tooltip>
-          </button>
-        ))}
-      </Carousel>
-      {tabs
-        .map((tab, i) => ({ tab, i }))
-        .filter(
-          ({ tab, i }) => renderAllTabs || tab.prerender || hasRenderedIndexRef.current.has(i)
-        )
-        .map(({ tab, i }) => (
-          <div
-            role="tabpanel"
-            id={`minimal-tabpanel-${i}`}
-            aria-labelledby={`minimal-tab-${i}`}
-            key={i}
-            className={clsx(i === activeIndex ? 'contents' : 'hidden', tab.className)}
-          >
-            {tab.content}
-          </div>
-        ))}
-    </>
-  )
-}
-
 export function ControlledTabs(props: TabProps & { activeIndex: number }) {
   const {
     tabs,
@@ -205,10 +121,11 @@ export function ControlledTabs(props: TabProps & { activeIndex: number }) {
               )
             }
             className={clsx(
+              // Underline tabs: the view shown has the accent's underline.
               activeIndex === i
-                ? 'border-primary-500 text-primary-600'
-                : 'text-ink-500 hover:border-ink-300 hover:text-ink-700 border-transparent',
-              'mr-4 inline-flex cursor-pointer flex-row gap-1 whitespace-nowrap border-b-2 px-1 py-3 text-sm font-medium ',
+                ? 'border-primary-600 text-primary-700'
+                : 'text-ink-600 hover:border-ink-300 hover:text-ink-900 border-transparent',
+              'mr-4 inline-flex min-h-11 cursor-pointer flex-row items-center gap-1 whitespace-nowrap border-b-2 px-1 py-3 text-sm font-medium',
               labelClassName,
               'shrink-0'
             )}
@@ -274,14 +191,12 @@ export function QueryUncontrolledTabs(
   props: TabProps & {
     defaultIndex?: number
     scrollToTop?: boolean
-    minimalist?: boolean
     saveTabInLocalStorageKey?: string
     tabInUrlKey?: string
   }
 ) {
   const {
     tabs,
-    minimalist,
     onClick,
     scrollToTop,
     saveTabInLocalStorageKey,
@@ -315,9 +230,8 @@ export function QueryUncontrolledTabs(
       setSavedTab(activeKey)
     }
   }, [saveTabInLocalStorageKey, storageReady, activeKey, setSavedTab])
-  const TabList = minimalist ? MinimalistTabs : ControlledTabs
   return (
-    <TabList
+    <ControlledTabs
       {...rest}
       tabs={tabs}
       activeIndex={activeIndex}
