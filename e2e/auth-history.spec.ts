@@ -100,17 +100,17 @@ test(
 
         await username.fill('   ')
         await expect(join).toBeDisabled()
+        // The page stops a Join it finds invalid, says why, and so no confetti.
+        const problem = member.getByText(
+          'A username has only letters, numbers and underscores, 25 at most.'
+        )
         for (const invalid of ['middle space', `${USERNAME}a`]) {
           await username.fill(invalid)
-          expect(
-            await username.evaluate((input: HTMLInputElement) => input.validity.patternMismatch)
-          ).toBe(true)
+          await join.click()
+          await expect(problem).toBeVisible()
+          await expect(member.getByTestId('sign-in-confetti')).toHaveCount(0)
+          await expect(member).toHaveURL(/\/onboarding/)
         }
-        // The browser stops a Join it finds invalid, and so no confetti.
-        await join.click()
-        await member.evaluate(() => new Promise((done) => requestAnimationFrame(done)))
-        await expect(member.getByTestId('sign-in-confetti')).toHaveCount(0)
-        await expect(member).toHaveURL(/\/onboarding/)
 
         let releaseJoin = () => {}
         const pendingJoin = new Promise<void>((resolve) => (releaseJoin = resolve))
