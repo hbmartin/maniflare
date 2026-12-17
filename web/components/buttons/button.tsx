@@ -12,36 +12,7 @@ export type SizeType = '2xs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl'
  * - gray-white: a ghost button, for an icon or a word
  */
 type ButtonStyle = 'indigo' | 'gray-outline' | 'red' | 'green' | 'gray-white' | 'none'
-export type ColorType = ButtonStyle | LegacyColorType
-
-// TODO(stage 4): delete, with LegacyColorType, once the layout, chart and
-// market parts use only the styles above. Older names render as the style
-// that does the same job.
-const LEGACY_COLORS = {
-  amber: 'indigo',
-  blue: 'indigo',
-  yellow: 'indigo',
-  purple: 'indigo',
-  violet: 'indigo',
-  azure: 'indigo',
-  sienna: 'indigo',
-  pink: 'indigo',
-  gold: 'indigo',
-  gradient: 'indigo',
-  'gradient-pink': 'indigo',
-  'gradient-amber': 'indigo',
-  gray: 'gray-outline',
-  'amber-outline': 'gray-outline',
-  'sky-outline': 'gray-outline',
-  'indigo-outline': 'gray-outline',
-  'purple-outline': 'gray-outline',
-  'yellow-outline': 'gray-outline',
-  'white-outline': 'gray-outline',
-  'green-outline': 'green',
-  'red-outline': 'red',
-  'indigo-white': 'gray-white',
-} as const satisfies Record<string, ButtonStyle>
-type LegacyColorType = keyof typeof LEGACY_COLORS
+export type ColorType = ButtonStyle
 
 type NativeButtonProps = Omit<
   React.JSX.IntrinsicElements['button'],
@@ -75,11 +46,8 @@ const colorClasses: Record<ButtonStyle, string> = {
   none: '',
 }
 
-const resolveColor = (color: ColorType): ButtonStyle =>
-  color in LEGACY_COLORS ? LEGACY_COLORS[color as LegacyColorType] : (color as ButtonStyle)
-
 export function buttonClass(size: SizeType, color: ColorType) {
-  return clsx(baseButtonClasses, sizeClasses[size], colorClasses[resolveColor(color)])
+  return clsx(baseButtonClasses, sizeClasses[size], colorClasses[color])
 }
 
 export const Button = forwardRef(function Button(
