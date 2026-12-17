@@ -187,6 +187,80 @@ test('a resolved market shows its results in place of the bet buttons', async ({
 // Each market type puts its resolve panel somewhere else: below the chart, in
 // place of the answers, or after a numeric or date chart. Opening it brings
 // it into view on a phone, wherever it is.
+test('on a phone, a bar keeps the bet in reach, and two answers are rows', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const author = await browser.newPage({ baseURL })
+  try {
+    await signIn(author, 'bar-author')
+    await join(author, 'bar-author')
+    await signIn(page, 'bar-bettor')
+    await join(page, 'bar-bettor')
+    await page.setViewportSize({ width: 390, height: 664 })
+    const bar = page.getByRole('region', { name: 'Bet on this market' })
+    // The dialog's submit names the side it opened on.
+    const opensOn = async (side: RegExp) => {
+      const dialog = page.getByRole('dialog', { name: /^Bet on / })
+      await dialog.getByRole('textbox', { name: 'Bet amount' }).fill('10')
+      await expect(dialog.getByRole('button', { name: side })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+    }
+
+    await test.step('a yes/no market: the bar shows once Bet scrolls away', async () => {
+      const market = await create(author, 'Will the bakery open a second shop this year?')
+      await page.goto(market.path)
+      await expect(page.getByRole('button', { name: 'Bet YES', exact: true })).toBeInViewport()
+      await expect(bar).toHaveCount(0)
+      await page.getByRole('tab', { name: /^Comments/ }).scrollIntoViewIfNeeded()
+      await page.mouse.wheel(0, 600)
+      await expect(bar).toBeInViewport()
+      await expect(bar).toContainText('50% chance')
+      await bar.getByRole('button', { name: 'Bet NO', exact: true }).click()
+      await opensOn(/^Bet .*10 on NO$/)
+      // Typing a comment, it gives way.
+      await page.getByRole('button', { name: 'Write the first comment' }).click()
+      const comment = page.getByRole('textbox', { name: 'Comment', exact: true })
+      await expect(comment).toBeFocused()
+      await expect(bar).toHaveCount(0)
+      await comment.blur()
+      await expect(bar).toBeInViewport()
+    })
+
+    await test.step('a two-answer market: rows, and the bar, open the side tapped', async () => {
+      const { url } = await post(author, '/api/v0/market', {
+        question: 'Which loaf wins the village bake-off?',
+        outcomeType: 'MULTIPLE_CHOICE',
+        answers: ['Lemon tart', 'Rye loaf'],
+        addAnswersMode: 'DISABLED',
+        shouldAnswersSumToOne: true,
+        closeTime: Date.now() + 7 * DAY,
+        liquidityTier: 100,
+        description: rules,
+      })
+      await page.goto(new URL(url, 'http://localhost').pathname)
+      const rye = page.getByRole('button', { name: /^Bet on Rye loaf, \d+%$/ })
+      await expect(rye.first()).toBeInViewport()
+      await rye.first().click()
+      await opensOn(/^Bet .*10 on Rye loaf$/)
+      await page.getByRole('tab', { name: /^Comments/ }).scrollIntoViewIfNeeded()
+      await page.mouse.wheel(0, 600)
+      await expect(bar).toBeInViewport()
+      await bar.getByRole('button', { name: /^Bet on Lemon tart, \d+%$/ }).click()
+      await opensOn(/^Bet .*10 on Lemon tart$/)
+    })
+
+    await test.step('wider than a tablet, no bar', async () => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await expect(bar).toHaveCount(0)
+    })
+  } finally {
+    await author.close()
+  }
+})
+
 test('Resolve early brings the resolve panel into view on every kind of market', async ({
   page,
 }) => {

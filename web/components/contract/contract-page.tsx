@@ -534,6 +534,8 @@ export function ContractPageContent(
             />
           </div>
           <RelatedContracts contracts={relatedMarkets} loadMore={loadMore} />
+          {/* Room for the sticky bet bar, so it covers none of the page. */}
+          <div aria-hidden className="h-(--bet-bar-height,0px) lg:hidden" />
         </Col>
       </article>
 
@@ -542,7 +544,8 @@ export function ContractPageContent(
           'fixed right-2 z-20 lg:bottom-2 xl:hidden',
           showResolver || showUnresolver
             ? 'bottom-40'
-            : 'bottom-[calc(var(--bottom-nav-height)+0.5rem)]'
+            : // Above the sticky bet bar, when it shows.
+              'bottom-[calc(var(--bottom-nav-height)+var(--bet-bar-height,0px)+0.5rem)]'
         )}
       />
     </>
