@@ -51,9 +51,9 @@ test('onboards and edits profiles with only a username', async ({ page }) => {
   await expect(editUsername).toHaveValue(username)
   await expect(displayNameField).toHaveCount(0)
 
-  await page.goto('/admin/update-user')
-  await page.getByPlaceholder('Search by username...').fill(username)
-  await page.getByRole('button', { name: /@ui_username_only$/ }).click()
+  await page.goto('/admin/members')
+  await page.getByLabel('Find a member').fill(username)
+  await page.getByRole('link', { name: new RegExp(`^${username}\\b`) }).click()
   await expect(editUsername).toHaveValue(username)
   await expect(displayNameField).toHaveCount(0)
   const avatar = page.getByLabel('Custom avatar URL')
