@@ -59,9 +59,12 @@ const LATEST_AFTER = 5
 const LIST_CLASS = [
   'flex flex-col',
   '[&>[data-market-id]]:border-ink-200 [&>[data-market-id]]:border-t sm:[&>[data-market-id]]:border-x',
-  // A group's last card: before Latest in the club, when it shows, or the list's.
+  // A group's last card: before Latest in the club, when it shows or ends the
+  // list (a short list, shown or not), or the list's.
   '[&>[data-market-id]:has(+[data-latest]:not([hidden]):not(:empty))]:border-b',
   'sm:[&>[data-market-id]:has(+[data-latest]:not([hidden]):not(:empty))]:rounded-b-2xl',
+  '[&>[data-market-id]:has(+[data-latest]:last-child)]:border-b',
+  'sm:[&>[data-market-id]:has(+[data-latest]:last-child)]:rounded-b-2xl',
   '[&>[data-market-id]:last-child]:border-b sm:[&>[data-market-id]:last-child]:rounded-b-2xl',
   // And its first.
   'sm:[&>[data-market-id]:first-child]:rounded-t-2xl',

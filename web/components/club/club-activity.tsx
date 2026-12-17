@@ -211,6 +211,7 @@ function ActivityResults(props: {
   const visible = useIsPageVisible()
   const check = useRef<ReturnType<typeof setTimeout>>(undefined)
   const missed = useRef(false)
+  const failures = useRef(0)
   const countFresh = useEvent((fresh: ActivityPage) => {
     const arrived = newItemKeys(fresh, items)
     if (arrived.length)
@@ -225,7 +226,26 @@ function ActivityResults(props: {
       missed.current = true
       return
     }
-    load(0).then(countFresh, () => {})
+    load(0).then(
+      (fresh) => {
+        failures.current = 0
+        countFresh(fresh)
+      },
+      // A broadcast said something may have arrived: try again, a few times,
+      // further apart, rather than wait for the next one.
+      () => {
+        if (failures.current >= FIRST_PAGE_CHECK_RETRIES) {
+          failures.current = 0
+          return
+        }
+        failures.current += 1
+        if (!check.current)
+          check.current = setTimeout(
+            checkFirstPage,
+            FIRST_PAGE_CHECK_DELAY_MS * 2 ** failures.current
+          )
+      }
+    )
   })
   const scheduleCheck = useEvent(() => {
     if (!check.current) check.current = setTimeout(checkFirstPage, FIRST_PAGE_CHECK_DELAY_MS)
@@ -325,6 +345,7 @@ function ActivityResults(props: {
 const NO_TEXTS: Record<string, string> = {}
 
 const FIRST_PAGE_CHECK_DELAY_MS = 2000
+const FIRST_PAGE_CHECK_RETRIES = 3
 
 function EmptyActivity(props: {
   filter: ActivityFilter

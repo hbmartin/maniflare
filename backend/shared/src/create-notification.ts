@@ -52,6 +52,7 @@ import {
   sendBulkEmails,
   sendMarketCloseEmail,
   sendNewUniqueBettorsEmail,
+  resolutionSubject,
   toDisplayResolution,
 } from './emails'
 
@@ -683,10 +684,7 @@ const sendContractResolvedNotifications = async (
     resolutions,
     answerId
   )
-  const subject =
-    outcome === 'CANCEL'
-      ? `Cancelled: ${contract.question}`
-      : `Resolved ${subjectResolution}: ${contract.question}`
+  const subject = resolutionSubject(contract, outcome, subjectResolution, answerId)
   await sendBulkEmails(subject, 'market-resolved-bulk', bulkEmails)
   await sendBulkEmails(subject, 'market-resolved-no-bets-bulk', bulkNoPayoutEmails)
 }

@@ -197,15 +197,21 @@ export function broadcastItemKeys(topic: string, data: any, scope: ActivityScope
 
 /**
  * The keys of a fresh first page's items that arrived since the page loaded:
- * newer than the newest item it shows. An older item the fresh page reaches
+ * newer than the newest item it shows, or as new and not shown (two can share
+ * a millisecond). An older item the fresh page reaches
  * only because a shown one was hidden isn't news. Items on markets the fresh
  * page doesn't know are left out, as the list leaves them out.
  */
 export function newItemKeys(fresh: ActivityPage, shown: ActivityItem[]): string[] {
   const newest = max(shown.map((item) => item.time)) ?? -Infinity
+  const shownKeys = new Set(shown.map((item) => item.key))
   const known = contractsById(fresh)
   return activityItems(fresh)
-    .filter((item) => known[item.contractId] && item.time > newest)
+    .filter(
+      (item) =>
+        known[item.contractId] &&
+        (item.time > newest || (item.time === newest && !shownKeys.has(item.key)))
+    )
     .map((item) => item.key)
 }
 

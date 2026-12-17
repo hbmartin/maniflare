@@ -178,19 +178,30 @@ export function ContractPageContent(
   const detailsCurrent = readDetails.forResolutionTime === resolutionTime
   const details = detailsCurrent ? readDetails.details : undefined
   const needsDetails = !detailsCurrent || !readDetails.details
+  // This read and the holders' read below can be in flight together. The one
+  // started last wins: an earlier one landing later is older news.
+  const detailsReads = useRef({ started: 0, shown: 0 })
+  const startDetailsRead = useEvent((forResolutionTime: number | null) => {
+    const read = ++detailsReads.current.started
+    return (details: MarketPageDetails) => {
+      if (read < detailsReads.current.shown) return
+      detailsReads.current.shown = read
+      setReadDetails({ forResolutionTime, details })
+    }
+  })
   useEffect(() => {
     if (!needsDetails) return
     let cancelled = false
-    const forResolutionTime = resolutionTime
+    const show = startDetailsRead(resolutionTime)
     api('market/:id/page-details', { id: props.contract.id })
       .then((read) => {
-        if (!cancelled) setReadDetails({ forResolutionTime, details: read })
+        if (!cancelled) show(read)
       })
       .catch((error) => console.error(error))
     return () => {
       cancelled = true
     }
-  }, [needsDetails, resolutionTime, props.contract.id])
+  }, [needsDetails, resolutionTime, props.contract.id, startDetailsRead])
   const hasApiBets = !!readDetails.details?.hasApiBets || bets.some((bet) => bet.isApi)
 
   const resultsShown = showsResultsCard(liveContract)
@@ -239,22 +250,18 @@ export function ContractPageContent(
   useEffect(() => {
     if (holdersKey === holdersReadFor) return
     let cancelled = false
-    const forResolutionTime = resolutionTime
+    const show = startDetailsRead(resolutionTime)
     api('market/:id/page-details', { id: props.contract.id })
       .then((read) => {
         if (cancelled) return
         setHoldersReadFor(holdersKey)
-        setReadDetails((previous) =>
-          previous.forResolutionTime === forResolutionTime
-            ? { forResolutionTime, details: read }
-            : previous
-        )
+        show(read)
       })
       .catch((error) => console.error(error))
     return () => {
       cancelled = true
     }
-  }, [holdersKey, holdersReadFor, resolutionTime, props.contract.id])
+  }, [holdersKey, holdersReadFor, resolutionTime, props.contract.id, startDetailsRead])
   const [showResolver, setShowResolver] = useState(false)
   const [editingQuestion, setEditingQuestion] = useState(false)
   const [editingRules, setEditingRules] = useState(false)

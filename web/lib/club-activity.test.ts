@@ -145,6 +145,15 @@ describe('newItemKeys', () => {
     expect(newItemKeys(fresh, shown)).toEqual([])
   })
 
+  it('counts an item as new as the newest shown, which isn’t shown', () => {
+    const shown = activityItems(page({ bets: [bet('b1', 'm1', 10)], relatedContracts: [market('m1')] }))
+    const fresh = page({
+      bets: [bet('b2', 'm1', 10), bet('b1', 'm1', 10)],
+      relatedContracts: [market('m1')],
+    })
+    expect(newItemKeys(fresh, shown)).toEqual(['bet-b2'])
+  })
+
   it('counts everything when nothing is shown', () => {
     const fresh = page({ bets: [bet('b1', 'm1', 10)], relatedContracts: [market('m1')] })
     expect(newItemKeys(fresh, [])).toEqual(['bet-b1'])

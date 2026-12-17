@@ -522,7 +522,8 @@ function DateRangeText(props: { after?: number; before?: number }) {
   return (
     <>
       {after ? <DateTime time={after} format="date" /> : 'Any date'} –{' '}
-      {before ? <DateTime time={before} format="date" /> : 'Today'}
+      {/* before is the first instant after the range: its last is the day chosen. */}
+      {before ? <DateTime time={before - 1} format="date" /> : 'Today'}
     </>
   )
 }

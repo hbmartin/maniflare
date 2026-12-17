@@ -564,11 +564,16 @@ function NextMarketRow(props: {
   const [openMulti, setOpenMulti] = useState(false)
   const trackedBetIds = useRef(new Set<string>())
   const activeDialog = useRef<PromptDialogSession | undefined>(undefined)
-  const session = activeDialog.current
+  // Kept as state too: a second click while the ticket loads sets the same
+  // outcome, and a new session still renders the ticket with it, so closing
+  // the ticket closes the active dialog.
+  const [session, setSession] = useState<PromptDialogSession>()
   const onDialogCloseRef = useRef(onDialogClose)
   onDialogCloseRef.current = onDialogClose
   const openDialog = () => {
-    activeDialog.current = { placedBet: false }
+    const opened = { placedBet: false }
+    activeDialog.current = opened
+    setSession(opened)
     onDialogOpen()
     onBetIntent()
   }
@@ -576,6 +581,7 @@ function NextMarketRow(props: {
     const closedActiveDialog = activeDialog.current === closedSession
     if (closedActiveDialog) {
       activeDialog.current = undefined
+      setSession(undefined)
       setOpenOutcome(undefined)
       setOpenMulti(false)
     }

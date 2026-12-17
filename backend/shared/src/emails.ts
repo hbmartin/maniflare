@@ -134,6 +134,24 @@ export const toDisplayResolution = (
   return resolution
 }
 
+/**
+ * A resolution email's subject. One answer of several cancelled is named, so
+ * the market doesn't read as cancelled while its other answers stay open.
+ */
+export const resolutionSubject = (
+  contract: Contract,
+  resolution: string,
+  displayResolution: string,
+  answerId?: string
+) => {
+  if (resolution !== 'CANCEL') return `Resolved ${displayResolution}: ${contract.question}`
+  const answer =
+    answerId && 'answers' in contract ? contract.answers.find((a) => a.id === answerId) : undefined
+  return answer
+    ? `Cancelled “${answer.text}”: ${contract.question}`
+    : `Cancelled: ${contract.question}`
+}
+
 export type EmailAndTemplateData = { name: string; [key: string]: string }
 export type EmailAndTemplateEntry = [string, EmailAndTemplateData]
 
