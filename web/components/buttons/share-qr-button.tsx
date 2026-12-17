@@ -25,7 +25,13 @@ export function ShareQRButton(props: { contract: Contract; className?: string })
       </Button>
       <Modal size="sm" open={open} setOpen={setOpen}>
         <div className="flex flex-col items-center">
-          <QRCode url={shareUrl} width={250} height={250} className="self-center" />
+          <QRCode
+            url={shareUrl}
+            label="QR code that opens this market"
+            width={250}
+            height={250}
+            className="self-center"
+          />
         </div>
       </Modal>
     </>

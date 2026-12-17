@@ -1,3 +1,5 @@
+import Link from 'next/link'
+
 import { MarketPageDetails } from 'common/api/market-page'
 import { ContractParams, MaybeAuthedContractParams } from 'common/contract'
 import { getSeoDescription } from 'common/contract-seo'
@@ -7,7 +9,7 @@ import { removeUndefinedProps } from 'common/util/object'
 import { ContractPageContent } from 'web/components/contract/contract-page'
 import { ContractSEO } from 'web/components/contract/contract-seo'
 import { Page } from 'web/components/layout/page'
-import { Title } from 'web/components/widgets/title'
+import { SEO } from 'web/components/SEO'
 import { withServerApi } from 'web/lib/api/server-api'
 import Custom404 from '../404'
 
@@ -46,8 +48,12 @@ export default function ContractPage(props: MarketPageProps) {
   if (props.state === 'deleted') {
     return (
       <Page trackPageView={false}>
-        <div className="flex h-[50vh] flex-col items-center justify-center">
-          <Title>Market deleted</Title>
+        <SEO title="Market deleted" description="This market was deleted." />
+        <div className="flex h-[50vh] flex-col items-center justify-center gap-3 text-center">
+          <h1 className="text-ink-1000 text-2xl font-bold">Market deleted</h1>
+          <Link href="/" className="text-primary-700 font-semibold hover:underline">
+            Back to markets
+          </Link>
         </div>
       </Page>
     )

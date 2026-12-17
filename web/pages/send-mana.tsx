@@ -558,7 +558,13 @@ const QRModal = (props: { show: boolean; setShow: (show: boolean) => void; user:
 
         <Col className="gap-5 p-6">
           <div className="flex justify-center">
-            <QRCode url={url} width={220} height={220} className="rounded-lg" />
+            <QRCode
+              url={url}
+              label="QR code that opens Send mana to you"
+              width={220}
+              height={220}
+              className="rounded-lg"
+            />
           </div>
 
           <CopyLinkRow url={url} eventTrackingName="copy managram page" linkBoxClassName="w-full" />
