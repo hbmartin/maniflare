@@ -10,7 +10,7 @@ import { withTracking } from 'web/lib/service/analytics'
 export function ProfileAccount() {
   return (
     <Col className="mt-4 max-w-xs items-start gap-4">
-      <Link href="/explore" className={buttonClass('sm', 'gray-outline')}>
+      <Link href="/club" className={buttonClass('sm', 'gray-outline')}>
         Explore
       </Link>
       <ThemeSelect />

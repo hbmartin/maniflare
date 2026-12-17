@@ -3,9 +3,7 @@ import { useEffect, useState } from 'react'
 import { getContract, getContracts, getPublicContractIdsInTopics } from 'web/lib/api/contracts'
 import { useEffectCheckEquality } from './use-effect-check-equality'
 import { difference, uniqBy } from 'lodash'
-import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 import { useIsPageVisible } from './use-page-visible'
-import { api } from 'web/lib/api/api'
 import { useBatchedGetter } from 'client-common/hooks/use-batched-getter'
 import { queryHandlers } from 'web/lib/api/batch-query-handlers'
 import { useContractUpdates } from 'client-common/hooks/use-contract-updates'
@@ -60,23 +58,6 @@ export const useContract = (contractId: string | undefined) => {
   }, [contractId])
 
   return contract
-}
-
-export function useLiveAllNewContracts(limit: number) {
-  const [contracts, setContracts] = useState<Contract[]>([])
-
-  useEffect(() => {
-    api('search-markets-full', { sort: 'newest', limit }).then((result) => setContracts(result))
-  }, [])
-
-  useApiSubscription({
-    topics: ['global/new-contract'],
-    onBroadcast: ({ data }) => {
-      setContracts((old) => [data.contract as Contract, ...old])
-    },
-  })
-
-  return contracts
 }
 
 export function useLiveContract<C extends Contract = Contract>(initial: C): C {
