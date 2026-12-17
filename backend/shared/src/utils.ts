@@ -6,14 +6,10 @@ import {
   convertUser,
 } from 'common/db/convert'
 import type { Row } from 'common/db/types'
-import { generateJSON } from '@tiptap/html'
 import { APIError } from 'common/api/utils'
 import { isMultiCpmm, MarketContract, nativeContractColumnsArray } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
 
-import { extensions } from 'common/util/parse'
-import { sanitizeRichText } from 'common/util/rich-text-sanitize'
-import type { JSONContent } from '@tiptap/core'
 import { startOfDayMs } from 'common/streak-snapshot'
 import { first, uniq } from 'lodash'
 import { log } from 'shared/monitoring/log'
@@ -23,15 +19,6 @@ import {
   SupabaseTransaction,
 } from 'shared/supabase/init'
 export { log }
-
-export function htmlToRichText(html: string): JSONContent {
-  return (
-    sanitizeRichText(generateJSON(html, extensions)) ?? {
-      type: 'doc',
-      content: [],
-    }
-  )
-}
 
 export const contractColumnsToSelect = nativeContractColumnsArray.join(',')
 export const prefixedContractColumnsToSelect = nativeContractColumnsArray

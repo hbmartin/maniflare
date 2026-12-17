@@ -13,11 +13,9 @@
   },
   "dependencies": {
     "@giphy/js-fetch-api": "5.0.0",
-    "@tiptap/core": "2.0.0-beta.204",
     "better-auth": "1.7.29",
     "hono": "4.13.23",
     "lodash": "4.17.21",
     "zod": "3.21.4"
-  },
-  "devDependencies": {}
+  }
 }

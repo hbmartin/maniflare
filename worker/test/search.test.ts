@@ -31,15 +31,7 @@ describe('search', () => {
     const byAlice = creatorOf(alice, 'Alice Smith')
     await seedMarket(byAlice, 'fed', {
       question: 'Will the Fed cut rates in 2027?',
-      description: {
-        type: 'doc',
-        content: [
-          {
-            type: 'paragraph',
-            content: [{ type: 'text', text: 'Resolves by the central bank.' }],
-          },
-        ],
-      },
+      description: 'Resolves by the central bank.',
       importanceScore: 0.5,
       data: { createdTime: now - 3 * DAY_MS },
     })

@@ -115,10 +115,7 @@ const comment = (
     commentType: 'contract',
     contractSlug: contractId,
     contractQuestion: contractId,
-    content: {
-      type: 'doc',
-      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A comment' }] }],
-    },
+    content: 'A comment',
     createdTime: COMMENTED_AT,
     visibility: 'public',
     ...(betReplyAmountsByOutcome ? { betReplyAmountsByOutcome } : {}),

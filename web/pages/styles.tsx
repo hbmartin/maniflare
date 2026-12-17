@@ -10,7 +10,7 @@ import { ColorSection } from 'web/components/styles/colors'
 import { AlertBox } from 'web/components/widgets/alert-box'
 import { AmountInput } from 'web/components/widgets/amount-input'
 import { ChoicesToggleGroup } from 'web/components/widgets/choices-toggle-group'
-import { TextEditor, useTextEditor } from 'web/components/widgets/editor'
+import { PlainTextInput, usePlainTextComposer } from 'web/components/composer/plain-text-composer'
 import { ExpandingInput } from 'web/components/widgets/expanding-input'
 import { Input } from 'web/components/widgets/input'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
@@ -220,11 +220,11 @@ function NumberInputExample() {
 }
 
 function EditorExample() {
-  const editor = useTextEditor({
-    size: 'md',
-    defaultValue: '<p>Rich text editor from <code>editor.tsx</code></p>',
+  const composer = usePlainTextComposer({
+    defaultValue:
+      'Plain text from plain-text-composer.tsx\nhttps://www.youtube.com/watch?v=dQw4w9WgXcQ',
   })
-  return <TextEditor editor={editor} />
+  return <PlainTextInput composer={composer} label="Example text" />
 }
 
 function SliderExample() {

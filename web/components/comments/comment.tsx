@@ -329,7 +329,7 @@ export const ParentFeedComment = memo(function ParentFeedComment(props: {
 
 function HideableContent(props: { comment: ContractComment; blockedUserIds?: string[] }) {
   const { comment, blockedUserIds } = props
-  const { text, content } = comment
+  const { content } = comment
 
   //hides if enough dislikes
   const dislikes = comment.dislikes ?? 0
@@ -350,6 +350,6 @@ function HideableContent(props: { comment: ContractComment; blockedUserIds?: str
       {isBlocked ? 'Commenter blocked' : 'Comment hidden'}
     </div>
   ) : (
-    <Content size="sm" className="mt-1 grow" content={content || text} />
+    <Content size="sm" className="mt-1 grow" content={content} />
   )
 }

@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 
-import type { ContractComment } from 'common/comment'
+import { MAX_COMMENT_LENGTH, type ContractComment } from 'common/comment'
 import { creatorOf, seedBet, seedMarket } from './fixtures'
 import { apiCall, captureLogs, json, member, operatorMember, settle, type Member } from './helpers'
 
@@ -60,7 +60,7 @@ describe('comments', () => {
       const bet = await seedBet(bob, 'mkt', {
         createdTime: Date.now() - 60_000,
       })
-      top = await comment(bob, { markdown: 'Rain is **likely**' })
+      top = await comment(bob, { content: 'Rain is likely' })
       expect(top).toMatchObject({
         userId: bob.id,
         contractId: 'mkt',
@@ -89,14 +89,14 @@ describe('comments', () => {
 
     it('replies to top-level comments only', async () => {
       reply = await comment(carol, {
-        markdown: 'Drought says no',
+        content: 'Drought says no',
         replyToCommentId: top.id,
       })
       expect(reply.replyToCommentId).toBe(top.id)
       await json(
         await apiCall(bob, 'comment', {
           contractId: 'mkt',
-          markdown: 'nested',
+          content: 'nested',
           replyToCommentId: reply.id,
         }),
         400
@@ -104,7 +104,7 @@ describe('comments', () => {
       await json(
         await apiCall(bob, 'comment', {
           contractId: 'mkt',
-          markdown: 'lost',
+          content: 'lost',
           replyToCommentId: 'nope',
         }),
         404
@@ -159,11 +159,11 @@ describe('comments', () => {
         await apiCall(bob, 'edit-comment', {
           contractId: 'mkt',
           commentId: top.id,
-          markdown: 'Rain is certain',
+          content: 'Rain is certain',
         })
       )
       const edited = await stored(top.id)
-      expect(JSON.stringify(edited.content)).toContain('certain')
+      expect(edited.content).toBe('Rain is certain')
       expect(edited.editedTime).toEqual(expect.any(Number))
       const log = await all(
         `select editor_id, data from contract_comment_edits where comment_id = ?`,
@@ -171,13 +171,13 @@ describe('comments', () => {
       )
       expect(log).toHaveLength(1)
       expect(log[0].editor_id).toBe(bob.id)
-      expect(JSON.stringify(JSON.parse(log[0].data).content)).toContain('likely')
+      expect(JSON.parse(log[0].data).content).toBe('Rain is likely')
 
       await json(
         await apiCall(carol, 'edit-comment', {
           contractId: 'mkt',
           commentId: top.id,
-          markdown: 'mine now',
+          content: 'mine now',
         }),
         403
       )
@@ -204,7 +204,7 @@ describe('comments', () => {
       expect(ids(listed)).toEqual([top.id])
 
       // A Mod's comment can't be hidden.
-      const modNote = await comment(moddy, { markdown: 'Please be civil' })
+      const modNote = await comment(moddy, { content: 'Please be civil' })
       await json(await hide(alice, modNote), 403)
     })
   })
@@ -276,50 +276,47 @@ describe('comments', () => {
         { reviewer_id: bob.id, vendor_id: alice.id, rating: 2 },
       ])
       await json(await review(alice, 5), 403)
+
+      // A review's text sits in a JSON column, as a JSON string.
+      await json(await apiCall(bob, 'leave-review', { marketId: 'mkt', rating: 4, review: '42' }))
+      expect(await all(`select content from reviews`)).toEqual([{ content: '"42"' }])
+      await json(
+        await apiCall(bob, 'leave-review', {
+          marketId: 'mkt',
+          rating: 4,
+          review: { type: 'doc', content: [] },
+        }),
+        400
+      )
     })
   })
 
-  it("stores rich text with only the editor's nodes and attributes", async () => {
-    await seedMarket(creatorOf(alice, 'Alice'), 'rich', {
+  it('stores plain text as written, and refuses anything else', async () => {
+    await seedMarket(creatorOf(alice, 'Alice'), 'plain', {
       question: 'Will it snow?',
     })
-    const hostile = {
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-          attrs: {
-            dangerouslySetInnerHTML: { __html: '<img src=x onerror=alert(1)>' },
-            style: 'color:red',
-          },
-        },
-        {
-          type: 'paragraph',
-          content: [
-            {
-              type: 'text',
-              text: 'click',
-              marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }],
-            },
-          ],
-        },
-        {
-          type: 'iframe',
-          attrs: { src: 'https://a.test/embed', style: 'position:fixed' },
-        },
-      ],
-    }
-    const posted = await json<ContractComment>(
-      await apiCall(bob, 'comment', { contractId: 'rich', content: hostile })
+    const text = '<img src=x onerror=alert(1)>\nhttps://a.test/pic.png'
+    const posted = await comment(bob, { contractId: 'plain', content: `${text}\n\n` })
+    // Kept as text: the page escapes it, and a lone link shows as an image.
+    expect((await stored(posted.id)).content).toBe(text)
+
+    const doc = { type: 'doc', content: [{ type: 'paragraph' }] }
+    for (const props of [
+      { content: doc },
+      { content: 'hi', html: '<p>hi</p>' },
+      { content: 'hi', markdown: '**hi**' },
+      { content: '   ' },
+      { content: 'x'.repeat(MAX_COMMENT_LENGTH + 1) },
+    ])
+      await json(await apiCall(bob, 'comment', { contractId: 'plain', ...props }), 400)
+    await json(
+      await apiCall(bob, 'edit-comment', {
+        contractId: 'plain',
+        commentId: posted.id,
+        content: doc,
+      }),
+      400
     )
-    expect((await stored(posted.id)).content).toEqual({
-      type: 'doc',
-      content: [
-        { type: 'paragraph' },
-        { type: 'paragraph', content: [{ type: 'text', text: 'click' }] },
-        { type: 'iframe', attrs: { src: 'https://a.test/embed' } },
-      ],
-    })
   })
 
   it('accepts comment views', async () => {

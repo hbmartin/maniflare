@@ -1,9 +1,7 @@
 import { PencilIcon } from '@heroicons/react/20/solid'
-import { JSONContent } from '@tiptap/core'
 import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import { Button } from '../buttons/button'
-import { JSONEmpty } from 'web/lib/util/rich-text'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 import { Content } from '../widgets/read-content'
@@ -19,8 +17,8 @@ const AboutTextEditor = dynamic(
 )
 
 export const AboutEditor = (props: {
-  initialContent?: JSONContent | string | undefined
-  onSave: (content: JSONContent | string | undefined) => void
+  initialContent?: string | undefined
+  onSave: (content: string | undefined) => void
   editing: boolean
   setEditing: (editing: boolean) => void
   canEdit: boolean
@@ -30,13 +28,13 @@ export const AboutEditor = (props: {
   const { initialContent, onSave, editing, setEditing, canEdit, modAction } = props
   const [content, setContent] = useState(initialContent)
 
-  const isEmpty = !content || JSONEmpty(content)
+  const isEmpty = !content?.trim()
 
   return (
     <>
       {editing ? (
         <AboutTextEditor initialContent={content} setContent={setContent} />
-      ) : !isEmpty ? (
+      ) : content?.trim() ? (
         <Col className="bg-canvas-0 rounded-2xl p-4">
           <Content content={content} size="lg" />
         </Col>
@@ -56,7 +54,7 @@ export const AboutEditor = (props: {
             </Button>
             <Button
               onClick={() => {
-                onSave(content)
+                onSave(content?.trim())
                 setEditing(false)
               }}
             >

@@ -1,6 +1,5 @@
 import { CalendarIcon, PlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
-import type { Editor } from '@tiptap/react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import type { Contract, CreateableOutcomeType } from 'common/contract'
 import type { Group } from 'common/group'
@@ -9,14 +8,13 @@ import { Modal } from 'web/components/layout/modal'
 import { ContractTopicsList } from 'web/components/topics/contract-topics-list'
 import { NoTopicsYet, useClubHasTopics } from 'web/components/topics/no-topics'
 import { TopicTag } from 'web/components/topics/topic-tag'
-import { TextEditor } from 'web/components/widgets/editor'
+import { PlainTextInput, type PlainTextComposer } from 'web/components/composer/plain-text-composer'
 import { InfoTip } from 'web/components/widgets/info-tip'
 import { detectAmbiguousDates } from 'web/lib/util/date-ambiguity'
 import { detectAmbiguousTemporalPhrases } from 'web/lib/util/temporal-ambiguity'
 import { ValidationErrors } from 'web/lib/validation/contract-validation'
 import { inputStyle } from './answer-fields'
 import { FormState } from './contextual-editor-panel'
-import { AddImageButton } from './add-image-button'
 import { getMarketType } from './create-contract-types'
 import { MarketTypeSuggestionBanner } from './market-type-suggestion-banner'
 import { suggestMarketType } from './market-type-suggestions'
@@ -144,22 +142,16 @@ export function QuestionField(props: {
 
 export function MarketRules(props: {
   poll: boolean
-  editor: Editor | null
+  composer: PlainTextComposer
+  placeholder: string
+  max: number
   deadline: string
   inherited: boolean
   onOpenCloseDateModal: () => void
   errors: ValidationErrors
 }) {
-  const { poll, editor, deadline, inherited, onOpenCloseDateModal, errors } = props
-  useEffect(() => {
-    if (!editor || editor.isDestroyed) return
-    const element = editor.view.dom
-    element.setAttribute('role', 'textbox')
-    element.setAttribute('aria-multiline', 'true')
-    element.setAttribute('aria-labelledby', 'rule-label')
-    element.setAttribute('aria-describedby', errors.description ? 'description-error' : 'rule-hint')
-    element.setAttribute('aria-invalid', String(!!errors.description))
-  }, [editor, errors.description])
+  const { poll, composer, placeholder, max, deadline, inherited, onOpenCloseDateModal, errors } =
+    props
   return (
     <section className="space-y-4">
       <div>
@@ -206,18 +198,18 @@ export function MarketRules(props: {
             ? 'Optional. Give members context before they vote.'
             : 'You’ll choose the result. Include the source you’ll check and what happens if it’s unclear.'}
         </p>
-        {editor && (
-          <div
-            id="rule-editor"
-            className="focus-within:ring-primary-500 rounded-lg focus-within:ring-2"
-          >
-            <TextEditor editor={editor} simple hideToolbar>
-              <div className="mr-auto">
-                <AddImageButton editor={editor} />
-              </div>
-            </TextEditor>
-          </div>
-        )}
+        <div id="rule-editor">
+          <PlainTextInput
+            composer={composer}
+            label={poll ? 'About this poll' : 'How will you decide?'}
+            placeholder={placeholder}
+            max={max}
+            rows={4}
+            labelImageButton
+            invalid={!!errors.description}
+            describedBy={errors.description ? 'description-error' : 'rule-hint'}
+          />
+        </div>
         {errors.description && (
           <p id="description-error" className="text-error text-sm font-semibold">
             {errors.description}

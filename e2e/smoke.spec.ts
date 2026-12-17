@@ -13,7 +13,7 @@ import { withoutWebGL } from './webgl'
 const OPERATOR = 'operator@e2e.test'
 const MEMBER = 'member@e2e.test'
 const BRANDING_LOGO = 'img[src$="/media/branding/logo"]'
-const DESCRIPTION_EDITOR = '.ProseMirror[contenteditable="true"]'
+const DESCRIPTION_EDITOR = '#rule-editor textarea'
 const PRIVATE_PROFILE = (url: URL) => url.pathname === '/api/v0/me/private'
 
 async function watchAuthPrompts(page: Page) {
@@ -188,24 +188,6 @@ async function expectFirstPageOfTab(page: Page) {
       ).navigation.currentEntry.index
   )
   expect(index).toBe(0)
-}
-
-async function setPendingDescription(page: Page, html: string) {
-  // Keep the autosave pending even if navigation or submission is slow.
-  await page.locator(DESCRIPTION_EDITOR).evaluate((element, content) => {
-    const { editor } = element as unknown as {
-      editor: { commands: { setContent: (html: string) => void } }
-    }
-    const timers: Pick<Window, 'setTimeout'> = window
-    const schedule = timers.setTimeout
-    timers.setTimeout = (handler, delay, ...args) =>
-      schedule.call(window, handler, delay === 500 ? 60_000 : delay, ...args)
-    try {
-      editor.commands.setContent(content)
-    } finally {
-      timers.setTimeout = schedule
-    }
-  }, html)
 }
 
 async function onboard(
@@ -405,54 +387,34 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     }
   })
 
-  await test.step('flushes a pending draft on client navigation and saves image-only drafts', async () => {
-    const editor = operator.locator(DESCRIPTION_EDITOR)
-    const storageKey = 'text new-contract-description'
-    const readDraft = () => operator.evaluate((key) => localStorage.getItem(key), storageKey)
-    await editor.fill('Saved prefix')
-    await expect.poll(readDraft).toContain('Saved prefix')
+  await test.step('keeps the rules with the form across a client navigation, until published', async () => {
+    const rules = operator.locator(DESCRIPTION_EDITOR)
+    const readForm = () => operator.evaluate(() => localStorage.getItem('create-form'))
+    await rules.fill('Saved prefix')
+    await expect.poll(readForm).toContain('Saved prefix')
 
-    await setPendingDescription(operator, '<p>Saved prefix and final edits</p>')
-    expect(await readDraft()).not.toContain('and final edits')
+    await rules.fill('Saved prefix and final edits')
     await operator
       .getByRole('navigation', { name: 'Sidebar' })
       .getByRole('link', { name: 'Markets', exact: true })
       .click()
     await expect(operator).toHaveURL((url) => url.pathname === '/')
     // Saves reach localStorage in a batch a moment later.
-    await expect.poll(readDraft).toContain('Saved prefix and final edits')
+    await expect.poll(readForm).toContain('Saved prefix and final edits')
     await operator.goto('/create')
-    await expect(editor).toHaveText('Saved prefix and final edits')
-
-    await setPendingDescription(operator, '<img src="/logo.png" alt="Draft image">')
-    await operator
-      .getByRole('navigation', { name: 'Sidebar' })
-      .getByRole('link', { name: 'Markets', exact: true })
-      .click()
-    await expect(operator).toHaveURL((url) => url.pathname === '/')
-    await expect.poll(readDraft).toContain('Draft image')
-    await operator.goto('/create')
-    await expect(editor.getByRole('img', { name: 'Draft image' })).toBeVisible()
-
-    await editor.evaluate((element) => {
-      const { editor } = element as unknown as {
-        editor: { commands: { clearContent: () => void } }
-      }
-      editor.commands.clearContent()
-    })
-    expect(await readDraft()).toBeNull()
+    await expect(rules).toHaveValue('Saved prefix and final edits')
 
     await operator
       .getByPlaceholder("What's your question?")
       .fill('Does publishing clear the draft?')
-    await setPendingDescription(operator, '<p>Published description</p>')
+    await rules.fill('Published description')
     await operator.getByRole('button', { name: /^Create for / }).click()
     await expect(operator).toHaveURL(/\/operator\/does-publishing-clear-the-draft/)
     await expect(
       operator.getByText('Does publishing clear the draft?', { exact: true }).first()
     ).toBeVisible()
-    expect(await readDraft()).toBeNull()
-    expect(await operator.evaluate(() => localStorage.getItem('new-contract-form'))).toBeNull()
+    await expect(operator.getByText('Published description')).toBeVisible()
+    expect(await readForm()).toBeNull()
   })
 
   // A market, made through the API as the signed-in Operator.
@@ -465,24 +427,8 @@ test('sign in, invite, create a market, bet, and see it live', async ({
         outcomeType: 'BINARY',
         initialProb: 50,
         liquidityTier: 100,
-        descriptionJson: JSON.stringify({
-          type: 'doc',
-          content: [
-            {
-              type: 'paragraph',
-              content: [
-                {
-                  type: 'text',
-                  text: 'Open the leaderboard',
-                  marks: [
-                    { type: 'spoiler' },
-                    { type: 'link', attrs: { href: '/club/leaderboard' } },
-                  ],
-                },
-              ],
-            },
-          ],
-        }),
+        // A link to this Club in plain rules opens in the same tab.
+        description: `Open the leaderboard: ${location.origin}/club/leaderboard`,
       }),
     })
     return { status: response.status, body: await response.json() }
@@ -771,13 +717,9 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     await expect(operator.getByRole('tab', { name: 'Holders 1', exact: true })).toBeVisible()
   })
 
-  const spoiler = operator.getByRole('button', { name: 'Show spoiler' })
-  await spoiler.focus()
-  await operator.keyboard.press('Enter')
-  const spoilerLink = operator.getByRole('link', {
-    name: 'Open the leaderboard',
-  })
-  await spoilerLink.focus()
+  const rulesLink = operator.getByRole('link', { name: /\/club\/leaderboard$/ })
+  await expect(rulesLink).not.toHaveAttribute('target', '_blank')
+  await rulesLink.focus()
   await operator.keyboard.press('Enter')
   await expect(operator).toHaveURL(/\/club\/leaderboard$/)
 

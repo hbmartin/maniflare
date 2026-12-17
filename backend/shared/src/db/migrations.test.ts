@@ -417,29 +417,8 @@ describeSqlite('D1 migrations', () => {
         .prepare(`select ${idColumn} as id from ${table} where ${table} match ? order by rank`)
         .all(query)
         .map((r) => r.id)
-    const description = {
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-          content: [{ type: 'text', text: 'Resolves by the central bank' }],
-        },
-        {
-          type: 'bulletList',
-          content: [
-            {
-              type: 'listItem',
-              content: [
-                {
-                  type: 'paragraph',
-                  content: [{ type: 'text', text: 'Mortgages excluded' }],
-                },
-              ],
-            },
-          ],
-        },
-      ],
-    }
+    // Rules are plain text, a line per point (ADR 0008).
+    const description = 'Resolves by the central bank\n- Mortgages excluded'
 
     it("indexes a Market's question, stemmed, and its description with its creator", () => {
       setContract('m1', {

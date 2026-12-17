@@ -305,7 +305,7 @@ describe('client reads', () => {
           userId: bob.id,
           createdTime: Date.now(),
           commentType: 'contract',
-          content: { type: 'doc', content: [] },
+          content: '',
           visibility: 'public',
           ...data,
         },
@@ -632,7 +632,7 @@ describe('client reads', () => {
           userId: carol.id,
           createdTime: Date.now(),
           commentType: 'contract',
-          content: { type: 'doc', content: [] },
+          content: '',
           visibility: 'unlisted',
         },
       })

@@ -1,7 +1,6 @@
 import { convertBet } from 'common/db/convert'
-import { JSONContent } from '@tiptap/core'
 import { Bet } from 'common/bet'
-import { ContractComment, MAX_COMMENT_JSON_LENGTH } from 'common/comment'
+import { ContractComment, MAX_COMMENT_LENGTH } from 'common/comment'
 import { type Contract } from 'common/contract'
 import { FLAT_COMMENT_FEE } from 'common/fees'
 import { removeUndefinedProps } from 'common/util/object'
@@ -13,8 +12,6 @@ import {
   SupabaseTransaction,
 } from 'shared/supabase/init'
 import { updateData } from 'shared/supabase/utils'
-import { anythingToRichText } from 'shared/tiptap'
-import { sanitizeRichText } from 'common/util/rich-text-sanitize'
 import { transfer } from 'shared/txn/transfer'
 import { getContract, getUser, log } from 'shared/utils'
 import { broadcastNewComment } from 'shared/websockets/helpers'
@@ -31,23 +28,13 @@ const newCommentId = () => Math.random().toString(36).substring(2, 15)
 export const createComment: APIHandler<'comment'> = onlyUsersWhoCanPerformAction(
   'comment',
   async (props, auth) => {
-    const {
-      contractId,
-      content,
-      html,
-      markdown,
-      replyToCommentId,
-      replyToAnswerId,
-      replyToBetId,
-      isModComment,
-    } = props
+    const { contractId, content, replyToCommentId, replyToAnswerId, replyToBetId, isModComment } =
+      props
     if (isModComment && !isMod(auth) && !isAdmin(auth)) {
       throw new APIError(403, 'Only Mods can post Mod comments')
     }
     return await createCommentOnContractInternal(contractId, auth, {
       content,
-      html,
-      markdown,
       replyToCommentId,
       replyToAnswerId,
       replyToBetId,
@@ -60,9 +47,8 @@ export const createCommentOnContractInternal = async (
   contractId: string,
   auth: AuthedUser | { uid: string; creds: { kind: 'internal' } },
   options: {
-    content: JSONContent | undefined
-    html?: string
-    markdown?: string
+    /** Plain text (ADR 0008). */
+    content: string
     replyToCommentId?: string
     replyToAnswerId?: string
     replyToBetId?: string
@@ -74,24 +60,11 @@ export const createCommentOnContractInternal = async (
   // connection. The caller announces the comment once it has committed.
   tx?: SupabaseTransaction
 ) => {
-  const {
-    content,
-    html,
-    markdown,
-    replyToCommentId,
-    replyToAnswerId,
-    replyToBetId,
-    id,
-    isModComment,
-  } = options
+  const { content, replyToCommentId, replyToAnswerId, replyToBetId, id, isModComment } = options
 
   const pg = createSupabaseDirectClient()
   const db = tx ?? pg
-  const {
-    you: creator,
-    contract,
-    contentJson,
-  } = await validateComment(contractId, auth.uid, content, html, markdown, db)
+  const { you: creator, contract, text } = await validateComment(contractId, auth.uid, content, db)
 
   const now = Date.now()
 
@@ -121,7 +94,7 @@ export const createCommentOnContractInternal = async (
 
   const comment = removeUndefinedProps({
     id: id ?? newCommentId(),
-    content: contentJson,
+    content: text,
     createdTime: now,
 
     userId: creator.id,
@@ -235,9 +208,7 @@ const denormalizeBet = (bet: Bet | undefined, contract: Contract | undefined) =>
 export const validateComment = async (
   contractId: string,
   userId: string,
-  content: JSONContent | undefined,
-  html: string | undefined,
-  markdown: string | undefined,
+  content: string,
   // A caller's transaction reads through its own connection.
   pg: SupabaseDirectClient = createSupabaseDirectClient()
 ) => {
@@ -249,20 +220,11 @@ export const validateComment = async (
 
   if (!contract) throw new APIError(404, 'Market not found')
 
-  const contentJson =
-    (content ? sanitizeRichText(content) : null) || anythingToRichText({ html, markdown })
-
-  if (!contentJson) {
-    throw new APIError(400, 'No comment content provided.')
-  }
-
-  if (JSON.stringify(contentJson).length > MAX_COMMENT_JSON_LENGTH) {
-    throw new APIError(
-      400,
-      `Comment is too long; should be less than ${MAX_COMMENT_JSON_LENGTH} as a JSON string.`
-    )
-  }
-  return { contentJson, you, contract }
+  const text = content.trim()
+  if (!text) throw new APIError(400, 'Write something to post.')
+  if (text.length > MAX_COMMENT_LENGTH)
+    throw new APIError(400, `Comments can be up to ${MAX_COMMENT_LENGTH} characters.`)
+  return { text, you, contract }
 }
 
 async function getMostRecentCommentableBet(

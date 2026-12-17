@@ -1,4 +1,3 @@
-import { JSONContent } from '@tiptap/core'
 import { APIError, APIHandler } from 'api/helpers/endpoint'
 import { Contract } from 'common/contract'
 import { DAY_MS } from 'common/util/time'
@@ -15,7 +14,6 @@ import { getOpenLimitOrdersForUser } from 'shared/expire-limit-orders'
 import { cancelLimitOrdersQuery } from 'shared/supabase/bets'
 import { broadcastOrders, broadcastUpdatedContract } from 'shared/websockets/helpers'
 import { FieldVal, updateData } from 'shared/supabase/utils'
-import { anythingToRichText } from 'shared/tiptap'
 import { getContract, log } from 'shared/utils'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
 
@@ -36,14 +34,9 @@ export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWh
       homePageScoreAdjustment,
       homePageScoreAdjustmentDays,
       creatorBannedFromBetting,
-
-      description: raw,
-      descriptionHtml: html,
-      descriptionMarkdown: markdown,
-      descriptionJson: jsonString,
+      description,
     } = fields
 
-    const description = anythingToRichText({ raw, html, markdown, jsonString })
     const pg = createSupabaseDirectClient()
     const contract = await getContract(pg, contractId)
     if (!contract) throw new APIError(404, `Market ${contractId} not found`)
@@ -190,7 +183,7 @@ const updateMarketContinuation = async (
   closeTime: number | undefined,
   addAnswersMode: string | undefined,
   question: string | undefined,
-  description: JSONContent | undefined,
+  description: string | undefined,
   isUpdatingHomePageScoreAdjustment: boolean,
   homePageScoreAdjustment: number | null | undefined,
   homePageScoreAdjustmentExpiresAt: number | undefined,
@@ -225,7 +218,7 @@ const updateMarketContinuation = async (
     question ||
     closeTime ||
     visibility ||
-    description ||
+    description !== undefined ||
     creatorBannedFromBetting !== undefined
   ) {
     await recordContractEdit(
@@ -235,7 +228,7 @@ const updateMarketContinuation = async (
         question && 'question',
         closeTime && 'closeTime',
         visibility && 'visibility',
-        description && 'description',
+        description !== undefined && 'description',
         creatorBannedFromBetting !== undefined && 'creatorBannedFromBetting',
       ])
     )

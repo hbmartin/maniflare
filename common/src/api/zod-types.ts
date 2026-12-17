@@ -1,43 +1,10 @@
 import { z } from 'zod'
-import { type JSONContent } from '@tiptap/core'
-
-import { sanitizeRichText } from 'common/util/rich-text-sanitize'
-
-const contentSchema: z.ZodType<JSONContent> = z.lazy(() =>
-  z.intersection(
-    z.record(z.any()),
-    z.object({
-      type: z.string().optional(),
-      attrs: z.record(z.any()).optional(),
-      content: z.array(contentSchema).optional(),
-      marks: z
-        .array(
-          z.intersection(
-            z.record(z.any()),
-            z.object({
-              type: z.string(),
-              attrs: z.record(z.any()).optional(),
-            })
-          )
-        )
-        .optional(),
-      text: z.string().optional(),
-    })
-  )
-)
 
 /**
- * Rich text from a User, as stored: cut down to the editor's nodes, marks and
- * attributes (common/util/rich-text-sanitize.ts).
+ * Text a Member wrote, kept as typed (ADR 0008). A JSON document, as the
+ * rich-text editor sent, isn't a string: the request gets a 400.
  */
-export const richTextSchema = contentSchema.transform((doc, ctx) => {
-  const clean = sanitizeRichText(doc)
-  if (!clean) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Invalid rich text' })
-    return z.NEVER
-  }
-  return clean
-})
+export const plainTextSchema = (max: number) => z.string().trim().max(max)
 
 // Zod doesn't handle z.coerce.boolean() properly for GET requests
 export const coerceBoolean = z

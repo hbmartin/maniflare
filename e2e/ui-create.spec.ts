@@ -42,7 +42,7 @@ const RULES_PLACEHOLDER =
   'Say how you’ll decide the result, and where you’ll check. Clear rules let members bet with confidence.'
 
 const questionField = (page: Page) => page.getByRole('textbox', { name: 'Question', exact: true })
-const rulesField = (page: Page) => page.locator('#rule-editor .ProseMirror')
+const rulesField = (page: Page) => page.locator('#rule-editor textarea')
 const publishButton = (page: Page) => page.getByRole('button', { name: /^Create for / })
 
 test('each template fills the question, answer format, rules and example', async ({ page }) => {
@@ -63,7 +63,7 @@ test('each template fills the question, answer format, rules and example', async
     await expect(question).toHaveAttribute('placeholder', template.example)
     await expect(page.locator('#question-hint')).toHaveText('Example · ' + template.example)
     await expect(page.getByRole('radio', { name: template.format, exact: true })).toBeChecked()
-    await expect(rules).toHaveText(template.rules)
+    await expect(rules).toHaveValue(template.rules)
   }
 
   await test.step('typing goes over the first blank', async () => {
@@ -78,12 +78,12 @@ test('each template fills the question, answer format, rules and example', async
     await expect(page.getByRole('radio', { name: 'Number', exact: true })).toBeChecked()
     await expect(question).toHaveValue('Will Grandma visit by ___?')
     // The rules were still the last template's, so they follow.
-    await expect(rules).toHaveText(templates[1].rules)
+    await expect(rules).toHaveValue(templates[1].rules)
     await rules.click()
     await page.keyboard.press('End')
     await page.keyboard.type(' We count the plates.')
     await page.getByRole('button', { name: templates[0].name, exact: true }).click()
-    await expect(rules).toHaveText(templates[1].rules + ' We count the plates.')
+    await expect(rules).toHaveValue(templates[1].rules + ' We count the plates.')
   })
 
   await test.step('a blank left in the question stops publishing', async () => {
@@ -104,7 +104,8 @@ test('each template fills the question, answer format, rules and example', async
     const chooser = page.waitForEvent('filechooser')
     await page.getByRole('button', { name: 'Add image', exact: true }).click()
     await (await chooser).setFiles(joinPath(__dirname, '../web/public/logo.png'))
-    await expect(rules.locator('img')).toBeVisible()
+    // An image goes in as its address, on a line of its own.
+    await expect(rules).toHaveValue(/\n\S+\/media\/\S+\n$/)
   })
 })
 
@@ -114,7 +115,7 @@ test('publishing a market without rules asks first', async ({ page }) => {
   await page.goto('/create')
   const rules = rulesField(page)
   // The placeholder says why rules matter.
-  await expect(rules.locator('p')).toHaveAttribute('data-placeholder', RULES_PLACEHOLDER)
+  await expect(rules).toHaveAttribute('placeholder', RULES_PLACEHOLDER)
 
   await questionField(page).fill('Will the hens lay a dozen eggs by Friday?')
   const dialog = page.getByRole('dialog', { name: 'Publish without rules?' })
@@ -150,8 +151,8 @@ test('publishing a market without rules asks first', async ({ page }) => {
     await page.goto('/create')
     await questionField(page).fill('Where should we go for the picnic?')
     await page.getByRole('radio', { name: 'Poll', exact: true }).check()
-    await expect(rules.locator('p')).toHaveAttribute(
-      'data-placeholder',
+    await expect(rules).toHaveAttribute(
+      'placeholder',
       'Give members context before they vote (optional)'
     )
     await page.getByRole('textbox', { name: 'Option 1', exact: true }).fill('The lake')

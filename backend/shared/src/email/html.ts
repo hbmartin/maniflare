@@ -17,7 +17,7 @@ const ENTITIES: Record<string, string> = {
   "'": '&#39;',
 }
 
-export const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => ENTITIES[c])
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => ENTITIES[c])
 
 type Value = string | number | SafeHtml | null | undefined | false | Value[]
 

@@ -3,8 +3,7 @@ import clsx from 'clsx'
 import { Bet } from 'common/bet'
 import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
-import { uniq } from 'lodash'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import TriangleDownFillIcon from 'web/lib/icons/triangle-down-fill-icon.svg'
 import TriangleFillIcon from 'web/lib/icons/triangle-fill-icon.svg'
 import { Button } from '../buttons/button'
@@ -60,15 +59,6 @@ export function FeedCommentThread(props: {
   })
   const [collapseToIndex, setCollapseToIndex] = useState<number>(
     collapseMiddle && threadComments.length > 2 ? threadComments.length - 2 : Infinity
-  )
-
-  // Get thread participant user IDs for mention prioritization (parent author first, then replies)
-  const threadUserIds = useMemo(
-    () =>
-      uniq([parentComment.userId, ...threadComments.map((c) => c.userId)]).filter(
-        (id) => id !== playContract.creatorId
-      ),
-    [parentComment.userId, threadComments, playContract.creatorId]
   )
 
   return (
@@ -145,7 +135,6 @@ export function FeedCommentThread(props: {
             commentTypes={['comment']}
             // eslint-disable-next-line jsx-a11y/no-autofocus -- the field just opened
             autoFocus
-            commenterUserIds={threadUserIds}
           />
         )}
       </div>

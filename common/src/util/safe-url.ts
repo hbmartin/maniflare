@@ -1,5 +1,3 @@
-import { isInstanceUrl } from 'common/instance-origin'
-
 // Checks for URLs that come from Users: links and images in rich text, and a
 // sign-in page's `next`. Browsers drop tabs and newlines from a URL before
 // parsing it, so `/\t/evil.com` would be `//evil.com`, another site: a URL
@@ -18,11 +16,6 @@ export function isLocalPath(path: unknown): path is string {
   } catch {
     return false
   }
-}
-
-/** An anchor on the page, such as `#section`. */
-export function isAnchor(href: unknown): href is string {
-  return typeof href === 'string' && /^#\S*$/.test(href) && !CONTROL.test(href)
 }
 
 /**
@@ -48,6 +41,3 @@ export function isSameOrigin(url: string, origin: string) {
     return false
   }
 }
-
-/** Frames can only load another origin's absolute HTTP(S) URL. */
-export const isSafeEmbedUrl = (url: unknown): url is string => isSafeUrl(url) && !isInstanceUrl(url)

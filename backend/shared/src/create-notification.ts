@@ -31,7 +31,6 @@ import {
 import { formatMoney } from 'common/util/format'
 import { floatingEqual } from 'common/util/math'
 import { removeUndefinedProps } from 'common/util/object'
-import { richTextToString } from 'common/util/parse'
 import { mapAsync } from 'common/util/promise'
 import { nanoid } from 'common/util/random'
 import { forEach, groupBy, keyBy, last, mapValues, minBy, orderBy, sum, sumBy, uniq } from 'lodash'
@@ -1134,7 +1133,7 @@ export const createBetReplyToCommentNotification = async (
       data: {
         betAmount: bet.amount,
         betOutcome: bet.outcome,
-        commentText: richTextToString(comment.content).slice(0, 250),
+        commentText: comment.content.slice(0, 250),
       } as BetReplyNotificationData,
     }
     await insertNotificationToSupabase(notification, pg)

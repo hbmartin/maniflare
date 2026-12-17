@@ -16,17 +16,7 @@ async function create(
       question,
       closeTime: Date.now() + days * DAY,
       liquidityTier: 100,
-      descriptionJson: JSON.stringify({
-        type: 'doc',
-        content: [
-          {
-            type: 'paragraph',
-            content: [
-              { type: 'text', text: rule, ...(choices ? { marks: [{ type: 'bold' }] } : {}) },
-            ],
-          },
-        ],
-      }),
+      description: rule,
       ...(choices
         ? {
             outcomeType: 'MULTIPLE_CHOICE',
@@ -194,7 +184,9 @@ test('Markets separates deadlines and personal follows and opens one link per ro
     await row(team).getByRole('link').press('Enter')
     await expect(page).toHaveURL(team.path)
     await expect(page.getByRole('heading', { level: 1, name: team.question })).toBeVisible()
-    await expect(page.locator('strong').filter({ hasText: rule })).toBeVisible()
+    await expect(
+      page.locator('section').filter({ hasText: 'How this resolves' }).getByText(rule)
+    ).toBeVisible()
     for (const name of ['Otters', 'Foxes', 'Owls']) {
       await expect(page.getByRole('button', { name: 'Bet Yes on ' + name })).toBeVisible()
     }
@@ -207,11 +199,11 @@ test('Markets separates deadlines and personal follows and opens one link per ro
       .getByRole('button', { name: 'Open options' })
       .click()
     await page.getByRole('menuitem', { name: 'Comment' }).click()
-    const reply = page.locator('.ProseMirror[contenteditable="true"]')
+    const reply = page.getByRole('textbox', { name: 'Comment', exact: true })
     await reply.click()
     await page.keyboard.type('Otters swim fastest')
     await page.getByRole('button', { name: 'Stop replying to this answer' }).click()
-    await expect(reply).toContainText('Otters swim fastest')
+    await expect(reply).toHaveValue('Otters swim fastest')
     await page.goBack()
     await expect(following).toHaveAttribute('aria-pressed', 'true')
     await expect(rows).toHaveCount(2)

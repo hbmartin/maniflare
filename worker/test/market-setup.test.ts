@@ -248,29 +248,28 @@ describe('market setup', () => {
       ).toEqual([{ group_id: group.id }])
     })
 
-    it("stores its description with only the editor's attributes", async () => {
+    it('stores its rules as plain text, and refuses rich text', async () => {
+      const rules = 'Resolves YES if it hails.\nhttps://example.com/forecast'
       const market = await json(
-        await create(maker, {
-          question: 'Will the description stay clean?',
-          description: {
-            type: 'doc',
-            content: [
-              {
-                type: 'paragraph',
-                attrs: {
-                  dangerouslySetInnerHTML: { __html: '<img src=x onerror=1>' },
-                },
-                content: [{ type: 'text', text: 'Hi' }],
-              },
-              { type: 'image', attrs: { src: 'javascript:alert(1)' } },
-            ],
-          },
-        })
+        await create(maker, { question: 'Will the rules stay plain?', description: rules })
       )
-      expect((await contractOf(market.id)).description).toEqual({
-        type: 'doc',
-        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hi' }] }],
-      })
+      expect((await contractOf(market.id)).description).toBe(rules)
+
+      const doc = { type: 'doc', content: [{ type: 'paragraph' }] }
+      for (const props of [
+        { description: doc },
+        { descriptionJson: JSON.stringify(doc) },
+        { descriptionHtml: '<p>Hi</p>' },
+        { descriptionMarkdown: '**Hi**' },
+      ])
+        await json(await create(maker, { question: 'Will this be refused?', ...props }), 400)
+      await json(
+        await apiCall(maker, 'market/:contractId/update', {
+          contractId: market.id,
+          description: doc,
+        }),
+        400
+      )
     })
   })
 

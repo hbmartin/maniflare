@@ -43,10 +43,7 @@ async function createMarket(page: Page, question: string) {
       initialProb: 60,
       closeTime: Date.now() + 7 * DAY,
       liquidityTier: 100,
-      descriptionJson: JSON.stringify({
-        type: 'doc',
-        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Resolves on the day.' }] }],
-      }),
+      description: 'Resolves on the day.',
     },
   })
   expect(result.ok(), await result.text()).toBe(true)

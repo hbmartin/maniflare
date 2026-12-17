@@ -13,9 +13,4 @@ export const proseClass = (size: 'sm' | 'md' | 'lg') =>
   )
 
 export const displayProseClass = (size: 'sm' | 'md' | 'lg', className?: string) =>
-  clsx(
-    'ProseMirror',
-    className,
-    proseClass(size),
-    String.raw`prose-p:empty:after:content-["\00a0"]` // make empty paragraphs have height
-  )
+  clsx(className, proseClass(size))

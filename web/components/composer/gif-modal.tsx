@@ -1,5 +1,4 @@
 import { IGif } from '@giphy/js-types'
-import { Editor } from '@tiptap/react'
 import clsx from 'clsx'
 import { debounce } from 'lodash'
 import { useCallback, useEffect, useState } from 'react'
@@ -11,11 +10,12 @@ import { Input } from '../widgets/input'
 import { LoadingIndicator } from '../widgets/loading-indicator'
 
 export function GIFModal(props: {
-  editor: Editor | null
   open: boolean
   setOpen: (open: boolean) => void
+  /** Gets the chosen GIF's address. */
+  onPick: (url: string) => void
 }) {
-  const { open, setOpen, editor } = props
+  const { open, setOpen, onPick } = props
   const [term, setTerm] = useState<string>('')
   const [gifResults, setGifResults] = useState<IGif[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -61,7 +61,7 @@ export function GIFModal(props: {
               columnClassName="pl-4 bg-clip-padding"
             >
               {gifResults.map((gif) => (
-                <GifButton gif={gif} editor={editor} setOpen={setOpen} key={gif.id} />
+                <GifButton gif={gif} onPick={onPick} setOpen={setOpen} key={gif.id} />
               ))}
             </Masonry>
           )}
@@ -74,21 +74,19 @@ export function GIFModal(props: {
   )
 }
 
-function GifButton(props: { gif: IGif; editor: Editor | null; setOpen: (open: boolean) => void }) {
-  const { gif, editor, setOpen } = props
+function GifButton(props: {
+  gif: IGif
+  onPick: (url: string) => void
+  setOpen: (open: boolean) => void
+}) {
+  const { gif, onPick, setOpen } = props
   const imageUrl = gif.images.original.url
+
   return (
     <button
       onClick={() => {
-        if (editor) {
-          editor
-            .chain()
-            .focus()
-            .setImage({ src: imageUrl, alt: gif.alt_text ?? gif.title })
-            .createParagraphNear()
-            .run()
-          setOpen(false)
-        }
+        onPick(imageUrl)
+        setOpen(false)
       }}
       className="hover:border-primary-500 overflow-none my-1.5 rounded-md border-[3px] border-transparent transition-all hover:shadow-xs"
     >

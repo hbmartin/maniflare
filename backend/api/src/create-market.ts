@@ -50,11 +50,10 @@ import { getContractsDirect } from 'shared/supabase/contracts'
 import { SupabaseDirectClient, createSupabaseDirectClient, pgp } from 'shared/supabase/init'
 import { getLinkParentCandidate, upsertMarketLink } from 'shared/supabase/market-links'
 import { bulkInsertQuery } from 'shared/supabase/utils'
-import { anythingToRichText } from 'shared/tiptap'
 import { runTxns } from 'shared/txn/run-txn'
 import { insertLiquidity } from 'shared/supabase/liquidity'
 import { addGroupToContract, canUserAddGroupToMarket } from 'shared/update-group-contracts-internal'
-import { htmlToRichText, log } from 'shared/utils'
+import { log } from 'shared/utils'
 import { broadcastNewAnswer, broadcastNewContract } from 'shared/websockets/helpers'
 import { z } from 'zod'
 import { APIError, AuthedUser, type APIHandler } from './helpers/endpoint'
@@ -101,9 +100,6 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
   const {
     question,
     description,
-    descriptionHtml,
-    descriptionMarkdown,
-    descriptionJson,
     closeTime: closeTimeRaw,
     outcomeType,
     extraLiquidity,
@@ -233,16 +229,7 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
         creator: user,
         question,
         outcomeType,
-        description:
-          typeof description !== 'string' && description
-            ? description
-            : (anythingToRichText({
-                raw: description,
-                html: descriptionHtml,
-                markdown: descriptionMarkdown,
-                jsonString: descriptionJson,
-                // default: use a single empty space as the description
-              }) ?? htmlToRichText(`<p> </p>`)),
+        description: description ?? '',
         initialProb: initialProb ?? 50,
         ante,
         closeTime,
@@ -363,9 +350,6 @@ function validateMarketBody(body: Body) {
   const {
     question,
     description,
-    descriptionHtml,
-    descriptionMarkdown,
-    descriptionJson,
     closeTime,
     outcomeType,
     groupIds,
@@ -514,9 +498,6 @@ function validateMarketBody(body: Body) {
   return {
     question,
     description,
-    descriptionHtml,
-    descriptionMarkdown,
-    descriptionJson,
     closeTime,
     outcomeType,
     groupIds,

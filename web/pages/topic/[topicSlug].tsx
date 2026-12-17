@@ -5,7 +5,6 @@ import { buildArray } from 'common/util/array'
 import { removeUndefinedProps } from 'common/util/object'
 import { useState } from 'react'
 import { SEO } from 'web/components/SEO'
-import { JSONEmpty } from 'web/lib/util/rich-text'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { Page } from 'web/components/layout/page'
@@ -52,7 +51,7 @@ export default function TopicPage(props: { topic: Group; above: LiteGroup[]; bel
   const canEdit = isAdminOrMod(user)
   const [addingAbout, setAddingAbout] = useState(false)
   // About also lists the topics around this one, so it always shows.
-  const hasAbout = addingAbout || (!!topic.about && !JSONEmpty(topic.about))
+  const hasAbout = addingAbout || !!topic.about?.trim()
 
   return (
     <Page trackPageView={'group page'} hideFooter>

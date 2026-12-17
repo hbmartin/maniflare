@@ -14,15 +14,7 @@ async function create(page: Page, question: string, choices?: Record<string, num
       question,
       closeTime: Date.now() + 7 * DAY,
       liquidityTier: 100,
-      descriptionJson: JSON.stringify({
-        type: 'doc',
-        content: [
-          {
-            type: 'paragraph',
-            content: [{ type: 'text', text: 'We will use the published results.' }],
-          },
-        ],
-      }),
+      description: 'We will use the published results.',
       ...(choices
         ? {
             outcomeType: 'MULTIPLE_CHOICE',

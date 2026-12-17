@@ -1,12 +1,10 @@
-import type { JSONContent } from '@tiptap/core'
-
 // A User's review of a market's creator, after the market resolves.
 export type Review = {
   reviewer_id: string
   market_id: string
   vendor_id: string
   rating: number
-  content: JSONContent | null
+  content: string | null
   created_time: number
 }
 

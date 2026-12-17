@@ -9,7 +9,6 @@ vi.mock('./utils', () => ({
 vi.mock('./supabase/init', () => ({ createSupabaseDirectClient: vi.fn() }))
 vi.mock('./supabase/utils', () => ({ updateData: vi.fn() }))
 vi.mock('./websockets/helpers', () => ({ broadcastNewComment: vi.fn() }))
-vi.mock('./tiptap', () => ({ anythingToRichText: vi.fn() }))
 vi.mock('./txn/transfer', () => ({ transfer: vi.fn() }))
 vi.mock('api/helpers/rate-limit', () => ({
   onlyUsersWhoCanPerformAction: (_action: string, handler: unknown) => handler,
@@ -52,10 +51,7 @@ const auth = {
   uid: 'author',
   creds: { kind: 'session' },
 } as unknown as AuthedUser
-const content = {
-  type: 'doc',
-  content: [{ type: 'paragraph', content: [{ type: 'text', text: 'hi' }] }],
-}
+const content = 'hi'
 let pg: {
   none: Mock
   oneOrNone: Mock
@@ -210,40 +206,23 @@ test('a comment made in a session pays no fee', async () => {
   expect(transfer).not.toHaveBeenCalled()
 })
 
-test('a market comment is stored as written, whatever its length or formatting', async () => {
-  const formatted = {
-    type: 'doc',
-    content: [
-      {
-        type: 'paragraph',
-        content: [
-          { type: 'text', text: 'Bold claim', marks: [{ type: 'bold' }] },
-          {
-            type: 'text',
-            text: 'source',
-            marks: [{ type: 'link', attrs: { href: 'https://example.com' } }],
-          },
-        ],
-      },
-      {
-        type: 'bulletList',
-        content: [
-          {
-            type: 'listItem',
-            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'one' }] }],
-          },
-        ],
-      },
-      // Long, but well inside the market's limit.
-      {
-        type: 'paragraph',
-        content: [{ type: 'text', text: 'y'.repeat(2500) }],
-      },
-    ],
-  }
-  const { result } = await comment({ content: formatted })
-  expect(result.content).toEqual(formatted)
-  expect(storedComment().content).toEqual(formatted)
+test('a market comment is stored as written, line breaks and all', async () => {
+  // Long, but well inside the limit.
+  const text = 'Bold claim, source: https://example.com\n- one\n' + 'y'.repeat(2500)
+  const { result } = await comment({ content: `  ${text}\n` })
+  expect(result.content).toBe(text)
+  expect(storedComment().content).toBe(text)
+})
+
+test('a comment must be plain text', () => {
+  const doc = { type: 'doc', content: [{ type: 'paragraph' }] }
+  expect(API.comment.props.safeParse({ contractId: 'market', content: doc }).success).toBe(false)
+  for (const field of ['html', 'markdown'])
+    expect(
+      API.comment.props.safeParse({ contractId: 'market', content: 'hi', [field]: '<p>hi</p>' })
+        .success
+    ).toBe(false)
+  expect(API.comment.props.safeParse({ contractId: 'market', content: ' \n ' }).success).toBe(false)
 })
 
 test('a trade reply is stored with its trade and notifies once', async () => {

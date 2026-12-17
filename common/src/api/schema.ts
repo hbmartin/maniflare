@@ -1,5 +1,5 @@
 import { MAX_ANSWER_LENGTH, type Answer } from 'common/answer'
-import { coerceBoolean, richTextSchema } from 'common/api/zod-types'
+import { coerceBoolean, plainTextSchema } from 'common/api/zod-types'
 import { AnyBalanceChangeType } from 'common/balance-change'
 import type { Bet, LimitBet } from 'common/bet'
 import {
@@ -12,6 +12,7 @@ import {
   Contract,
   CREATEABLE_OUTCOME_TYPES,
   MarketContract,
+  MAX_DESCRIPTION_LENGTH,
   type OutcomeType,
 } from 'common/contract'
 import type { Row } from 'common/db/types'
@@ -200,9 +201,7 @@ export const API = (_apiTypeCheck = {
     props: z
       .object({
         contractId: z.string(),
-        content: richTextSchema.optional(),
-        html: z.string().optional(),
-        markdown: z.string().optional(),
+        content: plainTextSchema(MAX_COMMENT_LENGTH).min(1),
         replyToCommentId: z.string().optional(),
         replyToAnswerId: z.string().optional(),
         replyToBetId: z.string().optional(),
@@ -264,9 +263,7 @@ export const API = (_apiTypeCheck = {
       .object({
         contractId: z.string(),
         commentId: z.string(),
-        content: richTextSchema.optional(),
-        html: z.string().optional(),
-        markdown: z.string().optional(),
+        content: plainTextSchema(MAX_COMMENT_LENGTH).min(1),
       })
       .strict(),
   },
@@ -277,7 +274,7 @@ export const API = (_apiTypeCheck = {
     props: z
       .object({
         marketId: z.string(),
-        review: richTextSchema.optional(),
+        review: plainTextSchema(MAX_COMMENT_LENGTH).optional(),
         rating: z.number().gte(0).lte(5).int(),
       })
       .strict(),
@@ -2003,7 +2000,7 @@ export const API = (_apiTypeCheck = {
       .object({
         data: z.object({
           question: z.string(),
-          description: richTextSchema.optional(),
+          description: plainTextSchema(MAX_DESCRIPTION_LENGTH).optional(),
           // The creatable types, not a free string: a draft is a market in
           // progress, so it must be a type create-market accepts.
           outcomeType: z.enum(CREATEABLE_OUTCOME_TYPES),

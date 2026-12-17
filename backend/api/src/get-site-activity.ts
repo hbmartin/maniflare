@@ -1,5 +1,4 @@
 import { convertBet, convertContract } from 'common/db/convert'
-import { JSONContent } from '@tiptap/core'
 import { APIHandler } from 'api/helpers/endpoint'
 import { CommentWithTotalReplies } from 'common/comment'
 import { filterDefined } from 'common/util/array'
@@ -317,7 +316,7 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
   }
 }
 
-function hasContentWithText(content: JSONContent | undefined, texts: string[]): boolean {
-  const contentStr = JSON.stringify(content ?? {})
-  return texts.some((text) => contentStr.toLowerCase().includes(text.toLowerCase()))
+function hasContentWithText(content: string | undefined, texts: string[]): boolean {
+  const lower = (content ?? '').toLowerCase()
+  return texts.some((text) => lower.includes(text.toLowerCase()))
 }

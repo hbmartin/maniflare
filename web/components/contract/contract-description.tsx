@@ -1,5 +1,4 @@
 import clsx from 'clsx'
-import { JSONContent } from '@tiptap/react'
 import { useId, useRef, useState } from 'react'
 
 import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
@@ -9,7 +8,6 @@ import { InfoTip } from 'web/components/widgets/info-tip'
 import { DescriptionEditor } from './market-editors'
 import { useAdminOrMod } from 'web/hooks/use-admin'
 import { useUser } from 'web/hooks/use-user'
-import { JSONEmpty } from 'web/lib/util/rich-text'
 import { Button } from '../buttons/button'
 import { Row } from '../layout/row'
 import { CreatorBannedFromBettingInfo } from './creator-banned-from-betting-info'
@@ -26,7 +24,7 @@ export function ContractDescription(props: {
   const isModOrAdmin = useAdminOrMod()
   const user = useUser()
   const isCreator = user?.id === creatorId
-  const empty = JSONEmpty(description)
+  const empty = !description?.trim()
   const hasCriteria = outcomeType === 'BINARY' || outcomeType === 'MULTIPLE_CHOICE'
   const canEdit = isCreator || isModOrAdmin
 
@@ -87,7 +85,7 @@ export function ContractDescription(props: {
  * The rules, cut to two lines on phones and to a short block on wider
  * screens, with More to read the rest. More shows only when there is more.
  */
-function RulesText(props: { content: JSONContent | string }) {
+function RulesText(props: { content: string }) {
   const { content } = props
   const id = useId()
   const [expanded, setExpanded] = useState(false)
@@ -95,7 +93,7 @@ function RulesText(props: { content: JSONContent | string }) {
   const box = useRef<HTMLDivElement>(null)
   const text = useRef<HTMLDivElement>(null)
 
-  // The text grows after mount (the renderer and images load lazily), so
+  // The text grows after mount (images and embeds load lazily), so
   // whether it overflows is measured again whenever it changes size.
   useSafeLayoutEffect(() => {
     const outer = box.current
@@ -119,6 +117,11 @@ function RulesText(props: { content: JSONContent | string }) {
           'text-md leading-relaxed',
           !expanded && 'max-h-[2lh] overflow-hidden sm:max-h-[180px]'
         )}
+        // A link or video clipped out of sight can still take focus by Tab:
+        // show the rest, so the focused control is in view.
+        onFocus={() => {
+          if (overflows) setExpanded(true)
+        }}
       >
         <div ref={text}>
           <Content size="md" content={content} />

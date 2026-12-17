@@ -1,6 +1,5 @@
-import { JSONContent } from '@tiptap/core'
 import { z, ZodRawShape } from 'zod'
-import { richTextSchema, coerceBoolean } from './api/zod-types'
+import { plainTextSchema, coerceBoolean } from './api/zod-types'
 
 // Topics that mark a Market rather than group it: adding one changes the
 // Market (unranked, or unsubsidized), and nobody follows them.
@@ -18,7 +17,7 @@ export type Group = {
   id: string
   slug: string
   name: string
-  about?: string | JSONContent
+  about?: string
   creatorId: string // User id
   createdTime: number // native col only
   totalMembers: number // native col only
@@ -49,7 +48,8 @@ export const MAX_GROUP_NAME_LENGTH = 75
 export const MAX_ID_LENGTH = 60
 export const MAX_GROUPS_PER_MARKET = 5
 
-export const GroupAboutSchema = richTextSchema.or(z.string())
+// The same limit as a Market's rules (MAX_DESCRIPTION_LENGTH in contract.ts).
+export const GroupAboutSchema = plainTextSchema(16000)
 
 export const GroupNameSchema = z.string().trim().min(2).max(MAX_GROUP_NAME_LENGTH)
 

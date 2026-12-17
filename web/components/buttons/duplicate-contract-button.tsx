@@ -12,7 +12,6 @@ import { randomString } from 'common/util/random'
 // the copy carries the answers, and their odds, only once hasAllAnswers: a
 // subset would open as the whole market, at odds inflated to fill 100%.
 export function duplicateContractHref(contract: Contract, hasAllAnswers: boolean) {
-  const descriptionString = JSON.stringify(contract.description ?? '')
   // Don't set a closeTime that's in the past
   const closeTime = (contract?.closeTime ?? 0) <= Date.now() ? 0 : contract.closeTime
   const params = {
@@ -22,20 +21,10 @@ export function duplicateContractHref(contract: Contract, hasAllAnswers: boolean
     visibility: contract.visibility,
   } as NewQuestionParams
 
-  // Not sure what description length is the true cutoff, but this seems to work
-  if (descriptionString.length < 10000) {
-    params.description = descriptionString
-  } else {
-    params.description = JSON.stringify({
-      type: 'paragraph',
-      content: [
-        {
-          type: 'text',
-          text: `This market's description is too long to duplicate.`,
-        },
-      ],
-    })
-  }
+  // Long rules would make the link too long to open.
+  const rules = contract.description ?? ''
+  params.description =
+    rules.length < 8000 ? rules : 'This market’s rules are too long to copy here.'
 
   if (contract.outcomeType === 'PSEUDO_NUMERIC') {
     params.min = contract.min

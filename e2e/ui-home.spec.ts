@@ -60,7 +60,7 @@ test('Home shows your line, what needs you and the club’s latest above the mar
     await post(page, '/api/v0/bet', { contractId: waiting.id, outcome: 'YES', amount: 10 })
     await post(page, '/api/v0/bet', { contractId: settled.id, outcome: 'YES', amount: 20 })
     await post(page, '/api/v0/bet', { contractId: soon.id, outcome: 'NO', amount: 15 })
-    await post(page, '/api/v0/comment', { contractId: soon.id, markdown: 'The tide decides it' })
+    await post(page, '/api/v0/comment', { contractId: soon.id, content: 'The tide decides it' })
     await post(creatorPage, `/api/v0/market/${waiting.id}/close`, {})
     await post(creatorPage, `/api/v0/market/${settled.id}/resolve`, { outcome: 'YES' })
 

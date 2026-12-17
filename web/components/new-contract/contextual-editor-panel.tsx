@@ -1,4 +1,3 @@
-import type { JSONContent } from '@tiptap/core'
 import type { CreateableOutcomeType, PollType } from 'common/contract'
 import type { Group } from 'common/group'
 import type { MarketLinkRelation } from 'common/market-links'
@@ -10,7 +9,7 @@ import { inputStyle } from './answer-fields'
 export type FormState = {
   question: string
   outcomeType: CreateableOutcomeType | null
-  description?: JSONContent
+  description?: string
   answers: string[]
   closeDate?: string
   closeHoursMinutes?: string

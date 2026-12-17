@@ -3,8 +3,6 @@ import { Bet } from 'common/bet'
 import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
 import { User } from 'common/user'
-import { parseMentions, richTextToString } from 'common/util/parse'
-import { compact } from 'lodash'
 import { replied_users_info } from 'shared/create-notification'
 import { createCommentOnContractNotification } from 'shared/notifications/create-new-contract-comment-notif'
 import { getAnswer } from 'shared/supabase/answers'
@@ -84,8 +82,6 @@ const handleCommentNotifications = async (
 ) => {
   const replyInfo = await getReplyInfo(pg, comment, contract)
 
-  const mentionedUsers = compact(parseMentions(comment.content))
-
   const repliedUsers: replied_users_info = {}
   if (replyInfo) {
     const { repliedToType, repliedUserId, repliedToAnswer, commentsInSameReplyChain } = replyInfo
@@ -117,10 +113,9 @@ const handleCommentNotifications = async (
   await createCommentOnContractNotification(
     comment.id,
     commentCreator,
-    richTextToString(comment.content),
+    comment.content,
     contract,
-    repliedUsers,
-    mentionedUsers
+    repliedUsers
   )
-  return [...mentionedUsers, ...Object.keys(repliedUsers)]
+  return Object.keys(repliedUsers)
 }

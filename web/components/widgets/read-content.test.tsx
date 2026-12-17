@@ -1,20 +1,41 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test } from 'vitest'
 
-import { Content as FullContent } from './editor'
 import { Content } from './read-content'
 
-test('reading plain criteria preserves escaped text, blank paragraphs and the editor styling', () => {
-  const content = {
-    type: 'doc',
-    content: [
-      { type: 'paragraph', content: [{ type: 'text', text: 'Rain < 10 mm & snow' }] },
-      { type: 'paragraph' },
-      { type: 'paragraph', content: [{ type: 'text', text: 'At noon.' }] },
-    ],
-  }
-  const props = { content, size: 'md' as const, className: 'mt-2' }
-  const html = renderToStaticMarkup(<Content {...props} />)
-  expect(html).toContain('<p>Rain &lt; 10 mm &amp; snow</p><p></p><p>At noon.</p>')
-  expect(html).toBe(renderToStaticMarkup(<FullContent {...props} />))
+const render = (content: string) => renderToStaticMarkup(<Content content={content} size="md" />)
+
+test('plain text keeps its line breaks and escapes markup', () => {
+  const html = render('Rain < 10 mm & snow\n\nAt noon.')
+  expect(html).toContain('<p class="whitespace-pre-line">')
+  expect(html).toContain('Rain &lt; 10 mm &amp; snow\n\nAt noon.')
+  expect(render('<img src=x onerror=alert(1)>')).not.toContain('<img')
+})
+
+test('links in a line are links; a lone link is its own block', () => {
+  const inline = render('Source: https://example.com/a and more')
+  expect(inline).toContain('href="https://example.com/a"')
+  expect(inline).toContain('noopener noreferrer ugc')
+
+  // The server renders a lone link as a link: the embed loads on the client.
+  const lone = render('Before\nhttps://example.com/page\nAfter')
+  expect(lone.match(/<p /g)).toHaveLength(2)
+  expect(lone).toContain('>https://example.com/page</a>')
+})
+
+test('a lone image link shows the image, lazily', () => {
+  const html = render('https://cdn.example.com/chart.png')
+  expect(html).toContain('<img')
+  expect(html).toContain('loading="lazy"')
+  expect(html).toContain('src="https://cdn.example.com/chart.png"')
+})
+
+test('a lone video link shows a video that loads nothing until played', () => {
+  const html = render('https://cdn.example.com/clip.mp4')
+  expect(html).toContain('<video')
+  expect(html).toContain('preload="none"')
+})
+
+test('@names are text while mentions are off', () => {
+  expect(render('Thanks @alice')).not.toContain('href')
 })

@@ -132,7 +132,7 @@ describe('gamification', () => {
           userId: bob.id,
           createdTime: now - HOUR_MS,
           commentType: 'contract',
-          content: { type: 'doc', content: [] },
+          content: '',
           visibility: 'public',
         },
       })

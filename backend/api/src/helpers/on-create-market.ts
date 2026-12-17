@@ -1,7 +1,5 @@
-import { JSONContent } from '@tiptap/core'
 import { getUser } from 'shared/utils'
 import { Contract } from 'common/contract'
-import { parseMentions, richTextToString } from 'common/util/parse'
 import { completeMarketCreationQuests } from 'shared/complete-quest-internal'
 import { createNewContractNotification } from 'shared/notifications/create-new-contract-notif'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
@@ -18,18 +16,10 @@ export const onCreateMarket = async (contract: Contract) => {
   if (!contractCreator) throw new Error('Could not find contract creator')
 
   await completeMarketCreationQuests(contractCreator, contract)
-  const desc = contract.description as JSONContent
-  const mentioned = parseMentions(desc)
   const pg = createSupabaseDirectClient()
   await followContractInternal(pg, contract.id, true, contractCreator.id)
 
-  await createNewContractNotification(
-    contractCreator,
-    contract,
-    eventId,
-    richTextToString(desc),
-    mentioned
-  )
+  await createNewContractNotification(contractCreator, contract, eventId, contract.description)
   if (isContractNonPredictive(contract)) {
     await addGroupToContract(
       pg,

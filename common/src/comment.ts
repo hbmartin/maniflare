@@ -1,4 +1,3 @@
-import { type JSONContent } from '@tiptap/core'
 import { type ContractToken, type Visibility } from './contract'
 
 export const MAX_COMMENT_LENGTH = 10000
@@ -12,9 +11,8 @@ export type Comment<T extends AnyCommentType = AnyCommentType> = {
   replyToCommentId?: string
   userId: string
 
-  /** @deprecated - content now stored as JSON in content*/
-  text?: string
-  content: JSONContent
+  /** Plain text (ADR 0008). */
+  content: string
   createdTime: number
 
   // Denormalized, for rendering comments
@@ -73,9 +71,6 @@ export type OnContract = {
   bountyAwarded?: number
   betReplyAmountsByOutcome?: { [outcome: string]: number }
 }
-
-// Comment content is capped by its serialized JSON size.
-export const MAX_COMMENT_JSON_LENGTH = 20000
 
 export type ContractComment = Comment<OnContract>
 

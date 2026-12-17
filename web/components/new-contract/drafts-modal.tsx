@@ -1,7 +1,6 @@
 import { useState } from 'react'
 
 import { MarketDraft } from 'common/drafts'
-import { richTextToString } from 'common/util/parse'
 import { Button } from 'web/components/buttons/button'
 import { Modal } from 'web/components/layout/modal'
 import { RelativeTimestamp } from 'web/components/relative-timestamp'
@@ -90,7 +89,7 @@ export function DraftsModal(props: {
             ) : (
               drafts.map((draft) => {
                 const { data, id } = draft
-                const description = data.description && richTextToString(data.description).trim()
+                const description = data.description?.trim()
                 return (
                   <div key={id} className="border-ink-200 space-y-2 rounded-xl border p-3">
                     <h3 className="text-ink-1000 wrap-break-word font-semibold">

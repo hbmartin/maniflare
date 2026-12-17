@@ -47,7 +47,8 @@ export const creategroup: APIHandler<'creategroup'> = async (props, auth) => {
       creator_id: creator.id,
       slug,
       name,
-      about: about ?? null,
+      // A JSON column: the text goes in as a JSON string.
+      about: about ? JSON.stringify(about) : null,
       banner_url: null,
       privacy_status: privacyStatus,
       importance_score: 0,

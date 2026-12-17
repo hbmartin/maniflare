@@ -217,9 +217,6 @@ const generateBase64ImageData = async (
         transformOrigin: 'center center',
         transform: 'none',
       },
-      filter: (node) => {
-        return !(node as HTMLElement).classList?.contains('tippy-box')
-      },
     })
 
     // Convert final PNG to blob and back to data URI if needed (or directly use dataUrl)

@@ -23,10 +23,7 @@ async function create(page: Page, question: string) {
     initialProb: 50,
     closeTime: Date.now() + 7 * DAY,
     liquidityTier: 100,
-    descriptionJson: JSON.stringify({
-      type: 'doc',
-      content: [{ type: 'paragraph', content: [{ type: 'text', text: rules }] }],
-    }),
+    description: rules,
   })
   return { id: id as string, path: new URL(url, 'http://localhost').pathname }
 }
@@ -64,10 +61,10 @@ test('the market page: your position, Follow, comments and the rules', async ({
       await expect(page.getByRole('tab', { name: 'Comments 0', exact: true })).toBeVisible()
       await expect(page.getByText('No comments yet')).toBeVisible()
       await page.getByRole('button', { name: 'Write the first comment' }).click()
-      await expect(page.locator('.ProseMirror[contenteditable="true"]')).toBeFocused()
+      await expect(page.getByRole('textbox', { name: 'Comment', exact: true })).toBeFocused()
       await post(author, '/api/v0/comment', {
         contractId: market.id,
-        markdown: 'The beds are planted already',
+        content: 'The beds are planted already',
       })
       await page.reload()
       await expect(page.getByRole('tab', { name: 'Comments 1', exact: true })).toBeVisible()

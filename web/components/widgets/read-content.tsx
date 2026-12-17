@@ -1,57 +1,52 @@
-import type { JSONContent } from '@tiptap/core'
-import clsx from 'clsx'
-import dynamic from 'next/dynamic'
 import { useMemo } from 'react'
 
-import { sanitizeRichText } from 'common/util/rich-text-sanitize'
+import { textLines, type LineEmbed } from 'web/lib/util/line-embed'
+import { LineEmbedView } from './line-embed'
 import { Linkify } from './linkify'
-import { LoadingContent } from './loading-content'
-import { displayProseClass, proseClass } from './prose'
+import { displayProseClass } from './prose'
 
-const FormattedContent = dynamic(() => import('./editor').then((m) => m.Content), {
-  loading: LoadingContent,
-})
+type Block = { text: string } | { embed: LineEmbed }
 
-// Plain paragraphs only need React text nodes. Keep the full renderer for
-// marks, mentions, embeds, lists and other formatting, including on the server.
-export function Content(props: {
-  content: JSONContent | string
-  size: 'sm' | 'md' | 'lg'
-  className?: string
-}) {
+/**
+ * Plain text as its author wrote it (ADR 0008): line breaks kept, links
+ * linked, and a line that is nothing but a link shown as what it points at.
+ */
+export function Content(props: { content: string; size: 'sm' | 'md' | 'lg'; className?: string }) {
   const { content, size, className } = props
-  const paragraphs = useMemo(() => plainParagraphs(content), [content])
-  if (typeof content === 'string')
-    return (
-      <Linkify
-        className={clsx('whitespace-pre-line', proseClass(size), className)}
-        text={content}
-      />
-    )
-  if (!paragraphs) return <FormattedContent {...props} />
+  const blocks = useMemo(() => toBlocks(content), [content])
 
   return (
     <div className={displayProseClass(size, className)}>
-      {paragraphs.map((text, index) => (
-        <p key={index}>{text}</p>
-      ))}
+      {blocks.map((block, index) =>
+        'embed' in block ? (
+          <LineEmbedView key={index} embed={block.embed} />
+        ) : (
+          <p key={index} className="whitespace-pre-line">
+            <Linkify text={block.text} />
+          </p>
+        )
+      )}
     </div>
   )
 }
 
-function plainParagraphs(content: JSONContent | string) {
-  if (typeof content === 'string') return
-  const doc = sanitizeRichText(content)
-  if (doc?.type !== 'doc' || doc.marks) return
-  const paragraphs: string[] = []
-  for (const node of doc.content ?? []) {
-    if (node.type !== 'paragraph' || node.marks) return
-    let line = ''
-    for (const child of node.content ?? []) {
-      if (child.type !== 'text' || child.marks) return
-      line += child.text
-    }
-    paragraphs.push(line)
+/** Runs of text lines, split where a line embeds something. */
+function toBlocks(content: string): Block[] {
+  const blocks: Block[] = []
+  let text: string[] = []
+  // An embed has its own margin: blank lines beside it would add to it.
+  const flush = () => {
+    while (text.length && !text[0].trim()) text.shift()
+    while (text.length && !text[text.length - 1].trim()) text.pop()
+    if (text.length) blocks.push({ text: text.join('\n') })
+    text = []
   }
-  return paragraphs
+  for (const { line, embed } of textLines(content)) {
+    if (embed) {
+      flush()
+      blocks.push({ embed })
+    } else text.push(line)
+  }
+  flush()
+  return blocks
 }

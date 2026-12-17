@@ -37,7 +37,8 @@ export const updategroup: APIHandler<'updategroup'> = async (props, auth) => {
     removeUndefinedProps({
       id: data.id,
       name: data.name,
-      about: data.about,
+      // A JSON column: the text goes in as a JSON string.
+      about: data.about === undefined ? undefined : JSON.stringify(data.about),
       banner_url: data.bannerUrl,
     })
   )
