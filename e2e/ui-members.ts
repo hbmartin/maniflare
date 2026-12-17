@@ -30,6 +30,11 @@ const visitorAddresses = {
   'not-found': '10.0.2.25',
   manage: '10.0.2.26',
   'manage-viewer': '10.0.2.27',
+  // Stage 3, Shell and Inbox: a range of its own.
+  'shell-nav': '10.0.2.101',
+  'shell-phone': '10.0.2.102',
+  'shell-inbox': '10.0.2.103',
+  'shell-member': '10.0.2.104',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {

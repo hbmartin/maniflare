@@ -58,6 +58,10 @@ const vars = {
     'ui-page-analytics@e2e.test',
     'ui-not-found@e2e.test',
     'ui-manage@e2e.test',
+    // Stage 3, Shell and Inbox (e2e/ui-shell.spec.ts).
+    'ui-shell-nav@e2e.test',
+    'ui-shell-phone@e2e.test',
+    'ui-shell-inbox@e2e.test',
     'ui-manage-viewer@e2e.test',
     'deactivated@e2e.test',
   ].join(','),
