@@ -143,7 +143,10 @@ test('a resolved market shows its results in place of the bet buttons', async ({
     await page.goto(market.path)
     const results = page.getByRole('region', { name: /^Resolved/ })
     await expect(results).toBeVisible()
-    await expect(results.getByRole('heading', { level: 2 })).toHaveText(/Resolved\s*YES/)
+    // The results hold the market's chart, under a heading of its own.
+    await expect(results.getByRole('heading', { level: 2, name: /^Resolved/ })).toHaveText(
+      /Resolved\s*YES/
+    )
     await expect(page.getByRole('button', { name: 'Bet YES', exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Bet NO', exact: true })).toHaveCount(0)
 
