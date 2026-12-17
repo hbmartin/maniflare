@@ -26,6 +26,13 @@ import { AddContractToGroupButton } from 'web/components/topics/add-contract-to-
 
 export const getServerSideProps = withServerApi(async (ctx, api) => {
   const slug = String(ctx.params?.topicSlug)
+  // The Live tab became Activity: old links open it.
+  const tab = ctx.query.tab
+  if (typeof tab === 'string' && tab.toLowerCase() === 'live') {
+    const url = new URL(ctx.resolvedUrl, 'http://topic.invalid')
+    url.searchParams.set('tab', 'activity')
+    return { redirect: { destination: url.pathname + url.search, permanent: false } }
+  }
   const [topic, { above, below }] = await Promise.all([
     api('group/:slug', { slug }),
     api('group/:slug/groups', { slug }),

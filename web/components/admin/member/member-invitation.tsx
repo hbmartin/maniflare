@@ -24,7 +24,7 @@ export function MemberInvitation(props: { info: MemberInfo }) {
               'Made when the club was set up'
             )}{' '}
             <span className="text-ink-600">
-              · <DateTime time={invitation.createdTime} />
+              · <DateTime time={invitation.createdTime} focusable />
             </span>
           </Fact>
           <Fact label="Sent to">{invitation.email}</Fact>
@@ -36,7 +36,7 @@ export function MemberInvitation(props: { info: MemberInfo }) {
           </Fact>
           {invitation.acceptedTime && (
             <Fact label="Accepted">
-              <DateTime time={invitation.acceptedTime} />
+              <DateTime time={invitation.acceptedTime} focusable />
             </Fact>
           )}
         </dl>

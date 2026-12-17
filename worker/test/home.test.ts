@@ -179,6 +179,34 @@ describe('home', () => {
     )
     expect(summary.checklist.invite).toBe(false)
   })
+
+  it('leaves out the steps an active ban blocks', async () => {
+    const ban = (type: string, endTime: number | null) =>
+      env.DB.prepare(`insert into user_bans (user_id, ban_type, end_time) values (?, ?, ?)`)
+        .bind(bob.id, type, endTime)
+        .run()
+    // An expired ban blocks nothing.
+    await ban('trading', now - HOUR_MS)
+    const before = await json<HomeSummary>(await apiCall(bob, 'home-summary', { timeZone: 'UTC' }))
+    expect(before.checklist).toEqual({ bet: true, comment: false, create: false, invite: false })
+
+    await ban('posting', null)
+    await ban('marketControl', now + DAY_MS)
+    try {
+      const summary = await json<HomeSummary>(
+        await apiCall(bob, 'home-summary', { timeZone: 'UTC' })
+      )
+      // Posting blocks Comment and Invite; market control blocks Create.
+      expect(summary.checklist).toEqual({ bet: true, comment: null, create: null, invite: null })
+      await ban('trading', null)
+      const trading = await json<HomeSummary>(
+        await apiCall(bob, 'home-summary', { timeZone: 'UTC' })
+      )
+      expect(trading.checklist.bet).toBeNull()
+    } finally {
+      await env.DB.prepare('delete from user_bans where user_id = ?').bind(bob.id).run()
+    }
+  })
 })
 
 describe('welcome', () => {

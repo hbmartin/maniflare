@@ -123,10 +123,10 @@ function ApiKeyRow(props: { apiKey: ApiKeySummary; onDelete: () => Promise<void>
       <span className="font-mono">{apiKey.start ?? ''}…</span>
       <span>{apiKey.name ?? 'API key'}</span>
       <span className="text-ink-500 text-sm">
-        made <DateTime time={Date.parse(apiKey.createdAt)} />
+        made <DateTime time={Date.parse(apiKey.createdAt)} focusable />
         {apiKey.lastRequest && (
           <>
-            , last used <DateTime time={Date.parse(apiKey.lastRequest)} />
+            , last used <DateTime time={Date.parse(apiKey.lastRequest)} focusable />
           </>
         )}
       </span>

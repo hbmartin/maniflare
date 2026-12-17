@@ -27,9 +27,11 @@ import {
   activityItems,
   activityRequest,
   broadcastItemKeys,
+  broadcastNeedsCheck,
   contractsById,
   groupByMarket,
   mergePages,
+  newItemKeys,
   typesFor,
   type ActivityFilter,
   type ActivityItem,
@@ -204,21 +206,38 @@ function ActivityResults(props: {
     groups.filter((g) => g.items.some((i) => i.kind === 'result')).map((g) => g.contract.id)
   )
 
+  const addPending = (keys: string[]) => {
+    const shown = new Set(items.map((i) => i.key))
+    const unseen = keys.filter((k) => !shown.has(k))
+    if (unseen.length) setPending((prev) => [...prev, ...unseen.filter((k) => !prev.includes(k))])
+  }
+  // In a topic or Markets I follow, an item on a market the page doesn't
+  // list may belong: the first page, read again a moment later, says. One
+  // read covers the broadcasts meanwhile, however busy the Club is.
+  const check = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const countFresh = useEvent((fresh: ActivityPage) =>
+    addPending(newItemKeys(fresh, new Set(items.map((i) => i.key))))
+  )
+  const checkFirstPage = useEvent(() => {
+    check.current = undefined
+    load(0).then(countFresh, () => {})
+  })
+  useEffect(() => () => clearTimeout(check.current), [])
+
   useApiSubscription({
     topics: ACTIVITY_TOPICS,
     enabled: !!page,
     onBroadcast: ({ topic, data }) => {
-      const keys = broadcastItemKeys(topic, data, {
+      const scope = {
         types: typesFor(filter),
         contractIds: scoped ? new Set(Object.keys(known)) : undefined,
         followerId: following ? user?.id : undefined,
         blockedUserIds: request.blockedUserIds ?? NONE,
         blockedContractIds: request.blockedContractIds ?? NONE,
-      })
-      if (keys.length === 0) return
-      const shown = new Set(items.map((i) => i.key))
-      const unseen = keys.filter((k) => !shown.has(k))
-      if (unseen.length) setPending((prev) => [...prev, ...unseen.filter((k) => !prev.includes(k))])
+      }
+      addPending(broadcastItemKeys(topic, data, scope))
+      if (!check.current && broadcastNeedsCheck(topic, data, scope))
+        check.current = setTimeout(checkFirstPage, SCOPED_CHECK_DELAY_MS)
     },
   })
 
@@ -295,6 +314,8 @@ function ActivityResults(props: {
 }
 
 const NO_TEXTS: Record<string, string> = {}
+
+const SCOPED_CHECK_DELAY_MS = 2000
 
 function EmptyActivity(props: {
   filter: ActivityFilter

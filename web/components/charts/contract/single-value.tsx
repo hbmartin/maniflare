@@ -3,6 +3,7 @@ import { TooltipProps, formatDateInRange } from '../helpers'
 import { Row } from 'web/components/layout/row'
 import { Avatar } from 'web/components/widgets/avatar'
 import { UserHovercard } from 'web/components/user/user-hovercard'
+import { useMemberTimezone } from 'web/lib/member-timezone'
 
 // for markets over a single value
 
@@ -18,11 +19,12 @@ export const SingleContractChartTooltip = (props: {
 }) => {
   const { ttProps, xScale, formatY } = props
   const { prev, next, x } = ttProps
+  const timeZone = useMemberTimezone()
   if (!prev) return null
 
   const d = xScale.invert(x)
   const [start, end] = xScale.domain()
-  const dateLabel = formatDateInRange(d, start, end)
+  const dateLabel = formatDateInRange(d, start, end, timeZone)
 
   return (
     <Row className="items-center gap-2">

@@ -58,7 +58,21 @@ export const UNSEEN_NOTIFICATION_BADGE_LIMIT = 30
 export const DAY_ONLY_GROUP_REASONS: readonly NotificationReason[] = [
   'contract_from_followed_user',
   'market_movements',
+  // Transfers have no market; their stored title changed with the glossary
+  // ("User payments" became "Transfers"), so they group by reason, not title.
+  'mana_payment_received',
 ]
+
+/**
+ * A notice's title, as its group shows it. A Transfer's comes from its
+ * reason, so notices stored under an older title read the same.
+ */
+export function notificationTitle(
+  notification: Pick<Notification, 'reason' | 'sourceTitle' | 'sourceContractTitle'>
+) {
+  if (notification.reason === 'mana_payment_received') return 'Transfers'
+  return notification.sourceContractTitle || notification.sourceTitle
+}
 
 export function unseenNotificationGroupKey(notification: UnseenNotification, day: string) {
   const { reason, sourceContractId, sourceTitle } = notification

@@ -30,6 +30,10 @@ type TooltipProps = {
   hasSafePolygon?: boolean
   suppressHydrationWarning?: boolean
   autoHideDuration?: number
+  /** Puts the trigger in the tab order, so a keyboard can open the tooltip. */
+  focusable?: boolean
+  /** The trigger's accessible description, for screen readers without hovering. */
+  description?: string
 }
 
 export function Tooltip({
@@ -43,6 +47,8 @@ export function Tooltip({
   hasSafePolygon,
   suppressHydrationWarning,
   autoHideDuration,
+  focusable,
+  description,
 }: TooltipProps) {
   const arrowRef = useRef(null)
   const [open, setOpen] = useState(false)
@@ -104,8 +110,15 @@ export function Tooltip({
     <>
       <span
         suppressHydrationWarning={suppressHydrationWarning}
-        className={className}
+        className={clsx(
+          focusable &&
+            'focus-visible:outline-primary-500 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2',
+          className
+        )}
         ref={refs.setReference}
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a tooltip's trigger takes focus so a keyboard can open it, as the WAI-ARIA tooltip pattern has it
+        tabIndex={focusable ? 0 : undefined}
+        aria-description={description}
         {...getReferenceProps()}
       >
         {children}

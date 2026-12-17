@@ -58,7 +58,7 @@ export function ProfileHeader(props: {
           <p className="text-ink-600 flex flex-wrap items-center gap-x-2 text-sm">
             {user.name !== user.username && <span>@{user.username}</span>}
             <span>
-              Joined <DateTime time={user.createdTime} format="date" />
+              Joined <DateTime time={user.createdTime} format="date" focusable />
             </span>
             {followsYou && <span className="bg-ink-100 rounded-md px-1.5">Follows you</span>}
           </p>

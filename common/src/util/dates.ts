@@ -37,6 +37,19 @@ export function formatDateAndTime(time: number, now: number, timeZone: string) {
 }
 
 /** The full date and time, for a tooltip: "Dec 25, 2026, 11:59 PM PST". */
+/**
+ * The calendar day `time` falls on in `timeZone`, as YYYY-MM-DD: a key for
+ * grouping by day that agrees with the dates shown in that timezone.
+ */
+export function calendarDay(time: number, timeZone: string) {
+  return dateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(time)
+}
+
 export function formatFullDateTime(time: number, timeZone: string) {
   return dateTimeFormat('en-US', {
     timeZone,

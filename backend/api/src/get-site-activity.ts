@@ -87,11 +87,22 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
   }
 
   // The filters on a row's market and author. The topic and follow filters
-  // are `exists` tests, so a market in several topics appears once.
-  const filters = (contractCol: string, userCol: string) =>
+  // are `exists` tests, so a market in several topics appears once. Every
+  // exclusion is here, before the limit: one applied to the rows a stream
+  // read would leave it short, though older activity would have filled it.
+  // `onMarket` is for a row on a market (a bet or a comment), which shows
+  // only while that market is listed and not cancelled.
+  const filters = (contractCol: string, userCol: string, onMarket = false) =>
     [
       `${userCol} not in ($1:list)`,
       `${contractCol} not in ($2:list)`,
+      blockedTopicIds.length > 0 &&
+        `not exists (select 1 from group_contracts gb
+          where gb.contract_id = ${contractCol} and gb.group_id in ($5:list))`,
+      onMarket &&
+        `exists (select 1 from contracts fc
+          where fc.id = ${contractCol} and fc.visibility = 'public'
+            and (fc.resolution is null or fc.resolution != 'CANCEL'))`,
       hasTopicFilter &&
         `exists (select 1 from group_contracts gc
           where gc.contract_id = ${contractCol} and gc.group_id in ($6:list))`,
@@ -107,7 +118,7 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
   const betsEnd = `
     AND coalesce(cb.is_api, 0) = 0
     AND coalesce(cb.is_redemption, 0) = 0
-    AND ${filters('cb.contract_id', 'cb.user_id')}
+    AND ${filters('cb.contract_id', 'cb.user_id', true)}
     ORDER BY cb.created_time DESC, cb.rowid DESC
     LIMIT $3 OFFSET $4;
   `
@@ -137,7 +148,10 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
        LEFT JOIN contract_comments cc2
          ON cc2.comment_id = cc.data ->> '$.replyToCommentId'
        WHERE cc.visibility = 'public'
-         AND ${filters('cc.contract_id', 'cc.user_id')}
+         AND coalesce(cc.data ->> '$.isApi', 0) = 0
+         AND ${commentShown('cc')}
+         AND (cc2.comment_id is null or ${commentShown('cc2')})
+         AND ${filters('cc.contract_id', 'cc.user_id', true)}
        ORDER BY cc.created_time DESC, cc.rowid DESC
        LIMIT $3 OFFSET $4;`
     : 'select null where false;'
@@ -146,11 +160,6 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
     ? `SELECT c.* FROM contracts c
        WHERE ${isValidContractSql('c')}
          AND ${filters('c.id', 'c.creator_id')}
-         AND NOT EXISTS (
-           SELECT 1 FROM group_contracts gc2
-           WHERE gc2.contract_id = c.id
-             AND gc2.group_id in ($5:list)
-         )
        ORDER BY c.created_time DESC, c.rowid DESC
        LIMIT $3 OFFSET $4;`
     : 'select null where false;'
@@ -319,4 +328,32 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
 function hasContentWithText(content: string | undefined, texts: string[]): boolean {
   const lower = (content ?? '').toLowerCase()
   return texts.some((text) => lower.includes(text.toLowerCase()))
+}
+
+// Phrases that make a comment noise in the Club's activity: asks to resolve,
+// and pings to the mods.
+const NOISE_PHRASES = [
+  '"label":"mods"',
+  'please resolve',
+  'resolve please',
+  'this can resolve',
+  'plz',
+  'pls',
+  'resolves yes',
+  'resolves no',
+]
+
+/**
+ * SQL for a comment, or the one it replies to, that the activity can show:
+ * not hidden and not noise (LIKE ignores ASCII case, as hasContentWithText
+ * does). The phrases are fixed, with no LIKE wildcards, so they're inlined.
+ */
+function commentShown(alias: string) {
+  return [
+    `coalesce(${alias}.data ->> '$.hidden', 0) = 0`,
+    ...NOISE_PHRASES.map(
+      (phrase) =>
+        `coalesce(${alias}.data ->> '$.content', '') not like '%${phrase.replace(/'/g, "''")}%'`
+    ),
+  ].join(' AND ')
 }

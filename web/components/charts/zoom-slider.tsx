@@ -5,6 +5,7 @@ import clsx from 'clsx'
 import { useMemo } from 'react'
 import { Col } from '../layout/col'
 import { clamp } from 'lodash'
+import { useMemberTimezone } from 'web/lib/member-timezone'
 
 // assumes x is time and we're zooming over a time period
 export const ZoomSlider = (props: {
@@ -21,6 +22,7 @@ export const ZoomSlider = (props: {
   const hiPx = clamp(xScale(hi), 50, maxPx - 48)
 
   const now = useMemo(() => new Date(), [])
+  const timeZone = useMemberTimezone()
 
   const ttColor = color === 'light-green' ? 'bg-emerald-200 dark:bg-teal-200' : 'bg-primary-200'
 
@@ -38,7 +40,7 @@ export const ZoomSlider = (props: {
         <span
           className={clsx('absolute left-0 py-1 transition-opacity', lowPx < 100 && 'opacity-0')}
         >
-          {formatDateInRange(min, min, max)}
+          {formatDateInRange(min, min, max, timeZone)}
         </span>
         <div
           className={clsx(
@@ -46,7 +48,7 @@ export const ZoomSlider = (props: {
             hiPx > maxPx - 100 && 'opacity-0'
           )}
         >
-          {formatDateInRange(max, min, now)}
+          {formatDateInRange(max, min, now, timeZone)}
         </div>
         <div
           className={clsx(
@@ -55,13 +57,13 @@ export const ZoomSlider = (props: {
           )}
           style={{ left: lowPx }}
         >
-          {formatDateInRange(low, min, max)}
+          {formatDateInRange(low, min, max, timeZone)}
         </div>
         <div
           className={clsx(ttColor, 'absolute whitespace-nowrap rounded-sm px-2 py-1')}
           style={{ left: hiPx }}
         >
-          {formatDateInRange(hi, min, max)}
+          {formatDateInRange(hi, min, max, timeZone)}
         </div>
       </div>
     </Col>

@@ -25,9 +25,29 @@ type MarketPageProps = MaybeAuthedContractParams & {
   myMetrics?: SeededContractMetrics
 }
 
+// Old profile pages that now live elsewhere. They redirect from this route, so
+// a more specific one (/topic/calibration, /club/calibration) still wins.
+// Market slugs can't take these names (PROFILE_PAGE_SLUGS in create-market).
+const MOVED_PROFILE_PAGES: Record<
+  string,
+  { to: (username: string) => string; permanent: boolean }
+> = {
+  calibration: { to: (username) => `/${username}/performance`, permanent: true },
+  portfolio: { to: (username) => `/${username}`, permanent: false },
+}
+
 export const getServerSideProps = withServerApi<MarketPageProps>(async (ctx, api) => {
+  const slug = String(ctx.params?.contractSlug)
+  const moved = Object.hasOwn(MOVED_PROFILE_PAGES, slug) ? MOVED_PROFILE_PAGES[slug] : undefined
+  if (moved) {
+    const username = encodeURIComponent(String(ctx.params?.username))
+    const query = ctx.resolvedUrl.includes('?')
+      ? ctx.resolvedUrl.slice(ctx.resolvedUrl.indexOf('?'))
+      : ''
+    return { redirect: { destination: moved.to(username) + query, permanent: moved.permanent } }
+  }
   const [contract, auth] = await Promise.all([
-    api('get-contract', { slug: String(ctx.params?.contractSlug) }),
+    api('get-contract', { slug }),
     api('me', {}).catch(() => undefined),
   ])
   const signedIn = auth ? { auth } : {}

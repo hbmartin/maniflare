@@ -1,14 +1,17 @@
 import { BanknotesIcon, CheckCircleIcon } from '@heroicons/react/24/outline'
+import { useState } from 'react'
 
-import { FREE_LOAN_POSITION_PERCENT } from 'common/loans'
+import { FREE_LOAN_POSITION_PERCENT, nextInstanceMidnightMs } from 'common/loans'
 import { User } from 'common/user'
 import { formatMoney } from 'common/util/format'
 import { Col } from 'web/components/layout/col'
 import { Modal } from 'web/components/layout/modal'
 import { Row } from 'web/components/layout/row'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
+import { DateTime } from 'web/components/widgets/date-time'
 import { Tooltip } from 'web/components/widgets/tooltip'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
+import { useInstance } from 'web/lib/instance'
 
 export function DailyFreeLoanModal(props: {
   isOpen: boolean
@@ -100,10 +103,10 @@ export function DailyFreeLoanModal(props: {
                 </Tooltip>{' '}
                 to start earning daily loans.
               </>
-            ) : alreadyClaimedToday ? (
-              <>Your next loan is available tomorrow.</>
             ) : (
-              <>Come back tomorrow.</>
+              <>
+                Your next loan is available <NextLoanTime />.
+              </>
             )}
           </p>
         </div>
@@ -123,4 +126,12 @@ export function DailyFreeLoanModal(props: {
       </Col>
     </Modal>
   )
+}
+
+// Loans reset at midnight in the instance timezone, which may not be the
+// Member's: "tomorrow" in theirs could be hours early or late.
+function NextLoanTime() {
+  const { timezone } = useInstance()
+  const [at] = useState(() => nextInstanceMidnightMs(new Date(), timezone))
+  return <DateTime time={at} format="deadline" focusable />
 }

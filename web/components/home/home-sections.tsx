@@ -2,9 +2,8 @@ import { FireIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useContext, useEffect, useState } from 'react'
 
-import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { contractPath } from 'common/contract'
 import type { APIResponse } from 'common/api/schema'
 import type { HomeSummary, NeedsYou, NeedsYouMarket } from 'common/home'
@@ -13,19 +12,17 @@ import { formatMoney, formatMoneyChange } from 'common/util/format'
 import { SectionHeading } from 'web/components/layout/section-heading'
 import { positionWords } from 'web/components/markets/row-words'
 import { TimeText } from 'web/components/widgets/date-text'
-import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { usePageShownCount } from 'web/hooks/use-page-visible'
 import { writeGetStartedDismissed } from 'web/lib/get-started-cookie'
 import { api } from 'web/lib/api/api'
-import { useMemberTimezone } from 'web/lib/member-timezone'
+import { DateContext, isHydrated } from 'web/lib/member-timezone'
 import { checklistSteps, hasPhoto } from './get-started-steps'
 import { LatestInClub } from './latest-in-club'
+import { useHomeSummary } from './use-home-summary'
 
 // The checklist is for new Members: its code loads only when it shows. It
 // renders with the page, so the list below it doesn't move.
 const GetStarted = dynamic(() => import('./get-started').then((m) => m.GetStarted))
-
-const NO_PROPS = {}
 
 /**
  * Home's sections above the Markets list (decision Q22), each shown only
@@ -41,9 +38,7 @@ export function HomeSections(props: {
 }) {
   const { user } = props
   const summary = useHomeSummary(user, props.summary)
-  // Needs you comes with the page, unless the server couldn't read it.
-  const { data: loaded } = useAPIGetter('home-needs-you', props.needsYou ? undefined : NO_PROPS)
-  const needsYou = props.needsYou ?? loaded
+  const needsYou = useNeedsYou(props.needsYou)
   const [dismissed, setDismissed] = useState(props.getStartedDismissed ?? false)
   const dismiss = () => {
     writeGetStartedDismissed(user.id)
@@ -59,41 +54,6 @@ export function HomeSections(props: {
       <LatestInClub rendered={props.latest} />
     </div>
   )
-}
-
-/**
- * Your line's figures, from the server's render, read again when the
- * balance changes (a bet, a payout) and when the page is shown again. The
- * last ones show meanwhile.
- */
-function useHomeSummary(user: User, rendered: HomeSummary | undefined) {
-  const timeZone = useMemberTimezone()
-  const shown = usePageShownCount()
-  const [summary, setSummary] = usePersistentInMemoryState<HomeSummary | undefined>(
-    rendered,
-    'home-summary-' + user.id
-  )
-  const { id, balance } = user
-  // The page rendered with the figures: read them again only once something
-  // changes.
-  const renderedFresh = useRef(rendered !== undefined)
-  useEffect(() => {
-    if (renderedFresh.current) {
-      renderedFresh.current = false
-      return
-    }
-    let current = true
-    api('home-summary', { timeZone }).then(
-      (data) => {
-        if (current) setSummary(data)
-      },
-      (error) => console.error('Could not load your net worth', error)
-    )
-    return () => {
-      current = false
-    }
-  }, [id, balance, timeZone, shown, setSummary])
-  return summary
 }
 
 /** Net worth, Betting profit today and this week, and the streak. */
@@ -153,7 +113,8 @@ function Figure({ label, children }: { label: string; children: ReactNode }) {
  * Resolve, and their Positions in markets that close within a week.
  */
 function NeedsYouSection({ needsYou }: { needsYou: NeedsYou }) {
-  const { toResolve, closingSoon } = needsYou
+  const { toResolve } = needsYou
+  const closingSoon = useStillOpen(needsYou.closingSoon)
   if (!toResolve.length && !closingSoon.length) return null
   return (
     <section
@@ -204,6 +165,55 @@ function MarketLink({ market }: { market: NeedsYouMarket }) {
       {market.question}
     </Link>
   )
+}
+
+/**
+ * Needs you: with the page, unless the server couldn't read it, then read
+ * again each time the page is shown, as markets close and get resolved.
+ */
+function useNeedsYou(rendered: NeedsYou | undefined) {
+  const shown = usePageShownCount()
+  const [fetched, setFetched] = useState<NeedsYou>()
+  const hasRendered = rendered !== undefined
+  useEffect(() => {
+    if (hasRendered && shown === 0) return
+    let current = true
+    api('home-needs-you', {}).then(
+      (data) => {
+        if (current) setFetched(data)
+      },
+      (error) => console.error('Could not load what needs you', error)
+    )
+    return () => {
+      current = false
+    }
+  }, [hasRendered, shown])
+  return fetched ?? rendered
+}
+
+// setTimeout fires at once for a delay past 2^31 - 1 ms (about 24.8 days).
+const MAX_DELAY_MS = 2 ** 31 - 1
+
+/**
+ * The markets that haven't closed yet, kept current: one that closes while
+ * Home is open leaves Closing soon then. The page renders with the time the
+ * server did, so the browser hydrates with the same list.
+ */
+function useStillOpen(markets: NeedsYouMarket[]) {
+  const { renderedAt } = useContext(DateContext)
+  const [now, setNow] = useState(() => (isHydrated() ? Date.now() : renderedAt))
+  const open = markets.filter((market) => market.closeTime > now)
+  const nextClose = open.length ? Math.min(...open.map((market) => market.closeTime)) : undefined
+  useEffect(() => {
+    setNow(Date.now())
+    if (nextClose === undefined) return
+    const timer = setTimeout(
+      () => setNow(Date.now()),
+      Math.min(Math.max(nextClose - Date.now() + 1, 0), MAX_DELAY_MS)
+    )
+    return () => clearTimeout(timer)
+  }, [nextClose])
+  return open
 }
 
 const waiting = ({ traders }: NeedsYouMarket) =>

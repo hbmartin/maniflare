@@ -34,13 +34,13 @@ export function MemberDetails(props: { info: MemberInfo }) {
         />
         <div className="flex min-w-0 flex-col gap-1">
           <p className="text-ink-700">
-            Joined <DateTime time={user.createdTime} />
+            Joined <DateTime time={user.createdTime} focusable />
             {role && <> · {role === 'admin' ? 'Admin' : 'Mod'}</>}
           </p>
           <p>
             {deactivatedTime ? (
               <span className="font-semibold text-red-700 dark:text-red-400">
-                Deactivated <DateTime time={deactivatedTime} />
+                Deactivated <DateTime time={deactivatedTime} focusable />
               </span>
             ) : (
               <span className="text-ink-700">Active</span>

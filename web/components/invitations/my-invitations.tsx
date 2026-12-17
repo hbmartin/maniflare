@@ -1,6 +1,6 @@
 import { orderBy } from 'lodash'
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 
 import {
   invitationStatus,
@@ -8,13 +8,12 @@ import {
   type Invitation,
   type InvitationNomination,
 } from 'common/invitation'
-import { formatDeadline } from 'common/util/dates'
 import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
 import { useDisplayUserById } from 'web/hooks/use-users'
 import { api } from 'web/lib/api/api'
-import { useMemberTimezone } from 'web/lib/member-timezone'
 import { deliveryMessage, retryAtFrom } from './delivery-message'
+import { useRetryText } from './use-retry-text'
 import { useRowAction } from './use-row-action'
 
 // The Invitations and Nominations a User made, newest first. Pending ones
@@ -81,22 +80,28 @@ function MyInvitationRow(props: {
   const { invitation, canResend, onChange } = props
   const status = invitationStatus(invitation)
   const { busy, message, act } = useRowAction(onChange)
-  const timeZone = useMemberTimezone()
+  // A cooldown's refusal names when it ends, kept current while it shows.
+  const [retryAt, setRetryAt] = useState<number>()
+  const retryText = useRetryText(retryAt)
+  const run = (action: () => Promise<string | void>) => {
+    setRetryAt(undefined)
+    return act(action)
+  }
   const resend = () =>
-    act(async () => {
+    run(async () => {
       try {
         return deliveryMessage(await api('resend-my-invitation', { id: invitation.id }))
       } catch (error) {
-        const retryAt = retryAtFrom(error)
-        if (retryAt) return `You can resend ${formatDeadline(retryAt, Date.now(), timeZone)}.`
-        throw error
+        const at = retryAtFrom(error)
+        if (!at) throw error
+        setRetryAt(at)
       }
     })
   return (
     <ItemRow
       email={invitation.email}
       detail={status === 'accepted' ? <Joined userId={invitation.acceptedUserId} /> : status}
-      message={message}
+      message={retryText ? `You can resend ${retryText}.` : message}
     >
       {status === 'pending' && (
         <>
@@ -119,7 +124,7 @@ function MyInvitationRow(props: {
             aria-label={`Revoke ${invitation.email}`}
             disabled={busy}
             onClick={() =>
-              act(async () => {
+              run(async () => {
                 await api('revoke-my-invitation', { id: invitation.id })
               })
             }

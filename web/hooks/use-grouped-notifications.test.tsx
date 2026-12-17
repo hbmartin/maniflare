@@ -50,7 +50,8 @@ test('groups the notifications again only when the list changes', async () => {
         user,
         async () => [notification('a', 2), notification('b', 1)],
         usePersistentLocalState,
-        true
+        true,
+        'UTC'
       )
     )
     return null
