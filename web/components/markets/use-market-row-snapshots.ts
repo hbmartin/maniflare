@@ -9,7 +9,12 @@ import {
 import { useEvent } from 'client-common/hooks/use-event'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
-import { applyMarketRowData, toMarketRowData, type MarketRowData } from 'common/api/market-row'
+import {
+  applyMarketRowData,
+  toMarketRowData,
+  type MarketRowData,
+  type MarketRowDetails,
+} from 'common/api/market-row'
 import { MARKET_LIST_PAGE_SIZE } from 'common/api/market-search-types'
 import { MAX_TOPICS_PER_SOCKET, type ServerMessage } from 'common/api/websockets'
 import type { Contract } from 'common/contract'
@@ -17,7 +22,7 @@ import { useIsPageVisible, usePageShownCount } from 'web/hooks/use-page-visible'
 import { api } from 'web/lib/api/api'
 
 type Broadcast = ServerMessage<'broadcast'>
-type RowState = { market: Contract; holding?: boolean }
+type RowState = { market: Contract; holding?: boolean; details?: MarketRowDetails }
 // The object itself identifies a committed version of a row from search.
 type SearchRow = { data: MarketRowData }
 type SnapshotRequest = {
@@ -44,7 +49,7 @@ const NO_ROWS = new Map<string, RowState>()
 
 /**
  * Subscribe to row broadcasts up to the topic budget and read snapshots of
- * rows and holdings. Every row is read when the subscription is acknowledged
+ * rows, holdings and what each row shows besides (MarketRowDetails). Every row is read when the subscription is acknowledged
  * or the page is shown. List changes target added and changed rows.
  *
  * Search changes invalidate in-flight snapshots for the affected rows. Live
@@ -123,6 +128,7 @@ export function useMarketRowSnapshots(
     replies.forEach((reply, i) => {
       const result = reply.status === 'fulfilled' ? reply.value : undefined
       const returned = keyBy(result?.rows, 'id')
+      const details = keyBy(result?.details, 'id')
       const held = new Set(result?.heldIds)
       for (const id of batches[i]) {
         const requested = request.rows.get(id)
@@ -148,7 +154,7 @@ export function useMarketRowSnapshots(
           (next, frame) => applyContractBroadcast(next, frame),
           applyMarketRowData(initial, row)
         )
-        rows.push({ market, holding: held.has(id) })
+        rows.push({ market, holding: held.has(id), details: details[id] })
       }
     })
     if (rows.length) {
@@ -268,7 +274,7 @@ export function useMarketRowSnapshots(
       setLiveRows((previous) => {
         const row = previous.get(id)
         const market = applyContractBroadcast(row?.market ?? initial, update)
-        return new Map(previous).set(id, { market, holding: row?.holding })
+        return new Map(previous).set(id, { market, holding: row?.holding, details: row?.details })
       })
       if (!pending.current.has(id) && (failures.current.get(id) ?? 0) < MAX_FAILURES) {
         pending.current.set(id, { due: performance.now() + SETTLE_MS, reason: 'background' })
@@ -279,7 +285,7 @@ export function useMarketRowSnapshots(
 
   return (initial: Contract) => {
     const row = liveRows.get(initial.id)
-    return { market: row?.market ?? initial, holding: row?.holding ?? false }
+    return { market: row?.market ?? initial, holding: row?.holding ?? false, details: row?.details }
   }
 }
 

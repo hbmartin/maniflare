@@ -1,18 +1,18 @@
 import clsx from 'clsx'
 import Link from 'next/link'
-import { memo, useMemo } from 'react'
+import { memo } from 'react'
 
+import type { MarketRowDetails, RowFace } from 'common/api/market-row'
 import { getAnswerProbability, getDisplayProbability } from 'common/calculate'
 import { clampChange, Contract, contractPath, MultiContract } from 'common/contract'
-import { instanceDateString, instanceTimezone } from 'common/instance-timezone'
 import { getFormattedMappedValue } from 'common/pseudo-numeric'
-import { formatMoney, formatPercent } from 'common/util/format'
-import { dateTimeFormat } from 'common/util/intl'
+import { formatMoney, formatMoneyChange, formatPercent } from 'common/util/format'
 import { DAY_MS } from 'common/util/time'
+import { TimeText, useHasPassed } from 'web/components/widgets/date-text'
 import { useLiveContract } from 'web/hooks/use-contract'
 import { useHasContractMetrics } from 'web/hooks/use-has-contract-metrics'
-import { useNowAtDeadlines } from 'web/hooks/use-now-at-deadlines'
 import { MemberAvatar } from './member-avatar'
+import { positionWords, resultWords } from './row-words'
 
 export const MarketRow = memo(function MarketRow(props: { contract: Contract }) {
   const market = useLiveContract(props.contract)
@@ -20,19 +20,30 @@ export const MarketRow = memo(function MarketRow(props: { contract: Contract }) 
   return <MarketRowView market={market} holding={holding} />
 })
 
+/**
+ * One Market in a list (decision Q23): its question and Chance with the
+ * day's move, when it closes, its traders and comments, its latest bettors,
+ * and the Member's Position in words. A dot marks an open market the Member
+ * hasn't opened. Resolved, it gives the outcome, the Member's result and the
+ * biggest winner.
+ */
 export const MarketRowView = memo(function MarketRowView(props: {
   market: Contract
   holding: boolean
+  details?: MarketRowDetails
   initialRenderTime?: number
   onFocus?: () => void
 }) {
-  const { market, holding, initialRenderTime, onFocus } = props
+  const { market, holding, details, initialRenderTime, onFocus } = props
   const name = market.creatorName || market.creatorUsername
   const choices =
     market.outcomeType === 'MULTIPLE_CHOICE' &&
     !market.isResolved &&
     market.answers?.some((answer) => !answer.resolution)
   const traders = market.uniqueBettorCount ?? 0
+  const closed = useHasPassed(market.closeTime ?? Number.MAX_SAFE_INTEGER)
+  const isNew = !!details && !details.seen && !market.isResolved && !closed
+  const position = details?.position
   return (
     <li data-market-id={market.id}>
       <Link
@@ -43,6 +54,16 @@ export const MarketRowView = memo(function MarketRowView(props: {
       >
         <div className="min-w-0 flex-1">
           <span className="text-ink-1000 group-hover:text-primary-700 block text-[18px] font-semibold leading-[1.23] tracking-[-0.012em] wrap-anywhere sm:text-xl">
+            {isNew && (
+              <>
+                <span
+                  aria-hidden
+                  data-new-to-you
+                  className="bg-primary-500 mb-0.5 mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle"
+                />
+                <span className="sr-only">New to you: </span>
+              </>
+            )}
             {market.question}
           </span>
           {!!choices && <TopChoices market={market} />}
@@ -51,20 +72,64 @@ export const MarketRowView = memo(function MarketRowView(props: {
               <MemberAvatar name={name} url={market.creatorAvatarUrl} className="h-5 w-5 text-xs" />
               <span className="truncate">{name}</span>
             </span>
-            <Timing market={market} initialRenderTime={initialRenderTime} />
-            {market.mechanism !== 'none' && (
+            {market.isResolved ? (
               <span className="whitespace-nowrap">
                 <Dot />
+                Resolved{' '}
+                {!!market.resolutionTime && <TimeText time={market.resolutionTime} format="past" />}
+              </span>
+            ) : market.closeTime ? (
+              <span className="whitespace-nowrap">
+                <Dot />
+                {closed ? 'Closed' : 'Closes'}{' '}
+                <TimeText time={market.closeTime} format={closed ? 'date' : 'deadline'} />
+              </span>
+            ) : null}
+            {market.mechanism !== 'none' && (
+              <span className="inline-flex items-center whitespace-nowrap">
+                <Dot />
+                {!!details?.bettors.length && <Faces faces={details.bettors} />}
                 {traders} {traders === 1 ? 'trader' : 'traders'}
               </span>
             )}
-            {holding && !market.isResolved && (
-              <span className="text-primary-700 whitespace-nowrap font-semibold">
-                You hold shares
+            {!!details?.comments && (
+              <span className="whitespace-nowrap">
+                <Dot />
+                {details.comments} {details.comments === 1 ? 'comment' : 'comments'}
               </span>
             )}
             {market.visibility !== 'public' && <span>Unlisted</span>}
           </div>
+          {market.isResolved ? (
+            (position || details?.winner) && (
+              <div className="text-ink-800 mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold leading-5">
+                {position && <span>{resultWords(position, market.resolution === 'CANCEL')}</span>}
+                {details?.winner && (
+                  <span className="inline-flex items-center gap-1.5">
+                    {position && <Dot />}
+                    Biggest winner
+                    <MemberAvatar
+                      name={details.winner.name}
+                      url={details.winner.avatarUrl}
+                      className="h-5 w-5 text-xs"
+                    />
+                    {details.winner.name} {formatMoneyChange(details.winner.profit)}
+                  </span>
+                )}
+              </div>
+            )
+          ) : position ? (
+            <p className="text-primary-700 mt-1.5 text-sm font-semibold leading-5">
+              {positionWords(position)}
+            </p>
+          ) : (
+            holding &&
+            !details && (
+              <p className="text-primary-700 mt-1.5 text-sm font-semibold leading-5">
+                You hold shares
+              </p>
+            )
+          )}
         </div>
         {!choices && <MarketValue market={market} initialRenderTime={initialRenderTime} />}
       </Link>
@@ -80,53 +145,38 @@ function Dot() {
   )
 }
 
-function Timing({ market, initialRenderTime }: { market: Contract; initialRenderTime?: number }) {
-  if (market.isResolved)
-    return (
-      <span>
-        <Dot />
-        Resolved
-      </span>
-    )
-  return market.closeTime ? (
-    <Deadline time={market.closeTime} initialRenderTime={initialRenderTime} />
-  ) : null
-}
-
-function Deadline({ time, initialRenderTime }: { time: number; initialRenderTime?: number }) {
-  const deadlines = useMemo(() => [time], [time])
-  const deadlineNow = useNowAtDeadlines(deadlines)
-  const now = initialRenderTime ?? deadlineNow
-  const today = instanceDateString(
-    initialRenderTime === undefined ? undefined : new Date(initialRenderTime)
-  )
-  const close = instanceDateString(new Date(time))
-  // Compare calendar dates since a day with a DST transition can have 23 or 25 hours.
-  const tomorrow = Date.parse(close) - Date.parse(today) === DAY_MS
-  const date = dateTimeFormat('en-US', {
-    timeZone: instanceTimezone(),
-    month: 'short',
-    day: 'numeric',
-    year: today.slice(0, 4) === close.slice(0, 4) ? undefined : 'numeric',
-  }).format(time)
-  const label =
-    time <= now
-      ? 'Closed'
-      : close === today
-        ? 'Closes today'
-        : tomorrow
-          ? 'Closes tomorrow'
-          : 'Closes ' + date
+/** The latest bettors, overlapping, each ringed in the side they hold. */
+function Faces({ faces }: { faces: RowFace[] }) {
   return (
-    <span className="whitespace-nowrap">
-      <Dot />
-      <time dateTime={new Date(time).toISOString()}>{label}</time>
+    <span className="mr-1.5 inline-flex -space-x-1.5">
+      {faces.map((face, i) => (
+        <MemberAvatar
+          key={i}
+          name={face.name}
+          url={face.avatarUrl}
+          className={clsx(
+            'h-5 w-5 text-[10px] ring-2',
+            face.side === 'YES'
+              ? 'ring-teal-600'
+              : face.side === 'NO'
+                ? 'ring-scarlet-600'
+                : 'ring-canvas-0'
+          )}
+        />
+      ))}
+      <span className="sr-only">
+        {'Latest: ' +
+          faces
+            .map((f) => f.name + (f.side ? ` (${f.side === 'YES' ? 'Yes' : 'No'})` : ''))
+            .join(', ') +
+          '. '}
+      </span>
     </span>
   )
 }
 
 function TopChoices({ market }: { market: MultiContract }) {
-  const leaders = market.answers
+  const open = market.answers
     .filter((a) => !a.resolution)
     .map((a) => ({
       id: a.id,
@@ -134,7 +184,8 @@ function TopChoices({ market }: { market: MultiContract }) {
       chance: getAnswerProbability(market, a.id),
     }))
     .sort((a, b) => b.chance - a.chance)
-    .slice(0, 2)
+  const leaders = open.slice(0, 2)
+  const more = open.length - leaders.length
   return (
     <div className="mt-2 grid grid-cols-[minmax(0,1fr)_26%_auto] items-center gap-x-3 gap-y-1 text-[15px] leading-5 sm:grid-cols-[minmax(0,1fr)_48%_auto]">
       {leaders.map(({ id, text, chance }, index) => (
@@ -154,6 +205,7 @@ function TopChoices({ market }: { market: MultiContract }) {
           </span>
         </div>
       ))}
+      {more > 0 && <span className="text-ink-600 col-span-3 text-sm">+{more} more</span>}
     </div>
   )
 }
