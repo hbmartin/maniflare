@@ -732,7 +732,7 @@ test('Browse finds new markets while open and when returning to the page', async
     await page.goto('/?s=score&f=resolved&extra=kept#results')
     const filters = page.getByRole('dialog', { name: 'More filters' })
     await page.getByRole('button', { name: /More filters/ }).click()
-    await expect(filters.getByRole('combobox', { name: /Sort/ })).toHaveValue('score')
+    await expect(page.getByRole('combobox', { name: 'Sort by' })).toHaveValue('score')
     await expect(filters.getByRole('combobox', { name: 'Status' })).toHaveValue('resolved')
     await filters.getByRole('button', { name: 'Clear filters' }).click()
     await expect(filters).toBeHidden()
