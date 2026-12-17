@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { MAX_PAGE_CHART_POINTS, thinLines, thinToLimit } from './chart'
+import {
+  MAX_PAGE_CHART_POINTS,
+  base64toPoints,
+  pointsToBase64,
+  thinLines,
+  thinToLimit,
+} from './chart'
 
 // A small repeatable random number generator.
 const makeRandom = (seed: number) => () => {
@@ -97,5 +103,19 @@ describe('thinLines', () => {
     const lines = { a: walk(100, 1), b: walk(200, 2) }
     expect(thinLines(lines, MAX_PAGE_CHART_POINTS)).toEqual(lines)
     expect(thinLines({}, MAX_PAGE_CHART_POINTS)).toEqual({})
+  })
+})
+
+describe('pointsToBase64', () => {
+  it('writes the same base64url as Node, and reads back', () => {
+    const points = Array.from(
+      { length: 5000 },
+      (_, i) => [1_700_000_000_000 + i * 60_000, Math.sin(i) / 2 + 0.5] as const
+    )
+    const encoded = pointsToBase64(points)
+    const floats = new Float64Array(points.flatMap((p) => [p[0], p[1]]))
+    expect(encoded).toBe(Buffer.from(floats.buffer).toString('base64url'))
+    expect(base64toPoints(encoded)).toEqual(points.map(([x, y]) => ({ x, y })))
+    expect(pointsToBase64([])).toBe('')
   })
 })

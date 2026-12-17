@@ -217,6 +217,13 @@ test('Home renders Get started and Needs you as the Member left them in this bro
     props: { auth: { id: 'member' }, getStartedFolded: true, needsYouOpen: true },
   })
 
+  // Opened by choice, it stays open on a phone too.
+  const opened = context('/home')
+  opened.req.headers.cookie += '; maniflare-get-started-open=member'
+  assert.deepEqual(await homePageProps(opened), {
+    props: { auth: { id: 'member' }, getStartedFolded: false },
+  })
+
   // Another Member's choices in the same browser aren't theirs.
   const other = context('/home')
   other.req.headers.cookie += '; maniflare-get-started-folded=other; maniflare-needs-you-open=other'

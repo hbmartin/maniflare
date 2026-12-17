@@ -1,3 +1,4 @@
+import dynamic from 'next/dynamic'
 import { ArrowUturnLeftIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { ContractComment } from 'common/comment'
@@ -8,7 +9,6 @@ import { useState } from 'react'
 import { ArrowTrendingDownIcon, ArrowTrendingUpIcon } from '@heroicons/react/20/solid'
 import { isBlocked, usePrivateUser, useUser } from 'web/hooks/use-user'
 import { track } from 'web/lib/service/analytics'
-import { BuyPanel } from '../bet/bet-panel'
 import { IconButton } from '../buttons/button'
 import { AwardBountyButton } from '../contract/bountied-question'
 import { ReactButton } from '../contract/react-button'
@@ -17,6 +17,10 @@ import { Modal, MODAL_CLASS } from '../layout/modal'
 import { Row } from '../layout/row'
 import { Tooltip } from '../widgets/tooltip'
 import { PrivateUser, User } from 'common/user'
+
+// Betting from a comment opens the bet panel in a modal: loaded when it
+// opens, so the comments don't bring the bet code with them.
+const BuyPanel = dynamic(() => import('../bet/bet-panel').then((m) => m.BuyPanel))
 
 export function CommentActions(props: {
   onReplyClick?: (comment: ContractComment) => void

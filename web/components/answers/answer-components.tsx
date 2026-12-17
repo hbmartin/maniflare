@@ -19,7 +19,7 @@ import { goToSignIn } from 'web/lib/auth/client'
 import { useMemberTimezone } from 'web/lib/member-timezone'
 import { MoneyDisplay } from '../bet/money-display'
 import { SellSharesModal } from '../bet/sell-row'
-import { TradeDialog } from '../bet/trade-ticket'
+import { preloadTradeTicketProps, LazyTradeDialog } from '../bet/lazy-trade-dialog'
 import { Button } from '../buttons/button'
 import { NO_OUTLINE, YES_OUTLINE } from '../bet/outcome-outline'
 import { Col } from '../layout/col'
@@ -208,7 +208,7 @@ const YesNoBetButtons = (props: {
   return (
     <>
       {open && (
-        <TradeDialog
+        <LazyTradeDialog
           contract={contract}
           multiProps={{ answers: contract.answers, answerToBuy: answer }}
           open={open}
@@ -226,6 +226,7 @@ const YesNoBetButtons = (props: {
         color="none"
         aria-label={`Bet Yes on ${answer.text}`}
         aria-haspopup="dialog"
+        {...preloadTradeTicketProps}
         className={
           props.large
             ? 'min-h-11 min-w-11 rounded-xl! px-2! sm:min-w-16 bg-teal-50 text-teal-700 hover:bg-teal-100'
@@ -244,6 +245,7 @@ const YesNoBetButtons = (props: {
         color="none"
         aria-label={`Bet No on ${answer.text}`}
         aria-haspopup="dialog"
+        {...preloadTradeTicketProps}
         className={
           props.large
             ? 'min-h-11 min-w-11 rounded-xl! px-2! sm:min-w-16 bg-scarlet-50 text-scarlet-700 hover:bg-scarlet-100'

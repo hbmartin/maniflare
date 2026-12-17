@@ -123,13 +123,22 @@ export const ChoiceContractChart = (props: {
   const rightmostDate = getRightmostVisibleDate(end, rightestPointX, now)
   const chosenAnswerIds = buildArray(selectedAnswerIds, highlightAnswerId)
   const chosenKey = chosenAnswerIds.join(',')
+  const selectedKey = selectedAnswerIds?.join(',')
 
-  // Lines drawn together in one colour: the later answer's is dashed.
+  // Lines drawn together in one colour: the later answer's is dashed. That is
+  // decided among the chosen answers, which the legend lists, so hovering
+  // another answer never changes how they're drawn. A hovered line is dashed
+  // when its colour is already on the chart.
   const graphedData = useMemo(() => {
     const picked = pick(data, chosenAnswerIds)
-    const dashed = getDashedAnswerIds(answers.filter((a) => a.id in picked))
-    return mapValues(picked, (line, id) => ({ ...line, dashed: dashed.has(id) }))
-  }, [data, chosenKey, answers])
+    const chosen = answers.filter((a) => selectedAnswerIds?.includes(a.id))
+    const dashed = getDashedAnswerIds(chosen)
+    const chosenColors = new Set(chosen.map((a) => data[a.id]?.color))
+    return mapValues(picked, (line, id) => ({
+      ...line,
+      dashed: selectedAnswerIds?.includes(id) ? dashed.has(id) : chosenColors.has(line.color),
+    }))
+  }, [data, chosenKey, selectedKey, answers])
 
   // What is on screen, in milliseconds, when the chart can be zoomed.
   const viewDomain = zoomParams?.viewXScale.domain()

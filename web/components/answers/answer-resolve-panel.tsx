@@ -683,7 +683,7 @@ export const IndependentAnswersResolvePanel = (props: {
   const hiddenCount = sortedAnswers.length - filteredAnswers.length
 
   return (
-    <GradientContainer>
+    <GradientContainer resolvePanel>
       <Col className="gap-3">
         <ResolveHeader
           contract={contract}

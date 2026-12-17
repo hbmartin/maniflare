@@ -107,7 +107,9 @@ export const MarketCard = memo(function MarketCard(props: {
       className={clsx(
         // It lifts under the pointer and sinks when pressed (decision Q34).
         'motion-lift group relative flex min-h-[100px] items-center gap-3 px-4 py-3.5 sm:gap-6 sm:px-6 sm:py-5',
-        selected ? 'bg-primary-100' : 'hover:bg-primary-50 has-[:focus-visible]:bg-primary-50'
+        selected
+          ? 'bg-primary-100'
+          : 'bg-canvas-0 hover:bg-primary-50 has-[:focus-visible]:bg-primary-50'
       )}
     >
       <div className="min-w-0 flex-1">

@@ -184,9 +184,6 @@ test('a resolved market shows its results in place of the bet buttons', async ({
   }
 })
 
-// Each market type puts its resolve panel somewhere else: below the chart, in
-// place of the answers, or after a numeric or date chart. Opening it brings
-// it into view on a phone, wherever it is.
 test('on a phone, a bar keeps the bet in reach, and two answers are rows', async ({
   page,
   browser,
@@ -261,6 +258,9 @@ test('on a phone, a bar keeps the bet in reach, and two answers are rows', async
   }
 })
 
+// Each market type puts its resolve panel somewhere else: below the chart, in
+// place of the answers, or after a numeric or date chart. Opening it brings
+// it into view on a phone, wherever it is.
 test('Resolve early brings the resolve panel into view on every kind of market', async ({
   page,
 }) => {
@@ -270,6 +270,15 @@ test('Resolve early brings the resolve panel into view on every kind of market',
   const closeTime = Date.now() + 7 * DAY
   const year = (y: number) => Date.UTC(y, 6, 1)
   const kinds = {
+    BINARY: { outcomeType: 'BINARY', initialProb: 50 },
+    PSEUDO_NUMERIC: { outcomeType: 'PSEUDO_NUMERIC', min: 0, max: 100, initialValue: 50 },
+    // Answers that resolve one by one, each with its own picker.
+    INDEPENDENT: {
+      outcomeType: 'MULTIPLE_CHOICE',
+      answers: ['The baker', 'The butcher', 'The florist'],
+      shouldAnswersSumToOne: false,
+      addAnswersMode: 'DISABLED',
+    },
     MULTI_NUMERIC: {
       outcomeType: 'MULTI_NUMERIC',
       answers: ['0-10', '10-20', '20-30'],
@@ -438,4 +447,130 @@ test('the server renders Your position, so it shows before any script runs', asy
   } finally {
     await noScript.close()
   }
+})
+
+test('a Rules draft survives the market closing while it is open', async ({ page }) => {
+  await signIn(page, 'rules-draft')
+  await join(page, 'rules-draft')
+  const { url } = await post(page, '/api/v0/market', {
+    question: 'Will the lighthouse keeper retire this winter?',
+    outcomeType: 'BINARY',
+    initialProb: 50,
+    closeTime: Date.now() + 20_000,
+    liquidityTier: 100,
+    description: rules,
+  })
+  await page.goto(new URL(url, 'http://localhost').pathname)
+  await page.getByRole('button', { name: 'Manage', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Rules', exact: true }).click()
+  const editor = page.getByRole('textbox', { name: 'Rules' })
+  await editor.fill('Resolves YES if the keeper hands over the lamp before the first snow.')
+  // The market closes while the Rules are open.
+  await expect(page.getByRole('button', { name: 'Bet YES', exact: true })).toHaveCount(0, {
+    timeout: 30_000,
+  })
+  await expect(page.getByRole('textbox', { name: 'Rules' })).toHaveValue(
+    'Resolves YES if the keeper hands over the lamp before the first snow.'
+  )
+})
+
+test('those who run a market reach its Liquidity once it has closed', async ({ page }) => {
+  await signIn(page, 'liquidity-closed')
+  await join(page, 'liquidity-closed')
+  const market = await create(page, 'Will the orchard fill twenty crates?')
+  await post(page, `/api/v0/market/${market.id}/close`, {})
+  await page.goto(market.path)
+  await page.getByRole('button', { name: 'Manage', exact: true }).click()
+  const menu = page.getByRole('menu')
+  // Nothing can be added to a closed market, but its Liquidity can be read.
+  await expect(menu.getByRole('menuitem', { name: 'Add liquidity' })).toHaveCount(0)
+  await menu.getByRole('menuitem', { name: 'Liquidity', exact: true }).click()
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Liquidity' })).toBeVisible()
+})
+
+test('on a phone, the pinned toolbar leaves the question room, and the bar its focus', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const author = await browser.newPage({ baseURL })
+  try {
+    await signIn(author, 'pinned-author')
+    await join(author, 'pinned-author')
+    // An Admin, who has Manage on every market: the fullest toolbar.
+    await signIn(page, 'pinned-admin')
+    await join(page, 'pinned-admin')
+    const market = await create(author, 'Will the harbour wall be finished by the spring tides?')
+    await page.setViewportSize({ width: 390, height: 664 })
+    await page.goto(market.path)
+    const toolbar = page.locator('[data-market-toolbar]')
+    const yes = page.getByRole('button', { name: 'Bet YES', exact: true })
+    const bar = page.getByRole('region', { name: 'Bet on this market' })
+
+    await test.step('pinned, the question keeps at least 150px', async () => {
+      await page.mouse.wheel(0, 900)
+      await expect(toolbar.getByRole('button', { name: 'Manage', exact: true })).toBeVisible()
+      await expect(
+        toolbar.getByRole('button', { name: /^(Follow|Unfollow) market$/ })
+      ).toBeVisible()
+      const question = toolbar.getByText('Will the harbour wall be finished by the spring tides?')
+      const box = await question.boundingBox()
+      expect(box!.width).toBeGreaterThanOrEqual(150)
+    })
+
+    await test.step('Enter opens the bet from the bar; Escape gives the bar its focus back', async () => {
+      await expect(bar).toBeInViewport()
+      const no = bar.getByRole('button', { name: 'Bet NO', exact: true })
+      await no.focus()
+      await page.keyboard.press('Enter')
+      const dialog = page.getByRole('dialog', { name: /^Bet on / })
+      await expect(dialog.getByRole('textbox', { name: 'Bet amount' })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog', { name: /^Bet on / })).toHaveCount(0)
+      await expect(no).toBeFocused()
+    })
+
+    await test.step('the bar comes in at the toolbar’s edge, safe area included', async () => {
+      // A home-screen web app on a notched phone: the header grows by 47px.
+      await page.addStyleTag({
+        content: '[data-phone-header] { --sticky-top: calc(3.5rem + 47px) !important; }',
+      })
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.evaluate(() => window.dispatchEvent(new Event('resize')))
+      const edge = await toolbar.evaluate(
+        (element: HTMLElement) => parseFloat(getComputedStyle(element).top) + element.offsetHeight
+      )
+      expect(edge).toBe(56 + 47 + 56)
+      // The buttons end under the taller headers, though below where the
+      // headers would end without the inset.
+      const bottom = await yes.evaluate((element) => element.getBoundingClientRect().bottom)
+      await page.evaluate((by) => window.scrollBy(0, by), bottom - (edge - 20))
+      await expect(bar).toBeInViewport()
+    })
+  } finally {
+    await author.close()
+  }
+})
+
+test('a market’s tabs load as the reader nears them, or at once for a link into them', async ({
+  page,
+}) => {
+  await signIn(page, 'tabs-deferred')
+  await join(page, 'tabs-deferred')
+  const market = await create(page, 'Will the village fete raise a record sum?')
+  await post(page, '/api/v0/comment', {
+    contractId: market.id,
+    content: 'The cake stall alone should do it.',
+  })
+  await page.setViewportSize({ width: 390, height: 664 })
+  const comments = page.getByRole('tab', { name: /^Comments/ })
+
+  await page.goto(market.path)
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect(comments).toBeVisible()
+  await expect(page.getByText('The cake stall alone should do it.')).toBeVisible()
+
+  await page.goto(`${market.path}#discussion`)
+  await expect(comments).toBeInViewport()
+  await expect(page.getByText('The cake stall alone should do it.')).toBeVisible()
 })

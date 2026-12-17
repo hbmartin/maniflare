@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useId, useRef, useState } from 'react'
+import { type RefObject, useId, useRef, useState } from 'react'
 
 import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
 import { type Contract } from 'common/contract'
@@ -18,8 +18,10 @@ export function ContractDescription(props: {
   contract: Contract
   editing: boolean
   setEditing: (editing: boolean) => void
+  /** The unsaved rules, kept by the page while the editor is open. */
+  draft: RefObject<string | undefined>
 }) {
-  const { contract, editing, setEditing } = props
+  const { contract, editing, setEditing, draft } = props
   const { description, creatorId, creatorBannedFromBetting, outcomeType } = contract
   const isModOrAdmin = useAdminOrMod()
   const user = useUser()
@@ -44,7 +46,14 @@ export function ContractDescription(props: {
         )}
       </Row>
       {editing && canEdit ? (
-        <DescriptionEditor contract={contract} onClose={() => setEditing(false)} />
+        <DescriptionEditor
+          contract={contract}
+          draft={draft}
+          onClose={() => {
+            draft.current = undefined
+            setEditing(false)
+          }}
+        />
       ) : empty && isCreator && hasCriteria ? (
         <Row className="flex-wrap items-center justify-between gap-2">
           <p className="text-ink-700">

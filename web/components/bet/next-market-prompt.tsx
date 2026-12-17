@@ -41,7 +41,7 @@ import { track } from 'web/lib/service/analytics'
 import { Button } from '../buttons/button'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
-import { BetDialog, MultiBetDialog } from './bet-dialog'
+import { LazyBetDialog, LazyMultiBetDialog, preloadBetDialogProps } from './lazy-bet-dialog'
 
 // A bet older than this no longer counts as "just placed" when the user
 // navigates back to the page.
@@ -651,6 +651,7 @@ function NextMarketRow(props: {
           <Button
             size="xs"
             color="green"
+            {...preloadBetDialogProps}
             onClick={() => {
               trackClick('YES')
               openDialog()
@@ -662,6 +663,7 @@ function NextMarketRow(props: {
           <Button
             size="xs"
             color="red"
+            {...preloadBetDialogProps}
             onClick={() => {
               trackClick('NO')
               openDialog()
@@ -676,6 +678,7 @@ function NextMarketRow(props: {
           size="xs"
           color="indigo"
           className="shrink-0"
+          {...preloadBetDialogProps}
           onClick={() => {
             trackClick('bet')
             openDialog()
@@ -686,7 +689,7 @@ function NextMarketRow(props: {
         </Button>
       )}
       {isBinary && openOutcome && session && (
-        <BetDialog
+        <LazyBetDialog
           contract={contract as BinaryContract}
           open
           setOpen={(open) => {
@@ -699,7 +702,7 @@ function NextMarketRow(props: {
         />
       )}
       {!isBinary && openMulti && session && (
-        <MultiBetDialog
+        <LazyMultiBetDialog
           contract={contract as CPMMMultiContract}
           open={openMulti}
           setOpen={(open) => {

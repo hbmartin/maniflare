@@ -27,17 +27,25 @@ const NEXT_MARKET_PROMPT_COUNT = 1
 const NEXT_MARKET_PROMPT_MIN_PROB = 0.05
 const NEXT_MARKET_PROMPT_MAX_PROB = 0.95
 
-// Bet panels that live on the market page itself. Bets from Browse rows,
-// feed cards and comments already leave the user on a list, so they do not
-// trigger the prompt; neither do bets placed from the prompt's own dialog.
-const NEXT_MARKET_PROMPT_LOCATIONS: readonly string[] = ['bet panel', 'contract page answer']
+// Bet panels that live on the market page itself: the binary bet buttons,
+// the answers, a two-answer market's rows and the sticky bet bar. Bets from
+// Browse rows, feed cards and comments already leave the user on a list, so
+// they do not trigger the prompt; neither do bets placed from the prompt's
+// own dialog.
+const NEXT_MARKET_PROMPT_LOCATIONS: readonly string[] = [
+  'bet panel',
+  'contract page answer',
+  'answer rows',
+  'sticky bet bar',
+]
 export const isNextMarketPromptLocation = (location: string | undefined) =>
   !!location && NEXT_MARKET_PROMPT_LOCATIONS.includes(location)
 
 // Where the strip renders. The binary bet panel stays open after a bet, so
 // its strip sits inside that panel, right under "Trade placed". Answer
 // panels (multiple choice, versus) close themselves after a bet, so their
-// strip renders on the page under the overview instead.
+// strip renders on the page under the overview instead; so does a sticky
+// bar bet's, as its Member has scrolled past the panel.
 export type NextMarketPromptPlacement = 'panel' | 'page'
 export const getNextMarketPromptPlacement = (
   location: string | undefined

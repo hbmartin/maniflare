@@ -1,7 +1,14 @@
 import { expect, test, type Browser, type BrowserContextOptions } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { join as joinPath } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
-import { HOME_CEILING_KIB, ROUTE_CEILING_KIB } from '../scripts/client-budget.mjs'
+import {
+  HOME_CEILING_KIB,
+  ROUTE_CEILING_KIB,
+  WARMUP_CEILING_KIB,
+  sharedScripts,
+} from '../scripts/client-budget.mjs'
 import { hydrated } from './hydration'
 import { join, signIn } from './ui-members'
 
@@ -11,9 +18,13 @@ import { join, signIn } from './ui-members'
 // sees only the first-load chunks; this sees everything the page fetches
 // until it settles, chunks loaded on mount included.
 //
-// Scripts the page prefetches for the routes it links to are counted apart:
-// Next fetches them with a <link rel="prefetch">, then runs them when the
-// browser is idle, for the next page, and that page's ceiling covers them.
+// Home's first visit counts everything it downloads, its idle warmup of the
+// market page included: at most Home's ceiling and the warmup's together.
+// A market page counts what it fetches beyond the code every page shares
+// (the build manifest's), against the ceiling for what a route adds. Which
+// scripts were prefetched for another page is reported, not relied on: a
+// prefetched script may run later, and one that runs may have been
+// prefetched first.
 //
 // Sizes are compressed, as a Member downloads them. Each script counts its
 // transfer size when the server compressed it; when it didn't (the local
@@ -23,11 +34,20 @@ import { join, signIn } from './ui-members'
 const DAY = 86_400_000
 const KIB = 1024
 
+// The code every page shares, as the build that's being served lists it.
+const shared = () => {
+  const manifest = JSON.parse(
+    readFileSync(joinPath(__dirname, '../web/.next/build-manifest.json'), 'utf8')
+  )
+  return new Set([...sharedScripts(manifest)].map((file) => `/_next/${file}`))
+}
+
 // The rules carry each kind of embed a lone link makes (ADR 0008), first,
 // where the clipped rules show them and they load.
 const rules = (origin: string, marketUrl: string) =>
   [
     'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    `${origin}/clips/opening-night.mp4`,
     marketUrl,
     'https://example.com/noticeboard',
     `${origin}/logo.png`,
@@ -154,17 +174,21 @@ test('a cold browser downloads no more JavaScript than the budget allows', async
 
   const homeLoad = await coldScripts(browser, options, '/')
   const marketLoad = await coldScripts(browser, options, marketPath)
-  const home = homeLoad.run
-  const market = marketLoad.run
-  // What the market page runs beyond what Home ran: near enough the shared
-  // code plus Home's own, so this is at most what the route adds.
-  const homePaths = new Set(home.map((s) => s.path))
-  const added = market.filter((s) => !homePaths.has(s.path))
+  const home = [...homeLoad.run, ...homeLoad.prefetched]
+  // What the market page fetches beyond the shared code, prefetches for the
+  // pages it links to aside: those pages' own ceilings cover them.
+  const sharedPaths = shared()
+  expect(
+    marketLoad.run.some((s) => sharedPaths.has(s.path)),
+    'the build manifest names none of the scripts served: is web/.next from this build?'
+  ).toBe(true)
+  const added = marketLoad.run.filter((s) => !sharedPaths.has(s.path))
+  const homeCeiling = HOME_CEILING_KIB + WARMUP_CEILING_KIB
 
   const report = [
-    `Home: ${kib(home).toFixed(0)} KiB in ${home.length} scripts (ceiling ${HOME_CEILING_KIB}), and ${kib(homeLoad.prefetched).toFixed(0)} KiB prefetched for linked pages`,
-    `Market page: ${kib(market).toFixed(0)} KiB, adding ${kib(added).toFixed(0)} KiB in ${added.length} scripts (ceiling ${ROUTE_CEILING_KIB}), and ${kib(marketLoad.prefetched).toFixed(0)} KiB prefetched`,
-    'Largest scripts Home runs:',
+    `Home: ${kib(home).toFixed(0)} KiB in ${home.length} scripts (ceiling ${homeCeiling}: ${HOME_CEILING_KIB} its own, ${WARMUP_CEILING_KIB} warming the market page); ${kib(homeLoad.prefetched).toFixed(0)} KiB of it prefetched`,
+    `Market page: adds ${kib(added).toFixed(0)} KiB in ${added.length} scripts to the shared code (ceiling ${ROUTE_CEILING_KIB}), and prefetched ${kib(marketLoad.prefetched).toFixed(0)} KiB`,
+    'Largest scripts Home downloads:',
     ...largest(home),
     'Largest scripts the market page adds:',
     ...largest(added),
@@ -173,6 +197,6 @@ test('a cold browser downloads no more JavaScript than the budget allows', async
   console.log(report)
 
   expect(home.length, 'Home loaded no scripts').toBeGreaterThan(0)
-  expect(kib(home), report).toBeLessThanOrEqual(HOME_CEILING_KIB)
+  expect(kib(home), report).toBeLessThanOrEqual(homeCeiling)
   expect(kib(added), report).toBeLessThanOrEqual(ROUTE_CEILING_KIB)
 })

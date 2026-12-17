@@ -51,8 +51,22 @@ type HomeData = {
 // Latest in the club follows this many markets, or the list if it's shorter.
 const LATEST_AFTER = 5
 
-const LIST_CLASS =
-  'divide-ink-200 border-ink-200 bg-canvas-0 divide-y overflow-hidden border-y sm:rounded-2xl sm:border'
+// One list, with Latest in the club in it after the fifth card, so a card
+// never changes parent as a live refresh moves it past that point: React
+// would rebuild it, losing focus and the reader's place. The cards before
+// and after Latest read as two groups, each bordered and rounded at its ends.
+// Written out whole, as Tailwind finds classes in the source text.
+const LIST_CLASS = [
+  'flex flex-col',
+  '[&>[data-market-id]]:border-ink-200 [&>[data-market-id]]:border-t sm:[&>[data-market-id]]:border-x',
+  // A group's last card: before Latest in the club, when it shows, or the list's.
+  '[&>[data-market-id]:has(+[data-latest]:not([hidden]):not(:empty))]:border-b',
+  'sm:[&>[data-market-id]:has(+[data-latest]:not([hidden]):not(:empty))]:rounded-b-2xl',
+  '[&>[data-market-id]:last-child]:border-b sm:[&>[data-market-id]:last-child]:rounded-b-2xl',
+  // And its first.
+  'sm:[&>[data-market-id]:first-child]:rounded-t-2xl',
+  'sm:[&>[data-latest]:not([hidden]):not(:empty)+[data-market-id]]:rounded-t-2xl',
+].join(' ')
 
 export function MarketsPage(props: HomeData) {
   const { initialMarkets, rowDetails, needsYou, summary, latest, choices } = props
@@ -109,7 +123,8 @@ function Markets(props: HomeData & { user: User }) {
     return all.querySelector<HTMLElement>('[data-pinned]') ?? all
   }
   const results = useRef<HTMLDivElement>(null)
-  const anchor = useRef<{ row: HTMLElement; top: number } | 'restart' | undefined>(undefined)
+  // The market a refresh keeps in place, by id: found again once it commits.
+  const anchor = useRef<{ id: string; top: number } | 'restart' | undefined>(undefined)
   const directory = params.t === 'Topics'
   const following = params.t === 'Following'
   // Members are listed on the Club's Leaderboard now.
@@ -148,13 +163,20 @@ function Markets(props: HomeData & { user: User }) {
       }
       if (!results.current || !window.scrollY) return
       const edge = pinnedControls()?.getBoundingClientRect().bottom ?? 0
-      for (const row of results.current.querySelectorAll<HTMLElement>('[data-market-id]')) {
+      const inView = (row: HTMLElement) => {
         const { top, bottom } = row.getBoundingClientRect()
-        if (bottom > edge && top < window.innerHeight) {
-          anchor.current = { row, top }
-          return
-        }
+        return bottom > edge && top < window.innerHeight
       }
+      // The card the Member is on, if it's in view; else the first in view.
+      const focused = document.activeElement?.closest<HTMLElement>('[data-market-id]')
+      const row =
+        focused && results.current.contains(focused) && inView(focused)
+          ? focused
+          : Array.from(results.current.querySelectorAll<HTMLElement>('[data-market-id]')).find(
+              inView
+            )
+      if (row)
+        anchor.current = { id: row.dataset.marketId ?? '', top: row.getBoundingClientRect().top }
     },
   })
   const getMarketRow = useMarketRowSnapshots(contracts, ready, prefix)
@@ -213,8 +235,11 @@ function Markets(props: HomeData & { user: User }) {
     const previous = anchor.current
     anchor.current = undefined
     if (previous === 'restart') return scrollToTop()
-    if (previous?.row.isConnected) {
-      const shift = previous.row.getBoundingClientRect().top - previous.top
+    const row =
+      previous &&
+      results.current?.querySelector<HTMLElement>(`[data-market-id="${CSS.escape(previous.id)}"]`)
+    if (row) {
+      const shift = row.getBoundingClientRect().top - previous.top
       if (shift) window.scrollBy(0, shift)
     }
   }, [refreshRevision])
@@ -236,7 +261,6 @@ function Markets(props: HomeData & { user: User }) {
       onFocus={warmMarketOnFocus}
     />
   )
-  const split = (contracts?.length ?? 0) > LATEST_AFTER
   // What follows the list: loading more, the empty states, and its end.
   const listEnd = contracts && (
     <>
@@ -283,12 +307,11 @@ function Markets(props: HomeData & { user: User }) {
   return (
     <>
       <MarketsHeading title={title} directory={directory} />
-      {!directory && (
-        // Hidden rather than gone while searching, so typing doesn't reload them.
-        <div hidden={!!params.q}>
-          <HomeSections user={user} needsYou={needsYou} summary={summary} choices={choices} />
-        </div>
-      )}
+      {/* Hidden rather than gone while searching or in the Topics view, so
+          typing doesn't reload them and Back to markets finds them as left. */}
+      <div hidden={!!params.q || directory}>
+        <HomeSections user={user} needsYou={needsYou} summary={summary} choices={choices} />
+      </div>
       <div ref={listStart} />
       <div ref={controls} className="max-sm:contents sm:sticky sm:top-(--sticky-top) sm:z-10">
         <MarketControls
@@ -360,27 +383,32 @@ function Markets(props: HomeData & { user: User }) {
                 )}
               </div>
             )}
-            {contracts.length > 0 && (
-              <ul aria-label="Market results" className={LIST_CLASS}>
-                {contracts.slice(0, LATEST_AFTER).map(card)}
-              </ul>
-            )}
-            {/* Latest in the club keeps its place among these, so it isn't
-                rebuilt when the list grows past it. */}
-            {!split && listEnd}
-            {!directory && (
-              <div hidden={!!params.q} className="px-4 py-4 empty:hidden sm:px-0">
-                <LatestInClub rendered={latest} />
-              </div>
-            )}
-            {split && (
-              <ul aria-label="Market results, continued" className={LIST_CLASS}>
-                {contracts.slice(LATEST_AFTER).map(card)}
-              </ul>
-            )}
-            {split && listEnd}
+            {count === 0 && listEnd}
           </>
         )}
+        {/* Latest in the club stays whether or not the markets have loaded:
+            its activity is read on its own. */}
+        {(!!contracts?.length || !directory) && (
+          <ul aria-label="Market results" className={LIST_CLASS}>
+            {[
+              ...(contracts ?? []).slice(0, LATEST_AFTER).map(card),
+              ...(directory
+                ? []
+                : [
+                    <li
+                      key="latest"
+                      data-latest
+                      hidden={!!params.q}
+                      className="px-4 py-4 empty:hidden sm:px-0"
+                    >
+                      <LatestInClub rendered={latest} />
+                    </li>,
+                  ]),
+              ...(contracts ?? []).slice(LATEST_AFTER).map(card),
+            ]}
+          </ul>
+        )}
+        {contracts && count > 0 && listEnd}
       </div>
     </>
   )

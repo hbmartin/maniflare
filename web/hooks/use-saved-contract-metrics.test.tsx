@@ -190,7 +190,12 @@ function mountStatus(userId: string, seed?: SeededContractMetrics) {
 }
 
 test("the server's positions show on the first render, as this resolution's", async () => {
-  const seed = { userId: 'alice', resolution: null, metrics: [positionOf('alice', 7)] }
+  const seed = {
+    userId: 'alice',
+    resolution: null,
+    resolutionTime: null,
+    metrics: [positionOf('alice', 7)],
+  }
   const seen = mountStatus('alice', seed)
   assert.equal(seen[0].metrics?.[0]?.totalShares.YES, 7)
   assert.equal(seen[0].fresh, true)
@@ -204,6 +209,7 @@ test("a seed for another Member, or a stored copy, isn't fresh until the read la
   const seen = mountStatus('alice', {
     userId: 'bob',
     resolution: null,
+    resolutionTime: null,
     metrics: [positionOf('bob')],
   })
   assert.deepEqual(owners(seen[0].metrics), [])
@@ -211,6 +217,21 @@ test("a seed for another Member, or a stored copy, isn't fresh until the read la
   await answer('alice', [])
   assert.equal(seen.at(-1)?.fresh, true)
   assert.deepEqual(seen.at(-1)?.metrics, [])
+})
+
+test("a seed read at another resolution's time isn't fresh, though the outcome matches", async () => {
+  // Read while the market was resolved, before a reopen this tab never saw:
+  // the outcome is the same as now, the resolution isn't.
+  const seen = mountStatus('alice', {
+    userId: 'alice',
+    resolution: null,
+    resolutionTime: 1_700_000_000_000,
+    metrics: [positionOf('alice', 7)],
+  })
+  assert.equal(seen[0].fresh, false)
+  await answer('alice', [positionOf('alice', 8)])
+  assert.equal(seen.at(-1)?.fresh, true)
+  assert.equal(seen.at(-1)?.metrics?.[0]?.totalShares.YES, 8)
 })
 
 test('a failed read says so, rather than reading as no bets', async () => {

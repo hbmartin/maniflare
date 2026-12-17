@@ -429,6 +429,8 @@ describe('isNextMarketPromptLocation', () => {
   it('triggers only for market-page bet panels', () => {
     expect(isNextMarketPromptLocation('bet panel')).toBe(true)
     expect(isNextMarketPromptLocation('contract page answer')).toBe(true)
+    expect(isNextMarketPromptLocation('answer rows')).toBe(true)
+    expect(isNextMarketPromptLocation('sticky bet bar')).toBe(true)
     expect(isNextMarketPromptLocation('contract table')).toBe(false)
     expect(isNextMarketPromptLocation('feed card')).toBe(false)
     expect(isNextMarketPromptLocation('next market prompt')).toBe(false)
@@ -440,5 +442,7 @@ describe('getNextMarketPromptPlacement', () => {
   it('keeps the binary panel strip inside the panel and answer bets on the page', () => {
     expect(getNextMarketPromptPlacement('bet panel')).toBe('panel')
     expect(getNextMarketPromptPlacement('contract page answer')).toBe('page')
+    expect(getNextMarketPromptPlacement('answer rows')).toBe('page')
+    expect(getNextMarketPromptPlacement('sticky bet bar')).toBe('page')
   })
 })

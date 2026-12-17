@@ -26,8 +26,16 @@ export function PlayMoneyNote(props: { userId: string }) {
   const [showing] = useState(!seen)
   const [gotIt, setGotIt] = useState(false)
 
+  // Seen once the sidebar shows: now, or when the window widens to it.
   useEffect(() => {
-    if (!seen && window.matchMedia(SIDEBAR_QUERY).matches) playMoneyNoteSeen.add(userId)
+    if (seen) return
+    const sidebar = window.matchMedia(SIDEBAR_QUERY)
+    const mark = () => {
+      if (sidebar.matches) playMoneyNoteSeen.add(userId)
+    }
+    mark()
+    sidebar.addEventListener?.('change', mark)
+    return () => sidebar.removeEventListener?.('change', mark)
   }, [seen, userId])
 
   if (!showing || gotIt) return null
@@ -45,7 +53,10 @@ export function PlayMoneyNote(props: { userId: string }) {
         size="xs"
         color="gray-white"
         className="-mb-1 -ml-2.5 self-start"
-        onClick={() => setGotIt(true)}
+        onClick={() => {
+          playMoneyNoteSeen.add(userId)
+          setGotIt(true)
+        }}
       >
         Got it
       </Button>

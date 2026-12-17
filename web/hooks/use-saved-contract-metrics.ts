@@ -13,11 +13,13 @@ import { api } from 'web/lib/api/api'
 /**
  * The viewer's positions on a market as the server read them with the page,
  * so the page renders them rather than waiting for the browser's read.
- * `resolution` is the market's when it was read: a later one needs a new read.
+ * `resolution` and `resolutionTime` are the market's when it was read: a
+ * later resolution, even to the same outcome, needs a new read.
  */
 export type SeededContractMetrics = {
   userId: string
   resolution: string | null
+  resolutionTime: number | null
   metrics: ContractMetric[]
 }
 
@@ -54,7 +56,16 @@ export const useSavedContractMetricsStatus = (
     undefined,
     key
   )
-  const requestKey = JSON.stringify([userId, contract.id, answerId, contract.resolution])
+  // The resolution's time as well as its outcome: a tab that missed a reopen
+  // would otherwise call its old figures fresh when the market resolves the
+  // same way again.
+  const requestKey = JSON.stringify([
+    userId,
+    contract.id,
+    answerId,
+    contract.resolution,
+    contract.resolutionTime,
+  ])
   const generation = useRequestGeneration(requestKey)
   // The request key the last read landed or failed for.
   const [fetchedKey, setFetchedKey] = useState<string>()
@@ -64,6 +75,7 @@ export const useSavedContractMetricsStatus = (
     !answerId &&
     seed.userId === userId &&
     seed.resolution === (contract.resolution ?? null) &&
+    seed.resolutionTime === (contract.resolutionTime ?? null) &&
     fetchedKey !== requestKey
 
   const updateMetricsWithNewProbs = (metrics: ContractMetric[]) => {

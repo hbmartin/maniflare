@@ -1,16 +1,22 @@
+import dynamic from 'next/dynamic'
 import { useGroupsWhereUserHasRole, useTopicsWithContract } from 'web/hooks/use-groups'
 import { useState } from 'react'
 import { useUser } from 'web/hooks/use-user'
 import { PencilIcon, PlusIcon } from '@heroicons/react/20/solid'
 import { Modal } from 'web/components/layout/modal'
 import { Col } from 'web/components/layout/col'
-import { ContractTopicsList } from 'web/components/topics/contract-topics-list'
 import { useAdminOrMod } from 'web/hooks/use-admin'
 import { Topic } from 'common/group'
 import { track } from 'web/lib/service/analytics'
 import clsx from 'clsx'
 import { TopicTag } from '../topics/topic-tag'
 import { MOD_ACTION_TEXT_CLASS } from '../moderation/mod-action'
+
+// The topics editor, with its search and topic creation, opens in a modal:
+// loaded when it does, not with the market page.
+const ContractTopicsList = dynamic(() =>
+  import('web/components/topics/contract-topics-list').then((m) => m.ContractTopicsList)
+)
 
 type TopicRowProps = {
   contract: { id: string; creatorId: string }

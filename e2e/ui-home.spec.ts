@@ -80,15 +80,29 @@ test('Home shows your line and what needs you above the markets, and the club’
       await expect(checklist).toContainText('Create a market, to do')
       await expect(checklist).toContainText('quest bonus')
 
-      // Folded, it's one row naming the next step, and the markets reach a
-      // phone's first screen. The server renders it folded from then on.
+      // On a phone it starts folded, one row naming the next step, so the
+      // first market shows above the bottom navigation with nothing folded
+      // by hand.
       const toggle = checklist.getByRole('button', { name: /^Get started/ })
-      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-      await toggle.click()
+      await page.setViewportSize({ width: 390, height: 664 })
       await expect(toggle).toHaveAttribute('aria-expanded', 'false')
       await expect(toggle).toContainText('Next: create a market')
       await expect(checklist.getByText('Place a bet, done')).toBeHidden()
-      await page.setViewportSize({ width: 390, height: 664 })
+      const firstLink = rows.first().getByRole('link').first()
+      await expect(firstLink).toBeInViewport()
+      const bottomNav = page.getByRole('navigation', { name: 'Bottom navigation' })
+      const linkBox = await firstLink.boundingBox()
+      const navBox = await bottomNav.boundingBox()
+      expect(linkBox!.y + linkBox!.height).toBeLessThanOrEqual(navBox!.y)
+      // Opened, it stays open, and folded again it stays folded: the server
+      // renders it as left from then on.
+      await toggle.click()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      await expect(checklist.getByText('Place a bet, done')).toBeVisible()
+      await page.reload()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      await toggle.click()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false')
       await expect(rows.first()).toBeInViewport()
       const rendered = await browser.newContext({
         baseURL,
@@ -254,5 +268,86 @@ test('Home shows your line and what needs you above the markets, and the club’
     })
   } finally {
     await creatorPage.close()
+  }
+})
+
+test('on a phone, Home keeps what a Member chose, where they were, and their focus', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const maker = await browser.newPage({ baseURL })
+  try {
+    await signIn(maker, 'home-keep-maker')
+    await join(maker, 'home-keep-maker')
+    await signIn(page, 'home-keep')
+    await join(page, 'home-keep')
+    const questions = [
+      'Will the pier reopen by Friday?',
+      'Will the market hall flood again?',
+      'Will the swifts nest under the eaves?',
+    ]
+    for (const [i, question] of questions.entries()) {
+      const market = await create(maker, question, i + 1)
+      await post(page, '/api/v0/bet', { contractId: market.id, outcome: 'YES', amount: 10 })
+    }
+    for (const question of [
+      'Will the allotments get a new shed?',
+      'Will the bandstand be repainted?',
+      'Will the night market return?',
+      'Will the canal path be resurfaced?',
+    ])
+      await create(maker, question, 20)
+
+    await page.setViewportSize({ width: 390, height: 664 })
+    await page.goto('/')
+    const rows = page.locator('li[data-market-id]')
+
+    await test.step('“N more” moves focus to the first row it shows', async () => {
+      const needsYou = page.getByRole('region', { name: 'Needs you' })
+      await needsYou.getByRole('button', { name: /^\d+ more$/ }).click()
+      await expect(needsYou.getByRole('listitem').nth(2).getByRole('link').first()).toBeFocused()
+    })
+
+    await test.step('Get started stays as left, to Topics and back', async () => {
+      const toggle = page
+        .getByRole('region', { name: 'Get started' })
+        .getByRole('button', { name: /^Get started/ })
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      await toggle.click()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      // As “All matching topics” does: the same page, another view.
+      await page.evaluate(() =>
+        (
+          window as unknown as { next: { router: { push: (url: string) => Promise<boolean> } } }
+        ).next.router.push('/?t=Topics')
+      )
+      await expect(page.getByRole('heading', { name: 'Topics', level: 1 })).toBeVisible()
+      await page.goBack()
+      await expect(page.getByRole('heading', { name: 'Markets', level: 1 })).toBeVisible()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    })
+
+    await test.step('a new market keeps the focused card focused and in place', async () => {
+      // The fifth card, which a new market moves past Latest in the club.
+      const fifth = rows.nth(4)
+      const id = await fifth.getAttribute('data-market-id')
+      const card = page.locator(`li[data-market-id="${id}"]`)
+      const link = card.getByRole('link').first()
+      await link.scrollIntoViewIfNeeded()
+      // At once: a wheel would land a frame later, after the reading below.
+      await page.evaluate(() => window.scrollBy({ top: 120, behavior: 'instant' }))
+      await link.focus()
+      const before = (await link.boundingBox())!.y
+      const fresh = await create(maker, 'Will the lido open before June?', 30)
+      await expect(page.locator(`li[data-market-id="${fresh.id}"]`)).toBeAttached({
+        timeout: 20_000,
+      })
+      await expect(link).toBeFocused()
+      const after = (await link.boundingBox())!.y
+      expect(Math.abs(after - before)).toBeLessThanOrEqual(2)
+    })
+  } finally {
+    await maker.close()
   }
 })
