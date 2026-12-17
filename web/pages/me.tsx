@@ -1,18 +1,18 @@
+import { profileQuery, profileTabTarget } from 'web/components/profile/profile-tabs'
 import { withServerApi } from 'web/lib/api/server-api'
 
-// /me is the signed-in User's own profile, with the same query.
+// /me is the signed-in User's own profile, with the same query. A tab that
+// moved off profiles goes straight to its page (profile-tabs.ts).
 export const getServerSideProps = withServerApi(async (ctx, api) => {
   const { username } = await api('me', {})
-  const query = new URLSearchParams()
-  for (const [key, value] of Object.entries(ctx.query)) {
-    // Next adds this flag when the profile shortcut is opened via client navigation.
-    if (key === 'username' || key === '__nextDataReq' || value === undefined) continue
-    for (const v of Array.isArray(value) ? value : [value]) query.append(key, v)
-  }
-  const qs = query.toString()
+  const tab = typeof ctx.query.tab === 'string' ? ctx.query.tab : undefined
+  const target = profileTabTarget(tab, true)
   return {
     redirect: {
-      destination: `/${username}${qs ? `?${qs}` : ''}`,
+      destination:
+        'path' in target
+          ? target.path
+          : `/${username}${profileQuery(ctx.query, 'tab' in target ? target.tab : tab)}`,
       permanent: false,
     },
   }

@@ -469,6 +469,66 @@ describe('users', () => {
       expect(calibration.performanceStats.totalVolume).toBe(10)
       expect(calibration.portfolioHistory).toHaveLength(3)
     })
+
+    it("shows a profile's header figures, the same for every viewer", async () => {
+      const stats = async (who: Member) =>
+        json(await apiCall(bob, 'get-profile-stats', { userId: who.id }))
+      const alices = await stats(alice)
+      // Betting profit and its rank are the live ones the leaderboard uses.
+      const portfolio = await json(await apiCall(bob, 'get-user-portfolio', { userId: alice.id }))
+      const ranks = await json(await apiCall(bob, 'get-user-ranks', { userId: alice.id }))
+      expect(alices).toMatchObject({
+        bettingProfit: portfolio.bettingProfit,
+        profitRank: ranks.profitRank,
+        rankedCount: ranks.rankedCount,
+        // The one resolved Yes/No market she bet on.
+        calibrationMarkets: 1,
+      })
+      expect(await json(await apiCall(alice, 'get-profile-stats', { userId: alice.id }))).toEqual(
+        alices
+      )
+
+      // Listed markets count; unlisted and deleted ones don't.
+      const before = (await stats(bob)).marketsCreated
+      const market = (id: string, extra: object) => ({
+        id,
+        data: {
+          id,
+          slug: id,
+          question: 'Will it count?',
+          creatorId: bob.id,
+          outcomeType: 'BINARY',
+          mechanism: 'cpmm-1',
+          visibility: 'public',
+          createdTime: now - DAY_MS,
+          token: 'MANA',
+          ...extra,
+        },
+      })
+      await seed('contracts', [
+        market('counted', {}),
+        market('unlisted', { visibility: 'unlisted' }),
+        market('deleted', { deleted: true }),
+      ])
+      expect((await stats(bob)).marketsCreated).toBe(before + 1)
+
+      // Another bet on the same market is still one market.
+      await seed('contract_bets', {
+        contract_id: 'resolved',
+        created_time: now - 4 * DAY_MS,
+        data: {
+          userId: alice.id,
+          contractId: 'resolved',
+          amount: 5,
+          shares: 8,
+          outcome: 'NO',
+          probBefore: 0.52,
+          probAfter: 0.5,
+          createdTime: now - 4 * DAY_MS,
+        },
+      })
+      expect((await stats(alice)).calibrationMarkets).toBe(1)
+    })
   })
 
   describe('txns', () => {

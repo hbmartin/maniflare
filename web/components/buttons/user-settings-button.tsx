@@ -1,4 +1,4 @@
-import { CogIcon, DotsHorizontalIcon } from '@heroicons/react/outline'
+import { DotsHorizontalIcon } from '@heroicons/react/outline'
 import clsx from 'clsx'
 import { dateTimeFormat } from 'common/util/intl'
 import { User, UserBan } from 'common/user'
@@ -16,19 +16,20 @@ import { useAdmin, useTrusted } from 'web/hooks/use-admin'
 import { usePrivateUser } from 'web/hooks/use-user'
 import { Row } from '../layout/row'
 import { AdminPrivateUserData } from '../profile/admin-private-user-data'
-import { EditProfile } from '../profile/edit-profile'
-import { AccountSettings } from '../profile/settings'
 import SuperBanControl from '../SuperBanControl'
 import { BanModal } from '../moderation/ban-modal'
 import { MOD_ACTION_TEXT_CLASS, ModActionBadge, ModActionTag } from '../moderation/mod-action'
 import { api } from 'web/lib/api/api'
 
+/**
+ * The menu on another Member's profile: Block, and for Admins and Mods their
+ * tools. A Member's own settings are on the Settings page.
+ */
 export function UserSettingButton(props: { user: User }) {
   const { user } = props
   const { id: userId, name } = user
   const currentPrivateUser = usePrivateUser()
   const [isModalOpen, setIsModalOpen] = useState(false)
-  const [tabIndex, setTabIndex] = useState(0)
   const [showBanModal, setShowBanModal] = useState(false)
   const [bans, setBans] = useState<UserBan[]>([])
   const [togglingBot, setTogglingBot] = useState(false)
@@ -39,14 +40,7 @@ export function UserSettingButton(props: { user: User }) {
   const viewerId = currentPrivateUser?.id
 
   useEffect(() => {
-    const selected = tab?.toLowerCase()
-    if (
-      viewerId &&
-      (selected === 'edit profile' || selected === 'account settings' || selected === 'block')
-    ) {
-      setIsModalOpen(true)
-      setTabIndex(selected === 'account settings' && viewerId === userId ? 1 : 0)
-    }
+    if (viewerId && viewerId !== userId && tab?.toLowerCase() === 'block') setIsModalOpen(true)
   }, [tab, viewerId, userId])
 
   // Fetch bans when ban modal is opened
@@ -62,27 +56,22 @@ export function UserSettingButton(props: { user: User }) {
     }
   }, [showBanModal, userId])
 
-  if (!currentPrivateUser) return <div />
+  if (!currentPrivateUser || currentPrivateUser.id === userId) return null
 
   const createdTime = dateTimeFormat('en-us', {
     year: 'numeric',
     month: 'short',
   }).format(new Date(user.createdTime))
 
-  const isYou = currentPrivateUser.id === userId
-
   return (
     <>
       <Button
         color={'gray-white'}
-        className="rounded-none px-6"
+        className="min-h-11 px-3"
+        aria-label={'More for ' + name}
         onClick={() => setIsModalOpen(true)}
       >
-        {isYou ? (
-          <CogIcon className={clsx('h-5 w-5 shrink-0')} aria-hidden="true" />
-        ) : (
-          <DotsHorizontalIcon className={clsx('h-5 w-5 shrink-0')} aria-hidden="true" />
-        )}
+        <DotsHorizontalIcon className={clsx('h-5 w-5 shrink-0')} aria-hidden="true" />
       </Button>
       <Modal open={isModalOpen} setOpen={setIsModalOpen} size="md">
         <Col className="bg-canvas-0 max-h-[85vh] overflow-hidden rounded-xl shadow-xl">
@@ -159,33 +148,17 @@ export function UserSettingButton(props: { user: User }) {
           <div className="flex-1 overflow-y-auto px-6 py-4">
             <QueryUncontrolledTabs
               className={'mb-4'}
-              defaultIndex={tabIndex}
               tabs={buildArray<Tab>([
-                isYou
-                  ? [
-                      {
-                        title: 'Edit profile',
-                        content: <EditProfile auth={{ user, privateUser: currentPrivateUser }} />,
-                      },
-                      {
-                        title: 'Settings',
-                        // Keeps the link ?tab=account settings working.
-                        queryString: 'Account settings',
-                        content: <AccountSettings user={user} privateUser={currentPrivateUser} />,
-                      },
-                    ]
-                  : [
-                      {
-                        title: 'Block',
-                        content: (
-                          <BlockUser
-                            user={user}
-                            currentUser={currentPrivateUser}
-                            closeModal={() => setIsModalOpen(false)}
-                          />
-                        ),
-                      },
-                    ],
+                {
+                  title: 'Block',
+                  content: (
+                    <BlockUser
+                      user={user}
+                      currentUser={currentPrivateUser}
+                      closeModal={() => setIsModalOpen(false)}
+                    />
+                  ),
+                },
                 isAdmin && {
                   title: 'Admin',
                   titleElement: (
@@ -196,7 +169,6 @@ export function UserSettingButton(props: { user: User }) {
                   ),
                   content: <AdminPrivateUserData userId={userId} />,
                 },
-                // TODO: if isYou include a tab for users you've blocked?
               ])}
             />
           </div>

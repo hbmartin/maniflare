@@ -1,6 +1,6 @@
 import { Page } from 'web/components/layout/page'
 import { ManaPayTxn } from 'common/txn'
-import { useAllManaPayments, useManaPayments } from 'web/hooks/use-mana-payments'
+import { useAllManaPayments } from 'web/hooks/use-mana-payments'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
@@ -14,7 +14,7 @@ import { api } from 'web/lib/api/api'
 import { useUser } from 'web/hooks/use-user'
 import { instanceUrl } from 'common/instance-origin'
 import { uniq } from 'lodash'
-import { useDisplayUserById, useUsers } from 'web/hooks/use-users'
+import { useUsers } from 'web/hooks/use-users'
 import { UserLink } from 'web/components/widgets/user-link'
 import {
   QrcodeIcon,
@@ -66,22 +66,6 @@ export default function SendManaPage() {
         )}
       </Col>
     </Page>
-  )
-}
-export const UserPayments = (props: { userId: string }) => {
-  const { userId } = props
-  const user = useDisplayUserById(userId)
-  const { payments, load } = useManaPayments(userId)
-  return (
-    <Col className="w-full">
-      {payments ? (
-        <PaymentsContent payments={payments} forUser={user} refresh={load} />
-      ) : (
-        <Col className="items-center justify-center py-12">
-          <LoadingIndicator />
-        </Col>
-      )}
-    </Col>
   )
 }
 const PaymentsContent = (props: {

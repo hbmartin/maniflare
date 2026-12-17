@@ -19,6 +19,7 @@ import { useRouter } from 'next/router'
 import { LoadMoreUntilNotVisible } from 'web/components/widgets/visibility-observer'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
+import { usePageShownCount } from 'web/hooks/use-page-visible'
 import { useUser } from 'web/hooks/use-user'
 import { CombinedResults } from './contract/combined-results'
 import { LoadingContractRow } from './contract/contracts-table'
@@ -237,11 +238,14 @@ function SearchContent(
       if (shift) window.scrollBy(0, shift)
     }
   }, [refreshRevision])
+  // Only when the page comes back into view: on mount the search above is
+  // already reading the same list, and a refresh then fetched it twice.
+  const shownCount = usePageShownCount()
   useEffect(() => {
-    if (visible && refreshOnVisible) {
+    if (shownCount && refreshOnVisible) {
       refreshContracts()
     }
-  }, [visible, refreshOnVisible])
+  }, [shownCount, refreshOnVisible])
 
   const showTopics = topics && topics.length > 0 && query && query.length > 0
   const showUsers = users && users.length > 0 && query && query.length > 0

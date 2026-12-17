@@ -2593,6 +2593,22 @@ export const API = (_apiTypeCheck = {
     },
     props: z.object({ userId: z.string() }).strict(),
   },
+  'get-profile-stats': {
+    method: 'GET',
+    visibility: 'undocumented',
+    // A profile's header, the same for every viewer: live Betting profit and
+    // its rank as the leaderboard ranks it (null for a Member it doesn't
+    // rank), the listed markets they've created, and how many resolved
+    // Yes/No markets their Calibration has to go on.
+    returns: {} as {
+      bettingProfit: number
+      profitRank: number | null
+      rankedCount: number
+      marketsCreated: number
+      calibrationMarkets: number
+    },
+    props: z.object({ userId: z.string() }).strict(),
+  },
   'get-unresolved-markets-count': {
     method: 'GET',
     visibility: 'undocumented',
