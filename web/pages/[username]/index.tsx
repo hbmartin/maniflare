@@ -344,25 +344,25 @@ function AchievementsSection(props: { userId: string }) {
     {
       id: 'creatorTraders',
       title: 'Fan favorite',
-      desc: 'Members who bet on your markets.',
+      desc: 'Members who bet on their markets.',
       fmt: () => formatWithCommas(data.creatorTraders),
     },
     {
       id: 'totalLiquidityCreatedMarkets',
       title: 'No slippage here',
-      desc: 'Total liquidity across all your created markets.',
+      desc: 'Total liquidity across the markets they created.',
       fmt: () => formatMoney(data.totalLiquidityCreatedMarkets),
     },
     {
       id: 'profitableMarketsCount',
       title: 'Market maven',
-      desc: 'Number of markets you made a profit on.',
+      desc: 'Markets they made a profit on.',
       fmt: () => formatWithCommas(data.profitableMarketsCount),
     },
     {
       id: 'unprofitableMarketsCount',
       title: 'Ineffective altruism',
-      desc: 'Number of markets you lost mana on.',
+      desc: 'Markets they lost mana on.',
       fmt: () => formatWithCommas(data.unprofitableMarketsCount),
     },
     {
@@ -405,7 +405,7 @@ function AchievementsSection(props: { userId: string }) {
     {
       id: 'numberOfComments',
       title: 'Chatterbox',
-      desc: 'Number of comments you’ve posted.',
+      desc: 'Comments they’ve posted.',
       fmt: () => formatWithCommas(data.numberOfComments),
     },
     {
@@ -417,13 +417,13 @@ function AchievementsSection(props: { userId: string }) {
     {
       id: 'totalMarketsCreated',
       title: 'Doing the hard part',
-      desc: 'Listed markets you’ve created (not unlisted or deleted).',
+      desc: 'Listed markets they’ve created (not unlisted or deleted).',
       fmt: () => formatWithCommas(data.totalMarketsCreated),
     },
     {
       id: 'accountAgeYears',
       title: 'Age is just a number',
-      desc: 'Time since you joined.',
+      desc: 'Time since they joined.',
       fmt: () => {
         const yearsFloat = data.accountAgeYears
         const totalMonths = Math.round(yearsFloat * 12)

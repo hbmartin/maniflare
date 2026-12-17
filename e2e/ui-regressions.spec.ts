@@ -6,8 +6,6 @@ import { join, signIn } from './ui-members'
 const searchEndpoint = (url: URL) => url.pathname === '/api/search-markets-full'
 // Followed topics' first page, with the Topics it was read from.
 const followedEndpoint = (url: URL) => url.pathname === '/api/search-followed-markets'
-const snapshotEndpoint = (url: URL) =>
-  url.pathname === '/api/get-daily-changed-metrics-and-contracts'
 
 async function createMarket(page: Page, question: string, groupIds?: string[]) {
   const response = await page.request.post('/api/v0/market', {
@@ -1021,101 +1019,46 @@ test('preserves Browse topic focus across delayed search results', async ({ page
   }
 })
 
-test('keeps Home balance live and reconciles the narrow net-worth display', async ({ page }) => {
+test('keeps the Balance live in the phone header, the sidebar and Home', async ({ page }) => {
   await signIn(page, 'home')
-  const { id: userId, username } = await join(page, 'home')
-  const { id: marketId } = await createMarket(page, 'Will the Home balance change after a trade?')
-  await page.route(snapshotEndpoint, (route) =>
-    route.fulfill({
-      json: {
-        balance: 965,
-        manaInvestmentValue: -0.5,
-        manaProfit: 3,
-        manaMetrics: [],
-        contracts: [],
-      },
-    })
-  )
-  await page.route('**/api/v0/get-season-info?*', (route) => route.fulfill({ json: { season: 1 } }))
-  await page.route('**/api/league-standings?*', (route) =>
-    route.fulfill({
-      json: [{ userId, season: 1, division: 1, cohort: 'test', rank: 1 }],
-    })
-  )
-  await page.route('**/api/get-predictle-markets?*', (route) =>
-    route.fulfill({ json: { puzzleNumber: 1, markets: [] } })
-  )
-  await page.route('**/api/get-predictle-result?*', (route) =>
-    route.fulfill({ json: { hasResult: false } })
-  )
-
-  await page.setViewportSize({ width: 320, height: 844 })
-  await page.goto('/')
-  const chip = page.locator('a[href="/me/bets"]:visible')
-  await expect(chip).toBeVisible()
-  await page.goto('/me?tab=summary')
-  await expect(page).toHaveURL('/' + username + '?tab=summary')
-  const summary = page.getByRole('tabpanel', { name: 'Summary' })
-  const balance = summary.locator('dl').filter({
-    has: page.getByText('Balance', { exact: true }),
-  })
-  const netWorth = summary.getByRole('button', { name: /Net worth/i })
-  await expect(summary.getByText('Bronze', { exact: true })).toBeVisible()
-  await expect(summary.getByText('Predictle', { exact: true })).toHaveCount(0)
-  // Whole mana: 965 and −0.5 (rounded to −1) reconcile to 964.
-  await expect(netWorth).toContainText('964')
-  await expect(netWorth).toContainText('+3')
-  await expect
-    .poll(async () => {
-      const balanceBox = await balance.boundingBox()
-      const worthBox = await netWorth.boundingBox()
-      return (
-        !!balanceBox &&
-        !!worthBox &&
-        Math.abs(balanceBox.y - worthBox.y) < 1 &&
-        balanceBox.x + balanceBox.width <= worthBox.x &&
-        worthBox.x + worthBox.width <= 320
-      )
-    })
-    .toBe(true)
-  await netWorth.click()
-  const details = page.getByRole('dialog')
-  await expect(details.getByText('Balance at last refresh')).toBeVisible()
-  await expect(details.getByText('Position value after loans')).toBeVisible()
-  await expect(details.locator('dd')).toHaveText([/965$/, /^\u2212.*1$/])
-  await expect(details.getByText(/964$/)).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(details).toBeHidden()
-
-  await page.setViewportSize({ width: 1364, height: 844 })
-  const sidebarProfile = page
-    .getByRole('navigation', { name: 'Sidebar' })
-    .locator('button[data-avatar-menu]')
+  const { username } = await join(page, 'home')
+  const { id: marketId } = await createMarket(page, 'Will the Home balance change after a bet?')
   const formattedBalance = async () => {
     const response = await page.request.get('/api/v0/me')
     expect(response.ok()).toBe(true)
     const { balance } = await response.json()
-    return Math.floor(balance + 1e-11).toLocaleString('en-US')
+    return 'Ṁ' + Math.round(balance).toLocaleString('en-US')
   }
+
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.goto('/')
+  const header = page.locator('header a[href="/me/bets"]')
+  const line = page.getByRole('region', { name: 'Your mana' })
   const before = await formattedBalance()
-  await expect(balance.locator('dd')).toHaveText(before)
-  await expect(sidebarProfile).toContainText(before)
+  await expect(header).toContainText(before)
+  await expect(line.getByText('Net worth', { exact: true })).toBeVisible()
+  await expect(line).not.toContainText(/NaN|Infinity/)
+  // The header fits a narrow phone without pushing the page sideways.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+
+  await page.setViewportSize({ width: 1364, height: 844 })
+  const sidebar = page
+    .getByRole('navigation', { name: 'Sidebar' })
+    .locator('button[data-avatar-menu]')
+  await expect(sidebar).toContainText(username)
+  await expect(sidebar).toContainText(before)
+
   const bet = await page.request.post('/api/v0/bet', {
     data: { contractId: marketId, outcome: 'YES', amount: 10 },
   })
   expect(bet.ok(), await bet.text()).toBe(true)
   await expect.poll(formattedBalance).not.toBe(before)
   const after = await formattedBalance()
-  await expect(balance.locator('dd')).toHaveText(after)
-  await expect(sidebarProfile).toContainText(after)
+  await expect(sidebar).toContainText(after)
   await page.setViewportSize({ width: 320, height: 844 })
-  await page
-    .getByRole('navigation', { name: 'Bottom navigation' })
-    .getByRole('link', { name: 'Markets', exact: true })
-    .click()
-  await expect(chip).toContainText(after)
+  await expect(header).toContainText(after)
+  await expect(line).not.toContainText(/NaN|Infinity/)
 })
-
 test('aligns Inbox and Invitations page headers', async ({ page }) => {
   await signIn(page, 'headers')
   await join(page, 'headers')

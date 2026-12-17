@@ -38,14 +38,6 @@ export const isDeactivatedError = (e: unknown): boolean =>
   !!(e.details as { deactivated?: boolean } | undefined)?.deactivated
 
 /**
- * A busy server's answer to a costly computation it can't start now. A retry
- * a moment later should get through, unlike other 503s (such as an isolate
- * that ran out of memory).
- */
-export const isBusyError = (e: unknown): boolean =>
-  e instanceof APIError && e.code === 503 && !!(e.details as { busy?: boolean } | undefined)?.busy
-
-/**
  * A session the API no longer accepts: ended or revoked (401), or its User
  * deactivated. Either way the visitor signs in again.
  */

@@ -1,19 +1,12 @@
-import { memo, useEffect, useState } from 'react'
-import { useRouter } from 'next/router'
+import { useState } from 'react'
 import { User } from 'common/user'
 import clsx from 'clsx'
-import { track } from 'web/lib/service/analytics'
 import { Row } from 'web/components/layout/row'
 import { formatMoney } from 'common/util/format'
 import { Modal } from 'web/components/layout/modal'
 import { Col } from 'web/components/layout/col'
-import { dailyStatsClass } from 'web/components/home/daily-stat-style'
 import { InfoTooltip } from '../widgets/info-tooltip'
-import {
-  BettingStreakModal,
-  hasCompletedStreakToday,
-  wasStreakFrozenRecently,
-} from 'web/components/profile/betting-streak-modal'
+import { BettingStreakModal } from 'web/components/profile/betting-streak-modal'
 import { Title } from 'web/components/widgets/title'
 import { ProgressBar } from 'web/components/progress-bar'
 import { QUEST_DETAILS } from 'common/quest'
@@ -22,64 +15,6 @@ import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import Link from 'next/link'
 import { linkClass } from '../widgets/site-link'
 import { PollsDontCountNotice } from 'web/components/home/polls-dont-count-notice'
-
-const QUEST_STATS_CLICK_EVENT = 'click quest stats button'
-
-export const QuestsOrStreak = memo(function DailyProfit(props: { user: User | null | undefined }) {
-  const { user } = props
-  const router = useRouter()
-
-  const [showQuestsModal, setShowQuestsModal] = useState(false)
-
-  useEffect(() => {
-    if (showQuestsModal) {
-      track(QUEST_STATS_CLICK_EVENT)
-    }
-  }, [showQuestsModal])
-  if (!user) return <></>
-
-  const handleQuestsClick = () => {
-    setShowQuestsModal(true)
-  }
-
-  // Preview mode: ?previewFrozen=true forces frozen state
-  const previewFrozen = router.query.previewFrozen === 'true'
-
-  const missingStreak = !hasCompletedStreakToday(user)
-  const wasFrozen = previewFrozen || wasStreakFrozenRecently(user)
-
-  // Determine visual state:
-  // - Normal (colored): streak completed today
-  // - Frozen: streak not completed but freeze was used (or previewFrozen)
-  // - Grayscale: streak not completed, no freeze used
-  const showFrozen = previewFrozen || (missingStreak && wasFrozen)
-  const getStyle = () => {
-    if (showFrozen) return ''
-    if (!missingStreak) return ''
-    return 'grayscale'
-  }
-
-  return (
-    <>
-      <button className={clsx('cursor-pointer', dailyStatsClass)} onClick={handleQuestsClick}>
-        <Col className={clsx(getStyle(), 'items-center')}>
-          <span>
-            {showFrozen ? '🧊' : '🔥'} {user?.currentBettingStreak ?? 0}
-          </span>
-          <span className="text-ink-600 text-xs">{showFrozen ? 'Frozen' : 'Streak'}</span>
-        </Col>
-      </button>
-      {showQuestsModal && (
-        <QuestsModal
-          open={showQuestsModal}
-          setOpen={setShowQuestsModal}
-          user={user}
-          previewFrozen={previewFrozen}
-        />
-      )}
-    </>
-  )
-})
 
 export function QuestsModal(props: {
   open: boolean

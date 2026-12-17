@@ -4,6 +4,7 @@ import { ReactNode } from 'react'
 
 import { Page } from 'web/components/layout/page'
 import { SEO } from 'web/components/SEO'
+import { useAPIGetter } from 'web/hooks/use-api-getter'
 
 const CLUB_TABS = [
   { tab: 'activity', label: 'Activity', href: '/club' },
@@ -34,11 +35,35 @@ export function ClubPage(props: {
         url={url ?? current.href}
       />
       <div className="flex w-full flex-col gap-4 px-4 pb-8 pt-4">
-        <h1 className="text-ink-1000 text-2xl font-semibold">Club</h1>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h1 className="text-ink-1000 text-2xl font-semibold">Club</h1>
+          <ClubLinks />
+        </div>
         <ClubTabs tab={tab} />
         {children}
       </div>
     </Page>
+  )
+}
+
+const NO_PROPS = {}
+
+/** The Club's other places: the topics directory, and today's Predictle. */
+function ClubLinks() {
+  const { data: puzzle } = useAPIGetter('get-predictle-markets', NO_PROPS)
+  const linkClass =
+    'text-primary-700 inline-flex min-h-11 items-center font-semibold hover:underline'
+  return (
+    <div className="flex gap-4 text-sm">
+      <Link href="/?t=Topics" prefetch={false} className={linkClass}>
+        Topics
+      </Link>
+      {!!puzzle?.markets.length && (
+        <Link href="/predictle" prefetch={false} className={linkClass}>
+          Predictle
+        </Link>
+      )}
+    </div>
   )
 }
 
@@ -53,6 +78,8 @@ function ClubTabs(props: { tab: ClubTab }) {
             <li key={t.tab} className="shrink-0">
               <Link
                 href={t.href}
+                // Each tab's code loads on hover, not with the tab shown.
+                prefetch={false}
                 aria-current={selected ? 'page' : undefined}
                 className={clsx(
                   'inline-flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 text-sm font-semibold transition-colors',

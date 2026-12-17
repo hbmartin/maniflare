@@ -10,6 +10,7 @@ import { api } from 'web/lib/api/api'
 import { ConfettiOnDemand } from '../confetti-on-demand'
 import { Footer } from '../footer'
 import { BanBanner } from '../moderation/ban-banner'
+import { MobileClubHeader } from '../nav/mobile-club-header'
 import { Col } from './col'
 
 export function Page(props: {
@@ -91,6 +92,9 @@ export function Page(props: {
             },
           }}
         />
+        {/* Phones reach the avatar menu here, on every page; a signed-out
+            visitor's pages bring their own. */}
+        {!hideSidebar && user !== null && <MobileClubHeader />}
         <main id="main-content" className={clsx('flex min-w-0 flex-1 flex-col', className)}>
           {banner}
           {user && <BanBanner bans={bans} />}

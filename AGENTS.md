@@ -30,7 +30,7 @@ Web can be broken down into
 
 Pages define the routes and what is visible on each.
 Components have reusable react components organized by which feature uses them (e.g. bet subdirectory contains components for betting), or by their function (e.g. buttons subdirectory contains a variety of buttons).
-Hooks contain react hooks used across components. We often define several related hooks in one file. For example, use-bets.ts has `useBetsOnce`, `useContractBets`, `useSubscribeGlobalBets`, and a few others.
+Hooks contain react hooks used across components. We often define several related hooks in one file. For example, use-bets.ts has `useBetsOnce`, `useContractBets`, `useOrderUpdates`, and a few others.
 Lib has common utility functions specific to the client as well as the service layer to communicate with our api, and authentication.
 
 Everything runs in one Cloudflare Worker: `worker/fetch.ts` sends `/api`, `/ws` and `/media` to the API (Hono) and everything else to the Next.js app (OpenNext). The backend is further split into:
@@ -482,14 +482,17 @@ In tests, `testDatabase()` from `shared/test/d1` gives a real D1 schema on node:
 
 Web is on Tailwind 4 (`web/styles/globals.css` keeps `tailwind.config.js` through `@config`). A class Tailwind doesn't generate passes typecheck, lint and the build, so `web/.eslintrc.tailwind.js` flags the kinds that have reached this code: Tailwind 3 classes v4 removed (`ring-opacity-5`, `flex-shrink-0`; use `ring-ink-1000/5`, `shrink-0`) and `aria-*:` variants Tailwind doesn't have (define them with `@custom-variant`, as `aria-invalid` is).
 
-We have many useful hooks that should be reused rather than rewriting them again. For example, to get the live global bets, you should use
+We have many useful hooks that should be reused rather than rewriting them again. For example, to get a market's bets, kept live, you should use
 
 ```ts
-import { useSubscribeGlobalBets } from 'client-common/hooks/use-bets'
+import { useContractBets } from 'client-common/hooks/use-bets'
+import { useIsPageVisible } from 'web/hooks/use-page-visible'
+import { api } from 'web/lib/api/api'
 
 ...
 
-const bets = useSubscribeGlobalBets()
+// The hook keys its effect on the options' JSON, so a literal is fine here.
+const bets = useContractBets(contract.id, {}, useIsPageVisible, (params) => api('bets', params))
 ```
 
 ---

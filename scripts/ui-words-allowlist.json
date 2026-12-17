@@ -50,9 +50,6 @@
     "web/components/contract/user-positions-table.tsx": {
       "profit": "Holders sorted by Profit/Loss on their Position in this one market, which GLOSSARY.md allows."
     },
-    "web/components/home/daily-profit.tsx": {
-      "profit": "The modal's Position | Profit column is each single position's profit today."
-    },
     "web/components/leagues/prizes-modal.tsx": {
       "prize": "League prizes: GLOSSARY.md's League definition says \"with Mana prizes\"; the Avoid on prize belongs to Bounty."
     },

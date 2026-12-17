@@ -98,7 +98,7 @@ export function hasCompletedStreakToday(user: User) {
 }
 
 // Check if a streak freeze was used recently (within last day since last reset)
-export function wasStreakFrozenRecently(user: User) {
+function wasStreakFrozenRecently(user: User) {
   if (!user.lastStreakFreezeTime) return false
 
   // The current time in the instance timezone

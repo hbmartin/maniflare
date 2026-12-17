@@ -15,7 +15,6 @@ import { HomeQuestions } from 'web/components/home/home-questions'
 import { HomeSections } from 'web/components/home/home-sections'
 import { Page } from 'web/components/layout/page'
 import { DowntimeBanner } from 'web/components/nav/banner'
-import { MobileClubHeader } from 'web/components/nav/mobile-club-header'
 import {
   isDefaultMarketsSearch,
   marketsSearchDefaults,
@@ -50,7 +49,6 @@ export function MarketsPage({ initialMarkets, rowDetails, needsYou }: HomeData) 
   return (
     <Page trackPageView="home" className="min-w-0 sm:px-4 lg:pb-10 lg:pl-8" hideFooter>
       <SEO title="Markets" description="Explore markets and see what your club predicts." url="/" />
-      <MobileClubHeader />
       <DowntimeBanner />
       <HomeQuestions hasServerResults={!!initialPage}>
         {user && (
