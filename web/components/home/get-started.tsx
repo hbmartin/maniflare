@@ -66,6 +66,7 @@ export function GetStarted(props: { steps: Step[]; onDismiss: () => void }) {
                   {href && !done ? (
                     <Link
                       href={href}
+                      prefetch={false}
                       className="text-primary-700 inline-flex min-h-11 items-center hover:underline"
                     >
                       {title}

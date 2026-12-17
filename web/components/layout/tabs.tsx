@@ -1,4 +1,5 @@
 import clsx from 'clsx'
+import { useRouter } from 'next/router'
 import { parseAsString, useQueryState } from 'nuqs'
 
 import { KeyboardEvent, ReactNode, useEffect, useRef } from 'react'
@@ -203,7 +204,13 @@ export function QueryUncontrolledTabs(
     tabInUrlKey = 'tab',
     ...rest
   } = props
-  const [selectedTab, setSelectedTab] = useTabQueryState(tabInUrlKey)
+  const [queryTab, setSelectedTab] = useTabQueryState(tabInUrlKey)
+  // nuqs reads no query while the server renders (Next loads its router
+  // import from node_modules, with a router context nothing fills), so the
+  // server showed the first tab and the browser the chosen one. Next's own
+  // router has the query in both places.
+  const routerTab = useRouter().query[tabInUrlKey]
+  const selectedTab = queryTab ?? (typeof routerTab === 'string' ? routerTab.toLowerCase() : null)
   const selectedIndex = tabs.findIndex((tab) => tabKey(tab) === selectedTab)
   const [savedTab, setSavedTab, storageReady] = usePersistentLocalState<
     string | number | undefined

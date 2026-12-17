@@ -39,6 +39,8 @@ import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 import { BinaryOutcomeLabel, MultiOutcomeLabel } from '../outcome-label'
 import { RelativeTimestamp } from '../relative-timestamp'
+import { DeadlineText } from '../widgets/countdown'
+import { DateTime } from '../widgets/date-time'
 import { LoadingIndicator } from '../widgets/loading-indicator'
 import { Tooltip } from '../widgets/tooltip'
 import { LoadMoreUntilNotVisible } from '../widgets/visibility-observer'
@@ -754,8 +756,7 @@ function BetsTable(props: {
                         </span>
                         {sortOption.field === 'closeTime' && closeDate ? (
                           <span className="text-ink-500 ml-1 whitespace-nowrap">
-                            • {closeDate < Date.now() ? 'closed' : 'closes in'}{' '}
-                            <RelativeTimestamp time={closeDate} className="text-ink-500" />
+                            • <DeadlineText time={closeDate} verbs={['closes', 'closed']} />
                           </span>
                         ) : null}
                       </div>
@@ -944,8 +945,9 @@ function BetsTable(props: {
                               <>
                                 <div className="text-ink-900 whitespace-nowrap font-semibold">
                                   {closeDate ? (
-                                    <RelativeTimestamp
+                                    <DateTime
                                       time={closeDate}
+                                      format="deadline"
                                       className="text-ink-900 font-semibold"
                                     />
                                   ) : (

@@ -6,7 +6,7 @@ import type {
 
 import { inProcessApi } from 'common/api/in-process'
 import { MARKET_LIST_PAGE_SIZE } from 'common/api/market-search-types'
-import { API, type APIPath } from 'common/api/schema'
+import { API, type APIPath, type APIResponse } from 'common/api/schema'
 import {
   APIError,
   isEndedSessionError,
@@ -24,11 +24,15 @@ import {
   SESSION_COOKIE_NAMES,
 } from 'common/auth/session-cookie'
 import type { MarketRowDetails } from 'common/api/market-row'
-import type { NeedsYou } from 'common/home'
+import type { HomeSummary, NeedsYou } from 'common/home'
+import { instanceTimezone } from 'common/instance-timezone'
 import type { User } from 'common/user'
 import { appendQuery, formatApiCall, type ApiCaller } from 'common/util/api'
+import { latestActivityParams } from 'web/components/home/latest-items'
 import { isDefaultMarketsSearchUrl } from 'web/components/search/search-query-state'
 import type { InitialMarketPage } from 'web/components/search/use-search-results'
+import { readGetStartedDismissed } from 'web/lib/get-started-cookie'
+import { readTimezoneCookie } from 'web/lib/member-timezone'
 
 // The API for a page rendered on the server: the same endpoints the browser
 // calls, as the User whose request it is. In the Worker the API runs
@@ -152,6 +156,11 @@ export type HomePageProps = {
   initialMarkets?: InitialMarketPage
   rowDetails?: MarketRowDetails[]
   needsYou?: NeedsYou
+  summary?: HomeSummary
+  /** Latest in the club, without what the Member blocked. */
+  latest?: APIResponse<'get-site-activity'>
+  /** Whether the Member dismissed Get started in this browser. */
+  getStartedDismissed?: boolean
 }
 
 /**
@@ -162,6 +171,18 @@ export type HomePageProps = {
  * replacing the history entry. If the API fails for a moment, the browser
  * loads the User instead, and anything else that failed.
  */
+// A market's description can be long, and nothing on Home shows it.
+const withoutDescriptions = (activity: APIResponse<'get-site-activity'>) => {
+  const strip = <T extends { description: unknown }>(contracts: T[]) =>
+    contracts.map((contract) => ({ ...contract, description: '' }))
+  return {
+    ...activity,
+    newContracts: strip(activity.newContracts),
+    relatedContracts: strip(activity.relatedContracts),
+    resolvedContracts: strip(activity.resolvedContracts),
+  }
+}
+
 export const homePageProps = withServerApi<HomePageProps>(async (ctx, api) => {
   try {
     const firstPage =
@@ -185,10 +206,19 @@ export const homePageProps = withServerApi<HomePageProps>(async (ctx, api) => {
             () => undefined
           )
         : undefined
-    const [auth, page, needsYou] = await Promise.all([
+    const cookies = ctx.req.headers.cookie
+    // Your line, Get started and Latest in the club render with the page,
+    // so nothing moves when they arrive. The day and week are the Member's,
+    // as the browser keeps.
+    const timeZone = readTimezoneCookie(cookies)?.timeZone ?? instanceTimezone()
+    const [auth, page, needsYou, summary, latest] = await Promise.all([
       api('me', {}),
       firstPage,
       api('home-needs-you', {}).catch(() => undefined),
+      api('home-summary', { timeZone }).catch(() => undefined),
+      api('me/private', {})
+        .then((blocks) => api('get-site-activity', latestActivityParams(blocks)))
+        .catch(() => undefined),
     ])
     return {
       props: {
@@ -203,6 +233,9 @@ export const homePageProps = withServerApi<HomePageProps>(async (ctx, api) => {
         }),
         ...(page?.details && { rowDetails: page.details }),
         ...(needsYou && { needsYou }),
+        ...(summary && { summary }),
+        ...(latest && { latest: withoutDescriptions(latest) }),
+        ...(readGetStartedDismissed(cookies, auth.id) && { getStartedDismissed: true }),
       },
     }
   } catch (error) {

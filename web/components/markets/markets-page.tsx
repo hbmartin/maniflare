@@ -7,7 +7,8 @@ import { useEvent } from 'client-common/hooks/use-event'
 import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
 import type { MarketRowDetails } from 'common/api/market-row'
 import { groupPath } from 'common/group'
-import type { NeedsYou } from 'common/home'
+import type { APIResponse } from 'common/api/schema'
+import type { HomeSummary, NeedsYou } from 'common/home'
 import type { User } from 'common/user'
 import { buildArray } from 'common/util/array'
 import { SEO } from 'web/components/SEO'
@@ -40,9 +41,13 @@ type HomeData = {
   initialMarkets?: InitialMarketPage
   rowDetails?: MarketRowDetails[]
   needsYou?: NeedsYou
+  summary?: HomeSummary
+  latest?: APIResponse<'get-site-activity'>
+  getStartedDismissed?: boolean
 }
 
-export function MarketsPage({ initialMarkets, rowDetails, needsYou }: HomeData) {
+export function MarketsPage(props: HomeData) {
+  const { initialMarkets, rowDetails, needsYou, summary, latest, getStartedDismissed } = props
   const user = useUser()
   const mine = initialMarkets?.memberId === user?.id
   const initialPage = mine ? initialMarkets : undefined
@@ -63,6 +68,9 @@ export function MarketsPage({ initialMarkets, rowDetails, needsYou }: HomeData) 
             initialMarkets={initialPage}
             rowDetails={mine ? rowDetails : undefined}
             needsYou={needsYou}
+            summary={summary}
+            latest={latest}
+            getStartedDismissed={getStartedDismissed}
           />
         )}
       </HomeQuestions>
@@ -70,7 +78,8 @@ export function MarketsPage({ initialMarkets, rowDetails, needsYou }: HomeData) 
   )
 }
 
-function Markets({ user, initialMarkets, rowDetails, needsYou }: HomeData & { user: User }) {
+function Markets(props: HomeData & { user: User }) {
+  const { user, initialMarkets, rowDetails, needsYou, summary, latest, getStartedDismissed } = props
   const memberId = user.id
   const router = useRouter()
   const profile = usePrivateUser()
@@ -209,7 +218,13 @@ function Markets({ user, initialMarkets, rowDetails, needsYou }: HomeData & { us
       {!directory && (
         // Hidden rather than gone while searching, so typing doesn't reload them.
         <div hidden={!!params.q}>
-          <HomeSections user={user} needsYou={needsYou} />
+          <HomeSections
+            user={user}
+            needsYou={needsYou}
+            summary={summary}
+            latest={latest}
+            getStartedDismissed={getStartedDismissed}
+          />
         </div>
       )}
       <div ref={listStart} />
@@ -327,6 +342,7 @@ function Markets({ user, initialMarkets, rowDetails, needsYou }: HomeData & { us
                 ) : (
                   <Link
                     href="/create"
+                    prefetch={false}
                     className="text-primary-700 inline-flex min-h-11 items-center font-semibold"
                   >
                     Create a market

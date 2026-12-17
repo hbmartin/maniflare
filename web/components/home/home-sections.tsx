@@ -2,10 +2,11 @@ import { FireIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import { type ReactNode, useEffect } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { contractPath } from 'common/contract'
+import type { APIResponse } from 'common/api/schema'
 import type { HomeSummary, NeedsYou, NeedsYouMarket } from 'common/home'
 import type { User } from 'common/user'
 import { formatMoney, formatMoneyChange } from 'common/util/format'
@@ -14,21 +15,15 @@ import { positionWords } from 'web/components/markets/row-words'
 import { TimeText } from 'web/components/widgets/date-text'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { usePageShownCount } from 'web/hooks/use-page-visible'
-import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
+import { writeGetStartedDismissed } from 'web/lib/get-started-cookie'
 import { api } from 'web/lib/api/api'
 import { useMemberTimezone } from 'web/lib/member-timezone'
 import { checklistSteps, hasPhoto } from './get-started-steps'
-import { LatestSkeleton } from './latest-skeleton'
+import { LatestInClub } from './latest-in-club'
 
-// The checklist is for new Members, and the Club's latest sits below the
-// fold on a phone: both load after the page.
-const GetStarted = dynamic(() => import('./get-started').then((m) => m.GetStarted), {
-  ssr: false,
-})
-const LatestInClub = dynamic(() => import('./latest-in-club').then((m) => m.LatestInClub), {
-  ssr: false,
-  loading: () => <LatestSkeleton />,
-})
+// The checklist is for new Members: its code loads only when it shows. It
+// renders with the page, so the list below it doesn't move.
+const GetStarted = dynamic(() => import('./get-started').then((m) => m.GetStarted))
 
 const NO_PROPS = {}
 
@@ -37,41 +32,56 @@ const NO_PROPS = {}
  * when it has something: Your line, Needs you, the Get started checklist and
  * the Club's latest. Needs you comes with the page; the rest loads after it.
  */
-export function HomeSections(props: { user: User; needsYou?: NeedsYou }) {
+export function HomeSections(props: {
+  user: User
+  needsYou?: NeedsYou
+  summary?: HomeSummary
+  latest?: APIResponse<'get-site-activity'>
+  getStartedDismissed?: boolean
+}) {
   const { user } = props
-  const summary = useHomeSummary(user)
+  const summary = useHomeSummary(user, props.summary)
   // Needs you comes with the page, unless the server couldn't read it.
   const { data: loaded } = useAPIGetter('home-needs-you', props.needsYou ? undefined : NO_PROPS)
   const needsYou = props.needsYou ?? loaded
-  const [dismissed, setDismissed, dismissedReady] = usePersistentLocalState(
-    false,
-    'get-started-dismissed-' + user.id
-  )
+  const [dismissed, setDismissed] = useState(props.getStartedDismissed ?? false)
+  const dismiss = () => {
+    writeGetStartedDismissed(user.id)
+    setDismissed(true)
+  }
   const steps = summary && checklistSteps(summary.checklist, hasPhoto(user))
-  const showChecklist = dismissedReady && !dismissed && !!steps?.some((step) => !step.done)
+  const showChecklist = !dismissed && !!steps?.some((step) => !step.done)
   return (
     <div className="flex flex-col gap-4 px-4 pb-4 pt-3 sm:px-0">
       <YourLine summary={summary} />
       {needsYou && <NeedsYouSection needsYou={needsYou} />}
-      {showChecklist && steps && <GetStarted steps={steps} onDismiss={() => setDismissed(true)} />}
-      <LatestInClub />
+      {showChecklist && steps && <GetStarted steps={steps} onDismiss={dismiss} />}
+      <LatestInClub rendered={props.latest} />
     </div>
   )
 }
 
 /**
- * Your line's figures, read again when the balance changes (a bet, a
- * payout) and when the page is shown again. The last ones show meanwhile.
+ * Your line's figures, from the server's render, read again when the
+ * balance changes (a bet, a payout) and when the page is shown again. The
+ * last ones show meanwhile.
  */
-function useHomeSummary(user: User) {
+function useHomeSummary(user: User, rendered: HomeSummary | undefined) {
   const timeZone = useMemberTimezone()
   const shown = usePageShownCount()
   const [summary, setSummary] = usePersistentInMemoryState<HomeSummary | undefined>(
-    undefined,
+    rendered,
     'home-summary-' + user.id
   )
   const { id, balance } = user
+  // The page rendered with the figures: read them again only once something
+  // changes.
+  const renderedFresh = useRef(rendered !== undefined)
   useEffect(() => {
+    if (renderedFresh.current) {
+      renderedFresh.current = false
+      return
+    }
     let current = true
     api('home-summary', { timeZone }).then(
       (data) => {

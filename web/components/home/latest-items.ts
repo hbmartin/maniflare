@@ -1,9 +1,10 @@
 import { keyBy, orderBy } from 'lodash'
 
-import type { APIResponse } from 'common/api/schema'
+import type { APIParams, APIResponse } from 'common/api/schema'
 import type { Bet } from 'common/bet'
 import type { ContractComment } from 'common/comment'
 import type { Contract } from 'common/contract'
+import type { PrivateUser } from 'common/user'
 
 export type LatestItem =
   | { kind: 'bet'; id: string; time: number; contract: Contract; bet: Bet }
@@ -16,6 +17,27 @@ export type LatestItem =
  * results), newest first. An item whose market didn't come with it is left
  * out.
  */
+/** How many items Home's Latest in the club shows. */
+export const LATEST_COUNT = 3
+
+type Blocks = Pick<PrivateUser, 'blockedUserIds' | 'blockedContractIds' | 'blockedGroupSlugs'>
+
+/**
+ * The request for Home's Latest in the club, leaving out what the Member
+ * blocked. The server and the browser both ask with it.
+ */
+export function latestActivityParams(blocks: Partial<Blocks> | undefined) {
+  const { blockedUserIds, blockedContractIds, blockedGroupSlugs } = blocks ?? {}
+  return {
+    limit: LATEST_COUNT,
+    types: ['bets', 'comments', 'markets', 'results'],
+    minBetAmount: 1,
+    blockedUserIds: blockedUserIds?.length ? blockedUserIds : undefined,
+    blockedContractIds: blockedContractIds?.length ? blockedContractIds : undefined,
+    blockedGroupSlugs: blockedGroupSlugs?.length ? blockedGroupSlugs : undefined,
+  } satisfies APIParams<'get-site-activity'>
+}
+
 export function latestItems(activity: APIResponse<'get-site-activity'>, count: number) {
   const { bets, comments, newContracts, relatedContracts, resolvedContracts, answerTexts } =
     activity

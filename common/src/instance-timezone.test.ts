@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest'
 
 import {
+  canonicalTimezone,
   DEFAULT_INSTANCE_TIMEZONE,
   instanceDateString,
   instanceTimezone,
@@ -16,6 +17,15 @@ describe('instance timezone', () => {
     expect(instanceTimezone()).toBe(DEFAULT_INSTANCE_TIMEZONE)
     setInstanceTimezoneSource(() => 'Not/AZone')
     expect(instanceTimezone()).toBe(DEFAULT_INSTANCE_TIMEZONE)
+  })
+
+  it('names a timezone canonically, and refuses object keys and long strings', () => {
+    expect(canonicalTimezone('Europe/London')).toBe('Europe/London')
+    expect(canonicalTimezone('europe/london')).toBe('Europe/London')
+    expect(canonicalTimezone('__proto__')).toBeUndefined()
+    expect(canonicalTimezone('hasOwnProperty')).toBeUndefined()
+    expect(canonicalTimezone('')).toBeUndefined()
+    expect(canonicalTimezone('A'.repeat(65))).toBeUndefined()
   })
 
   it('moves the day boundary with the configured timezone', () => {

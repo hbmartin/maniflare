@@ -15,7 +15,13 @@ async function fitsViewport(page: Page) {
     .toBeLessThanOrEqual(0)
 }
 
-test('sends the old Club addresses to its tabs', async ({ request }) => {
+// Signed out, the proxy sends every address to sign-in before redirects run.
+// A Member of its own, so the Club's other tests stay under the sign-in limit.
+test('sends the old Club addresses to its tabs', async ({ page }) => {
+  await signIn(page, 'club-redirects')
+  const me = await page.request.get('/api/v0/me')
+  if (!me.ok()) await join(page, 'club-redirects')
+  const { request } = page
   const moved = [
     ['/explore', '/club'],
     ['/feed', '/club'],
@@ -38,7 +44,7 @@ test('sends the old Club addresses to its tabs', async ({ request }) => {
   }
   // `club` is reserved: its calibration is the Club's tab.
   const tab = await request.get('/club/calibration', { maxRedirects: 0 })
-  expect(tab.headers().location ?? '').not.toContain('/performance')
+  expect(tab.status(), '/club/calibration').toBe(200)
 })
 
 test('the Club lists activity by market, filters it and holds what is new', async ({

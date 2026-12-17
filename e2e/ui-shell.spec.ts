@@ -79,7 +79,7 @@ test('the sidebar has five destinations, and the avatar menu works from the keyb
   await expect(page).toHaveURL('/admin')
   await page.getByRole('link', { name: /^Manalinks/ }).click()
   await expect(page).toHaveURL('/admin/manalinks')
-  await expect(page.getByRole('heading', { name: 'Manalinks' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Manalinks' })).toBeVisible()
 
   // Another Member has no Admin in the menu, and no Manalinks page.
   const invitation = await page.request.post('/api/admin-create-invitation', {
