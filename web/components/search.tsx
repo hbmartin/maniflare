@@ -808,7 +808,7 @@ const NoResults = () => {
       'no markets found :(',
       'no markets found :(',
       'no markets found :(',
-      'that search is too bananas for me 🍌',
+      'that search is too bananas for me',
       'only nothingness',
     ])
   )

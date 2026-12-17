@@ -10,15 +10,6 @@ import { DIVISION_STYLES } from './division-badge'
 
 export function PrizesModal(props: { open: boolean; setOpen: (open: boolean) => void }) {
   const { open, setOpen } = props
-  const divisionIcons: { [key: number]: string } = {
-    0: '🤖',
-    1: '🥉',
-    2: '🥈',
-    3: '🥇',
-    4: '💿',
-    5: '💎',
-    6: '🎖️',
-  }
   const divisions = sortBy(Object.entries(DIVISION_NAMES), ([division]) => +division)
 
   return (
@@ -52,7 +43,7 @@ export function PrizesModal(props: { open: boolean; setOpen: (open: boolean) => 
                       'border'
                     )}
                   >
-                    {divisionIcons[div] ?? div}
+                    {div}
                   </div>
                   <span className="text-ink-900 font-medium">
                     {divisionName}

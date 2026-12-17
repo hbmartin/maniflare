@@ -159,6 +159,6 @@ const showToast = (manaChange: number) => {
         <TokenNumber amount={manaChange} className="font-bold" />
       </Row>
     </Row>,
-    { duration: 5000, icon: '🎉' }
+    { duration: 5000 }
   )
 }

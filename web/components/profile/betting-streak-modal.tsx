@@ -1,3 +1,4 @@
+import { FireIcon } from '@heroicons/react/24/solid'
 import { Modal } from 'web/components/layout/modal'
 import { Col } from 'web/components/layout/col'
 import { User } from 'common/user'
@@ -22,23 +23,19 @@ export function BettingStreakModal(props: {
   const wasFrozen = previewFrozen || (currentUser && wasStreakFrozenRecently(currentUser))
   const showFrozen = previewFrozen || (missingStreak && wasFrozen)
 
-  // Determine emoji visual state:
-  // - Normal (colored): streak completed today
-  // - Frozen: streak not completed but freeze was used (or previewFrozen) - show ice cube, no filter
-  // - Grayscale: streak not completed, no freeze used
-  const getEmojiStyle = () => {
-    if (showFrozen) return '' // Ice cube emoji is already blue, no filter needed
-    if (!missingStreak) return '' // Normal colored
-    return 'grayscale' // Gray
-  }
-
   return (
     <Modal open={isOpen} setOpen={setOpen}>
       <Col className="bg-canvas-0 text-ink-1000 items-center gap-4 rounded-md px-8 py-6">
-        <span className={clsx('text-8xl', getEmojiStyle())}>{showFrozen ? '🧊' : '🔥'}</span>
+        <FireIcon
+          className={clsx(
+            'h-20 w-20',
+            showFrozen || missingStreak ? 'text-ink-400' : 'text-orange-600'
+          )}
+          aria-hidden
+        />
         {showFrozen && (
           <Col className="gap-2 text-center">
-            <span className="font-bold text-blue-500">Your streak was frozen 🧊</span>
+            <span className="font-bold">Your streak was frozen</span>
             <span className="ml-2">
               A streak freeze was used to protect your {currentUser?.currentBettingStreak ?? 0}-day
               streak. Make a prediction today to keep it going.

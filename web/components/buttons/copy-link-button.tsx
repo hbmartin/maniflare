@@ -8,8 +8,7 @@ import toast from 'react-hot-toast'
 import LinkIcon from 'web/lib/icons/link-icon.svg'
 import { CheckIcon, ClipboardDocumentIcon, Square2StackIcon } from '@heroicons/react/24/outline'
 import { useBrowserOS } from 'web/hooks/use-browser-os'
-import { ShareIcon } from '@heroicons/react/24/outline'
-import { LuShare } from 'react-icons/lu'
+import { ArrowUpOnSquareIcon, ShareIcon } from '@heroicons/react/24/outline'
 
 export function CopyLinkOrShareButton(props: {
   url: string
@@ -58,7 +57,7 @@ export function CopyLinkOrShareButton(props: {
         color={color ?? 'gray-white'}
       >
         {os === 'ios' ? (
-          <LuShare className={clsx('h-[1.4rem] w-[1.1rem]')} strokeWidth={'2.5'} />
+          <ArrowUpOnSquareIcon className="h-5 w-5" aria-hidden />
         ) : os === 'android' ? (
           <ShareIcon strokeWidth={'2.5'} className={clsx('h-[1.4rem]')} />
         ) : (

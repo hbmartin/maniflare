@@ -1,5 +1,5 @@
 import { NodeViewWrapper } from '@tiptap/react'
-import { PiXLogo } from 'react-icons/pi'
+import { XLogoIcon } from 'web/components/icons/x-logo-icon'
 
 import { TiptapTweet } from 'common/util/tiptap-tweet'
 import { linkClass } from 'web/components/widgets/site-link'
@@ -23,7 +23,7 @@ function TweetLink(props: { tweetId?: unknown }) {
         rel="noopener noreferrer ugc"
         className={linkClass}
       >
-        <PiXLogo className="mr-1 inline h-4 w-4" />
+        <XLogoIcon className="mr-1 inline h-4 w-4" />
         View post on X
       </a>
     </NodeViewWrapper>

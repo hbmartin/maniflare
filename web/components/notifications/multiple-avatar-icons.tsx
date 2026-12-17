@@ -1,3 +1,4 @@
+import { ReactNode } from 'react'
 import { Notification } from 'common/notification'
 import { sortBy } from 'lodash'
 import { Col } from 'web/components/layout/col'
@@ -9,7 +10,7 @@ import {
 
 export function MultipleAvatarIcons(props: {
   notification: Notification
-  symbol: string
+  symbol: ReactNode
   setOpen: (open: boolean) => void
 }) {
   const { notification, symbol, setOpen } = props
@@ -38,7 +39,7 @@ export function MultipleAvatarIcons(props: {
               }
         }
       >
-        <AvatarNotificationIcon notification={n} symbol={index === max - 1 ? symbol : ''} />
+        <AvatarNotificationIcon notification={n} symbol={index === max - 1 ? symbol : null} />
       </div>
     ))
   }

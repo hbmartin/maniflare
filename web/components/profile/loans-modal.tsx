@@ -1,3 +1,4 @@
+import { BuildingLibraryIcon } from '@heroicons/react/24/outline'
 import { useEffect } from 'react'
 
 import { User } from 'common/user'
@@ -40,7 +41,7 @@ export function LoansModal(props: {
         {/* Header */}
         <Col className="border-ink-200 gap-3 border-b px-6 pb-4 pt-6">
           <Row className="items-center gap-3">
-            <div className="text-4xl">🏦</div>
+            <BuildingLibraryIcon className="text-ink-600 h-9 w-9" aria-hidden />
             <Col className="gap-0.5">
               <h2 className="text-ink-900 text-xl font-semibold">Loans</h2>
               <p className="text-ink-600 text-sm">Free daily loans against your positions</p>

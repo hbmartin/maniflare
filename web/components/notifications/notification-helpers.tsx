@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { getSourceUrl, Notification } from 'common/notification'
 import Link from 'next/link'
-import { KeyboardEvent, MouseEvent, ReactNode, useContext } from 'react'
+import { ComponentType, KeyboardEvent, MouseEvent, ReactNode, useContext } from 'react'
 import { RelativeTimestamp } from 'web/components/relative-timestamp'
 import { Col } from 'web/components/layout/col'
 import { Avatar } from 'web/components/widgets/avatar'
@@ -152,10 +152,7 @@ export function NotificationTextLabel(props: { notification: Notification; class
   )
 }
 
-export function AvatarNotificationIcon(props: {
-  notification: Notification
-  symbol: string | ReactNode
-}) {
+export function AvatarNotificationIcon(props: { notification: Notification; symbol: ReactNode }) {
   const { notification, symbol } = props
   const { sourceUserAvatarUrl, sourceUserUsername, sourceUserName, sourceUserId } = notification
   const icon = (
@@ -168,7 +165,7 @@ export function AvatarNotificationIcon(props: {
         size={NOTIFICATION_ICON_SIZE}
         noLink
       />
-      <div className="absolute -bottom-2 -right-1 text-lg">{symbol}</div>
+      {symbol && <div className="absolute -bottom-1 -right-1">{symbol}</div>}
     </>
   )
   return (
@@ -184,16 +181,34 @@ export function AvatarNotificationIcon(props: {
   )
 }
 
-export function NotificationIcon(props: {
-  symbol: string | ReactNode
-  symbolBackgroundClass: string
-}) {
-  const { symbol, symbolBackgroundClass } = props
+// The small badge on a notification's avatar that says what happened.
+export function NotificationSymbol(props: { icon: ComponentType<{ className?: string }> }) {
+  const { icon: Icon } = props
   return (
-    <Col className={clsx('h-10 w-10 justify-center rounded-full', symbolBackgroundClass)}>
-      <div className="mx-auto text-2xl">{symbol}</div>
+    <span className="bg-canvas-0 text-ink-700 ring-canvas-0 flex h-5 w-5 items-center justify-center rounded-full shadow-sm ring-2">
+      <Icon className="h-3.5 w-3.5" aria-hidden />
+    </span>
+  )
+}
+
+// A notification's icon where there's no Member to show.
+export function NotificationIcon(props: { symbol: ReactNode; className?: string }) {
+  const { symbol, className } = props
+  return (
+    <Col
+      className={clsx(
+        'bg-ink-100 text-ink-700 h-10 w-10 items-center justify-center rounded-full',
+        className
+      )}
+    >
+      {symbol}
     </Col>
   )
+}
+
+export function NotificationIconGlyph(props: { icon: ComponentType<{ className?: string }> }) {
+  const { icon: Icon } = props
+  return <Icon className="h-5 w-5" aria-hidden />
 }
 
 // the primary skeleton for notifications

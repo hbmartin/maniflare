@@ -1,8 +1,7 @@
-import { XMarkIcon } from '@heroicons/react/24/outline'
+import { UserGroupIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import Link from 'next/link'
 import { useState } from 'react'
-import { BsPeopleFill } from 'react-icons/bs'
 import { LiteGroup, groupPath } from 'common/group'
 import { formatWithCommas } from 'common/util/format'
 import { IconButton } from 'web/components/buttons/button'
@@ -141,7 +140,7 @@ const TopicRow = (props: { topic: LiteGroup; onRemove?: (topic: LiteGroup) => vo
         {topic.name}
       </div>
       <Row className="text-ink-400 group-hover:text-ink-500 w-20 shrink-0 items-center justify-start gap-1 text-xs tabular-nums transition-colors">
-        <BsPeopleFill className="h-3.5 w-3.5" />
+        <UserGroupIcon className="h-3.5 w-3.5" />
         <span>{formatWithCommas(topic.totalMembers ?? 0)}</span>
       </Row>
       {/* Only mods can remove parent/subtopics */}

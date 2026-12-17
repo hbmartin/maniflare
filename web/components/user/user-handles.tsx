@@ -1,7 +1,7 @@
 import { LinkIcon } from '@heroicons/react/20/solid'
 import { Row } from '../layout/row'
 import clsx from 'clsx'
-import { PiXLogo } from 'react-icons/pi'
+import { XLogoIcon } from 'web/components/icons/x-logo-icon'
 
 export function UserHandles(props: {
   website?: string | null
@@ -38,7 +38,7 @@ export function UserHandles(props: {
           )}`}
         >
           <Row className="items-center gap-1">
-            <PiXLogo className="h-4 w-4" aria-label="X" />
+            <XLogoIcon className="h-4 w-4" aria-label="X" />
             <span className="text-ink-400 text-sm">{twitterHandle}</span>
           </Row>
         </a>

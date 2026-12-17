@@ -1,5 +1,26 @@
+import { DropletIcon } from 'web/components/icons/droplet-icon'
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  BanknotesIcon,
+  ChartBarIcon,
+  ChatBubbleLeftIcon,
+  CheckIcon,
+  EnvelopeIcon,
+  ExclamationCircleIcon,
+  EyeIcon,
+  GiftIcon,
+  HandRaisedIcon,
+  HeartIcon,
+  NoSymbolIcon,
+  PencilIcon,
+  PlusIcon,
+  SparklesIcon,
+  StarIcon,
+  TagIcon,
+  XMarkIcon,
+} from '@heroicons/react/20/solid'
 import dynamic from 'next/dynamic'
-import { GiftIcon, StarIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { TRADED_TERM } from 'common/envs/constants'
 import {
@@ -20,8 +41,7 @@ import { removeUndefinedProps } from 'common/util/object'
 
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import { FaArrowTrendDown, FaArrowTrendUp } from 'react-icons/fa6'
-import { Col } from 'web/components/layout/col'
+import { ArrowTrendingDownIcon, ArrowTrendingUpIcon } from '@heroicons/react/20/solid'
 import { Row } from 'web/components/layout/row'
 import { MultiUserReactionModal } from 'web/components/multi-user-reaction-link'
 import {
@@ -53,6 +73,8 @@ import {
   AvatarNotificationIcon,
   NotificationFrame,
   NotificationIcon,
+  NotificationIconGlyph,
+  NotificationSymbol,
   NotificationTextLabel,
   NotificationUserLink,
   PrimaryNotificationLink,
@@ -392,7 +414,12 @@ function LimitOrderCancelledNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      icon={<AvatarNotificationIcon notification={notification} symbol={'🚫'} />}
+      icon={
+        <AvatarNotificationIcon
+          notification={notification}
+          symbol={<NotificationSymbol icon={NoSymbolIcon} />}
+        />
+      }
       link={getSourceUrl(notification)}
     >
       <div className="line-clamp-3">
@@ -519,7 +546,7 @@ function LimitOrderExpiredNotification(props: {
               sourceUserAvatarUrl: MANIFOLD_AVATAR_URL,
             } as Notification
           }
-          symbol={'🚫'}
+          symbol={<NotificationSymbol icon={NoSymbolIcon} />}
         />
       }
       link={getSourceUrl(notification)}
@@ -615,7 +642,9 @@ function BetFillNotification(props: {
       icon={
         <AvatarNotificationIcon
           notification={notification}
-          symbol={creatorOutcome === 'NO' ? '👇' : '☝️'}
+          symbol={
+            <NotificationSymbol icon={creatorOutcome === 'NO' ? ArrowDownIcon : ArrowUpIcon} />
+          }
         />
       }
       subtitle={subtitle}
@@ -666,7 +695,7 @@ function MarketResolvedNotification(props: {
       <>
         Your {formatMoney(userInvestment)} won{' '}
         <span className="text-teal-600">+{formatMoney(profit)}</span>
-        {comparison ? `, and ${comparison}` : ``} 🎉🎉🎉
+        {comparison ? `, and ${comparison}` : ``}
       </>
     ) : userInvestment > 0 ? (
       <>
@@ -776,7 +805,13 @@ function MarketResolvedNotification(props: {
                 ...notification,
                 sourceUserAvatarUrl: resolverAvatarUrl,
               }}
-              symbol={sourceText === 'CANCEL' ? '🚫' : profitable ? '💰' : '☑️'}
+              symbol={
+                <NotificationSymbol
+                  icon={
+                    sourceText === 'CANCEL' ? NoSymbolIcon : profitable ? BanknotesIcon : CheckIcon
+                  }
+                />
+              }
             />
             {!!secondaryTitle && (
               <div
@@ -822,11 +857,10 @@ function MarketResolvedNotification(props: {
 
               <NotificationIcon
                 symbol={<TokenNumber hideAmount={true} />}
-                symbolBackgroundClass={
-                  profit < 0
-                    ? 'border-ink-300  border-2 ring-4 ring-ink-200'
-                    : 'border-teal-400 border-2 ring-4 ring-teal-200'
-                }
+                className={clsx(
+                  'border-2 text-base font-semibold',
+                  profit < 0 ? 'border-ink-300' : 'border-teal-600 text-teal-700'
+                )}
               />
             </>
           }
@@ -853,12 +887,7 @@ function MarketClosedNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      icon={
-        <NotificationIcon
-          symbol={'❗'}
-          symbolBackgroundClass={'bg-linear-to-br from-amber-400 to-amber-200'}
-        />
-      }
+      icon={<NotificationIcon symbol={<NotificationIconGlyph icon={ExclamationCircleIcon} />} />}
       subtitle={
         <span>Resolve it to pay out, or extend the close date if it closed too early.</span>
       }
@@ -891,7 +920,12 @@ function NewMarketNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      icon={<AvatarNotificationIcon notification={notification} symbol={'🌟'} />}
+      icon={
+        <AvatarNotificationIcon
+          notification={notification}
+          symbol={<NotificationSymbol icon={StarIcon} />}
+        />
+      }
       link={getSourceUrl(notification)}
     >
       <div className="line-clamp-3">
@@ -946,7 +980,12 @@ function CommentNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      icon={<AvatarNotificationIcon notification={notification} symbol={'💬'} />}
+      icon={
+        <AvatarNotificationIcon
+          notification={notification}
+          symbol={<NotificationSymbol icon={ChatBubbleLeftIcon} />}
+        />
+      }
       subtitle={
         <div>
           {comment && (
@@ -991,7 +1030,12 @@ function BetReplyNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      icon={<AvatarNotificationIcon notification={notification} symbol={'💬'} />}
+      icon={
+        <AvatarNotificationIcon
+          notification={notification}
+          symbol={<NotificationSymbol icon={ChatBubbleLeftIcon} />}
+        />
+      }
       subtitle={commentText}
       link={getSourceUrl(notification)}
     >
@@ -1029,7 +1073,12 @@ function AnswerNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      icon={<AvatarNotificationIcon notification={notification} symbol={'🙋'} />}
+      icon={
+        <AvatarNotificationIcon
+          notification={notification}
+          symbol={<NotificationSymbol icon={HandRaisedIcon} />}
+        />
+      }
       subtitle={<div className="line-clamp-2">{sourceText}</div>}
       link={getSourceUrl(notification)}
     >
@@ -1063,7 +1112,12 @@ function TaggedUserNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      icon={<AvatarNotificationIcon notification={notification} symbol={'🏷️'} />}
+      icon={
+        <AvatarNotificationIcon
+          notification={notification}
+          symbol={<NotificationSymbol icon={TagIcon} />}
+        />
+      }
       link={getSourceUrl(notification)}
     >
       <div className="line-clamp-3">
@@ -1104,7 +1158,13 @@ function UserLikeNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      icon={<MultipleAvatarIcons notification={notification} symbol={'💖'} setOpen={setOpen} />}
+      icon={
+        <MultipleAvatarIcons
+          notification={notification}
+          symbol={<NotificationSymbol icon={HeartIcon} />}
+          setOpen={setOpen}
+        />
+      }
       link={getSourceUrl(notification)}
       subtitle={sourceType === 'comment_like' ? <Linkify text={sourceText} /> : <></>}
     >
@@ -1136,11 +1196,7 @@ function FollowNotification(props: {
       icon={
         <AvatarNotificationIcon
           notification={notification}
-          symbol={
-            <Col className="from-ink-400 to-ink-200 h-5 w-5 items-center rounded-lg bg-linear-to-br text-sm">
-              ➕
-            </Col>
-          }
+          symbol={<NotificationSymbol icon={PlusIcon} />}
         />
       }
       link={getSourceUrl(notification)}
@@ -1172,11 +1228,7 @@ function InviteeJoinedNotification(props: {
       icon={
         <AvatarNotificationIcon
           notification={notification}
-          symbol={
-            <Col className="from-ink-400 to-ink-200 h-5 w-5 items-center rounded-lg bg-linear-to-br text-sm">
-              🎉
-            </Col>
-          }
+          symbol={<NotificationSymbol icon={SparklesIcon} />}
         />
       }
       link={getSourceUrl(notification)}
@@ -1209,11 +1261,7 @@ function NominationNotification(props: {
       icon={
         <AvatarNotificationIcon
           notification={notification}
-          symbol={
-            <Col className="from-ink-400 to-ink-200 h-5 w-5 items-center rounded-lg bg-linear-to-br text-sm">
-              ✉️
-            </Col>
-          }
+          symbol={<NotificationSymbol icon={EnvelopeIcon} />}
         />
       }
       link={getSourceUrl(notification)}
@@ -1246,11 +1294,7 @@ function FollowsOnYourMarketNotification(props: {
       icon={
         <AvatarNotificationIcon
           notification={notification}
-          symbol={
-            <Col className="from-ink-400 to-ink-200 h-5 w-5 items-center rounded-lg bg-linear-to-br text-sm">
-              👀
-            </Col>
-          }
+          symbol={<NotificationSymbol icon={EyeIcon} />}
         />
       }
       link={`/${sourceUserUsername}`}
@@ -1286,7 +1330,12 @@ function LiquidityNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      icon={<AvatarNotificationIcon notification={notification} symbol={'💧'} />}
+      icon={
+        <AvatarNotificationIcon
+          notification={notification}
+          symbol={<NotificationSymbol icon={DropletIcon} />}
+        />
+      }
       link={getSourceUrl(notification)}
     >
       <div className="line-clamp-3">
@@ -1319,7 +1368,12 @@ function LiquidityReturnedNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      icon={<AvatarNotificationIcon notification={notification} symbol={'💧'} />}
+      icon={
+        <AvatarNotificationIcon
+          notification={notification}
+          symbol={<NotificationSymbol icon={DropletIcon} />}
+        />
+      }
       link={getSourceUrl(notification)}
     >
       <div className="line-clamp-3">
@@ -1357,11 +1411,7 @@ function FollowSuggestionNotification(props: {
       icon={
         <AvatarNotificationIcon
           notification={notification}
-          symbol={
-            <Col className="from-ink-400 to-ink-200 h-5 w-5 items-center rounded-lg bg-linear-to-br text-sm">
-              ➕
-            </Col>
-          }
+          symbol={<NotificationSymbol icon={PlusIcon} />}
         />
       }
       link={`/`}
@@ -1393,7 +1443,12 @@ function BountyAwardedNotification(props: {
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
       link={getSourceUrl(notification)}
-      icon={<AvatarNotificationIcon notification={notification} symbol={'💰'} />}
+      icon={
+        <AvatarNotificationIcon
+          notification={notification}
+          symbol={<NotificationSymbol icon={BanknotesIcon} />}
+        />
+      }
     >
       <>
         <span>
@@ -1432,7 +1487,12 @@ function BountyAddedNotification(props: {
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
       link={getSourceUrl(notification)}
-      icon={<AvatarNotificationIcon notification={notification} symbol={'💰'} />}
+      icon={
+        <AvatarNotificationIcon
+          notification={notification}
+          symbol={<NotificationSymbol icon={BanknotesIcon} />}
+        />
+      }
     >
       <>
         <span>
@@ -1470,7 +1530,12 @@ function BountyCanceledNotification(props: {
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
       link={getSourceUrl(notification)}
-      icon={<AvatarNotificationIcon notification={notification} symbol={'❌'} />}
+      icon={
+        <AvatarNotificationIcon
+          notification={notification}
+          symbol={<NotificationSymbol icon={XMarkIcon} />}
+        />
+      }
       subtitle={`with ${notification.sourceText} bounty left unpaid`}
     >
       <span>
@@ -1503,7 +1568,12 @@ function VotedNotification(props: {
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
       link={getSourceUrl(notification)}
-      icon={<AvatarNotificationIcon notification={notification} symbol={'🗳️'} />}
+      icon={
+        <AvatarNotificationIcon
+          notification={notification}
+          symbol={<NotificationSymbol icon={ChartBarIcon} />}
+        />
+      }
     >
       <span>
         <NotificationUserLink
@@ -1579,12 +1649,7 @@ function PollClosedNotification(props: {
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
       link={getSourceUrl(notification)}
-      icon={
-        <NotificationIcon
-          symbol={'🗳️'}
-          symbolBackgroundClass="bg-linear-to-br from-fuchsia-500 to-fuchsia-200"
-        />
-      }
+      icon={<NotificationIcon symbol={<NotificationIconGlyph icon={ChartBarIcon} />} />}
       subtitle={notification.sourceText}
     >
       <>
@@ -1664,7 +1729,7 @@ function MarketMovementNotification(props: {
   const newProbClass = 'text-ink-900 font-semibold'
 
   // Font Awesome trend icons based on direction
-  const TrendIcon = isIncrease ? FaArrowTrendUp : FaArrowTrendDown
+  const TrendIcon = isIncrease ? ArrowTrendingUpIcon : ArrowTrendingDownIcon
   const iconColor = isIncrease ? 'text-teal-500' : 'text-scarlet-500'
 
   // Content to display for different market types
@@ -1724,7 +1789,12 @@ function ReviewUpdatedNotification(props: {
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
       link={getSourceUrl(notification)}
-      icon={<AvatarNotificationIcon notification={notification} symbol={'✏️'} />}
+      icon={
+        <AvatarNotificationIcon
+          notification={notification}
+          symbol={<NotificationSymbol icon={PencilIcon} />}
+        />
+      }
       subtitle={review}
     >
       <span>

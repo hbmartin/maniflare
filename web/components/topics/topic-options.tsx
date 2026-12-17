@@ -9,6 +9,7 @@ import {
   PlusIcon,
   PlusCircleIcon,
   TrashIcon,
+  SpeakerXMarkIcon,
 } from '@heroicons/react/20/solid'
 import DropdownMenu, { DropdownItem } from 'web/components/widgets/dropdown-menu'
 import clsx from 'clsx'
@@ -18,7 +19,6 @@ import { EditableTopicName } from 'web/components/topics/editable-topic-name'
 import router from 'next/router'
 import { AddContractToGroupModal } from 'web/components/topics/add-contract-to-group-modal'
 
-import { BiSolidVolumeMute } from 'react-icons/bi'
 import { usePrivateUser } from 'web/hooks/use-user'
 import { blockGroup, unBlockGroup } from 'web/components/topics/topic-dropdown'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
@@ -68,7 +68,7 @@ export function TopicOptions(props: {
     !isMember &&
       privateUser && {
         name: privateUser.blockedGroupSlugs?.includes(group.slug) ? 'Unblock topic' : 'Block topic',
-        icon: <BiSolidVolumeMute className="h-5 w-5" />,
+        icon: <SpeakerXMarkIcon className="h-5 w-5" />,
         onClick: () =>
           privateUser.blockedGroupSlugs?.includes(group.slug)
             ? unBlockGroup(group.slug)

@@ -1,12 +1,11 @@
 import { FaceSmileIcon } from '@heroicons/react/24/outline'
-import { CodeBracketIcon, PhotoIcon, PlusCircleIcon } from '@heroicons/react/20/solid'
+import { CodeBracketIcon, GifIcon, PhotoIcon, PlusCircleIcon } from '@heroicons/react/20/solid'
 import { Editor } from '@tiptap/react'
 import { useState } from 'react'
 import { FileUploadButton } from '../buttons/file-upload-button'
 import { LoadingIndicator } from '../widgets/loading-indicator'
 import { EmbedModal } from './embed-modal'
 import type { UploadMutation } from './upload-extension'
-import { PiGifFill } from 'react-icons/pi'
 import { GIFModal } from './gif-modal'
 import { Row } from 'web/components/layout/row'
 import DropdownMenu from 'web/components/widgets/dropdown-menu'
@@ -40,7 +39,7 @@ export function StickyFormatMenu(props: { editor: Editor | null; children?: Reac
           {
             name: 'Add GIF',
             onClick: () => setGIFOpen(true),
-            icon: <PiGifFill className="h-5 w-5" aria-hidden />,
+            icon: <GifIcon className="h-5 w-5" aria-hidden />,
           },
           {
             name: 'Add embed',

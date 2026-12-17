@@ -1,10 +1,10 @@
 import { Placement } from '@floating-ui/react'
 import clsx from 'clsx'
-import { BsDroplet, BsDropletFill, BsDropletHalf } from 'react-icons/bs'
 
 import { Contract, isMultiCpmm } from 'common/contract'
 import { getTierIndexFromLiquidity, getTierIndexFromLiquidityAndAnswers } from 'common/tier'
 import { formatWithToken } from 'common/util/format'
+import { DropletIcon } from 'web/components/icons/droplet-icon'
 import { Tooltip } from '../widgets/tooltip'
 
 export function LiquidityTooltip(props: {
@@ -28,26 +28,25 @@ export function LiquidityTooltip(props: {
       text={`${formatWithToken({
         amount,
         token: 'M$',
-      })} in liquidity subsidies ${
+      })} of liquidity${
         hasAnswers
-          ? `(per answer: ${formatWithToken({
+          ? ` (${formatWithToken({
               amount: amount / contract.answers.length,
               token: 'M$',
               short: true,
-            })})`
+            })} per answer)`
           : ''
       }`}
       placement={placement}
       className={clsx('flex flex-row items-center gap-0.5', className)}
       tooltipClassName="z-40"
     >
-      {liquidityTier < 1 ? (
-        <BsDroplet className={iconClassName} />
-      ) : liquidityTier < 2 ? (
-        <BsDropletHalf className={iconClassName} />
-      ) : (
-        <BsDropletFill className={iconClassName} />
-      )}
+      <DropletIcon
+        className={clsx('h-4 w-4', iconClassName)}
+        level={liquidityTier < 1 ? 'empty' : liquidityTier < 2 ? 'half' : 'full'}
+        aria-hidden
+      />
+      <span className="sr-only">Liquidity </span>
       {formatWithToken({
         amount,
         token: 'M$',

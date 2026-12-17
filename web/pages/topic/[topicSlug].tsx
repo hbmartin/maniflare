@@ -1,9 +1,9 @@
+import { UserGroupIcon } from '@heroicons/react/24/outline'
 import { TopicLeaderboard } from 'web/components/topics/topic-leaderboard'
 import { Group, LiteGroup, groupPath } from 'common/group'
 import { buildArray } from 'common/util/array'
 import { removeUndefinedProps } from 'common/util/object'
 import { useState } from 'react'
-import { HiOutlineUserGroup } from 'react-icons/hi'
 import { SEO } from 'web/components/SEO'
 import { JSONEmpty } from 'web/lib/util/rich-text'
 import { Col } from 'web/components/layout/col'
@@ -166,7 +166,7 @@ const Details = (props: { topic: Group }) => {
   return (
     <Row className="text-ink-500 mb-6 flex-wrap items-center gap-x-4 gap-y-2 text-sm">
       <Row className="items-center gap-1.5">
-        <HiOutlineUserGroup className="h-4 w-4" />
+        <UserGroupIcon className="h-4 w-4" />
         <span className="text-ink-700 font-medium">
           {formatWithCommas(topic.totalMembers ?? 0)}
         </span>

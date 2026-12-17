@@ -463,7 +463,7 @@ function PredictleGame(props: {
         {/* Score indicator */}
         {attemptNumber > 0 && !gameState.completed && (
           <div className="rounded-full bg-emerald-100 px-4 py-1.5 text-sm font-medium text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400 dark:ring-1 dark:ring-emerald-500/30">
-            ✓ {correctCount}/{orderedMarkets.length} correct
+            {correctCount}/{orderedMarkets.length} correct
           </div>
         )}
       </Col>
@@ -585,7 +585,6 @@ function PredictleGame(props: {
                 : 'bg-linear-to-br from-amber-400 to-orange-500 text-white shadow-amber-200 dark:from-amber-600 dark:to-orange-600 dark:shadow-amber-500/30'
             )}
           >
-            <div className="mb-2 text-4xl">{gameState.won ? '🎉' : '😅'}</div>
             <div className="text-xl font-bold">
               {gameState.won
                 ? attemptNumber === 1
@@ -823,11 +822,7 @@ Play at ${url}`
           : 'border-violet-200 bg-violet-50 text-violet-600 hover:border-violet-300 hover:bg-violet-100 dark:border-violet-500/50 dark:bg-violet-500/20 dark:text-violet-400 dark:hover:border-violet-400 dark:hover:bg-violet-500/30'
       )}
     >
-      {copyFailed
-        ? 'Couldn’t copy. Try again'
-        : copied
-          ? '✓ Copied to clipboard'
-          : '📋 Copy results'}
+      {copyFailed ? 'Couldn’t copy. Try again' : copied ? 'Copied' : 'Copy results'}
     </button>
   )
 }
