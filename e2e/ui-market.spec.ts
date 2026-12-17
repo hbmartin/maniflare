@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { join as joinPath } from 'node:path'
 
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
@@ -314,12 +316,57 @@ test('Resolve early brings the resolve panel into view on every kind of market',
       await page.goto(`/${username}/${slug}`)
       const panel = page.locator('[data-resolve-panel]')
       await expect(panel).toHaveCount(0)
-      await page.getByRole('button', { name: 'Manage', exact: true }).click()
-      await page.getByRole('menuitem', { name: 'Resolve early' }).click()
-      await expect(panel).toBeInViewport()
+      const openResolver = async () => {
+        await page.getByRole('button', { name: 'Manage', exact: true }).click()
+        await page.getByRole('menuitem', { name: 'Resolve early' }).click()
+      }
+      if (kind === 'INDEPENDENT') {
+        const chunk = independentResolverChunk()
+        let release!: () => void
+        const blocked = new Promise<void>((resolve) => (release = resolve))
+        const pattern = `**/_next/${chunk}`
+        await page.route(pattern, async (route) => {
+          await blocked
+          await route.continue()
+        })
+        try {
+          const requested = page.waitForRequest((request) =>
+            new URL(request.url()).pathname.endsWith(`/${chunk}`)
+          )
+          await openResolver()
+          await requested
+          await page.evaluate(
+            () =>
+              new Promise<void>((resolve) =>
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+              )
+          )
+          await expect(panel).toHaveCount(0)
+          release()
+          await expect(panel).toBeInViewport()
+        } finally {
+          release()
+          await page.unroute(pattern)
+        }
+      } else {
+        await openResolver()
+        await expect(panel).toBeInViewport()
+      }
     })
   }
 })
+
+function independentResolverChunk() {
+  const build = joinPath(__dirname, '../web/.next')
+  const manifest = JSON.parse(readFileSync(joinPath(build, 'react-loadable-manifest.json'), 'utf8'))
+  const entry =
+    manifest['components/contract/contract-overview.tsx -> ../answers/answer-resolve-panel']
+  const chunk = (entry.files as string[]).find((path) =>
+    readFileSync(joinPath(build, path), 'utf8').includes('Submit all resolutions')
+  )
+  if (!chunk) throw new Error('Independent resolver chunk is missing from the build')
+  return chunk
+}
 
 // Turns a bucketed market into a NUMBER market, as one made before creating
 // them was turned off.
@@ -573,4 +620,124 @@ test('a market’s tabs load as the reader nears them, or at once for a link int
   await page.goto(`${market.path}#discussion`)
   await expect(comments).toBeInViewport()
   await expect(page.getByText('The cake stall alone should do it.')).toBeVisible()
+})
+
+test('a sticky-bar recommendation records an impression only after it scrolls into view', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const author = await browser.newPage({ baseURL })
+  try {
+    await signIn(author, 'prompt-author')
+    await join(author, 'prompt-author')
+    await post(author, '/api/admin-create-invitation', {
+      email: 'ui-prompt-member@e2e.test',
+      send: false,
+    })
+    await signIn(page, 'prompt-member')
+    await join(page, 'prompt-member')
+    const source = await create(author, 'Will the footbridge open by spring?')
+    const recommendation = await create(author, 'Will the railway museum open by spring?')
+    const response = await author.request.get(`/api/v0/market/${recommendation.id}`)
+    expect(response.ok()).toBe(true)
+    const candidate = await response.json()
+    await page.route('**/api/get-related-markets-by-group?*', (route) =>
+      route.fulfill({ json: { groupContracts: [candidate], hasMore: false } })
+    )
+    for (let i = 0; i < 12; i++) {
+      await post(author, '/api/v0/comment', {
+        contractId: source.id,
+        content: `Bridge construction update number ${i + 1}.`,
+      })
+    }
+
+    const events: { name: string; properties?: { candidateIds?: string[] } }[] = []
+    await page.route('**/api/track-events', (route) => {
+      events.push(...(route.request().postDataJSON()?.events ?? []))
+      return route.fulfill({ status: 204 })
+    })
+    const impressions = () => events.filter((event) => event.name === 'next market prompt shown')
+    const flushAnalytics = () => page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+
+    await page.setViewportSize({ width: 390, height: 664 })
+    await page.goto(`${source.path}?nextMarketPrompt=treatment`)
+    await page.locator('#discussion').scrollIntoViewIfNeeded()
+    await page
+      .getByText('Bridge construction update number 8.', { exact: true })
+      .scrollIntoViewIfNeeded()
+    const bet = page
+      .getByRole('region', { name: 'Bet on this market' })
+      .getByRole('button', { name: 'Bet NO', exact: true })
+    await expect(bet).toBeInViewport()
+    await bet.click()
+    const dialog = page.getByRole('dialog', { name: /^Bet on / })
+    await dialog.getByRole('textbox', { name: 'Bet amount' }).fill('10')
+    await dialog.getByRole('button', { name: /^Bet .*10 on NO$/ }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(bet).toBeFocused()
+    const pick = page.getByRole('link', { name: candidate.question, exact: true }).first()
+    await expect(pick).toBeVisible()
+    await expect(pick).not.toBeInViewport()
+    await flushAnalytics()
+    await expect
+      .poll(() => events.some((event) => event.name === 'next market prompt trigger'))
+      .toBe(true)
+    expect(impressions()).toHaveLength(0)
+
+    await pick.scrollIntoViewIfNeeded()
+    await expect(pick).toBeInViewport()
+    await expect
+      .poll(async () => {
+        await flushAnalytics()
+        return impressions().flatMap((event) => event.properties?.candidateIds ?? [])
+      })
+      .toEqual([recommendation.id])
+    await page
+      .getByText('Bridge construction update number 8.', { exact: true })
+      .scrollIntoViewIfNeeded()
+    await pick.scrollIntoViewIfNeeded()
+    await flushAnalytics()
+    expect(impressions()).toHaveLength(1)
+  } finally {
+    await author.close()
+  }
+})
+
+test('a cancelled answer names the answer and returns the stake in the Inbox', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const author = await browser.newPage({ baseURL })
+  try {
+    await signIn(author, 'cancel-author')
+    await join(author, 'cancel-author')
+    await signIn(page, 'cancel-holder')
+    await join(page, 'cancel-holder')
+    const market = await post(author, '/api/v0/market', {
+      question: 'Which routes will the new bus service cover?',
+      outcomeType: 'MULTIPLE_CHOICE',
+      answers: ['Lane A', 'Lane B', 'Lane C'],
+      shouldAnswersSumToOne: false,
+      addAnswersMode: 'DISABLED',
+      closeTime: Date.now() + 7 * DAY,
+      liquidityTier: 100,
+    })
+    const readMarket = async () => {
+      const response = await author.request.get(`/api/v0/market/${market.id}`)
+      expect(response.ok()).toBe(true)
+      return response.json()
+    }
+    const answerId = (await readMarket()).answers[0].id
+    await post(page, '/api/v0/bet', { contractId: market.id, answerId, outcome: 'YES', amount: 10 })
+    await post(author, `/api/v0/market/${market.id}/resolve`, { outcome: 'CANCEL', answerId })
+
+    expect((await readMarket()).isResolved).toBe(false)
+    await page.goto('/inbox')
+    await expect(page.getByText(/cancelled “Lane A”/).first()).toBeVisible()
+    await expect(page.getByText('You got Ṁ10 back.', { exact: true })).toBeVisible()
+  } finally {
+    await author.close()
+  }
 })

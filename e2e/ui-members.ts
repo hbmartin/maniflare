@@ -92,6 +92,10 @@ const visitorAddresses = {
   'pinned-author': '10.0.20.5',
   'pinned-admin': '10.0.20.6',
   'tabs-deferred': '10.0.20.7',
+  'prompt-author': '10.0.20.8',
+  'prompt-member': '10.0.20.9',
+  'cancel-author': '10.0.20.10',
+  'cancel-holder': '10.0.20.11',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {
