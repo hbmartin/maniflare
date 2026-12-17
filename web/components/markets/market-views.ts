@@ -75,10 +75,11 @@ export function sortOptions(params: SearchParams) {
 
 /**
  * The sort's label when it isn't the one the search's tab starts with, as
- * the Member chose it. Following has no sort to choose.
+ * the Member chose it. Following and the directories have no sort to
+ * choose; Questions does.
  */
 export function chosenSort(params: SearchParams): string | undefined {
-  if (params.t) return undefined
+  if (params.t === 'Following' || params.t === 'Users' || params.t === 'Topics') return undefined
   const view = activeView(params)
   const start = view && view !== 'Following' ? VIEW_SEARCH[view].s : 'newest'
   if (params.s === start) return undefined

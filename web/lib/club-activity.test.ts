@@ -7,7 +7,6 @@ import {
   activityItems,
   activityRequest,
   broadcastItemKeys,
-  broadcastNeedsCheck,
   contractsById,
   groupByMarket,
   mergePages,
@@ -96,26 +95,23 @@ describe('broadcastItemKeys', () => {
     ).toEqual([])
   })
 
-  it('counts only the listed markets when scoped', () => {
-    const scoped = { ...scope, contractIds: new Set(['m1']) }
+  it('passes comments and new markets, except a blocked Member’s or market’s', () => {
+    const blocked = { ...scope, blockedUserIds: ['pest'], blockedContractIds: ['muted'] }
     expect(
-      broadcastItemKeys('global/new-comment', { comment: comment('c1', 'm1', 1) }, scoped)
+      broadcastItemKeys('global/new-comment', { comment: comment('c1', 'm1', 1) }, blocked)
     ).toEqual(['comment-c1'])
     expect(
-      broadcastItemKeys('global/new-comment', { comment: comment('c2', 'm2', 1) }, scoped)
+      broadcastItemKeys('global/new-comment', { comment: comment('c2', 'muted', 1) }, blocked)
     ).toEqual([])
-  })
-
-  it('counts new markets, scoped to the Member’s own when following', () => {
-    const mine = { contract: market('m1', { creatorId: 'me' }) }
+    const hidden = { comment: { ...comment('c3', 'm1', 1), hidden: true } }
+    expect(broadcastItemKeys('global/new-comment', hidden, blocked)).toEqual([])
     const theirs = { contract: market('m2') }
-    expect(broadcastItemKeys('global/new-contract', theirs, scope)).toEqual(['market-m2'])
-    const following = { ...scope, contractIds: new Set<string>(), followerId: 'me' }
-    expect(broadcastItemKeys('global/new-contract', mine, following)).toEqual(['market-m1'])
-    expect(broadcastItemKeys('global/new-contract', theirs, following)).toEqual([])
+    expect(broadcastItemKeys('global/new-contract', theirs, blocked)).toEqual(['market-m2'])
+    const pests = { contract: market('m3', { creatorId: 'pest' }) }
+    expect(broadcastItemKeys('global/new-contract', pests, blocked)).toEqual([])
   })
 
-  it('counts a result only once the market resolves', () => {
+  it('passes a result only once the market resolves, not a move in its chance', () => {
     const resolved = { contract: { id: 'm1', resolution: 'NO', resolutionTime: 5 } }
     expect(broadcastItemKeys('global/updated-contract', resolved, scope)).toEqual(['result-m1-5'])
     const moved = { contract: { id: 'm1', prob: 0.4 } }
@@ -123,42 +119,35 @@ describe('broadcastItemKeys', () => {
   })
 })
 
-describe('broadcastNeedsCheck', () => {
-  const scope = {
-    types: ['bets', 'comments', 'markets', 'results'] as ('bets' | 'comments' | 'markets' | 'results')[],
-    blockedUserIds: ['pest'],
-    blockedContractIds: [],
-  }
-
-  it('asks the server about markets a scoped page doesn’t list', () => {
-    const topic = { ...scope, contractIds: new Set(['m1']) }
-    const on = (contractId: string, userId = 'u') => ({
-      bets: [bet('b', contractId, 1, { userId })],
-    })
-    expect(broadcastNeedsCheck('global/new-bet', on('m1'), topic)).toBe(false)
-    expect(broadcastNeedsCheck('global/new-bet', on('m2'), topic)).toBe(true)
-    // Nothing the page would show anyway: a blocked Member's bet.
-    expect(broadcastNeedsCheck('global/new-bet', on('m2', 'pest'), topic)).toBe(false)
-    // A new market in a topic, or by someone the Member doesn't follow.
-    expect(broadcastNeedsCheck('global/new-contract', { contract: market('m3') }, topic)).toBe(
-      true
-    )
-    // Unscoped, every item already counts.
-    expect(broadcastNeedsCheck('global/new-bet', on('m2'), scope)).toBe(false)
-  })
-})
-
 describe('newItemKeys', () => {
-  it('counts the fresh page’s items the page doesn’t show, on markets it knows', () => {
+  it('counts the fresh page’s items newer than any shown, on markets it knows', () => {
+    const shown = activityItems(
+      page({
+        bets: [bet('b1', 'm1', 10)],
+        relatedContracts: [market('m1')],
+        resolvedContracts: [market('m1', { resolution: 'YES', resolutionTime: 15 })],
+      })
+    )
     const fresh = page({
       bets: [bet('b1', 'm1', 10), bet('b2', 'm1', 20), bet('b3', 'gone', 30)],
       relatedContracts: [market('m1')],
       resolvedContracts: [market('m1', { resolution: 'YES', resolutionTime: 40 })],
     })
-    expect(newItemKeys(fresh, new Set(['bet-b1', 'result-m1-10']))).toEqual([
-      'bet-b2',
-      'result-m1-40',
-    ])
+    expect(newItemKeys(fresh, shown)).toEqual(['bet-b2', 'result-m1-40'])
+  })
+
+  it('doesn’t count an older item the fresh page reaches when a shown one is hidden', () => {
+    const comments = (...list: CommentWithTotalReplies[]) =>
+      page({ comments: list, relatedContracts: [market('m1')] })
+    // The page showed c2 and c1. c2 was hidden, so the first page reaches c0.
+    const shown = activityItems(comments(comment('c2', 'm1', 12), comment('c1', 'm1', 8)))
+    const fresh = comments(comment('c1', 'm1', 8), comment('c0', 'm1', 5))
+    expect(newItemKeys(fresh, shown)).toEqual([])
+  })
+
+  it('counts everything when nothing is shown', () => {
+    const fresh = page({ bets: [bet('b1', 'm1', 10)], relatedContracts: [market('m1')] })
+    expect(newItemKeys(fresh, [])).toEqual(['bet-b1'])
   })
 })
 

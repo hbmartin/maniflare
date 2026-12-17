@@ -151,8 +151,8 @@ async function countUnseenGroups(
   }
   const day = localDaySql(unseenCreatedTime, segments)
   const range = bounds ? `and ${unseenCreatedTime} between $(oldest) and $(newest)` : ''
-  // A day's mana bonuses are one group (isManaBonus), then the day-only
-  // reasons, then each market.
+  // A day's mana bonuses are one group (isManaBonus), then each day-only
+  // reason (new markets each creator), then each market.
   const bonus = `(data ->> 'sourceType' in ('bonus', 'quest_reward')
     or data ->> 'reason' = 'quest_payout')`
   const dayOnly = `(${bonus} or data ->> 'reason' in ($(dayOnly:list)))`
@@ -160,7 +160,11 @@ async function countUnseenGroups(
     `select distinct ${day.sql} as day,
        case when ${bonus} then 2 when ${dayOnly} then 1 else 0 end as kind,
        case when ${dayOnly} then null else data ->> 'sourceContractId' end as contract_id,
-       case when ${dayOnly} then null else data ->> 'sourceTitle' end as title
+       case when ${dayOnly} then null else data ->> 'sourceTitle' end as title,
+       case when ${bonus} then null when ${dayOnly} then data ->> 'reason' end as reason,
+       case when ${bonus} then null
+         when data ->> 'reason' = 'contract_from_followed_user' then data ->> 'sourceUserId'
+       end as creator
      ${unseenSince} ${range}
      limit $(limit)`,
     {
@@ -181,7 +185,8 @@ function readNewestUnseen(pg: SupabaseDirectClient, userId: string, seenAfter: n
        data ->> 'reason' as reason,
        data ->> 'sourceType' as source_type,
        data ->> 'sourceContractId' as source_contract_id,
-       data ->> 'sourceTitle' as source_title
+       data ->> 'sourceTitle' as source_title,
+       data ->> 'sourceUserId' as source_user_id
      ${unseenSince}
      order by created_time desc, id desc limit $(limit)`,
     { userId, seenAfter, limit: legacyUnseenLimit },
@@ -193,6 +198,7 @@ function readNewestUnseen(pg: SupabaseDirectClient, userId: string, seenAfter: n
       sourceType: row.source_type,
       sourceContractId: row.source_contract_id ?? undefined,
       sourceTitle: row.source_title ?? undefined,
+      sourceUserId: row.source_user_id ?? undefined,
     })
   )
 }

@@ -47,14 +47,23 @@ export type Notification = {
 
 export type UnseenNotification = Pick<
   Notification,
-  'id' | 'userId' | 'createdTime' | 'reason' | 'sourceType' | 'sourceContractId' | 'sourceTitle'
+  | 'id'
+  | 'userId'
+  | 'createdTime'
+  | 'reason'
+  | 'sourceType'
+  | 'sourceContractId'
+  | 'sourceTitle'
+  | 'sourceUserId'
 >
 
 export const UNSEEN_NOTIFICATION_BADGE_LIMIT = 30
 
-// Unseen notices with these reasons group by day alone, as a day's mana
-// bonuses do (isManaBonus: the Inbox rolls them into one line); others group
-// by day and market. get-unseen-notifications groups the same way in SQL.
+// Unseen notices with these reasons group by day and reason, not by market,
+// as the Inbox shows them: a line a day for each reason, and for new markets
+// one per creator. A day's mana bonuses are one line too (isManaBonus); other
+// notices group by day and market. get-unseen-notifications groups the same
+// way in SQL.
 export const DAY_ONLY_GROUP_REASONS: readonly NotificationReason[] = [
   'contract_from_followed_user',
   'market_movements',
@@ -75,15 +84,15 @@ export function notificationTitle(
 }
 
 export function unseenNotificationGroupKey(notification: UnseenNotification, day: string) {
-  const { reason, sourceContractId, sourceTitle } = notification
+  const { reason, sourceContractId, sourceTitle, sourceUserId } = notification
   if (isManaBonus(notification)) return JSON.stringify([day, 'mana-bonuses'])
-  const dayOnly = DAY_ONLY_GROUP_REASONS.includes(reason)
-  return JSON.stringify([
-    day,
-    dayOnly,
-    dayOnly ? null : (sourceContractId ?? null),
-    dayOnly ? null : (sourceTitle ?? null),
-  ])
+  if (DAY_ONLY_GROUP_REASONS.includes(reason)) {
+    // The Inbox names a new market's creator by the username it reads for
+    // sourceUserId, so the id groups them as it does, even after a rename.
+    const creator = reason === 'contract_from_followed_user' ? (sourceUserId ?? null) : null
+    return JSON.stringify([day, true, reason, creator])
+  }
+  return JSON.stringify([day, false, sourceContractId ?? null, sourceTitle ?? null])
 }
 
 export type NotificationReason = notification_reason_types | notification_preference
