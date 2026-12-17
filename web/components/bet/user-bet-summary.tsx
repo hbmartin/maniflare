@@ -42,6 +42,8 @@ type BetsSummaryProps = {
   areYourBets: boolean
   className?: string
   includeSellButton?: User | null | undefined
+  // The market page shares from its header, not beside the position.
+  hideShare?: boolean
   sellQuote?: { status: SellQuoteStatus; refresh: () => void }
 }
 
@@ -60,7 +62,7 @@ function VersusSummary(props: BetsSummaryProps) {
 }
 
 function PositionSummary(props: BetsSummaryProps) {
-  const { contract, metric, className, includeSellButton, areYourBets } = props
+  const { contract, metric, className, includeSellButton, areYourBets, hideShare } = props
   const { resolution, outcomeType } = contract
   const [showShareModal, setShowShareModal] = useState(false)
   const [showAdminSellModal, setShowAdminSellModal] = useState(false)
@@ -220,7 +222,7 @@ function PositionSummary(props: BetsSummaryProps) {
                 hideStatus={true}
                 quote={props.sellQuote}
               />
-              {maxSharesOutcome && (yesWinnings > 1 || noWinnings > 1) && (
+              {!hideShare && maxSharesOutcome && (yesWinnings > 1 || noWinnings > 1) && (
                 <Button
                   className="py-1!"
                   size="xs"
@@ -280,7 +282,7 @@ function PositionSummary(props: BetsSummaryProps) {
               <Button
                 className="h-10"
                 size={'lg'}
-                color={'red-outline'}
+                color={'gray-outline'}
                 onClick={() => setShowAdminSellModal(true)}
               >
                 <ModActionBadge admin className="mr-1" />

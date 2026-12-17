@@ -7,15 +7,15 @@ import { Answer } from 'common/answer'
 import { hasAllAnswersForCopy } from 'common/answer-probs'
 import { Bet } from 'common/bet'
 import { HistoryPoint, MultiBase64Points, MultiPoints, unserializeBase64Multi } from 'common/chart'
-import { isBinaryMulti, tradingAllowed, type Contract, type ContractParams } from 'common/contract'
+import { MarketPageDetails } from 'common/api/market-page'
+import { isBinaryMulti, type Contract, type ContractParams } from 'common/contract'
 import { isSummary } from 'common/contract-metric'
 import { movedProbability } from 'common/multi-chart'
 import { base64toPoints } from 'common/chart'
 import { maxBy, uniqBy } from 'lodash'
 import Image from 'next/image'
 import { useRouter } from 'next/router'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { BetsSummary } from 'web/components/bet/user-bet-summary'
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ScrollToTopButton } from 'web/components/buttons/scroll-to-top-button'
 import { SignInButton, SignInCallout } from 'web/components/buttons/sign-in-button'
 import { BackButton } from 'web/components/contract/back-button'
@@ -63,11 +63,18 @@ import { track } from 'web/lib/service/analytics'
 import { scrollIntoViewCentered } from 'web/lib/util/scroll'
 import { ManifoldLogo } from '../nav/manifold-logo'
 import { CreatorSharePanel, NonCreatorSharePanel } from './creator-share-panel'
-import { YourTrades } from './your-trades'
+import { showsResultsCard } from './market-results'
+import { ResultsCard } from './results-card'
+import { YourPositionCard } from './your-position-card'
 
 const NO_BLOCKED_USERS: string[] = []
 
-export function ContractPageContent(props: ContractParams) {
+export function ContractPageContent(
+  props: ContractParams & {
+    // Read with the page; undefined if that read failed.
+    details?: MarketPageDetails
+  }
+) {
   const {
     comments,
     relatedContracts,
@@ -139,6 +146,52 @@ export function ContractPageContent(props: ContractParams) {
   })
 
   const { isResolved, outcomeType, resolution, closeTime, creatorId } = liveContract
+
+  // What the page shows beyond the market. Read again if the page came
+  // without it, or if the market resolved while open: its results are new.
+  const [details, setDetails] = useState(props.details)
+  const resolvedSinceLoad = !!isResolved && !props.contract.isResolved
+  const needsDetails = !props.details || resolvedSinceLoad
+  useEffect(() => {
+    if (!needsDetails) return
+    let cancelled = false
+    api('market/:id/page-details', { id: props.contract.id })
+      .then((read) => {
+        if (!cancelled) setDetails(read)
+      })
+      .catch((error) => console.error(error))
+    return () => {
+      cancelled = true
+    }
+  }, [needsDetails, resolvedSinceLoad, props.contract.id])
+  const hasApiBets = !!details?.hasApiBets || bets.some((bet) => bet.isApi)
+
+  const resultsShown = showsResultsCard(liveContract)
+  const positionCard = useMemo(
+    () =>
+      user && !resultsShown ? (
+        <YourPositionCard
+          contract={liveContract}
+          metrics={allMetrics}
+          user={user}
+          yourNewBets={yourNewBets}
+        />
+      ) : undefined,
+    [user, resultsShown, liveContract, allMetrics, yourNewBets]
+  )
+  const renderResults = useCallback(
+    (chart: ReactNode) => (
+      <ResultsCard
+        contract={liveContract}
+        details={details}
+        metric={myContractMetrics}
+        user={user}
+        yourNewBets={yourNewBets}
+        chart={chart}
+      />
+    ),
+    [liveContract, details, myContractMetrics, user, yourNewBets]
+  )
   const { coverImageUrl } = liveContract
 
   const isCreator = creatorId === user?.id
@@ -229,14 +282,14 @@ export function ContractPageContent(props: ContractParams) {
           <SignInButton location="market page header" />
         </Row>
       )}
-      <article className="bg-canvas-0 border-ink-200 w-full min-w-0 pb-6 sm:my-6 sm:rounded-2xl sm:border">
+      <article className="w-full min-w-0 pb-6">
         {coverImageUrl && !imageError && (
           <div className="relative h-32 sm:h-48">
             <Image
               fill
               alt=""
               sizes="(max-width: 840px) 100vw, 840px"
-              className="object-cover sm:rounded-t-2xl"
+              className="object-cover sm:rounded-xl"
               src={coverImageUrl}
               onError={() => {
                 track('image error on contract', {
@@ -252,10 +305,8 @@ export function ContractPageContent(props: ContractParams) {
         )}
         <Row
           className={clsx(
-            'sticky top-0 z-20 h-14 w-full items-center justify-between px-2 sm:px-5',
-            headerStuck
-              ? 'border-ink-200 bg-canvas-0/95 border-b backdrop-blur-xs'
-              : 'bg-canvas-0 sm:rounded-t-2xl',
+            'sticky top-0 z-20 h-14 w-full items-center justify-between px-2 sm:px-0',
+            headerStuck ? 'border-ink-200 bg-canvas-0/95 border-b backdrop-blur-xs' : 'bg-canvas-0',
             user === null && 'hidden md:flex'
           )}
         >
@@ -273,7 +324,7 @@ export function ContractPageContent(props: ContractParams) {
           </Row>
           <HeaderActions contract={liveContract} hasAllAnswers={hasAllAnswers} />
         </Row>
-        <Col className="min-w-0 px-4 pt-2 sm:px-8">
+        <Col className="min-w-0 px-4 pt-2 sm:px-0">
           <Col className="w-full gap-3 lg:gap-4">
             <Col>
               <div ref={titleRef}>
@@ -348,36 +399,11 @@ export function ContractPageContent(props: ContractParams) {
                   userHasBet={!!myContractMetrics}
                   graphUser={graphUser}
                   setGraphUser={setGraphUser}
+                  positionCard={positionCard}
+                  renderResults={resultsShown ? renderResults : undefined}
                 />
                 <NextMarketPrompt contract={liveContract} placement="page" className="mb-2" />
               </AnswerBetTrackingLocationContext.Provider>
-
-              {myContractMetrics && (
-                <BetsSummary
-                  metric={myContractMetrics}
-                  answerMetrics={allMetrics}
-                  areYourBets
-                  className="border-ink-200 mb-2 "
-                  contract={liveContract}
-                  includeSellButton={
-                    tradingAllowed(liveContract) &&
-                    (outcomeType === 'NUMBER' ||
-                      outcomeType === 'MULTIPLE_CHOICE' ||
-                      isBinaryMulti(liveContract) ||
-                      outcomeType === 'BINARY' ||
-                      outcomeType === 'PSEUDO_NUMERIC' ||
-                      outcomeType === 'STONK')
-                      ? user
-                      : undefined
-                  }
-                />
-              )}
-
-              <YourTrades
-                contract={liveContract}
-                yourNewBets={yourNewBets}
-                contractMetric={myContractMetrics}
-              />
             </Col>
           </Col>
           {showReview && user && (
@@ -402,10 +428,12 @@ export function ContractPageContent(props: ContractParams) {
                 }
               />
               <button
-                className="text-ink-400 hover:text-ink-600 absolute right-0 top-0 p-4"
+                type="button"
+                aria-label="Close review"
+                className="text-ink-500 hover:text-ink-700 absolute right-0 top-0 p-3"
                 onClick={() => setShowReview(false)}
               >
-                <XMarkIcon className="h-5 w-5" />
+                <XMarkIcon className="h-5 w-5" aria-hidden />
               </button>
             </div>
           )}
@@ -487,6 +515,7 @@ export function ContractPageContent(props: ContractParams) {
               totalComments={totalComments}
               setGraphUser={setGraphUser}
               setHideGraph={setHideGraph}
+              hasApiBets={hasApiBets}
             />
           </div>
           <RelatedContracts contracts={relatedMarkets} loadMore={loadMore} />
@@ -552,7 +581,10 @@ const useBetData = (props: {
     () => uniqBy(isNumber ? newBets : newBetsWithoutRedemptions, 'id'),
     [newBets.length]
   )
-  const yourNewBets = newBets.filter((bet) => userId && bet.userId === userId)
+  const yourNewBets = useMemo(
+    () => newBets.filter((bet) => userId && bet.userId === userId),
+    [newBets, userId]
+  )
 
   // Decoded once: the server's points never change while the page is open.
   const serverMultiPoints = useMemo(

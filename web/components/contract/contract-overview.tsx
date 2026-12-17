@@ -35,7 +35,7 @@ import { filterDefined } from 'common/util/array'
 import { formatMoney, formatPercent } from 'common/util/format'
 import { searchInAny } from 'common/util/search-text'
 import { isEqual } from 'lodash'
-import { FaChartArea } from 'react-icons/fa'
+import { ChartBarIcon } from '@heroicons/react/24/outline'
 import { BinaryMultiAnswersPanel } from 'web/components/answers/binary-multi-answers-panel'
 import { NumberDistributionChart, NumericBetPanel } from 'web/components/answers/numeric-bet-panel'
 import { NumberContractChart } from 'web/components/charts/contract/number'
@@ -115,6 +115,12 @@ export const ContractOverview = memo(
     userHasBet: boolean
     graphUser?: DisplayUser
     setGraphUser?: (user: DisplayUser | undefined) => void
+    // The Member's Position card. A yes/no or multiple-choice market places
+    // it after its bet buttons on phones and under its chart on wider screens.
+    positionCard?: ReactNode
+    // A resolved yes/no or multiple-choice market's results card, around the
+    // chart it is given, in place of its bet buttons.
+    renderResults?: (chart: ReactNode) => ReactNode
   }) => {
     const {
       betPoints,
@@ -130,6 +136,8 @@ export const ContractOverview = memo(
       setShowChartTools,
       graphUser,
       setGraphUser,
+      positionCard,
+      renderResults,
     } = props
 
     const history = {
@@ -137,6 +145,8 @@ export const ContractOverview = memo(
       showChartTools,
       setShowChartTools,
       userHasBet: props.userHasBet,
+      positionCard,
+      renderResults,
     }
     switch (contract.outcomeType) {
       case 'BINARY':
@@ -154,11 +164,14 @@ export const ContractOverview = memo(
         )
       case 'PSEUDO_NUMERIC':
         return (
-          <PseudoNumericOverview
-            contract={contract}
-            betPoints={betPoints as any}
-            resolutionRating={resolutionRating}
-          />
+          <>
+            <PseudoNumericOverview
+              contract={contract}
+              betPoints={betPoints as any}
+              resolutionRating={resolutionRating}
+            />
+            {positionCard}
+          </>
         )
 
       case 'QUADRATIC_FUNDING':
@@ -201,44 +214,58 @@ export const ContractOverview = memo(
         )
       case 'MULTI_NUMERIC':
         return (
-          <MultiNumericOverview
-            contract={contract}
-            points={betPoints as MultiPoints}
-            showResolver={showResolver}
-            showUnresolver={showUnresolver}
-            setShowResolver={setShowResolver}
-            setShowUnresolver={setShowUnresolver}
-            resolutionRating={resolutionRating}
-            onAnswerCommentClick={onAnswerCommentClick}
-          />
+          <>
+            <MultiNumericOverview
+              contract={contract}
+              points={betPoints as MultiPoints}
+              showResolver={showResolver}
+              showUnresolver={showUnresolver}
+              setShowResolver={setShowResolver}
+              setShowUnresolver={setShowUnresolver}
+              resolutionRating={resolutionRating}
+              onAnswerCommentClick={onAnswerCommentClick}
+            />
+            {positionCard}
+          </>
         )
       case 'DATE':
         return (
-          <MultiDateOverview
-            contract={contract}
-            points={betPoints as MultiPoints}
-            showResolver={showResolver}
-            showUnresolver={showUnresolver}
-            setShowResolver={setShowResolver}
-            setShowUnresolver={setShowUnresolver}
-            resolutionRating={resolutionRating}
-            onAnswerCommentClick={onAnswerCommentClick}
-          />
+          <>
+            <MultiDateOverview
+              contract={contract}
+              points={betPoints as MultiPoints}
+              showResolver={showResolver}
+              showUnresolver={showUnresolver}
+              setShowResolver={setShowResolver}
+              setShowUnresolver={setShowUnresolver}
+              resolutionRating={resolutionRating}
+              onAnswerCommentClick={onAnswerCommentClick}
+            />
+            {positionCard}
+          </>
         )
       case 'NUMBER':
         return (
-          <NumberOverview
-            contract={contract}
-            points={betPoints as MultiPoints}
-            showResolver={showResolver}
-            setShowResolver={setShowResolver}
-            resolutionRating={resolutionRating}
-            onAnswerCommentClick={onAnswerCommentClick}
-            chartAnnotations={chartAnnotations}
-          />
+          <>
+            <NumberOverview
+              contract={contract}
+              points={betPoints as MultiPoints}
+              showResolver={showResolver}
+              setShowResolver={setShowResolver}
+              resolutionRating={resolutionRating}
+              onAnswerCommentClick={onAnswerCommentClick}
+              chartAnnotations={chartAnnotations}
+            />
+            {positionCard}
+          </>
         )
       case 'STONK':
-        return <StonkOverview contract={contract} betPoints={betPoints as any} />
+        return (
+          <>
+            <StonkOverview contract={contract} betPoints={betPoints as any} />
+            {positionCard}
+          </>
+        )
       case 'BOUNTIED_QUESTION':
         return <BountyPanel contract={contract} />
       case 'POLL':
@@ -254,6 +281,15 @@ type HistoryControls = {
   showChartTools: boolean
   setShowChartTools: (show: boolean) => void
   userHasBet: boolean
+  positionCard?: ReactNode
+  renderResults?: (chart: ReactNode) => ReactNode
+}
+
+// The Position card's place: straight after the bet buttons on phones, and
+// after the chart (the last of the overview) on wider screens.
+function PositionSlot(props: { children: ReactNode }) {
+  if (!props.children) return null
+  return <div className="min-w-0 sm:order-last">{props.children}</div>
 }
 
 function HistoryHeading(props: HistoryControls & { multi?: boolean }) {
@@ -300,6 +336,29 @@ function BinaryOverview(props: BinaryOverviewProps) {
     tradingAllowed(contract) &&
     !(contract.creatorBannedFromBetting && contract.creatorId === user?.id)
   const change = dayProbChange(contract)
+  // TODO(Stage 4 merge): Part G's market chart replaces these.
+  const chart = (
+    <>
+      <HistoryHeading {...props} />
+      {props.showChartTools ? (
+        <BinaryHistory {...props} />
+      ) : (
+        <ProbabilityHistory
+          name="Yes"
+          points={props.betPoints}
+          totalBets={totalBets}
+          isResolved={contract.isResolved}
+        />
+      )}
+    </>
+  )
+  if (contract.isResolved && props.renderResults)
+    return (
+      <>
+        {props.renderResults(chart)}
+        {resolutionRating}
+      </>
+    )
   return (
     <>
       <div className="grid min-w-0 items-center gap-3 pt-1 sm:grid-cols-2 sm:gap-6">
@@ -361,17 +420,8 @@ function BinaryOverview(props: BinaryOverviewProps) {
         )}
       </div>
       <NextMarketPrompt contract={contract} placement="panel" />
-      <HistoryHeading {...props} />
-      {props.showChartTools ? (
-        <BinaryHistory {...props} />
-      ) : (
-        <ProbabilityHistory
-          name="Yes"
-          points={props.betPoints}
-          totalBets={totalBets}
-          isResolved={contract.isResolved}
-        />
-      )}
+      <PositionSlot>{props.positionCard}</PositionSlot>
+      {chart}
     </>
   )
 }
@@ -617,51 +667,9 @@ const ChoiceOverview = (
     graphedAnswerIds,
     previewStore: hoverStore,
   })
-  return (
+  // TODO(Stage 4 merge): Part G's market chart replaces this.
+  const chart = (
     <>
-      {!shouldAnswersSumToOne && isMultiCpmm(contract) && showUnresolver ? (
-        <IndependentAnswersUnresolvePanel
-          contract={contract}
-          onClose={() => setShowUnresolver(false)}
-          show={showUnresolver}
-        />
-      ) : !shouldAnswersSumToOne && isMultiCpmm(contract) ? (
-        <IndependentAnswersResolvePanel
-          contract={contract}
-          onClose={() => setShowResolver(false)}
-          show={showResolver}
-        />
-      ) : showResolver ? (
-        <GradientContainer>
-          <AnswersResolvePanel
-            contract={contract as CPMMMultiContract}
-            onClose={() => setShowResolver(false)}
-          />
-        </GradientContainer>
-      ) : null}
-      {!showResolver && !showUnresolver && (
-        <>
-          {resolutionRating}
-          <AnswersPanel
-            selectedAnswerIds={selectedAnswerIds}
-            contract={contract}
-            onAnswerCommentClick={onAnswerCommentClick}
-            onAnswerHover={onAnswerHover}
-            onAnswerClick={onAnswerClick}
-            sort={sort}
-            setSort={setSort}
-            query={query}
-            setQuery={setQuery}
-            showSetDefaultSort={showSetDefaultSort}
-          />
-        </>
-      )}
-      {contract.resolution === 'CANCEL' ? (
-        <div className="flex items-end gap-2 text-2xl sm:text-3xl">
-          <span className="text-base">Resolved</span>
-          <CancelLabel />
-        </div>
-      ) : null}
       <HistoryHeading {...props} multi />
       <Row className="relative mb-2 flex-wrap items-center justify-end gap-1">
         {loading && <LoadingIndicator spinnerColor="border-ink-400" size="sm" />}
@@ -723,6 +731,61 @@ const ChoiceOverview = (
           answers={contract.answers}
         />
       ) : null}
+    </>
+  )
+  const results = contract.isResolved ? props.renderResults?.(chart) : undefined
+  return (
+    <>
+      {!shouldAnswersSumToOne && isMultiCpmm(contract) && showUnresolver ? (
+        <IndependentAnswersUnresolvePanel
+          contract={contract}
+          onClose={() => setShowUnresolver(false)}
+          show={showUnresolver}
+        />
+      ) : !shouldAnswersSumToOne && isMultiCpmm(contract) ? (
+        <IndependentAnswersResolvePanel
+          contract={contract}
+          onClose={() => setShowResolver(false)}
+          show={showResolver}
+        />
+      ) : showResolver ? (
+        <GradientContainer>
+          <AnswersResolvePanel
+            contract={contract as CPMMMultiContract}
+            onClose={() => setShowResolver(false)}
+          />
+        </GradientContainer>
+      ) : null}
+      {results}
+      {!showResolver && !showUnresolver && (
+        <>
+          {resolutionRating}
+          <AnswersPanel
+            selectedAnswerIds={selectedAnswerIds}
+            contract={contract}
+            onAnswerCommentClick={onAnswerCommentClick}
+            onAnswerHover={onAnswerHover}
+            onAnswerClick={onAnswerClick}
+            sort={sort}
+            setSort={setSort}
+            query={query}
+            setQuery={setQuery}
+            showSetDefaultSort={showSetDefaultSort}
+          />
+        </>
+      )}
+      <PositionSlot>{props.positionCard}</PositionSlot>
+      {!results && (
+        <>
+          {contract.resolution === 'CANCEL' ? (
+            <div className="flex items-end gap-2 text-2xl sm:text-3xl">
+              <span className="text-base">Resolved</span>
+              <CancelLabel />
+            </div>
+          ) : null}
+          {chart}
+        </>
+      )}
     </>
   )
 }
@@ -877,7 +940,7 @@ const NumberOverview = (props: {
             onClick={() => setShowDistribution(true)}
           >
             <div className={clsx('rounded-md px-1 py-1.5', showDistribution && 'bg-primary-100')}>
-              <FaChartArea className={clsx('h-4 w-4', showDistribution && 'text-ink-800')} />
+              <ChartBarIcon className={clsx('h-4 w-4', showDistribution && 'text-ink-800')} />
             </div>
           </button>
           <TimeRangePicker
@@ -1155,24 +1218,9 @@ const BinaryChoiceOverview = (
 
   const mainAnswer = getMainBinaryMCAnswer(contract)!
   const betPoints = mainAnswer ? props.points[mainAnswer.id] : []
-  return (
+  // TODO(Stage 4 merge): Part G's market chart replaces this.
+  const chart = (
     <>
-      {showResolver ? (
-        <GradientContainer>
-          <AnswersResolvePanel contract={contract} onClose={() => setShowResolver(false)} />
-        </GradientContainer>
-      ) : (
-        <>
-          {resolutionRating}
-          <BinaryMultiAnswersPanel contract={contract} />
-        </>
-      )}
-      {contract.resolution === 'CANCEL' ? (
-        <div className="flex items-end gap-2 text-2xl sm:text-3xl">
-          <span className="text-base">Resolved</span>
-          <CancelLabel />
-        </div>
-      ) : null}
       <HistoryHeading {...props} />
       {!props.showChartTools ? (
         <ProbabilityHistory
@@ -1223,6 +1271,34 @@ const BinaryChoiceOverview = (
               setHoveredAnnotation={setHoveredAnnotation}
             />
           ) : null}
+        </>
+      )}
+    </>
+  )
+  const results = contract.isResolved ? props.renderResults?.(chart) : undefined
+  return (
+    <>
+      {results}
+      {showResolver ? (
+        <GradientContainer>
+          <AnswersResolvePanel contract={contract} onClose={() => setShowResolver(false)} />
+        </GradientContainer>
+      ) : (
+        <>
+          {resolutionRating}
+          <BinaryMultiAnswersPanel contract={contract} />
+        </>
+      )}
+      <PositionSlot>{props.positionCard}</PositionSlot>
+      {!results && (
+        <>
+          {contract.resolution === 'CANCEL' ? (
+            <div className="flex items-end gap-2 text-2xl sm:text-3xl">
+              <span className="text-base">Resolved</span>
+              <CancelLabel />
+            </div>
+          ) : null}
+          {chart}
         </>
       )}
     </>

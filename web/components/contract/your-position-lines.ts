@@ -1,0 +1,124 @@
+import { sumBy } from 'lodash'
+
+import { Answer } from 'common/answer'
+import { getProbability } from 'common/calculate'
+import { BinaryContract, Contract, isMultiCpmm } from 'common/contract'
+import { ContractMetric, isSummary } from 'common/contract-metric'
+import { canTakeLoans, isMarketEligibleForLoan } from 'common/loans'
+import {
+  formatMoney,
+  formatMoneyChange,
+  formatPercentOfShown,
+  formatShares,
+} from 'common/util/format'
+
+// Fewer shares than this read as none: formatShares writes them as 0.
+const MIN_SHARES = 0.05
+
+/**
+ * One Position the card describes: a yes/no market's, or one answer's on a
+ * multiple-choice market.
+ */
+export type PositionLine = {
+  key: string
+  /** The answer held, on a multiple-choice market. */
+  answer?: Answer
+  outcome: 'YES' | 'NO'
+  shares: number
+  /** Position value: each share at the current Chance. */
+  value: number
+  /** What is still invested in the shares held. */
+  spent: number
+  profit: number
+  metric: ContractMetric
+}
+
+/** Whether the Position card describes `contract`'s Positions line by line. */
+export const hasPositionLines = (contract: Contract) =>
+  contract.outcomeType === 'BINARY' || contract.outcomeType === 'MULTIPLE_CHOICE'
+
+/**
+ * The Positions a Member holds on `contract`, from their metrics on it: one
+ * on a yes/no market, one per answer held on a multiple-choice market, in
+ * answer order. Empty for any other kind of market.
+ */
+export function getPositionLines(
+  contract: Contract,
+  metrics: ContractMetric[] | undefined
+): PositionLine[] {
+  if (!metrics?.length || !hasPositionLines(contract)) return []
+  if (contract.outcomeType === 'BINARY') {
+    const summary = metrics.find(isSummary)
+    const line = summary && toLine(summary, getProbability(contract as BinaryContract))
+    return line ? [line] : []
+  }
+  if (!isMultiCpmm(contract)) return []
+  return contract.answers.flatMap((answer) => {
+    const metric = metrics.find((m) => m.answerId === answer.id)
+    const line = metric && toLine(metric, answer.prob, answer)
+    return line ? [line] : []
+  })
+}
+
+function toLine(metric: ContractMetric, prob: number, answer?: Answer): PositionLine | undefined {
+  const yes = metric.totalShares?.YES ?? 0
+  const no = metric.totalShares?.NO ?? 0
+  if (Math.max(yes, no) < MIN_SHARES) return undefined
+  const outcome = yes >= no ? 'YES' : 'NO'
+  return {
+    key: answer?.id ?? 'market',
+    ...(answer && { answer }),
+    outcome,
+    shares: Math.abs(yes - no),
+    value: prob * yes + (1 - prob) * no,
+    spent: metric.invested,
+    profit: metric.profit,
+    metric,
+  }
+}
+
+/** The plain sentence the card opens a Position with. */
+export function positionSentence(line: Pick<PositionLine, 'answer' | 'outcome' | 'shares'>) {
+  const { answer, outcome, shares } = line
+  const held = `You hold ${formatShares(shares)} ${outcome} ${shares === 1 ? 'share' : 'shares'}`
+  const pays = `${shares === 1 ? 'It pays' : 'They pay'} ${formatMoney(shares)}`
+  if (!answer) return `${held}. ${pays} if this resolves ${outcome}.`
+  const name = answer.isOther ? 'Other' : answer.text
+  return `${held} on ${name}. ${pays} if ${name} ${outcome === 'YES' ? 'wins' : 'doesn’t win'}.`
+}
+
+/** "+Ṁ6 (+30%)": the profit, and its share of the Spent figure shown. */
+export function profitWithPercent(profit: number, spent: number) {
+  const percent = formatPercentOfShown(profit, spent)
+  return percent ? `${formatMoneyChange(profit)} (${percent})` : formatMoneyChange(profit)
+}
+
+/**
+ * The Loans the Member has on `contract`, free and margin together: on a
+ * multiple-choice market they are kept per answer.
+ */
+export const loanOn = (contract: Contract, metrics: ContractMetric[] | undefined) =>
+  sumBy(
+    (metrics ?? []).filter((m) => (isMultiCpmm(contract) ? !isSummary(m) : isSummary(m))),
+    (m) => (m.loan ?? 0) + (m.marginLoan ?? 0)
+  )
+
+/**
+ * Whether the card offers Loan: when this Position can back the Member's
+ * daily loan (the market rules in common/loans), or already does.
+ */
+export function showsLoan(
+  contract: Contract,
+  user: { bonusEligibility?: string } | null | undefined,
+  loan: number
+) {
+  if (loan > 0) return true
+  if (!user || contract.token !== 'MANA' || contract.isResolved) return false
+  if (!canTakeLoans(user)) return false
+  return isMarketEligibleForLoan({
+    visibility: contract.visibility,
+    isRanked: contract.isRanked,
+    uniqueBettorCount: contract.uniqueBettorCount ?? 0,
+    createdTime: contract.createdTime,
+  }).eligible
+}
