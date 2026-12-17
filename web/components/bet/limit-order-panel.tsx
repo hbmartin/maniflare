@@ -1,4 +1,5 @@
 import { ChevronUpDownIcon } from '@heroicons/react/20/solid'
+import { ArrowUpOnSquareIcon } from '@heroicons/react/24/outline'
 import { InfoTip } from 'web/components/widgets/info-tip'
 import { celebrate } from 'web/lib/celebrate'
 import { useEvent } from 'client-common/hooks/use-event'
@@ -21,7 +22,6 @@ import dayjs from 'dayjs'
 import { capitalize, clamp } from 'lodash'
 import { useEffect, useId, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { LuShare } from 'react-icons/lu'
 import { Input } from 'web/components/widgets/input'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { api } from 'web/lib/api/api'
@@ -623,7 +623,7 @@ export default function LimitOrderPanel(props: {
                   <Row className="items-center gap-2">
                     <div className="flex h-6 w-6 items-center justify-center rounded-full bg-teal-500/10">
                       <svg
-                        className="h-3.5 w-3.5 text-teal-600"
+                        className="h-3.5 w-3.5 text-teal-700"
                         fill="none"
                         viewBox="0 0 24 24"
                         stroke="currentColor"
@@ -640,7 +640,7 @@ export default function LimitOrderPanel(props: {
                     className="text-primary-600 hover:text-primary-700 flex items-center gap-1.5 text-sm font-medium transition-colors"
                     onClick={() => setIsSharing(true)}
                   >
-                    <LuShare className="h-4 w-4" aria-hidden />
+                    <ArrowUpOnSquareIcon className="h-4 w-4" aria-hidden />
                     Share
                   </button>
                 </Row>

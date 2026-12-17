@@ -124,13 +124,23 @@ export function DangerZone(props: {
   return (
     <Row className="my-2 w-full flex-wrap justify-end gap-2">
       {canReview && !showReview && (
-        <Button color="gray" size="2xs" className="self-end" onClick={() => setShowReview(true)}>
+        <Button
+          color="gray-outline"
+          size="2xs"
+          className="self-end"
+          onClick={() => setShowReview(true)}
+        >
           Review
         </Button>
       )}
 
       {canUpdateReview && !showReview && (
-        <Button color="gray" size="2xs" className="self-end" onClick={() => setShowReview(true)}>
+        <Button
+          color="gray-outline"
+          size="2xs"
+          className="self-end"
+          onClick={() => setShowReview(true)}
+        >
           Update review
         </Button>
       )}
@@ -143,7 +153,7 @@ export function DangerZone(props: {
         <>
           <Button
             size="2xs"
-            color={isCreator ? 'gray' : 'purple-outline'}
+            color="gray-outline"
             onClick={() => {
               setShowResolver(false)
               setShowUnresolver(!showUnresolver)

@@ -18,7 +18,6 @@ import { useUniqueBettorCountOnAnswer } from 'web/hooks/use-unique-bettor-count-
 import { Button, ColorType } from 'web/components/buttons/button'
 import { UserHovercard } from '../user/user-hovercard'
 import { useBountyAwardCount } from 'web/hooks/use-bounties'
-import { FaUser } from 'react-icons/fa6'
 import { shortenNumber } from 'common/util/formatNumber'
 import { useBetsOnce } from 'client-common/hooks/use-bets'
 import { api } from 'web/lib/api/api'
@@ -76,7 +75,7 @@ export function TradesButton(props: {
         >
           <Tooltip text={tooltipText} placement="bottom" noTap>
             <Row className="relative items-center gap-0.5">
-              <FaUser className=" h-2.5 w-2.5" />
+              <UserIcon className="h-3 w-3" aria-hidden />
               <TradesNumber contract={contract} answer={answer} className="text-ink-600" />
             </Row>
           </Tooltip>

@@ -3,6 +3,7 @@ import { goToSignIn } from 'web/lib/auth/client'
 import { User } from 'common/user'
 import { track } from 'web/lib/service/analytics'
 import { Button } from 'web/components/buttons/button'
+import { NO_OUTLINE, YES_OUTLINE } from './outcome-outline'
 import { useState } from 'react'
 import { Modal } from 'web/components/layout/modal'
 import { NumericBetPanel } from 'web/components/answers/numeric-bet-panel'
@@ -21,7 +22,8 @@ export function NumericBetButton(props: {
     <Row className=" gap-2">
       <Button
         size="xs"
-        color={'red-outline'}
+        color="none"
+        className={NO_OUTLINE}
         onClick={(e) => {
           e.preventDefault()
           e.stopPropagation()
@@ -38,7 +40,8 @@ export function NumericBetButton(props: {
       </Button>
       <Button
         size="xs"
-        color={'green-outline'}
+        color="none"
+        className={YES_OUTLINE}
         onClick={(e) => {
           e.preventDefault()
           e.stopPropagation()

@@ -1,7 +1,12 @@
 'use client'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react'
 import { Cog6ToothIcon } from '@heroicons/react/24/outline'
-import { ArrowSmallDownIcon, ArrowSmallUpIcon, ChevronDownIcon } from '@heroicons/react/20/solid'
+import {
+  ArrowSmallDownIcon,
+  ArrowSmallUpIcon,
+  CheckIcon,
+  ChevronDownIcon,
+} from '@heroicons/react/20/solid'
 import { clearAPIGetterCache } from 'client-common/hooks/use-api-getter'
 import { useContractBets } from 'client-common/hooks/use-bets'
 import { useEvent } from 'client-common/hooks/use-event'
@@ -611,7 +616,7 @@ function BetsTable(props: {
             <span className="ml-1 text-sm">Columns</span>
           </MenuButton>
           <MenuItems className="bg-canvas-0 border-ink-200 absolute right-0 z-20 mt-1 h-80 w-48 overflow-y-auto rounded-md border shadow-lg">
-            <div className="border-ink-200 border-b px-4 py-2 text-xs font-semibold">
+            <div className="border-ink-200 border-b px-4 py-2 text-sm font-semibold">
               Customize columns
             </div>
             {availableColumns.map((column) => (
@@ -639,7 +644,9 @@ function BetsTable(props: {
                       }}
                     >
                       {column.label}
-                      {isSelected && <span className="text-primary-600 ml-2">✓</span>}
+                      {isSelected && (
+                        <CheckIcon className="text-primary-700 ml-2 h-4 w-4" aria-label="Shown" />
+                      )}
                     </button>
                   )
                 }}
@@ -779,7 +786,7 @@ function BetsTable(props: {
                                     <div
                                       className={clsx(
                                         'text-sm font-semibold',
-                                        metric.profit > 0 ? 'text-teal-500' : 'text-ink-500'
+                                        metric.profit > 0 ? 'text-teal-700' : 'text-ink-500'
                                       )}
                                     >
                                       <Tooltip
@@ -792,7 +799,7 @@ function BetsTable(props: {
                                           className={clsx(
                                             'ml-1 rounded-full px-1.5 py-0.5 text-xs',
                                             metric.profitPercent > 0
-                                              ? 'bg-teal-100 text-teal-800'
+                                              ? 'bg-teal-100 text-teal-700'
                                               : 'bg-canvas-50 text-ink-600'
                                           )}
                                         >
@@ -809,7 +816,7 @@ function BetsTable(props: {
                                 <div
                                   className={clsx(
                                     'font-semibold',
-                                    metric.profitPercent > 0 ? 'text-teal-500' : 'text-ink-600'
+                                    metric.profitPercent > 0 ? 'text-teal-700' : 'text-ink-600'
                                   )}
                                 >
                                   {formatWithToken({
@@ -821,14 +828,14 @@ function BetsTable(props: {
                                   <div
                                     className={clsx(
                                       'text-sm font-semibold',
-                                      metric.profitPercent > 0 ? 'text-teal-500' : 'text-ink-500'
+                                      metric.profitPercent > 0 ? 'text-teal-700' : 'text-ink-500'
                                     )}
                                   >
                                     <span
                                       className={clsx(
                                         'ml-1 rounded-full px-1.5 py-0.5 text-xs',
                                         metric.profitPercent > 0
-                                          ? 'bg-teal-100 text-teal-800'
+                                          ? 'bg-teal-100 text-teal-700'
                                           : 'bg-canvas-50 text-ink-600'
                                       )}
                                     >
@@ -843,7 +850,7 @@ function BetsTable(props: {
                               <div
                                 className={clsx(
                                   ' font-semibold',
-                                  metric.profitPercent > 0 ? 'text-teal-500' : 'text-ink-600'
+                                  metric.profitPercent > 0 ? 'text-teal-700' : 'text-ink-600'
                                 )}
                               >
                                 {metric.profitPercent > 0 ? '+' : ''}
@@ -863,7 +870,7 @@ function BetsTable(props: {
                                     className={clsx(
                                       'text-sm font-semibold',
                                       (metric.from?.day.profitPercent ?? 0) > 0
-                                        ? 'text-teal-500'
+                                        ? 'text-teal-700'
                                         : 'text-ink-500'
                                     )}
                                   >
@@ -871,7 +878,7 @@ function BetsTable(props: {
                                       className={clsx(
                                         'ml-1 rounded-full px-1.5 py-0.5 text-xs',
                                         (metric.from?.day.profitPercent ?? 0) > 0
-                                          ? 'bg-teal-100 text-teal-800'
+                                          ? 'bg-teal-100 text-teal-700'
                                           : 'bg-canvas-50 text-ink-600'
                                       )}
                                     >
@@ -894,7 +901,7 @@ function BetsTable(props: {
                                   className={clsx(
                                     'text-sm font-semibold',
                                     (metric.from?.week.profitPercent ?? 0) > 0
-                                      ? 'text-teal-500'
+                                      ? 'text-teal-700'
                                       : 'text-ink-500'
                                   )}
                                 >
@@ -902,7 +909,7 @@ function BetsTable(props: {
                                     className={clsx(
                                       'ml-1 rounded-full px-1.5 py-0.5 text-xs',
                                       (metric.from?.week.profitPercent ?? 0) > 0
-                                        ? 'bg-teal-100 text-teal-800'
+                                        ? 'bg-teal-100 text-teal-700'
                                         : 'bg-canvas-50 text-ink-600'
                                     )}
                                   >
@@ -959,7 +966,7 @@ function BetsTable(props: {
                                 className={clsx(
                                   'font-semibold',
                                   (metric.from?.day.profitPercent ?? 0) > 0
-                                    ? 'text-teal-500'
+                                    ? 'text-teal-700'
                                     : 'text-ink-600'
                                 )}
                               >
@@ -1033,9 +1040,9 @@ function BetsTable(props: {
                                     className={clsx(
                                       'font-semibold',
                                       changeSinceLastTrade < 0
-                                        ? 'text-teal-500'
+                                        ? 'text-teal-700'
                                         : changeSinceLastTrade > 0
-                                          ? 'text-scarlet-500'
+                                          ? 'text-ink-700'
                                           : 'text-ink-600'
                                     )}
                                   >

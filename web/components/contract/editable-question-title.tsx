@@ -58,10 +58,10 @@ function QuestionEditor(props: {
         }}
       />
       <IconButton aria-label="Save question" onClick={() => onSave(text)} size="xs">
-        <CheckIcon className="h-4 w-4 text-teal-600" />
+        <CheckIcon className="text-primary-700 h-4 w-4" aria-hidden />
       </IconButton>
       <IconButton aria-label="Cancel editing question" onClick={() => setEditing(false)} size="xs">
-        <XMarkIcon className="text-scarlet-400 h-4 w-4" />
+        <XMarkIcon className="text-ink-600 h-4 w-4" aria-hidden />
       </IconButton>
     </div>
   )

@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { useState } from 'react'
 import { Button } from '../buttons/button'
+import { NO_OUTLINE, YES_OUTLINE } from './outcome-outline'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 import { Modal, MODAL_CLASS } from '../layout/modal'
@@ -55,21 +56,22 @@ export function BetButton(props: {
   return (
     <div className={className}>
       <Button
-        color="green-outline"
+        color="none"
         size="xs"
         aria-label={`${labels?.yes ?? `${capitalize(TRADE_TERM)} Yes`} on ${
           questionTitle ?? contract.question
         }`}
         aria-haspopup="dialog"
         onClick={() => handleBetButtonClick('YES')}
-        className="mr-2"
+        className={clsx(YES_OUTLINE, 'mr-2')}
       >
         {labels?.yes ?? `${capitalize(TRADE_TERM)} Yes`}
       </Button>
 
       <Button
-        color="red-outline"
+        color="none"
         size="xs"
+        className={NO_OUTLINE}
         aria-label={`${labels?.no ?? `${capitalize(TRADE_TERM)} No`} on ${
           questionTitle ?? contract.question
         }`}
@@ -101,10 +103,10 @@ export function BetButton(props: {
             <Row className="mt-3 justify-end">
               <a
                 href={`/${contract.creatorUsername}/${contract.slug}`}
-                className="text-ink-400 hover:text-ink-600 text-[13px] transition-colors"
+                className="text-ink-600 hover:text-ink-900 inline-flex min-h-11 items-center text-sm transition-colors"
                 onClick={() => setDialogueThatIsOpen(undefined)}
               >
-                View market →
+                See market →
               </a>
             </Row>
           </Col>

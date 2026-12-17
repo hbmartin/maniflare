@@ -1,8 +1,8 @@
 import { resolution } from 'common/contract'
 
 const OUTCOME_TO_COLOR_TEXT = {
-  YES: 'text-teal-600',
-  NO: 'text-scarlet-600 ',
+  YES: 'text-teal-700',
+  NO: 'text-scarlet-700',
   CANCEL: 'text-ink-400',
   MKT: 'text-blue-600 dark:text-blue-200',
 }

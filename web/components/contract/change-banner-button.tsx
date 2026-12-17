@@ -1,4 +1,4 @@
-import { ArrowsPointingOutIcon, CameraIcon } from '@heroicons/react/24/outline'
+import { ArrowsPointingOutIcon, CameraIcon, PhotoIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import { Contract } from 'common/contract'
 import Image from 'next/image'
@@ -13,7 +13,6 @@ import { useMutation } from 'web/hooks/use-mutation'
 import { uploadPublicImage } from 'web/lib/api/upload'
 import { FileUploadButton } from '../buttons/file-upload-button'
 import { LoadingIndicator } from '../widgets/loading-indicator'
-import { TbCameraPlus } from 'react-icons/tb'
 import { updateMarket } from 'web/lib/api/api'
 import { ModActionBadge } from '../moderation/mod-action'
 
@@ -42,13 +41,8 @@ export function ChangeBannerButton(props: { contract?: Contract; className?: str
           }
           className={clsx(
             hasCoverImage
-              ? clsx(
-                  'flex items-center rounded-full p-2 text-white transition-colors',
-                  adminAction
-                    ? 'bg-purple-500/80 hover:bg-purple-700'
-                    : 'bg-black/60 hover:bg-black/80'
-                )
-              : buttonClass('sm', adminAction ? 'purple-outline' : 'gray-white')
+              ? 'flex min-h-11 min-w-11 items-center justify-center rounded-full bg-black/60 p-2 text-white transition-colors hover:bg-black/80'
+              : buttonClass('sm', adminAction ? 'gray-outline' : 'gray-white')
           )}
           onClick={() => setOpen(true)}
         >
@@ -57,7 +51,7 @@ export function ChangeBannerButton(props: { contract?: Contract; className?: str
             hasCoverImage ? (
               <CameraIcon className="h-5 w-5" />
             ) : (
-              <TbCameraPlus className="h-5 w-5 stroke-[2.4]" />
+              <PhotoIcon className="h-5 w-5" aria-hidden />
             )
           ) : (
             <ArrowsPointingOutIcon className="h-5 w-5" />
@@ -101,7 +95,7 @@ export const ChangeBannerModal = (props: {
                   Change
                 </ChangeCoverImageButton>
                 <Button
-                  color={adminAction ? 'purple' : 'indigo'}
+                  color="indigo"
                   onClick={() =>
                     updateMarket({
                       contractId: contract.id,
@@ -154,7 +148,7 @@ const ChangeCoverImageButton = (props: {
     <FileUploadButton
       onFiles={uploadMutation.mutate}
       disabled={uploadMutation.isLoading}
-      className={buttonClass('md', props.adminAction ? 'purple' : 'indigo')}
+      className={buttonClass('md', 'indigo')}
     >
       {uploadMutation.isLoading && <LoadingIndicator size="md" className="mr-2" />}
       {props.adminAction && <ModActionBadge admin className="mr-1" />}

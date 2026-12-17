@@ -79,7 +79,7 @@ export function YesNoCancelSelector(props: {
     <Row className="gap-1">
       {/* Should ideally use a radio group instead of buttons */}
       <Button
-        color={selected === 'YES' ? 'green' : 'gray'}
+        color={selected === 'YES' ? 'green' : 'gray-outline'}
         onClick={() => onSelect('YES')}
         className={btnClassName}
       >
@@ -87,7 +87,7 @@ export function YesNoCancelSelector(props: {
       </Button>
 
       <Button
-        color={selected === 'NO' ? 'red' : 'gray'}
+        color={selected === 'NO' ? 'red' : 'gray-outline'}
         onClick={() => onSelect('NO')}
         className={btnClassName}
       >
@@ -95,7 +95,7 @@ export function YesNoCancelSelector(props: {
       </Button>
 
       <Button
-        color={selected === 'MKT' ? 'blue' : 'gray'}
+        color={selected === 'MKT' ? 'indigo' : 'gray-outline'}
         onClick={() => onSelect('MKT')}
         className={btnClassName}
       >
@@ -103,7 +103,7 @@ export function YesNoCancelSelector(props: {
       </Button>
 
       <Button
-        color={selected === 'CANCEL' ? 'yellow' : 'gray'}
+        color={selected === 'CANCEL' ? 'indigo' : 'gray-outline'}
         onClick={() => onSelect('CANCEL')}
         className={btnClassName}
       >
@@ -125,7 +125,7 @@ export function ChooseCancelSelector(props: {
   return (
     <div className="flex flex-col gap-1 sm:flex-row">
       <Button
-        color={selected === 'CHOOSE_ONE' ? 'green' : 'gray'}
+        color={selected === 'CHOOSE_ONE' ? 'indigo' : 'gray-outline'}
         size="lg"
         onClick={() => onSelect('CHOOSE_ONE')}
         className={btnClassName}
@@ -133,7 +133,7 @@ export function ChooseCancelSelector(props: {
         Choose one
       </Button>
       <Button
-        color={selected === 'CHOOSE_MULTIPLE' ? 'blue' : 'gray'}
+        color={selected === 'CHOOSE_MULTIPLE' ? 'indigo' : 'gray-outline'}
         size="lg"
         onClick={() => onSelect('CHOOSE_MULTIPLE')}
         className={btnClassName}
@@ -141,7 +141,7 @@ export function ChooseCancelSelector(props: {
         Choose many
       </Button>
       <Button
-        color={selected === 'CANCEL' ? 'yellow' : 'gray'}
+        color={selected === 'CANCEL' ? 'indigo' : 'gray-outline'}
         size="lg"
         onClick={() => onSelect('CANCEL')}
         className={btnClassName}
@@ -164,7 +164,7 @@ export function NumberCancelSelector(props: {
   return (
     <Row className={'gap-1'}>
       <Button
-        color={selected === 'NUMBER' ? 'indigo' : 'gray'}
+        color={selected === 'NUMBER' ? 'indigo' : 'gray-outline'}
         size="lg"
         onClick={() => onSelect('NUMBER')}
         className={clsx(btnClassName, 'rounded-l-xl rounded-r-none')}
@@ -173,7 +173,7 @@ export function NumberCancelSelector(props: {
       </Button>
 
       <Button
-        color={selected === 'CANCEL' ? 'yellow' : 'gray'}
+        color={selected === 'CANCEL' ? 'indigo' : 'gray-outline'}
         size="lg"
         onClick={() => onSelect('CANCEL')}
         className={clsx(btnClassName, 'rounded-l-none rounded-r-xl')}
