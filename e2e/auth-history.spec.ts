@@ -100,7 +100,7 @@ test(
 
         await username.fill('   ')
         await expect(join).toBeDisabled()
-        // The page stops a Join it finds invalid, says why, and so no confetti.
+        // The page stops a Join it finds invalid, and says why.
         const problem = member.getByText(
           'A username has only letters, numbers and underscores, 25 at most.'
         )
@@ -108,7 +108,6 @@ test(
           await username.fill(invalid)
           await join.click()
           await expect(problem).toBeVisible()
-          await expect(member.getByTestId('sign-in-confetti')).toHaveCount(0)
           await expect(member).toHaveURL(/\/onboarding/)
         }
 
@@ -126,7 +125,8 @@ test(
           await username.fill(paddedUsername)
           await username.press('Enter')
           await expect(join).toHaveAttribute('aria-busy', 'true')
-          await expect(member.getByTestId('sign-in-confetti')).toBeVisible()
+          // Confetti is for a win, not for joining (decision Q34).
+          await expect(member.getByTestId('sign-in-confetti')).toHaveCount(0)
         } finally {
           releaseJoin()
         }
