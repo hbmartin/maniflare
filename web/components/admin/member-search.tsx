@@ -97,8 +97,10 @@ function MemberResultRow(props: { member: MemberResult }) {
       <span className="min-w-0 flex-1">
         <span className="block font-medium">
           {member.username}
+          {/* A space, so the link reads "alice Admin", not "aliceAdmin". */}
+          {member.role && ' '}
           {member.role && (
-            <span className="text-ink-600 ml-2 text-sm font-normal">
+            <span className="text-ink-600 ml-1 text-sm font-normal">
               {member.role === 'admin' ? 'Admin' : 'Mod'}
             </span>
           )}
