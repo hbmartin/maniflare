@@ -20,11 +20,14 @@ import { AddImageButton } from './add-image-button'
 import { getMarketType } from './create-contract-types'
 import { MarketTypeSuggestionBanner } from './market-type-suggestion-banner'
 import { suggestMarketType } from './market-type-suggestions'
+import type { QuestionTemplate } from './question-templates'
 import { SimilarContractsSection } from './similar-contracts-section'
 import { TemporalAmbiguityBanner } from './temporal-ambiguity-banner'
 
 export function QuestionField(props: {
   state: FormState
+  /** The template the question started from: its example shows as the placeholder. */
+  template?: QuestionTemplate
   error?: string
   onEditQuestion: (question: string) => void
   onSwitchMarketType: (
@@ -39,6 +42,7 @@ export function QuestionField(props: {
 }) {
   const {
     state,
+    template,
     error,
     onEditQuestion,
     onSwitchMarketType,
@@ -52,7 +56,7 @@ export function QuestionField(props: {
   const [dismissedTime, setDismissedTime] = useState(false)
   const [touched, setTouched] = useState(false)
   const invalid = error || (touched && !question.trim() ? 'Enter a question.' : undefined)
-  const format = getMarketType(outcomeType)
+  const example = template?.example ?? getMarketType(outcomeType)?.example
   const suggestion =
     outcomeType &&
     !dismissedSuggestion &&
@@ -78,7 +82,7 @@ export function QuestionField(props: {
         required
         aria-invalid={!!invalid}
         aria-describedby={invalid ? 'question-error' : 'question-hint'}
-        placeholder="What's your question?"
+        placeholder={template?.example ?? "What's your question?"}
         className={inputStyle + ' min-h-20 text-lg font-semibold field-sizing-content sm:text-xl'}
         rows={2}
         maxLength={MAX_QUESTION_LENGTH}
@@ -89,9 +93,7 @@ export function QuestionField(props: {
         {invalid}
       </p>
       <p id="question-hint" className="text-ink-700 text-sm">
-        {format
-          ? 'Example · ' + format.example
-          : 'Use a clear deadline and an outcome you can verify.'}
+        {example ? 'Example · ' + example : 'Use a clear deadline and an outcome you can verify.'}
       </p>
       {similarContracts.length > 0 && outcomeType && (
         <SimilarContractsSection

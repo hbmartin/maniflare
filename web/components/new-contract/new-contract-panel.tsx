@@ -33,7 +33,14 @@ import { CostSection } from './cost-section'
 import { LinkedMarketField } from './linked-market-field'
 import { MarketRules, MarketTopics, QuestionField } from './market-preview'
 import { ProminentTypeSelector } from './prominent-type-selector'
-import { hasRules } from './utils/rules'
+import { QuestionTemplatePicker } from './question-template-picker'
+import {
+  canReplaceQuestion,
+  firstBlank,
+  hasBlank,
+  type QuestionTemplate,
+} from './question-templates'
+import { canReplaceRules, hasRules } from './utils/rules'
 import { formatDeadline } from './utils/format-deadline'
 import { scrollToFirstError } from './utils/scroll-to-error'
 import { getAnteAnswerCount } from './utils/get-ante-answer-count'
@@ -97,6 +104,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
   const [similarContracts, setSimilarContracts] = useState<Contract[]>([])
   const [dismissedSimilarContractTitles, setDismissedSimilarContractTitles] = useState<string[]>([])
   const [fieldErrors, setFieldErrors] = useState<ValidationErrors>({})
+  const [pickedTemplate, setPickedTemplate] = useState<QuestionTemplate>()
   const [askWithoutRules, setAskWithoutRules] = useState(false)
 
   const descriptionEditor = useTextEditor({
@@ -169,6 +177,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
 
   const handleReset = () => {
     setFormState(initialState())
+    setPickedTemplate(undefined)
     descriptionEditor?.commands.clearContent()
     setFieldErrors({})
     setSubmitError(undefined)
@@ -198,7 +207,8 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
   const dismissed = dismissedSimilarContractTitles.includes(question.toLowerCase().trim())
   useEffect(() => {
     setSimilarContracts([])
-    if (!question.trim() || dismissed) return
+    // A template's blanks aren't a question to search for yet.
+    if (!question.trim() || hasBlank(question) || dismissed) return
     let cancelled = false
     const timeout = setTimeout(() => {
       searchContracts({
@@ -251,6 +261,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
 
   const loadDraftFromDb = (draft: MarketDraft) => {
     setFormState((prev) => restoreMarketDraft(prev, draft.data))
+    setPickedTemplate(undefined)
     descriptionEditor?.commands.setContent(draft.data.description ?? '')
     setFieldErrors({})
     setSubmitError(undefined)
@@ -483,6 +494,8 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
 
     // Validate at the instant of submission so an idle tab can't submit a past deadline.
     const { errors } = validate()
+    if (!errors.question && hasBlank(formState.question))
+      errors.question = 'Replace each ___ with your own words.'
     if (!isFreeMarket && cost > creator.balance)
       errors.balance = 'You need ' + formatMoney(cost - creator.balance) + ' more to publish.'
     if (Object.keys(errors).length) {
@@ -611,6 +624,32 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
     }
   }
 
+  // A template fills what the Member hasn't written yet: the question, its
+  // answer format and the rules. Their own words stay.
+  const pickTemplate = (template: QuestionTemplate) => {
+    setPickedTemplate(template)
+    if (outcomeType !== template.outcomeType)
+      handleTypeChange(template.outcomeType, template.outcomeType !== 'DATE')
+    const replaceQuestion = canReplaceQuestion(question)
+    if (replaceQuestion) updateField('question', template.pattern)
+    if (descriptionEditor && canReplaceRules(descriptionEditor.getJSON())) {
+      descriptionEditor.commands.setContent(template.rules)
+      const description = descriptionEditor.getJSON()
+      setFormState((prev) => ({ ...prev, description }))
+      clearError('description')
+    }
+    // Once the question shows the pattern, select its first blank to type over.
+    requestAnimationFrame(() => {
+      const input = document.getElementById(
+        'market-preview-title-input'
+      ) as HTMLTextAreaElement | null
+      if (!input) return
+      input.focus()
+      const blank = replaceQuestion && firstBlank(input.value)
+      if (blank) input.setSelectionRange(...blank)
+    })
+  }
+
   // Back to the rules field, once the dialog has closed (it puts the focus
   // back where it was).
   const addRules = () => {
@@ -673,6 +712,8 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
     clearError('maxSelections')
   }
   const errorCount = Object.keys(fieldErrors).length
+  // The template stays chosen while its answer format does.
+  const activeTemplate = pickedTemplate?.outcomeType === outcomeType ? pickedTemplate : undefined
 
   return (
     <div className="text-ink-900 w-full px-4 pb-8 lg:px-8">
@@ -696,8 +737,10 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
           disabled={isSubmitting}
           className="border-ink-200 bg-canvas-0 min-w-0 space-y-5 rounded-2xl border p-4 sm:p-6"
         >
+          <QuestionTemplatePicker selected={activeTemplate?.id} onPick={pickTemplate} />
           <QuestionField
             state={formState}
+            template={activeTemplate}
             error={fieldErrors.question}
             onEditQuestion={(q) => updateField('question', q)}
             onSwitchMarketType={(type, one, addMode, removeOther) => {
