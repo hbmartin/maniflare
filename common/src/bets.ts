@@ -24,36 +24,6 @@ const SPLIT_QUERY_MIN_SPAN_MS = 6 * HOUR_MS
 // sample when a window holds more, so a response this long may be missing bets.
 const BET_POINTS_REQUEST_LIMIT = 5000
 
-// gets random bets - 50,000 by default
-export const getBetPoints = async (contractId: string, options?: APIParams<'bets'>) => {
-  const data = await unauthedApi('bets', {
-    contractId,
-    points: true,
-    limit: 50000,
-    ...options,
-  })
-
-  const sorted = sortBy(data, 'createdTime')
-
-  if (sorted.length === 0) return []
-
-  // we need to include previous prob for binary in case the prob shifted from something
-  const includePrevProb = !!options?.afterTime && !sorted[0].answerId
-
-  return buildArray(
-    includePrevProb && {
-      x: sorted[0].createdTime - 1,
-      y: sorted[0].probBefore,
-      answerId: sorted[0].answerId,
-    },
-    sorted.map((r) => ({
-      x: r.createdTime,
-      y: r.probAfter,
-      answerId: r.answerId,
-    }))
-  )
-}
-
 // A multiple choice answer's probability at the start of a window, if the
 // caller has earlier history to read it from. See getPointsFromBetRows.
 export type AnswerProbAtStart = (answerId: string) => number | undefined

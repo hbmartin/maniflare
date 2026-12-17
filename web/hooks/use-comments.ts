@@ -3,18 +3,6 @@ import { groupBy } from 'lodash'
 import { useEffect, useState } from 'react'
 import { api } from 'web/lib/api/api'
 
-export function useNumContractComments(contractId: string) {
-  const [numComments, setNumComments] = useState<number>(0)
-
-  useEffect(() => {
-    if (contractId) {
-      api('comment-count', { contractId }).then(({ count }) => setNumComments(count))
-    }
-  }, [contractId])
-
-  return numComments
-}
-
 /** The comment, null if it can't be loaded, undefined while loading or with no id. */
 export function useCommentOnContract(commentId: string | null | undefined) {
   const [comment, setComment] = useState<ContractComment | undefined | null>(undefined)

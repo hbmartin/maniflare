@@ -5,8 +5,9 @@ import {
   XMarkIcon,
 } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
+import { PageHeader } from 'web/components/layout/page-header'
 import { InfoTip } from 'web/components/widgets/info-tip'
 import { liquidityTiers } from 'common/tier'
 import { formatMoney } from 'common/util/format'
@@ -31,18 +32,19 @@ type Reset = { reset?: () => void }
 /** The page's heading, with what a chance means beside it on Markets. */
 export function MarketsHeading({ title, directory }: { title: string; directory: boolean }) {
   return (
-    <div className="flex items-center gap-1 px-4 pt-1 sm:px-0 lg:pt-8">
-      <h1 className="text-ink-1000 text-[28px] font-bold leading-tight tracking-tight sm:text-[36px]">
-        {title}
-      </h1>
-      {!directory && (
-        <InfoTip title="Reading a chance">
-          A 70% chance means you’d expect Yes about 7 times out of 10 in similar situations. Bets
-          can move that estimate. A rise from 70% to 75% is 5 percentage points. For markets with
-          several answers, the bars show the two leaders.
-        </InfoTip>
-      )}
-    </div>
+    <PageHeader
+      title={title}
+      className="px-4 pb-0 sm:px-0"
+      tip={
+        !directory && (
+          <InfoTip title="Reading a chance">
+            A 70% chance means you’d expect Yes about 7 times out of 10 in similar situations. Bets
+            can move that estimate. A rise from 70% to 75% is 5 percentage points. For markets with
+            several answers, the bars show the two leaders.
+          </InfoTip>
+        )
+      }
+    />
   )
 }
 
@@ -223,6 +225,15 @@ function Filters({
     onClose()
   }
   const [draft, setDraft] = useState(params)
+  // The sheet scrolls itself; the page behind it stays where it is.
+  useEffect(() => {
+    const html = document.documentElement
+    const previous = html.style.overflow
+    html.style.overflow = 'hidden'
+    return () => {
+      html.style.overflow = previous
+    }
+  }, [])
   const { data } = useAPIGetter('search-groups', { type: 'lite', limit: 150, term: '' })
   const groups = data?.lite ?? []
   return (
@@ -258,7 +269,7 @@ function Filters({
             <XMarkIcon aria-hidden className="h-5 w-5" />
           </button>
         </div>
-        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 py-4">
+        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <Select
               label="Status"

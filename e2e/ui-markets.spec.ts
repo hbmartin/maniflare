@@ -147,14 +147,15 @@ test('Markets separates deadlines and personal follows and opens one link per ro
     await page.evaluate(() => document.fonts.ready)
     const bar = page.getByRole('navigation', { name: 'Bottom navigation' })
     // Home's sections scroll away above the list: four rows fit between the
-    // sticky controls and the bottom navigation.
+    // sticky phone header and controls, and the bottom navigation.
     const controls = page
       .getByRole('searchbox', { name: 'Search markets' })
       .locator('xpath=ancestor::fieldset')
+    const header = (await page.getByRole('banner').boundingBox())!
     const firstRow = (await rows.nth(0).boundingBox())!
     const fourth = (await rows.nth(3).boundingBox())!
     expect(
-      (await controls.boundingBox())!.height + fourth.y + fourth.height - firstRow.y
+      header.height + (await controls.boundingBox())!.height + fourth.y + fourth.height - firstRow.y
     ).toBeLessThanOrEqual((await bar.boundingBox())!.y)
 
     const closing = page.getByRole('button', { name: 'Closing soon', exact: true })
