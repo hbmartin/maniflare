@@ -70,6 +70,7 @@ import {
 import type { MarketRowData, MarketRowDetails } from './market-row'
 import type { MarketPageDetails } from './market-page'
 import type { HomeSummary, NeedsYou } from '../home'
+import type { Welcome } from '../welcome'
 import {
   FullMarket,
   createMarketProps,
@@ -891,6 +892,14 @@ export const API = (_apiTypeCheck = {
     returns: {} as HomeSummary,
     // The Member's timezone, whose day and week the figures cover.
     props: z.object({ timeZone: z.string().max(64) }).strict(),
+  },
+  // The welcome page's figures: the Member's starting Mana and the busiest
+  // open yes-or-no Market (decision Q29).
+  welcome: {
+    method: 'GET',
+    visibility: 'undocumented',
+    returns: {} as Welcome,
+    props: z.object({}).strict(),
   },
   // deprecated. use /market/:id?lite=true instead
   'market/:id/lite': {
