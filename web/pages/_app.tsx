@@ -17,8 +17,6 @@ import { GridCardsRenderer } from 'web/components/editor/grid-cards-renderer'
 import { AppNavigation } from 'web/components/nav/app-navigation'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { useHasLoaded } from 'web/hooks/use-has-loaded'
-import { useIOSBodyFix } from 'web/hooks/use-ios-body-fix'
-import { useMobileScrollRestoration } from 'web/hooks/use-mobile-scroll-restoration'
 import { ThemeProvider } from 'web/hooks/use-theme'
 import { DEFAULT_INSTANCE, InstanceContext, readInstance, type Instance } from 'web/lib/instance'
 import { instanceAccentStyles } from 'web/lib/instance-accent'
@@ -64,8 +62,6 @@ function MyApp({
     [timeZone, chosen, renderedAt, chooseTimezone]
   )
   useHasLoaded()
-  useIOSBodyFix()
-  useMobileScrollRestoration()
 
   const page = <Component {...pageProps} />
   const title = instance.name

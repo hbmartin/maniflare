@@ -58,7 +58,7 @@ function NonPrivateContractPage(props: { contractParams: ContractParams; seoDesc
   }
 
   return (
-    <Page trackPageView={false}>
+    <Page trackPageView={false} width="wide">
       <ContractSEO contract={contract} description={props.seoDescription} />
       <ContractPageContent key={contract.id} {...props.contractParams} />
     </Page>

@@ -455,7 +455,10 @@ function SearchContent(
 
   return (
     <Col className="w-full">
-      <Col ref={headerRef} className={clsx('bg-canvas-0 sticky top-0 z-20', headerClassName)}>
+      <Col
+        ref={headerRef}
+        className={clsx('bg-canvas-0 sticky top-[var(--sticky-top,0px)] z-20', headerClassName)}
+      >
         <Col className={clsx((showTopicRow || !showTopicsFilterPills) && 'mb-2')}>
           {showTopicRow && (
             <Row

@@ -5,14 +5,16 @@ import { formatMoney } from 'common/util/format'
 import { useUser } from 'web/hooks/use-user'
 import { AvatarMenu } from './avatar-menu'
 import { ManifoldLogo } from './manifold-logo'
+import styles from './mobile-club-header.module.css'
 
-export function MobileClubHeader(props: { className?: string }) {
+/** Phones and tablets: the Club's name, the Balance and the avatar menu, kept in view. */
+export function MobileClubHeader() {
   const user = useUser()
   return (
     <header
       className={clsx(
-        'flex h-14 items-center justify-between gap-3 px-4 lg:hidden',
-        props.className
+        styles.header,
+        'bg-canvas-0/95 border-ink-200 sticky top-0 z-40 flex items-center justify-between gap-3 border-b backdrop-blur-sm lg:hidden'
       )}
     >
       <ManifoldLogo />

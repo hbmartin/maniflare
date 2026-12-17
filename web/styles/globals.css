@@ -378,31 +378,6 @@ text {
   transition: transform 0.1s ease-in-out;
 }
 
-/* Page container needs to be scrollable when body is fixed */
-@media (width < 1024px) {
-  .page-scroll-container {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    min-height: auto !important; /* Override min-height when fixed */
-    overflow-x: hidden;
-  }
-
-  .page-scroll-container[data-page-bottom-navigation] {
-    bottom: var(--bottom-nav-height);
-    padding-bottom: 0;
-  }
-
-  /* Ensure bottom nav stays on top */
-  nav.fixed.bottom-0 {
-    z-index: 50;
-  }
-}
-
 /* Keep the link still while its data responds to hover, focus and live odds. */
 .market-bar {
   transform-origin: left;

@@ -252,7 +252,7 @@ export function ContractPageContent(props: ContractParams) {
         )}
         <Row
           className={clsx(
-            'sticky top-0 z-20 h-14 w-full items-center justify-between px-2 sm:px-5',
+            'sticky top-[var(--sticky-top,0px)] z-20 h-14 w-full items-center justify-between px-2 sm:px-5',
             headerStuck
               ? 'border-ink-200 bg-canvas-0/95 border-b backdrop-blur-xs'
               : 'bg-canvas-0 sm:rounded-t-2xl',

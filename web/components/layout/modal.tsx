@@ -104,7 +104,8 @@ export function Modal(props: {
 
       <div
         className={clsx(
-          'fixed inset-0 z-10 w-screen overflow-y-auto sm:p-0',
+          // The dialog scrolls itself; Headless UI keeps the page behind it still.
+          'fixed inset-0 z-10 w-screen overflow-y-auto overscroll-contain sm:p-0',
           adaptToKeyboard ? 'pt-(--modal-top-spacing)' : 'pt-20'
         )}
         style={viewportStyle}
@@ -124,20 +125,24 @@ export function Modal(props: {
 
             {setOpen && !hideCloseButton && (
               <button
+                type="button"
                 onClick={() => setOpen(false)}
-                aria-label="Close dialog"
+                aria-label="Close"
                 className={clsx(
-                  'text-ink-700 hover:text-primary-400 focus:text-primary-400 absolute cursor-pointer outline-hidden',
+                  // A 44px target, with a ring for the keyboard wherever it sits.
+                  'text-ink-700 hover:text-primary-700 focus-visible:ring-primary-500 absolute flex h-11 w-11 cursor-pointer items-center justify-center rounded-md outline-hidden focus-visible:ring-2',
                   closeButtonPosition === 'inside'
-                    ? 'focus-visible:ring-primary-500 right-2 top-2 rounded-md p-1 focus-visible:ring-2'
-                    : '-top-4 right-4 -translate-y-full sm:right-0',
+                    ? 'right-0.5 top-0.5'
+                    : '-top-2 right-2 -translate-y-full sm:-right-2',
                   closeButtonPosition === 'outside' &&
                     position === 'top' &&
-                    'sm:-bottom-4 sm:top-auto sm:translate-y-full'
+                    'sm:-bottom-2 sm:top-auto sm:translate-y-full'
                 )}
               >
-                <XMarkIcon className={closeButtonPosition === 'inside' ? 'h-6 w-6' : 'h-8 w-8'} />
-                <div className="sr-only">Close</div>
+                <XMarkIcon
+                  aria-hidden
+                  className={closeButtonPosition === 'inside' ? 'h-6 w-6' : 'h-8 w-8'}
+                />
               </button>
             )}
           </DialogPanel>
