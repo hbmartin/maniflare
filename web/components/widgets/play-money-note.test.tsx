@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, test } from 'vitest'
+import { afterEach, test, vi } from 'vitest'
 
 import { PlayMoneyNote, PlayMoneyNoteSeenContext, playMoneyNoteSeen } from './play-money-note'
 
@@ -12,11 +12,18 @@ const roots: Root[] = []
 afterEach(() => {
   act(() => roots.splice(0).forEach((root) => root.unmount()))
   document.cookie = 'maniflare-play-money-seen=; Max-Age=0; Path=/'
+  vi.restoreAllMocks()
 })
+
+// Whether the window is wide enough for the sidebar, where the note sits.
+const width = (wide: boolean) =>
+  vi
+    .spyOn(window, 'matchMedia')
+    .mockImplementation((query) => ({ matches: wide, media: query }) as MediaQueryList)
 
 // A page as the server renders it: the note reads who has seen it from the
 // request's cookie.
-function mount(userId: string, layout: 'sidebar' | 'header' = 'sidebar') {
+function mount(userId: string) {
   const host = document.createElement('div')
   const root = createRoot(host)
   roots.push(root)
@@ -24,7 +31,7 @@ function mount(userId: string, layout: 'sidebar' | 'header' = 'sidebar') {
   act(() =>
     root.render(
       <PlayMoneyNoteSeenContext.Provider value={seen}>
-        <PlayMoneyNote userId={userId} layout={layout} />
+        <PlayMoneyNote userId={userId} />
       </PlayMoneyNoteSeenContext.Provider>
     )
   )
@@ -34,6 +41,7 @@ function mount(userId: string, layout: 'sidebar' | 'header' = 'sidebar') {
 const note = (host: HTMLElement) => host.querySelector('[role="note"]')
 
 test('shows once per Member, and Got it hides it', () => {
+  width(true)
   const first = mount('ada')
   assert.match(note(first)?.textContent ?? '', /Ṁ is mana, the club’s play money/)
   // Seen as soon as it shows, in a cookie the next request carries.
@@ -50,22 +58,12 @@ test('shows once per Member, and Got it hides it', () => {
   assert.equal(note(first), null)
 })
 
-test('Got it in the sidebar also hides the phone header’s copy', () => {
-  // Both copies render on a first page; the breakpoint shows one of them.
-  const seen = playMoneyNoteSeen.ids(document.cookie)
-  const host = document.createElement('div')
-  const root = createRoot(host)
-  roots.push(root)
-  act(() =>
-    root.render(
-      <PlayMoneyNoteSeenContext.Provider value={seen}>
-        <PlayMoneyNote userId="linus" layout="sidebar" />
-        <PlayMoneyNote userId="linus" layout="header" />
-      </PlayMoneyNoteSeenContext.Provider>
-    )
-  )
-  assert.equal(host.querySelectorAll('[role="note"]').length, 2)
-  const gotIt = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Got it')!
-  act(() => gotIt.click())
-  assert.equal(host.querySelectorAll('[role="note"]').length, 0)
+test('a phone, without the sidebar, doesn’t count it as seen', () => {
+  width(false)
+  mount('ada')
+  assert.equal(playMoneyNoteSeen.has(document.cookie, 'ada'), false)
+  // The first page with the sidebar shows it.
+  width(true)
+  assert.ok(note(mount('ada')))
+  assert.ok(playMoneyNoteSeen.has(document.cookie, 'ada'))
 })

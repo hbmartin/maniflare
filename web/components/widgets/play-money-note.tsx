@@ -1,8 +1,6 @@
-import clsx from 'clsx'
 import { createContext, useContext, useEffect, useState } from 'react'
 
 import { Button } from 'web/components/buttons/button'
-import { createValueStore, useValueStore } from 'web/hooks/use-value-store'
 import { memberListCookie } from 'web/lib/member-list-cookie'
 
 /** The Members who have seen the note in this browser. */
@@ -11,29 +9,25 @@ export const playMoneyNoteSeen = memberListCookie('maniflare-play-money-seen')
 /** Who has seen the note, as the request's cookie said: see `_app`. */
 export const PlayMoneyNoteSeenContext = createContext<string[]>([])
 
-// Who chose Got it on this page. The sidebar and the phone header each have a
-// copy, one hidden by the breakpoint, so dismissing one hides both: resizing
-// across the breakpoint mustn't bring the note back.
-const dismissed = createValueStore<readonly string[]>([])
+// The sidebar shows from this width up; under it the note isn't seen.
+const SIDEBAR_QUERY = '(min-width: 1024px)'
 
 /**
- * A one-time note beside the Balance that Ṁ is play money. It shows on the
- * first page a Member sees with their Balance, and never again in this
- * browser: it counts as seen as soon as it shows, and Got it hides it. The
- * server renders it, from a cookie, so the page doesn't move to make room.
- *
- * `sidebar` sits in the sidebar, above the Balance; `header` sits under the
- * phone header, which shows the Balance.
+ * A one-time note in the sidebar, above the Balance, that Ṁ is play money.
+ * It shows on the first page a Member sees with the sidebar, and never again
+ * in this browser: it counts as seen as soon as it shows, and Got it hides
+ * it. The server renders it, from a cookie, so the page doesn't move to make
+ * room. Phones don't show it: Welcome and How it works explain mana.
  */
-export function PlayMoneyNote(props: { userId: string; layout: 'sidebar' | 'header' }) {
-  const { userId, layout } = props
+export function PlayMoneyNote(props: { userId: string }) {
+  const { userId } = props
   const seen = useContext(PlayMoneyNoteSeenContext).includes(userId)
   // Seen on an earlier page: the server's answer, kept for this page's life.
   const [showing] = useState(!seen)
-  const gotIt = useValueStore(dismissed).includes(userId)
+  const [gotIt, setGotIt] = useState(false)
 
   useEffect(() => {
-    if (!seen) playMoneyNoteSeen.add(userId)
+    if (!seen && window.matchMedia(SIDEBAR_QUERY).matches) playMoneyNoteSeen.add(userId)
   }, [seen, userId])
 
   if (!showing || gotIt) return null
@@ -41,10 +35,7 @@ export function PlayMoneyNote(props: { userId: string; layout: 'sidebar' | 'head
     <div
       role="note"
       aria-label="About mana"
-      className={clsx(
-        'border-ink-200 bg-canvas-0 text-ink-700 flex flex-col gap-1 rounded-lg border p-3 text-sm',
-        layout === 'sidebar' ? 'mb-3' : 'mx-4 mb-3 lg:hidden'
-      )}
+      className="border-ink-200 bg-canvas-0 text-ink-700 mb-3 flex flex-col gap-1 rounded-lg border p-3 text-sm"
     >
       <p>
         <span className="text-ink-1000 font-semibold">Ṁ is mana</span>, the club’s play money. You
@@ -54,7 +45,7 @@ export function PlayMoneyNote(props: { userId: string; layout: 'sidebar' | 'head
         size="xs"
         color="gray-white"
         className="-mb-1 -ml-2.5 self-start"
-        onClick={() => dismissed.set([...dismissed.get(), userId])}
+        onClick={() => setGotIt(true)}
       >
         Got it
       </Button>

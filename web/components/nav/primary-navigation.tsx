@@ -113,7 +113,7 @@ export function PrimaryNavigation(props: { layout: 'sidebar' | 'bottom'; classNa
       </ul>
       {desktop && user && (
         <div className="mt-auto pt-4">
-          <PlayMoneyNote userId={user.id} layout="sidebar" />
+          <PlayMoneyNote userId={user.id} />
           <AvatarMenu user={user} layout="sidebar" />
         </div>
       )}
