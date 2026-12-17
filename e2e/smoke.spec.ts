@@ -216,6 +216,9 @@ async function onboard(
   await expect(page).toHaveURL(/\/onboarding/)
   await fillUntilEnabled(page, 'Username', username, 'Join')
   await page.getByRole('button', { name: 'Join' }).click()
+  // A new Member sees the welcome page once, on the way (decision Q29).
+  await expect(page).toHaveURL(/\/welcome/)
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
   await expect(page).toHaveURL(landsOn)
 }
 

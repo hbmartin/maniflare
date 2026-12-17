@@ -109,10 +109,8 @@ test(
           await join.click()
           await expect(problem).toBeVisible()
           await expect(username).toHaveAttribute('aria-invalid', 'true')
+          await expect(member).toHaveURL(/\/onboarding/)
         }
-        await member.evaluate(() => new Promise((done) => requestAnimationFrame(done)))
-        await expect(member.getByTestId('sign-in-confetti')).toHaveCount(0)
-        await expect(member).toHaveURL(/\/onboarding/)
 
         let releaseJoin = () => {}
         const pendingJoin = new Promise<void>((resolve) => (releaseJoin = resolve))
@@ -128,10 +126,14 @@ test(
           await username.fill(paddedUsername)
           await username.press('Enter')
           await expect(join).toHaveAttribute('aria-busy', 'true')
-          await expect(member.getByTestId('sign-in-confetti')).toBeVisible()
+          // Confetti is for a win, not for joining (decision Q34).
+          await expect(member.getByTestId('sign-in-confetti')).toHaveCount(0)
         } finally {
           releaseJoin()
         }
+        // The welcome page, once, on the way (decision Q29).
+        await expect(member).toHaveURL('/welcome?next=' + encodeURIComponent(DESTINATION))
+        await member.getByRole('button', { name: 'Skip', exact: true }).click()
         await expect(member).toHaveURL(DESTINATION)
         await expect(member.getByTestId('sign-in-confetti')).toHaveCount(0)
         await expect(member.getByTestId('auth-background')).toHaveCount(0)

@@ -6,6 +6,7 @@ import type { HomeSummary, NeedsYou } from 'common/home'
 import { getQuestWeekStart } from 'common/quest'
 import { startOfDayMs } from 'common/streak-snapshot'
 import type { User } from 'common/user'
+import type { Welcome } from 'common/welcome'
 import { creatorOf, DAY_MS, HOUR_MS, seedBet, seedMarket, seedMetric } from './fixtures'
 import { apiCall, captureLogs, json, member, operatorMember, seed, type Member } from './helpers'
 
@@ -177,5 +178,58 @@ describe('home', () => {
       await apiCall(bob, 'home-summary', { timeZone: 'Not/AZone' })
     )
     expect(summary.checklist.invite).toBe(false)
+  })
+})
+
+describe('welcome', () => {
+  let newcomer: Member
+
+  beforeAll(async () => {
+    newcomer = await member('welcomenew', { startingMana: 750 })
+    const host = creatorOf(await operatorMember(), 'Operator')
+    // Bettors who aren't Members: a bet only counts its bettor.
+    const bettor = (n: number) => ({ id: `welcome-bettor-${n}`, username: '', cookie: '' })
+    const betOn = async (id: string, bettors: number, ago = HOUR_MS) => {
+      for (let n = 0; n < bettors; n++) await seedBet(bettor(n), id, { createdTime: now - ago - n })
+    }
+
+    await seedMarket(host, 'welcome-busy')
+    await betOn('welcome-busy', 3)
+    // More bettors once, but none this week.
+    await seedMarket(host, 'welcome-quiet', { data: { uniqueBettorCount: 40 } })
+    await betOn('welcome-quiet', 5, 10 * DAY_MS)
+    // Busier, but not an open yes-or-no Market anyone can find.
+    await seedMarket(host, 'welcome-choice', {
+      outcomeType: 'MULTIPLE_CHOICE',
+      answers: ['Red', 'Blue'],
+      addAnswersMode: 'DISABLED',
+      shouldAnswersSumToOne: true,
+    })
+    await betOn('welcome-choice', 5)
+    await seedMarket(host, 'welcome-closing', { closeTime: now + 5 * 60_000 })
+    await betOn('welcome-closing', 5)
+    await seedMarket(host, 'welcome-unlisted', { visibility: 'unlisted' })
+    await betOn('welcome-unlisted', 5)
+  })
+
+  it('gives the Invitation’s starting mana and the busiest open yes-or-no market', async () => {
+    const welcome = await json<Welcome>(await apiCall(newcomer, 'welcome'))
+    expect(welcome).toEqual({
+      startingMana: 750,
+      market: {
+        id: 'welcome-busy',
+        slug: 'welcome-busy',
+        creatorUsername: 'operator',
+        question: 'Will welcome-busy happen?',
+        prob: 0.5,
+        traders: 0,
+      },
+    })
+  })
+
+  it('is shown until the Member finishes or skips it', async () => {
+    expect((await json<User>(await apiCall(newcomer, 'me'))).shouldShowWelcome).toBe(true)
+    await json(await apiCall(newcomer, 'me/update', { shouldShowWelcome: false }))
+    expect((await json<User>(await apiCall(newcomer, 'me'))).shouldShowWelcome).toBe(false)
   })
 })

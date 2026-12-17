@@ -7,12 +7,15 @@ import {
   isOnboardingError,
 } from 'common/api/utils'
 import {
+  afterWelcome,
   isAuthPage,
   isUntrackedPage,
+  isWelcomePage,
   onboardingPath,
   safeNext,
   signInPath,
   signInPathForPage,
+  welcomePath,
 } from './auth-pages'
 
 describe('where to go once signed in', () => {
@@ -128,5 +131,26 @@ describe('pages no analytics may see', () => {
   it('are no other page', () => {
     for (const path of ['/', '/home', '/links', '/linked', '/alice/link', '/browse?tf=link'])
       expect(isUntrackedPage(path)).toBe(false)
+  })
+})
+
+describe('the welcome page after onboarding', () => {
+  it('carries where the new Member was going', () => {
+    expect(welcomePath('/alice/market')).toBe('/welcome?next=%2Falice%2Fmarket')
+    expect(welcomePath('/')).toBe('/welcome')
+    expect(welcomePath(undefined)).toBe('/welcome')
+  })
+
+  it('goes on to that page, home, or anywhere but itself', () => {
+    expect(afterWelcome('/alice/market')).toBe('/alice/market')
+    for (const next of ['//evil.com', '/sign-in', '/welcome', '/welcome?next=%2Fa', '/welcome/'])
+      expect(afterWelcome(next)).toBe('/')
+    expect(welcomePath('/welcome?next=%2Fa')).toBe('/welcome')
+  })
+
+  it('is its own page, not a step of signing in', () => {
+    expect(isWelcomePage('/welcome?next=%2Fa')).toBe(true)
+    expect(isWelcomePage('/welcomes')).toBe(false)
+    expect(isAuthPage('/welcome')).toBe(false)
   })
 })

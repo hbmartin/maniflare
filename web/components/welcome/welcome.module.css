@@ -1,0 +1,21 @@
+/* The welcome page's backdrop: soft washes of the Club's accent over the
+   canvas, as the sign-in page's static background has. A shader can draw
+   over it as the wrapper's first child (position: absolute; inset: 0;
+   z-index: -1): the wrapper isolates it behind the page. */
+.backdrop {
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  background-color: rgb(var(--color-canvas-50));
+  background-image:
+    radial-gradient(ellipse at 0% 0%, rgb(var(--color-primary-500) / 0.14), transparent 55%),
+    radial-gradient(ellipse at 100% 45%, rgb(var(--color-primary-500) / 0.1), transparent 50%);
+}
+
+/* The Skip button floats at the top right, clear of a phone's notch. */
+.skip {
+  position: fixed;
+  z-index: 30;
+  top: calc(env(safe-area-inset-top, 0px) + 1rem);
+  right: calc(env(safe-area-inset-right, 0px) + 1rem);
+}

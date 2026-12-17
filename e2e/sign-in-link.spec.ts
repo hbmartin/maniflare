@@ -666,6 +666,9 @@ async function onboardLinkFixture(page: Page, username: string, next: string) {
     await expect(join).toBeEnabled({ timeout: 1000 })
   }).toPass()
   await join.click()
+  // A new Member sees the welcome page once, on the way (decision Q29).
+  await expect(page).toHaveURL('/welcome?next=' + encodeURIComponent(next))
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
   await expect(page).toHaveURL(next)
 }
 

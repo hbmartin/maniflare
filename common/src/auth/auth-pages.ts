@@ -60,6 +60,22 @@ export function signInPathForPage(url: Pick<URL, 'pathname' | 'search' | 'search
 /** Onboarding, to go on to `next` once the invitee has a username. */
 export const onboardingPath = (next?: unknown) => withNext(ONBOARDING_PATH, next)
 
+// The page a new Member sees once, after onboarding (decision Q29). It isn't
+// a step of signing in: it needs a Member, and is in the app like any page.
+const WELCOME_PATH = '/welcome'
+
+/** The welcome page, to go on to `next` once the new Member has read it. */
+export const welcomePath = (next?: unknown) => withNext(WELCOME_PATH, afterWelcome(next))
+
+/** Whether `path` is the welcome page, which shows without the navigation. */
+export const isWelcomePage = (path: string) => normalizedPathname(path) === WELCOME_PATH
+
+/** Where the welcome page goes on to: `next`, but never itself again. */
+export function afterWelcome(next: unknown) {
+  const back = safeNext(next)
+  return isWelcomePage(back) ? '/' : back
+}
+
 // Home is where a visitor goes anyway, so it isn't spelled out.
 const withNext = (page: string, next: unknown) => {
   const back = safeNext(next)

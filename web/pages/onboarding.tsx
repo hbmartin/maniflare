@@ -3,15 +3,15 @@ import { FormEvent, useState } from 'react'
 
 import { AuthCard, errorMessage } from 'web/components/auth/auth-card'
 import { SignInSubmitButton } from 'web/components/auth/sign-in-submit-button'
-import { useSignInConfetti } from 'web/components/auth/use-sign-in-confetti'
 import { Col } from 'web/components/layout/col'
 import { TextField } from 'web/components/widgets/text-field'
 import { api } from 'web/lib/api/api'
 import { onboardingPageProps } from 'web/lib/api/server-api'
 import { finishOnboarding, signOut } from 'web/lib/auth/client'
 
-// An invitee's first sign-in: they pick a username, which makes their
-// account and grants the mana their Invitation set aside.
+// An invitee's first sign-in: they pick a username, which makes them a
+// Member and grants the mana their Invitation set aside. The welcome page
+// comes next, once (decision Q29).
 
 // A member who already has a username goes straight on.
 export const getServerSideProps = onboardingPageProps
@@ -24,7 +24,6 @@ export default function OnboardingPage() {
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState<string>()
   const [submitted, setSubmitted] = useState(false)
-  const [playConfetti, confetti] = useSignInConfetti()
   const trimmedUsername = username.trim()
   const usernameProblem = /^[A-Za-z0-9_]{1,25}$/.test(trimmedUsername)
     ? undefined
@@ -34,13 +33,12 @@ export default function OnboardingPage() {
     e.preventDefault()
     setSubmitted(true)
     if (busy || signingOut || usernameProblem) return
-    playConfetti()
     setUsername(trimmedUsername)
     setBusy(true)
     setError(undefined)
     try {
-      await api('createuser', { username: trimmedUsername })
-      finishOnboarding(router.query.next)
+      const { user } = await api('createuser', { username: trimmedUsername })
+      finishOnboarding(router.query.next, !!user.shouldShowWelcome)
     } catch (err) {
       setError(errorMessage(err))
       setBusy(false)
@@ -89,7 +87,6 @@ export default function OnboardingPage() {
           {error}
         </p>
       )}
-      {confetti}
     </AuthCard>
   )
 }

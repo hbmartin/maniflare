@@ -101,6 +101,9 @@ const vars = {
     'ui-learn-reader@e2e.test',
     'ui-learn-bettor@e2e.test',
     'ui-learn-simulator@e2e.test',
+    // Stage 5: welcome (e2e/ui-welcome.spec.ts). The newcomers join on its
+    // Invitations instead.
+    'ui-welcome-inviter@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
   ANALYTICS_SQL_DISABLED: 'true',

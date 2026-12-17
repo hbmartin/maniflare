@@ -6,7 +6,7 @@ import Head from 'next/head'
 import { NuqsAdapter } from 'nuqs/adapters/next/pages'
 import { useMemo } from 'react'
 
-import { isAuthPage } from 'common/auth/auth-pages'
+import { isAuthPage, isWelcomePage } from 'common/auth/auth-pages'
 import { ENV_CONFIG } from 'common/envs/constants'
 import { setInstanceTimezoneSource } from 'common/instance-timezone'
 import type { User } from 'common/user'
@@ -114,7 +114,11 @@ function MyApp({
                 ) : (
                   <AuthProvider serverUser={pageProps.auth}>
                     <NuqsAdapter>
-                      {isAuthPage(router.pathname) ? page : <AppNavigation>{page}</AppNavigation>}
+                      {isAuthPage(router.pathname) || isWelcomePage(router.pathname) ? (
+                        page
+                      ) : (
+                        <AppNavigation>{page}</AppNavigation>
+                      )}
                     </NuqsAdapter>
                   </AuthProvider>
                 )}
