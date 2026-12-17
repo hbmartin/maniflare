@@ -630,11 +630,10 @@ const ChoiceOverview = (
           onClose={() => setShowUnresolver(false)}
           show={showUnresolver}
         />
-      ) : !shouldAnswersSumToOne && isMultiCpmm(contract) ? (
+      ) : showResolver && !shouldAnswersSumToOne && isMultiCpmm(contract) ? (
         <IndependentAnswersResolvePanel
           contract={contract}
           onClose={() => setShowResolver(false)}
-          show={showResolver}
         />
       ) : showResolver ? (
         <GradientContainer resolvePanel>
@@ -853,9 +852,8 @@ const MultiNumericOverview = (props: {
           onClose={() => setShowUnresolver(false)}
           show={showUnresolver}
         />
-      ) : !contract.shouldAnswersSumToOne ? (
+      ) : showResolver && !contract.shouldAnswersSumToOne ? (
         <IndependentAnswersResolvePanel
-          show={showResolver}
           contract={contract}
           onClose={() => setShowResolver(false)}
         />
@@ -943,9 +941,8 @@ const MultiDateOverview = (props: {
           onClose={() => setShowUnresolver(false)}
           show={showUnresolver}
         />
-      ) : !contract.shouldAnswersSumToOne ? (
+      ) : showResolver && !contract.shouldAnswersSumToOne ? (
         <IndependentAnswersResolvePanel
-          show={showResolver}
           contract={contract}
           onClose={() => setShowResolver(false)}
         />

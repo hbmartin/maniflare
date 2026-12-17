@@ -71,7 +71,7 @@ test('a lopsided weighted resolution never reads as all or nothing', () => {
   const lopsided = {
     ...multi('CHOOSE_MULTIPLE'),
     answers: [blue, red],
-    resolutions: { blue: 99.6, red: 0.4 },
+    resolutions: { blue: 99.5, red: 0.5 },
   } as unknown as Contract
   assert.equal(marketOutcome(lopsided).answers, 'Blue >99% · Red <1%')
 })

@@ -401,10 +401,9 @@ function ResolutionAnswerItem(props: {
 export const IndependentAnswersResolvePanel = (props: {
   contract: MultiContract
   onClose: () => void
-  // If you remove this, the hiding after clearing the resolutions will be janky
-  show: boolean
+  inModal?: boolean
 }) => {
-  const { contract, onClose, show } = props
+  const { contract, onClose, inModal } = props
 
   const isAdmin = useAdmin()
   const user = useUser()
@@ -562,7 +561,6 @@ export const IndependentAnswersResolvePanel = (props: {
     // Close the panel
     onClose()
   }
-  if (!show) return null
 
   if (isShowingConfirmation) {
     const allResolutionIds = Object.keys(selectedResolutions)
@@ -577,7 +575,7 @@ export const IndependentAnswersResolvePanel = (props: {
     const hasPartiallyCompleted = completedResolutions.length > 0 && remainingAnswers.length > 0
 
     return (
-      <GradientContainer resolvePanel>
+      <GradientContainer resolvePanel={!inModal}>
         <Col className="gap-3">
           <div className="text-lg font-semibold">
             {!isProcessing && !hasCompletedAll && !hasPartiallyCompleted
@@ -687,7 +685,7 @@ export const IndependentAnswersResolvePanel = (props: {
   const hiddenCount = sortedAnswers.length - filteredAnswers.length
 
   return (
-    <GradientContainer resolvePanel>
+    <GradientContainer resolvePanel={!inModal}>
       <Col className="gap-3">
         <ResolveHeader
           contract={contract}

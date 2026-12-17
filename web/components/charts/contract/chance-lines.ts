@@ -103,14 +103,15 @@ export const getChoiceChanceChart = (
   return { lines, frame: { start, end, lo, hi } }
 }
 
-// The lines over part of the chart's span, as a zoomed chart shows them: each
-// starts at its chance when the window opens and ends at its chance when it
-// closes. A line with nothing in the window is left out, as is one that ended
-// before it: an answer that settled earlier isn't in the window's legend.
-export const clipChanceLines = (lines: ChanceLine[], start: number, end: number) =>
-  lines.flatMap((line) => {
+export const chanceLineIntersects = (points: ChanceLine['points'], start: number, end: number) =>
+  (points[0]?.x ?? Infinity) <= end && (points.at(-1)?.x ?? -Infinity) >= start
+
+// The lines over part of the chart's span, as a zoomed chart shows them.
+export const clipChanceLines = (lines: ChanceLine[], start: number, end: number) => {
+  const colors = new Set<string>()
+  return lines.flatMap((line) => {
     const { points } = line
-    if ((points.at(-1)?.x ?? -Infinity) < start) return []
+    if (!chanceLineIntersects(points, start, end)) return []
     const opening = getStepValueAt(points, start)
     const inside = points.filter((p) => p.x > start && p.x <= end)
     const clipped = [...(opening === undefined ? [] : [{ x: start, y: opening }]), ...inside]
@@ -118,8 +119,11 @@ export const clipChanceLines = (lines: ChanceLine[], start: number, end: number)
     if (!last) return []
     // A line that goes on past the window ends at its edge.
     if (last.x < end && (points.at(-1)?.x ?? 0) > end) clipped.push({ x: end, y: last.y })
-    return [{ ...line, points: clipped }]
+    const dashed = colors.has(line.color)
+    colors.add(line.color)
+    return [{ ...line, dashed, points: clipped }]
   })
+}
 
 export const CHANCE_VIEW_SIZE = 1000
 const round = (n: number) => Math.round(n * 10) / 10

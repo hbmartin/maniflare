@@ -8,7 +8,7 @@ import { ChartAnnotation } from 'common/chart-annotation'
 import { buildArray } from 'common/util/array'
 
 import { scaleLinear, scaleTime } from 'd3-scale'
-import { last, mapValues, pick, sortBy } from 'lodash'
+import { last, mapValues, pick, pickBy, sortBy } from 'lodash'
 import { useMemo } from 'react'
 import { Row } from 'web/components/layout/row'
 import { MultiValueHistoryChart } from '../svg-charts'
@@ -18,6 +18,7 @@ import type { ZoomParams } from '../chart-zoom'
 import { GRAPH_Y_DIVISOR } from 'web/components/charts/contract/chart-constants'
 import { getAnswerColor, getDashedAnswerIds } from 'web/components/charts/contract/answer-colors'
 import { useMemberTimezone } from 'web/lib/member-timezone'
+import { chanceLineIntersects } from './chance-lines'
 
 const getAnswers = (contract: MultiContract) => {
   const { answers, outcomeType } = contract
@@ -91,6 +92,7 @@ export const ChoiceContractChart = (props: {
     answers.forEach(
       (a) => {
         const startingPoints = multiPoints[a.id] ?? []
+        if (!startingPoints.length) return
         const additionalPoints = []
 
         if (a.resolution) {
@@ -125,36 +127,30 @@ export const ChoiceContractChart = (props: {
   const chosenKey = chosenAnswerIds.join(',')
   const selectedKey = selectedAnswerIds?.join(',')
 
-  // Lines drawn together in one colour: the later answer's is dashed. That is
-  // decided among the chosen answers, which the legend lists, so hovering
-  // another answer never changes how they're drawn. A hovered line is dashed
-  // when its colour is already on the chart.
+  const viewDomain = zoomParams?.viewXScale.domain()
+  const viewMin = viewDomain?.[0]?.getTime() ?? start
+  const viewMax = viewDomain?.[1]?.getTime() ?? rightmostDate
+
+  // Use the visible series for both colour collisions and Y-axis fitting.
+  // Keep the X scale's whole history available for zooming out.
   const graphedData = useMemo(() => {
-    const picked = pick(data, chosenAnswerIds)
-    const chosen = answers.filter((a) => selectedAnswerIds?.includes(a.id))
+    const visible = pickBy(pick(data, chosenAnswerIds), ({ points }) =>
+      chanceLineIntersects(points, viewMin, viewMax)
+    )
+    const chosen = answers.filter((a) => selectedAnswerIds?.includes(a.id) && a.id in visible)
     const dashed = getDashedAnswerIds(chosen)
-    const chosenColors = new Set(chosen.map((a) => data[a.id]?.color))
-    return mapValues(picked, (line, id) => ({
+    const chosenColors = new Set(chosen.map((a) => visible[a.id].color))
+    return mapValues(visible, (line, id) => ({
       ...line,
       dashed: selectedAnswerIds?.includes(id) ? dashed.has(id) : chosenColors.has(line.color),
     }))
-  }, [data, chosenKey, selectedKey, answers])
-
-  // What is on screen, in milliseconds, when the chart can be zoomed.
-  const viewDomain = zoomParams?.viewXScale.domain()
-  const viewMin = viewDomain?.[0]?.getTime()
-  const viewMax = viewDomain?.[1]?.getTime()
+  }, [data, chosenKey, selectedKey, answers, viewMin, viewMax])
 
   const [lowestPoint, highestPoint] = useMemo(() => {
     if (!zoomY) return [0, 1]
 
-    let minX = start
-    let maxX = end
-
-    if (viewMin !== undefined && viewMax !== undefined) {
-      minX = viewMin - 1
-      maxX = viewMax + 1
-    }
+    const minX = viewMin
+    const maxX = viewMax
 
     let min = Infinity
     let max = -Infinity
@@ -167,7 +163,7 @@ export const ChoiceContractChart = (props: {
       let lastTimestampMax = -Infinity
 
       for (const point of points) {
-        if (point.x >= minX && point.x <= (maxX ?? Infinity)) {
+        if (point.x >= minX && point.x <= maxX) {
           foundInRange = true
           min = Math.min(min, point.y)
           max = Math.max(max, point.y)
@@ -196,7 +192,7 @@ export const ChoiceContractChart = (props: {
     })
 
     return getFittedProbDomain(min, max, GRAPH_Y_DIVISOR)
-  }, [graphedData, zoomY, start, end, viewMin, viewMax])
+  }, [graphedData, zoomY, viewMin, viewMax])
 
   // The same scale objects from render to render unless something they
   // depend on changes, so the lines are not rebuilt when only the highlighted

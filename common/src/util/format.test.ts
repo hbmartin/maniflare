@@ -104,6 +104,8 @@ describe('formatChance', () => {
     expect(formatChance(0.714)).toBe('71%')
     expect(formatChance(0)).toBe('0%')
     expect(formatChance(0.003)).toBe('<1%')
+    expect(formatChance(0.005)).toBe('<1%')
+    expect(formatChance(0.995)).toBe('>99%')
     expect(formatChance(0.997)).toBe('>99%')
     expect(formatChance(1)).toBe('100%')
   })

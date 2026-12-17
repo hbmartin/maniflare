@@ -3,6 +3,8 @@ import clsx from 'clsx'
 import { maxBy } from 'lodash'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
+
+import { useEvent } from 'client-common/hooks/use-event'
 import { getForcedABTestVariant } from 'common/ab-test'
 import { Bet } from 'common/bet'
 import { getProbability } from 'common/calculate'
@@ -34,6 +36,7 @@ import {
   useLastPageBet,
   useNextMarketPromptOverride,
 } from 'web/hooks/use-next-market-prompt'
+import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 import { isContractBlocked } from 'web/lib/util/contract-blocked'
@@ -52,6 +55,8 @@ const FALLBACK_PAGE_SIZE = 20
 const FALLBACK_MAX_PAGES = 3
 // One trigger event per bet, even if the page remounts.
 const trackedTriggerBets = new Set<string>()
+// Only the current Bet has a prompt. Its impressions survive remounts.
+let impressions = { trigger: '', candidates: new Set<string>() }
 
 // Analytics attributes events to the signed-in User, who may not be known
 // yet while the page loads (including while candidate requests run).
@@ -163,7 +168,6 @@ function TriggeredNextMarketPrompt(props: {
   const loadMore = useRef<(contractId: string) => void | undefined>(undefined)
   const prefetchedSeedIds = useRef(new Set<string>())
   const recentlyBetIds = useRef(new Set<string>())
-  const trackedShownIds = useRef(new Set<string>())
   const [dismissed, setDismissed] = useState(false)
   const triggerKey = lastBet.betId ?? String(lastBet.time)
 
@@ -434,31 +438,28 @@ function TriggeredNextMarketPrompt(props: {
       isABTestAssignmentCurrent(`user:${user.id}`) &&
       (isEligible(c) || c.id === activeDialogId.current)
   )
-  useEffect(() => {
-    if (variant !== 'treatment' || dismissed) return
-    const newlyShown = candidates.filter((c) => !trackedShownIds.current.has(c.id))
-    if (!newlyShown.length) return
-    newlyShown.forEach((c) => trackedShownIds.current.add(c.id))
-    // Only visible, actionable picks become seeds. Fetching hidden reserves
-    // cannot recursively expand them or create additional impressions.
-    newlyShown.forEach((c) => {
-      if (queue.completedIds.includes(c.id)) return
-      prefetchedSeedIds.current.add(c.id)
-      loadMore.current?.(c.id)
-    })
+  const recordImpression = useEvent((id: string) => {
+    if (variant !== 'treatment' || dismissed || !isABTestAssignmentCurrent(`user:${user.id}`))
+      return
+    const trigger = `${user.id}:${triggerKey}`
+    if (impressions.trigger !== trigger) impressions = { trigger, candidates: new Set() }
+    if (impressions.candidates.has(id)) return
+    impressions.candidates.add(id)
+    if (!queue.completedIds.includes(id)) {
+      prefetchedSeedIds.current.add(id)
+      loadMore.current?.(id)
+    }
     trackPromptEvent(user.id, NEXT_MARKET_PROMPT_SHOWN_EVENT, {
       contractId: contract.id,
-      candidateIds: newlyShown.map((c) => c.id),
-      candidateSources: Object.fromEntries(
-        newlyShown.map((c) => [c.id, candidateSources.current.get(c.id)])
-      ),
-      candidateCount: newlyShown.length,
+      candidateIds: [id],
+      candidateSources: { [id]: candidateSources.current.get(id) },
+      candidateCount: 1,
       betId: lastBet.betId,
       betAmount: lastBet.amount,
       location: lastBet.location,
       replenishmentIndex: queue.completedIds.length,
     })
-  }, [candidates, dismissed, variant])
+  })
 
   if (variant !== 'treatment' || dismissed || candidates.length === 0) {
     return null
@@ -498,6 +499,7 @@ function TriggeredNextMarketPrompt(props: {
             userId={user.id}
             amount={lastBet.amount}
             completed={queue.completedIds.includes(candidate.id)}
+            onVisible={recordImpression}
             onBetIntent={() => {
               prefetchedSeedIds.current.add(candidate.id)
               loadMore.current?.(candidate.id)
@@ -545,6 +547,7 @@ function NextMarketRow(props: {
   userId: string
   amount: number
   completed: boolean
+  onVisible: (id: string) => void
   onBetIntent: () => void
   onDialogOpen: () => void
   onDialogClose: (traded: boolean, closedActiveDialog: boolean) => void
@@ -556,10 +559,29 @@ function NextMarketRow(props: {
     amount,
     userId,
     completed,
+    onVisible,
     onBetIntent,
     onDialogOpen,
     onDialogClose,
   } = props
+  const rowRef = useRef<HTMLDivElement>(null)
+  const pageVisible = useIsPageVisible()
+  useEffect(() => {
+    const row = rowRef.current
+    if (!row || !pageVisible || completed || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!document.hidden && entry.intersectionRatio >= 0.5) {
+          observer.disconnect()
+          onVisible(contract.id)
+        }
+      },
+      { threshold: 0.5 }
+    )
+    observer.observe(row)
+    return () => observer.disconnect()
+  }, [pageVisible, completed, contract.id, onVisible])
+
   const [openOutcome, setOpenOutcome] = useState<'YES' | 'NO' | undefined>()
   const [openMulti, setOpenMulti] = useState(false)
   const trackedBetIds = useRef(new Set<string>())
@@ -631,7 +653,7 @@ function NextMarketRow(props: {
   }
 
   return (
-    <Row className="items-center justify-between gap-3 py-2">
+    <Row ref={rowRef} className="items-center justify-between gap-3 py-2">
       <Col className="min-w-0 gap-0.5">
         <Link
           href={contractPath(contract)}

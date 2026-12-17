@@ -222,3 +222,37 @@ test('lines clipped to a window open at their chance then and close at its edge'
   // Nor does one that ended before it, like an answer that settled earlier.
   assert.deepEqual(clipChanceLines([{ ...line, points: line.points.slice(0, 2) }], 15, 25), [])
 })
+
+test('clipping a settled series also removes its colour collision', () => {
+  const lines = [
+    {
+      id: 'past',
+      label: 'Past',
+      color: 'blue',
+      points: [
+        { x: 0, y: 0.5 },
+        { x: 5, y: 1 },
+      ],
+    },
+    {
+      id: 'open',
+      label: 'Open',
+      color: 'blue',
+      dashed: true,
+      points: [
+        { x: 0, y: 0.4 },
+        { x: 20, y: 0.5 },
+      ],
+    },
+  ]
+  assert.deepEqual(clipChanceLines(lines, 10, 20), [
+    {
+      ...lines[1],
+      dashed: false,
+      points: [
+        { x: 10, y: 0.4 },
+        { x: 20, y: 0.5 },
+      ],
+    },
+  ])
+})
