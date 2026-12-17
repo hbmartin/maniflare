@@ -78,7 +78,7 @@ export const getHeldMarketIds: APIHandler<'get-held-market-ids'> = async ({
   contractIds,
 }) => readHeldMarketIds(userId, contractIds)
 
-export const readHeldMarketIds = (userId: string, contractIds: string[]) =>
+const readHeldMarketIds = (userId: string, contractIds: string[]) =>
   createSupabaseDirectClient().map(
     `select contract_id from user_contract_metrics
      where user_id = $1 and has_shares = 1 and answer_id is null

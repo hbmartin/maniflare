@@ -1,0 +1,46 @@
+import type { RowPosition } from './api/market-row'
+
+// What Home shows above the Markets list (decision Q22).
+
+/** A Market in Home's Needs you section. */
+export type NeedsYouMarket = {
+  id: string
+  slug: string
+  creatorUsername: string
+  question: string
+  closeTime: number
+  traders: number
+  /** The Member's Position, for a market of theirs that closes soon. */
+  position?: RowPosition
+}
+
+/**
+ * What waits on the Member: their closed Markets that nobody has resolved,
+ * and their Positions in Markets that close within NEEDS_YOU_CLOSING_DAYS.
+ */
+export type NeedsYou = { toResolve: NeedsYouMarket[]; closingSoon: NeedsYouMarket[] }
+
+export const NEEDS_YOU_CLOSING_DAYS = 7
+
+/** Each list of Needs you shows at most this many Markets. */
+export const NEEDS_YOU_LIMIT = 10
+
+/**
+ * Home's Your line, and the Get started checklist's progress. The period
+ * figures are Betting profit, since the start of the Member's day and week.
+ */
+export type HomeSummary = {
+  netWorth: number
+  today: number
+  thisWeek: number
+  /** Days in a row with a bet, and whether today's bet is in. */
+  streak: number
+  streakToday: boolean
+  checklist: {
+    bet: boolean
+    comment: boolean
+    create: boolean
+    /** Null when the Invitation policy doesn't let the Member invite. */
+    invite: boolean | null
+  }
+}

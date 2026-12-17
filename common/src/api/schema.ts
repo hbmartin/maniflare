@@ -61,7 +61,8 @@ import {
   searchFollowedProps,
   searchProps,
 } from './market-search-types'
-import type { MarketRowData } from './market-row'
+import type { MarketRowData, MarketRowDetails } from './market-row'
+import type { HomeSummary, NeedsYou } from '../home'
 import {
   FullMarket,
   createMarketProps,
@@ -847,8 +848,23 @@ export const API = (_apiTypeCheck = {
   'market-row-snapshots': {
     method: 'POST',
     visibility: 'undocumented',
-    returns: {} as { rows: MarketRowData[]; heldIds: string[] },
+    returns: {} as { rows: MarketRowData[]; heldIds: string[]; details: MarketRowDetails[] },
     props: z.object({ ids: z.array(z.string()).min(1).max(MARKET_LIST_PAGE_SIZE) }).strict(),
+  },
+  // Home's sections above the list: Needs you, rendered with the page, and
+  // Your line with the Get started checklist, read in the browser.
+  'home-needs-you': {
+    method: 'GET',
+    visibility: 'undocumented',
+    returns: {} as NeedsYou,
+    props: z.object({}).strict(),
+  },
+  'home-summary': {
+    method: 'GET',
+    visibility: 'undocumented',
+    returns: {} as HomeSummary,
+    // The Member's timezone, whose day and week the figures cover.
+    props: z.object({ timeZone: z.string().max(64) }).strict(),
   },
   // deprecated. use /market/:id?lite=true instead
   'market/:id/lite': {

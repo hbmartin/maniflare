@@ -1,35 +1,45 @@
-import { AdjustmentsIcon, SearchIcon, XIcon } from '@heroicons/react/outline'
+import { AdjustmentsIcon, ChevronDownIcon, SearchIcon, XIcon } from '@heroicons/react/outline'
 import clsx from 'clsx'
 import { useRef, useState } from 'react'
 
 import { InfoTip } from 'web/components/widgets/info-tip'
 import { liquidityTiers } from 'common/tier'
 import { formatMoney } from 'common/util/format'
-import {
-  CONTRACT_TYPES,
-  FILTERS,
-  SEARCH_SORT_OPTIONS,
-  SearchParams,
-} from 'web/components/search/search-filters'
+import { CONTRACT_TYPES, FILTERS, SearchParams } from 'web/components/search/search-filters'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
+import {
+  activeView,
+  clearFilters,
+  hasStatusFilter,
+  MARKET_VIEWS,
+  sortOptions,
+  viewChange,
+} from './market-views'
 
 type Controls = {
   params: SearchParams
   update: (changes: Partial<SearchParams>) => void
-  reset?: () => void
 }
 
-const initial = {
-  f: 'open',
-  s: 'newest',
-  ct: 'ALL',
-  hb: '0',
-  tf: '',
-  gids: '',
-  li: '',
-  t: undefined,
-} as const
-const views = ['Open', 'Closing soon', 'Following'] as const
+type Reset = { reset?: () => void }
+
+/** The page's heading, with what a chance means beside it on Markets. */
+export function MarketsHeading({ title, directory }: { title: string; directory: boolean }) {
+  return (
+    <div className="flex items-center gap-1 px-4 pt-1 sm:px-0 lg:pt-8">
+      <h1 className="text-ink-1000 text-[28px] font-bold leading-tight tracking-tight sm:text-[36px]">
+        {title}
+      </h1>
+      {!directory && (
+        <InfoTip title="Reading a chance">
+          A 70% chance means you’d expect Yes about 7 times out of 10 in similar situations. Bets
+          can move that estimate. A rise from 70% to 75% is 5 percentage points. For markets with
+          several answers, the bars show the two leaders.
+        </InfoTip>
+      )}
+    </div>
+  )
+}
 
 export function MarketControls({
   title,
@@ -37,20 +47,13 @@ export function MarketControls({
   update,
   reset,
   disabled,
-}: Controls & { title: string; disabled: boolean }) {
+}: Controls & Reset & { title: string; disabled: boolean }) {
   const search = useRef<HTMLInputElement>(null)
   const filters = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const following = params.t === 'Following'
-  const closing = !following && params.f === 'closing-week' && params.s === 'close-date'
   const directory = params.t === 'Users' || params.t === 'Topics'
-  const active = following
-    ? 'Following'
-    : closing
-      ? 'Closing soon'
-      : params.f === 'open'
-        ? 'Open'
-        : undefined
+  const active = activeView(params)
   const { data: selected } = useAPIGetter(
     'group/:slug',
     params.tf && !['followed', 'recent'].includes(params.tf) ? { slug: params.tf } : undefined
@@ -64,10 +67,7 @@ export function MarketControls({
           params.tf.replace(/[-_]/g, ' ') ||
           (params.gids && 'Selected topics')
   const applied = [
-    !closing && params.f !== 'open' && FILTERS.find((f) => f.value === params.f)?.label,
-    !closing &&
-      params.s !== 'newest' &&
-      SEARCH_SORT_OPTIONS.find((s) => s.value === params.s)?.label,
+    hasStatusFilter(params) && FILTERS.find((f) => f.value === params.f)?.label,
     params.ct !== 'ALL' && CONTRACT_TYPES.find((c) => c.value === params.ct)?.label,
     params.hb === '1' && 'My bets',
     params.li && formatMoney(Number(params.li)) + '+',
@@ -78,20 +78,8 @@ export function MarketControls({
     filters.current?.focus({ preventScroll: true })
   }
   return (
-    <fieldset disabled={disabled} className="bg-canvas-0 min-w-0 px-4 pt-1 sm:px-0 lg:pt-8">
+    <fieldset disabled={disabled} className="bg-canvas-0 min-w-0 px-4 pt-2 sm:px-0">
       <div className="flex flex-wrap items-center gap-3 pb-2 sm:gap-5 sm:pb-3">
-        <div className="flex items-center gap-1">
-          <h1 className="text-ink-1000 text-[28px] font-bold leading-tight tracking-tight sm:text-[36px]">
-            {title}
-          </h1>
-          {!directory && (
-            <InfoTip title="Reading a chance">
-              A 70% chance means you’d expect Yes about 7 times out of 10 in similar situations.
-              Bets can move that estimate. A rise from 70% to 75% is 5 percentage points. For
-              markets with several answers, the bars show the two leaders.
-            </InfoTip>
-          )}
-        </div>
         {directory && (
           <button
             className="text-primary-700 ml-auto min-h-11 font-semibold sm:order-last"
@@ -100,8 +88,8 @@ export function MarketControls({
             Back to markets
           </button>
         )}
-        <div className="flex w-full min-w-0 items-center gap-2 sm:ml-auto sm:w-auto sm:flex-1 sm:justify-end">
-          <label className="bg-canvas-50 border-ink-200 focus-within:ring-primary-500 flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border px-3 focus-within:ring-2 sm:max-w-[310px]">
+        <div className="flex w-full min-w-0 items-center gap-2 sm:flex-1">
+          <label className="bg-canvas-50 border-ink-200 focus-within:ring-primary-500 flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border px-3 focus-within:ring-2">
             <SearchIcon aria-hidden className="text-ink-600 h-5 w-5 shrink-0" />
             <input
               ref={search}
@@ -135,31 +123,25 @@ export function MarketControls({
         </div>
       </div>
       {!directory && (
-        <div className="flex justify-between gap-1 sm:mb-3 sm:justify-start sm:gap-8">
-          {views.map((view) => (
-            <button
-              key={view}
-              aria-pressed={active === view}
-              className={clsx(
-                'min-h-11 border-b-[3px] px-1 text-[16px] font-semibold transition-colors',
-                active === view
-                  ? 'text-primary-700 border-primary-500'
-                  : 'text-ink-600 hover:text-ink-1000 border-transparent'
-              )}
-              onClick={() => {
-                if (view === 'Following') update({ ...initial, t: 'Following', f: 'all' })
-                else
-                  update({
-                    t: undefined,
-                    ...(view === 'Closing soon'
-                      ? { f: 'closing-week', s: 'close-date' }
-                      : { f: 'open', s: 'newest' }),
-                  })
-              }}
-            >
-              {view}
-            </button>
-          ))}
+        <div className="flex items-center justify-between gap-2 sm:mb-3">
+          <div className="-mx-1 flex min-w-0 gap-1 overflow-x-auto sm:gap-6">
+            {MARKET_VIEWS.map((view) => (
+              <button
+                key={view}
+                aria-pressed={active === view}
+                className={clsx(
+                  'min-h-11 shrink-0 whitespace-nowrap border-b-[3px] px-1 text-[16px] font-semibold transition-colors',
+                  active === view
+                    ? 'text-primary-700 border-primary-500'
+                    : 'text-ink-600 hover:text-ink-1000 border-transparent'
+                )}
+                onClick={() => update(viewChange(view))}
+              >
+                {view}
+              </button>
+            ))}
+          </div>
+          {!following && <SortSelect params={params} update={update} />}
         </div>
       )}
       {!directory && !following && filterActive && (
@@ -181,7 +163,7 @@ export function MarketControls({
               <span>{applied.join(' · ')}</span>
               <button
                 className="text-primary-700 min-h-10 font-semibold"
-                onClick={() => update(initial)}
+                onClick={() => update(clearFilters(params))}
               >
                 Clear filters
               </button>
@@ -194,15 +176,42 @@ export function MarketControls({
           Includes markets you follow by betting or commenting.
         </p>
       )}
-      {closing && (
-        <p className="text-ink-600 py-2 text-sm">Closing in the next 7 days, soonest first.</p>
+      {active === 'Closing soon' && (
+        <p className="text-ink-600 py-2 text-sm">Closing in the next 7 days.</p>
       )}
       {open && <Filters params={params} update={update} reset={reset} close={close} />}
     </fieldset>
   )
 }
 
-function Filters({ params, update, reset, close: onClose }: Controls & { close: () => void }) {
+/** The list's order, shown as its name: "Newest ▾". */
+function SortSelect({ params, update }: Controls) {
+  const options = sortOptions(params)
+  return (
+    <label className="text-ink-800 hover:text-ink-1000 relative inline-flex min-h-11 shrink-0 items-center font-semibold">
+      <span className="sr-only">Sort by</span>
+      <select
+        value={params.s}
+        onChange={(e) => update({ s: e.target.value as SearchParams['s'] })}
+        className="cursor-pointer appearance-none border-0 bg-transparent bg-none py-0 pl-1 pr-6 text-[15px] font-semibold focus:ring-2"
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDownIcon aria-hidden className="pointer-events-none absolute right-0 h-4 w-4" />
+    </label>
+  )
+}
+
+function Filters({
+  params,
+  update,
+  reset,
+  close: onClose,
+}: Controls & Reset & { close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const close = () => {
     dialog.current?.close()
@@ -212,6 +221,8 @@ function Filters({ params, update, reset, close: onClose }: Controls & { close: 
   const { data } = useAPIGetter('search-groups', { type: 'lite', limit: 150, term: '' })
   const groups = data?.lite ?? []
   return (
+    // Phones and tablets: a sheet that sits on the bottom navigation, so Apply
+    // is in reach above it. Wider: a dialog in the middle.
     <dialog
       ref={(node) => {
         dialog.current = node
@@ -219,7 +230,7 @@ function Filters({ params, update, reset, close: onClose }: Controls & { close: 
       }}
       aria-labelledby="filters-title"
       onCancel={close}
-      className="bg-canvas-0 text-ink-1000 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg rounded-2xl p-0 shadow-xl backdrop:bg-black/45"
+      className="bg-canvas-0 text-ink-1000 bottom-(--bottom-nav-height) top-auto m-0 max-h-[calc(100dvh-var(--bottom-nav-height)-1rem)] w-full max-w-none overflow-hidden rounded-t-2xl p-0 shadow-xl backdrop:bg-black/45 lg:inset-0 lg:m-auto lg:max-h-[90dvh] lg:w-[calc(100%-2rem)] lg:max-w-lg lg:rounded-2xl"
     >
       <form
         onSubmit={(e) => {
@@ -227,9 +238,9 @@ function Filters({ params, update, reset, close: onClose }: Controls & { close: 
           update(draft)
           close()
         }}
-        className="flex flex-col gap-4 p-5"
+        className="flex max-h-[inherit] flex-col"
       >
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between px-5 pt-4">
           <h2 id="filters-title" className="text-2xl font-bold">
             More filters
           </h2>
@@ -242,63 +253,60 @@ function Filters({ params, update, reset, close: onClose }: Controls & { close: 
             <XIcon aria-hidden className="h-5 w-5" />
           </button>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Select
-            label="Status"
-            options={FILTERS}
-            value={draft.f}
-            change={(f) => setDraft({ ...draft, f })}
-          />
-          <Select
-            label="Sort by"
-            options={SEARCH_SORT_OPTIONS}
-            value={draft.s}
-            change={(s) => setDraft({ ...draft, s })}
-          />
-          <Select
-            label="Market type"
-            options={CONTRACT_TYPES}
-            value={draft.ct}
-            change={(ct) => setDraft({ ...draft, ct })}
-          />
-          <Select
-            label="Minimum liquidity"
-            hint="Liquidity is the mana a market holds to take the other side of bets. With more liquidity, the same bet usually moves the chance less. Volume measures how much members have already bet."
-            options={[
-              { value: '', label: 'Any amount' },
-              ...liquidityTiers.map((n) => ({ value: String(n), label: formatMoney(n) })),
-            ]}
-            value={draft.li}
-            change={(li) => setDraft({ ...draft, li })}
-          />
+        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 py-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Select
+              label="Status"
+              options={FILTERS}
+              value={draft.f}
+              change={(f) => setDraft({ ...draft, f })}
+            />
+            <Select
+              label="Market type"
+              options={CONTRACT_TYPES}
+              value={draft.ct}
+              change={(ct) => setDraft({ ...draft, ct })}
+            />
+            <Select
+              label="Minimum liquidity"
+              hint="Liquidity is the mana a market holds to take the other side of bets. With more liquidity, the same bet usually moves the chance less. Volume measures how much members have already bet."
+              options={[
+                { value: '', label: 'Any amount' },
+                ...liquidityTiers.map((n) => ({ value: String(n), label: formatMoney(n) })),
+              ]}
+              value={draft.li}
+              change={(li) => setDraft({ ...draft, li })}
+            />
+            <Select
+              label="Topic"
+              value={draft.gids ? 'selected' : draft.tf}
+              change={(tf) => setDraft({ ...draft, tf, gids: '' })}
+              options={[
+                { value: '', label: 'All topics' },
+                { value: 'followed', label: 'Followed topics' },
+                { value: 'recent', label: 'Recently viewed' },
+                ...(draft.gids ? [{ value: 'selected', label: 'Selected topics' }] : []),
+                ...groups.map((g) => ({ label: g.name, value: g.slug })),
+              ]}
+            />
+          </div>
+          <label className="flex min-h-10 items-center gap-2 font-semibold">
+            <input
+              type="checkbox"
+              className="text-primary-500 h-5 w-5 rounded-sm"
+              checked={draft.hb === '1'}
+              onChange={(e) => setDraft({ ...draft, hb: e.target.checked ? '1' : '0' })}
+            />
+            Only markets I’ve bet on
+          </label>
         </div>
-        <Select
-          label="Topic"
-          value={draft.gids ? 'selected' : draft.tf}
-          change={(tf) => setDraft({ ...draft, tf, gids: '' })}
-          options={[
-            { value: '', label: 'All topics' },
-            { value: 'followed', label: 'Followed topics' },
-            { value: 'recent', label: 'Recently viewed' },
-            ...(draft.gids ? [{ value: 'selected', label: 'Selected topics' }] : []),
-            ...groups.map((g) => ({ label: g.name, value: g.slug })),
-          ]}
-        />
-        <label className="flex min-h-10 items-center gap-2 font-semibold">
-          <input
-            type="checkbox"
-            className="text-primary-500 h-5 w-5 rounded-sm"
-            checked={draft.hb === '1'}
-            onChange={(e) => setDraft({ ...draft, hb: e.target.checked ? '1' : '0' })}
-          />
-          Only markets I’ve bet on
-        </label>
-        <div className="border-ink-200 flex items-center justify-between gap-2 border-t pt-4">
+        <div className="border-ink-200 flex items-center justify-between gap-2 border-t px-5 py-3">
           <button
             type="button"
             className="text-primary-700 min-h-11 font-semibold"
+            // Everything the dialog sets, Status included: back to Open.
             onClick={() => {
-              if (params.q) update(initial)
+              if (params.q) update({ ...clearFilters(params), ...viewChange('Open') })
               else reset?.()
               close()
             }}

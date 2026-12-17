@@ -155,6 +155,11 @@ export function ContractPageContent(props: ContractParams) {
     setShowUnresolver(false)
     setShowResolver(true)
   })
+  // Home's Needs you sends a creator here with #resolve to resolve their
+  // closed market: open the resolver for them.
+  useEffect(() => {
+    if (isCreator && !isResolved && window.location.hash === '#resolve') openResolver()
+  }, [isCreator, isResolved, openResolver])
   // Bring the resolve panel into view when it opens. A yes/no or numeric
   // market's opens below the chart; any other market's takes the place of
   // its answers, at the top of the overview.

@@ -60,6 +60,17 @@ const vars = {
     'ui-manage@e2e.test',
     'ui-manage-viewer@e2e.test',
     'ui-redirects@e2e.test',
+    // Stage 3: Home (e2e/ui-home.spec.ts), My bets, profiles, Settings and
+    // Performance (e2e/ui-me.spec.ts), and Club (e2e/ui-club.spec.ts).
+    'ui-home-creator@e2e.test',
+    'ui-home-bettor@e2e.test',
+    'me-bets@e2e.test',
+    'me-profile@e2e.test',
+    'me-profile-viewer@e2e.test',
+    'me-settings@e2e.test',
+    'me-performance@e2e.test',
+    'ui-club@e2e.test',
+    'ui-club-author@e2e.test',
     'deactivated@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',

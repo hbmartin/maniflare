@@ -4,10 +4,14 @@ import { useEffect, useRef, useState } from 'react'
 
 import { useEvent } from 'client-common/hooks/use-event'
 import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
+import type { MarketRowDetails } from 'common/api/market-row'
 import { groupPath } from 'common/group'
+import type { NeedsYou } from 'common/home'
+import type { User } from 'common/user'
 import { buildArray } from 'common/util/array'
 import { SEO } from 'web/components/SEO'
 import { HomeQuestions } from 'web/components/home/home-questions'
+import { HomeSections } from 'web/components/home/home-sections'
 import { Page } from 'web/components/layout/page'
 import { DowntimeBanner } from 'web/components/nav/banner'
 import { MobileClubHeader } from 'web/components/nav/mobile-club-header'
@@ -20,33 +24,45 @@ import { type InitialMarketPage, useSearchResults } from 'web/components/search/
 import { LiveRegion } from 'web/components/widgets/live-region'
 import { LoadMoreUntilNotVisible } from 'web/components/widgets/visibility-observer'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
-import { MarketControls } from './market-controls'
+import { MarketControls, MarketsHeading } from './market-controls'
 import { MarketRowView } from './market-row'
 import { MemberAvatar } from './member-avatar'
 import { useMarketRowSnapshots } from './use-market-row-snapshots'
 
-export function MarketsPage({ initialMarkets }: { initialMarkets?: InitialMarketPage }) {
+// What Home renders with: the first page of the list, what its rows show
+// besides, and Needs you.
+type HomeData = {
+  initialMarkets?: InitialMarketPage
+  rowDetails?: MarketRowDetails[]
+  needsYou?: NeedsYou
+}
+
+export function MarketsPage({ initialMarkets, rowDetails, needsYou }: HomeData) {
   const user = useUser()
-  const initialPage = initialMarkets?.memberId === user?.id ? initialMarkets : undefined
+  const mine = initialMarkets?.memberId === user?.id
+  const initialPage = mine ? initialMarkets : undefined
   return (
     <Page trackPageView="home" className="min-w-0 sm:px-4 lg:pb-10 lg:pl-8" hideFooter>
       <SEO title="Markets" description="Explore markets and see what your club predicts." url="/" />
       <MobileClubHeader />
       <DowntimeBanner />
       <HomeQuestions hasServerResults={!!initialPage}>
-        {user && <Markets key={user.id} memberId={user.id} initialMarkets={initialPage} />}
+        {user && (
+          <Markets
+            key={user.id}
+            user={user}
+            initialMarkets={initialPage}
+            rowDetails={mine ? rowDetails : undefined}
+            needsYou={needsYou}
+          />
+        )}
       </HomeQuestions>
     </Page>
   )
 }
 
-function Markets({
-  memberId,
-  initialMarkets,
-}: {
-  memberId: string
-  initialMarkets?: InitialMarketPage
-}) {
+function Markets({ user, initialMarkets, rowDetails, needsYou }: HomeData & { user: User }) {
+  const memberId = user.id
   const router = useRouter()
   const profile = usePrivateUser()
   const [params, update, routerReady, reset] = useBrowseSearchQueryState(
@@ -61,8 +77,13 @@ function Markets({
   const controls = useRef<HTMLDivElement>(null)
   const results = useRef<HTMLDivElement>(null)
   const anchor = useRef<{ row: HTMLElement; top: number } | 'restart' | undefined>(undefined)
-  const directory = params.t === 'Topics' || params.t === 'Users'
+  const directory = params.t === 'Topics'
   const following = params.t === 'Following'
+  // Members are listed on the Club's Leaderboard now.
+  const toLeaderboard = params.t === 'Users'
+  useEffect(() => {
+    if (toLeaderboard) void router.replace('/club/leaderboard')
+  }, [toLeaderboard, router])
   const {
     contracts,
     users,
@@ -104,9 +125,18 @@ function Markets({
     },
   })
   const getMarketRow = useMarketRowSnapshots(contracts, ready, prefix)
+  const [initialDetails] = useState(() => new Map(rowDetails?.map((d) => [d.id, d])))
+  // Back to the start of the list, under the sections above it, if the
+  // reader has scrolled past it.
+  const listStart = useRef<HTMLDivElement>(null)
   const scrollToTop = () => {
-    controls.current?.closest('.page-scroll-container')?.scrollTo(0, 0)
-    window.scrollTo(0, 0)
+    const start = listStart.current
+    if (!start) return
+    const container = start.closest('.page-scroll-container')
+    const offset = start.getBoundingClientRect().top - (container?.getBoundingClientRect().top ?? 0)
+    if (offset >= 0) return
+    if (container) container.scrollBy(0, offset)
+    else window.scrollBy(0, offset)
   }
   const warmed = useRef(false)
   const warmMarket = useEvent((priority = false) => {
@@ -156,7 +186,7 @@ function Markets({
     }
   }, [refreshRevision])
 
-  const title = directory ? (params.t === 'Topics' ? 'Topics' : 'Members') : 'Markets'
+  const title = directory ? 'Topics' : 'Markets'
   const pending = !contracts && !searchError
   const count = directory ? ((users ?? topics)?.length ?? 0) : (contracts?.length ?? 0)
   const change: typeof update = (changes) => {
@@ -165,6 +195,14 @@ function Markets({
   }
   return (
     <>
+      <MarketsHeading title={title} directory={directory} />
+      {!directory && (
+        // Hidden rather than gone while searching, so typing doesn't reload them.
+        <div hidden={!!params.q}>
+          <HomeSections user={user} needsYou={needsYou} />
+        </div>
+      )}
+      <div ref={listStart} />
       <div ref={controls} className="sticky top-0 z-10">
         <MarketControls
           title={title}
@@ -217,7 +255,7 @@ function Markets({
                     # {g.name}
                   </Link>
                 ))}
-                {users?.slice(0, directory ? 100 : 3).map((u) => (
+                {users?.slice(0, 5).map((u) => (
                   <Link
                     key={u.id}
                     href={'/' + u.username}
@@ -233,11 +271,6 @@ function Markets({
                     All matching topics
                   </button>
                 )}
-                {!directory && (users?.length ?? 0) > 3 && (
-                  <button className="text-primary-700 px-2" onClick={() => change({ t: 'Users' })}>
-                    All matching members
-                  </button>
-                )}
               </div>
             )}
             {contracts.length > 0 && (
@@ -248,7 +281,7 @@ function Markets({
                 {contracts.map((contract) => (
                   <MarketRowView
                     key={contract.id}
-                    {...getMarketRow(contract)}
+                    {...withDetails(getMarketRow(contract), initialDetails)}
                     initialRenderTime={initialRenderTime}
                     onFocus={warmMarketOnFocus}
                   />
@@ -290,6 +323,12 @@ function Markets({
     </>
   )
 }
+
+// A row's details from the page, until the browser reads its own.
+const withDetails = <R extends { market: { id: string }; details?: MarketRowDetails }>(
+  row: R,
+  initial: Map<string, MarketRowDetails>
+) => (row.details ? row : { ...row, details: initial.get(row.market.id) })
 
 function MarketSkeleton() {
   return (

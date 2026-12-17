@@ -1,9 +1,12 @@
-import { useContext, useEffect, useState } from 'react'
+import { useContext } from 'react'
 import { Placement } from '@floating-ui/react'
 
-import { DateFormat, formatAs, formatFullDateTime, msUntilChange } from 'common/util/dates'
-import { DateContext, isHydrated } from 'web/lib/member-timezone'
+import { DateFormat, formatFullDateTime } from 'common/util/dates'
+import { DateContext } from 'web/lib/member-timezone'
+import { useDateText } from './date-text'
 import { Tooltip } from './tooltip'
+
+export { useDateText } from './date-text'
 
 /**
  * A date or time by the date rule (dev-docs/ui-style-guide.md): "2h ago" for
@@ -29,31 +32,4 @@ export function DateTime(props: {
       </time>
     </Tooltip>
   )
-}
-
-/**
- * The text of a date, kept current. While the page hydrates, the first render
- * uses the time the page was rendered, so the browser writes the server's
- * text; a date that mounts later starts from now.
- */
-export function useDateText(time: number, format: DateFormat = 'past') {
-  const { timeZone, renderedAt } = useContext(DateContext)
-  const [text, setText] = useState(() =>
-    Number.isFinite(time)
-      ? formatAs(format, time, isHydrated() ? Date.now() : renderedAt, timeZone)
-      : ''
-  )
-  useEffect(() => {
-    if (!Number.isFinite(time)) return
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const update = () => {
-      const now = Date.now()
-      setText(formatAs(format, time, now, timeZone))
-      const wait = msUntilChange(format, time, now)
-      if (wait !== undefined) timer = setTimeout(update, wait)
-    }
-    update()
-    return () => clearTimeout(timer)
-  }, [time, format, timeZone])
-  return text
 }

@@ -4,7 +4,7 @@ import { homePageProps, type HomePageProps } from 'web/lib/api/server-api'
 
 export const getServerSideProps = homePageProps
 
-export default function Home({ auth, initialMarkets }: HomePageProps) {
+export default function Home({ auth, initialMarkets, rowDetails, needsYou }: HomePageProps) {
   const user = useUser()
   if (auth === null || user === null)
     return (
@@ -13,5 +13,5 @@ export default function Home({ auth, initialMarkets }: HomePageProps) {
       </main>
     )
 
-  return <MarketsPage initialMarkets={initialMarkets} />
+  return <MarketsPage initialMarkets={initialMarkets} rowDetails={rowDetails} needsYou={needsYou} />
 }
