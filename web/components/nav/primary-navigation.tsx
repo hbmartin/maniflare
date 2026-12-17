@@ -76,10 +76,13 @@ export function PrimaryNavigation(props: { layout: 'sidebar' | 'bottom'; classNa
       {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics from list-style: none lists */}
       <ul
         role="list"
-        className={clsx(
-          'm-0 list-none p-0',
-          desktop ? 'space-y-1.5' : 'grid h-full auto-cols-fr grid-flow-col'
-        )}
+        className={clsx('m-0 list-none p-0', desktop ? 'space-y-1.5' : 'grid h-full')}
+        // A column per item from the start: on a slow connection the browser
+        // paints the bar before all of it has arrived, and the items it has
+        // would otherwise widen and then narrow.
+        style={
+          desktop ? undefined : { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }
+        }
       >
         {items.map((item) => {
           const pending = loading && item !== markets
