@@ -267,14 +267,20 @@ const addUserToLeague = async (
 
   log('Inserting user', userId, 'into division', division, 'cohort', cohort)
 
-  // Two bets at once may both get here: the second changes nothing.
-  await pg.none(
+  // Two bets at once may both get here: the second inserts nothing, and
+  // reports the place the first one stored, not the one it proposed.
+  const { rowCount } = await pg.result(
     `insert into leagues (user_id, season, division, cohort)
       values ($1, $2, $3, $4)
       on conflict (user_id, season) do nothing`,
     [userId, season, division, cohort]
   )
-  return { season, division, cohort, userId }
+  if (rowCount > 0) return { league: { season, division, cohort }, joined: true }
+  const stored = await pg.one<{ season: number; division: number; cohort: string }>(
+    `select season, division, cohort from leagues where user_id = $1 and season = $2`,
+    [userId, season]
+  )
+  return { league: stored, joined: false }
 }
 
 const portfolioToDivision = (portfolio: { balance: number; investmentValue: number }) => {
@@ -302,17 +308,13 @@ export const addToLeagueIfNotInOne = async (pg: SupabaseDirectClient, userId: st
 
   const portfolio = await getCurrentPortfolio(pg, userId)
   const division = portfolio ? portfolioToDivision(portfolio) : 1
-  const { cohort } = await addUserToLeague(pg, userId, season, division)
-
-  await createLeagueChangedNotifications(pg, [
-    {
-      userId,
-      previousLeague: undefined,
-      newLeague: { season, division, cohort },
-      bonusAmount: 0,
-    },
-  ])
-  return { season, division, cohort }
+  const { league, joined } = await addUserToLeague(pg, userId, season, division)
+  // Only the join that placed them tells them where they landed.
+  if (joined)
+    await createLeagueChangedNotifications(pg, [
+      { userId, previousLeague: undefined, newLeague: league, bonusAmount: 0 },
+    ])
+  return league
 }
 
 /**
