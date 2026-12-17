@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { PointerMode } from 'web/components/charts/helpers'
+import type { PointerMode } from 'web/components/charts/helpers'
 import { useUser } from 'web/hooks/use-user'
 import { Contract } from 'common/contract'
 import { ChartAnnotation } from 'common/chart-annotation'
