@@ -1,5 +1,6 @@
 import { cookieHeaderHasSession } from 'common/auth/session-cookie'
 import { BRANDING_ASSET_PATHS } from 'common/instance-branding'
+import { MARKET_BANNER_PATH } from 'common/market-banner'
 import type { Env } from 'shared/runtime/env'
 
 // Where the instance is served from, for absolute links in work that has no
@@ -17,7 +18,7 @@ const UNCHECKED = [
   BRANDING_ASSET_PATHS.logo,
   BRANDING_ASSET_PATHS.favicon,
 ]
-const UNCHECKED_PREFIXES = ['/api/auth/']
+const UNCHECKED_PREFIXES = ['/api/auth/', MARKET_BANNER_PATH]
 
 /**
  * Records the origin of an API request the API accepted from a signed-in

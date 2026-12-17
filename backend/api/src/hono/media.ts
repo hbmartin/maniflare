@@ -2,6 +2,7 @@ import type { Headers as WorkerHeaders } from '@cloudflare/workers-types'
 import type { Context } from 'hono'
 
 import { APIError } from 'common/api/utils'
+import { UPLOAD_IMAGE_EXTENSIONS, UPLOAD_KEY } from 'common/market-banner'
 import { log } from 'shared/monitoring/log'
 import { requireMember, type AppEnv } from './auth'
 
@@ -14,15 +15,9 @@ const MAX_PDF_BYTES = 2 * 1024 ** 2
 
 // SVG and HTML are refused: they could run script from this origin.
 const EXTENSIONS: Record<string, string> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/gif': 'gif',
-  'image/webp': 'webp',
-  'image/avif': 'avif',
+  ...UPLOAD_IMAGE_EXTENSIONS,
   'application/pdf': 'pdf',
 }
-
-const KEY = /^user-images\/[\w-]+\/[\w-]+\.[a-z]+$/
 
 /** POST /api/upload: the file in a multipart form field named `file`. */
 export async function upload(c: Context<AppEnv>) {
@@ -58,7 +53,7 @@ export async function serveMedia(c: Context<AppEnv>) {
   } catch {
     throw new APIError(400, 'Not a file path')
   }
-  if (!KEY.test(key)) throw new APIError(404, 'No such file')
+  if (!UPLOAD_KEY.test(key)) throw new APIError(404, 'No such file')
   const object = await c.env.MEDIA.get(key, {
     onlyIf: c.req.raw.headers as unknown as WorkerHeaders,
   })

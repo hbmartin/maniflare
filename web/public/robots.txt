@@ -1,3 +1,13 @@
-# A members-only instance: nothing here is for crawlers.
+# Link preview services can fetch the preview of a listed Market they receive.
+User-agent: facebookexternalhit
+User-agent: Twitterbot
+User-agent: Discordbot
+Allow: /*/*
+Allow: /media/market-banners/
+Disallow: /api/
+Disallow: /_next/
+Disallow: /media/
+Disallow: /
+
 User-agent: *
 Disallow: /

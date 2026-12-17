@@ -5,6 +5,7 @@ import { inProcessApi } from 'common/api/in-process'
 import { pathWithPrefix } from 'common/api/utils'
 import type { Env } from 'shared/runtime/env'
 import { createFetchHandler, signInRedirect } from '../fetch'
+import { creatorOf, seedMarket } from './fixtures'
 import { captureLogs, operatorMember, ORIGIN } from './helpers'
 
 // The Worker sends a page request without a session cookie to sign-in.
@@ -55,6 +56,103 @@ describe('the page gate', () => {
 
   it("doesn't take a cookie whose name only ends like the session's", () => {
     expect(signInRedirect(page('/home', 'xmaniflare.session_token=abc'))).toBeDefined()
+  })
+})
+
+describe('public Market link previews', () => {
+  const handler = createFetchHandler(async () => ({
+    app: { fetch: () => new Response('Member page') },
+    routes: { staticRoutes: [], dynamicRoutes: [] },
+  }))
+  const fetchPage = async (path: string, init?: RequestInit) => {
+    const ctx = createExecutionContext()
+    const response = await handler(new Request(ORIGIN + path, init), env as unknown as Env, ctx)
+    await waitOnExecutionContext(ctx)
+    return response
+  }
+  const upload = async (filename: string, contentType = 'image/png') => {
+    const key = 'user-images/operator/' + filename
+    await env.MEDIA.put(key, new Uint8Array([9, 8, 7]), { httpMetadata: { contentType } })
+    return '/media/' + key
+  }
+
+  beforeAll(captureLogs)
+
+  it('serves the current uploaded banner without exposing the rules or the original upload', async () => {
+    const member = await operatorMember()
+    const creator = creatorOf(member, 'Operator')
+    const coverImageUrl = await upload('pond.png')
+    await seedMarket(creator, 'pond', {
+      question: 'A pond with "fish" & frogs?',
+      description: 'Private resolution rules.',
+      data: { coverImageUrl },
+    })
+    const path = '/' + creator.username + '/pond'
+    const imagePath = '/media/market-banners/pond/pond.png'
+    const preview = await fetchPage(path + '?tab=bets', {
+      headers: { range: 'bytes=0-32768', 'user-agent': 'Slackbot-LinkExpanding/1.0' },
+    })
+    expect(preview.status).toBe(200)
+    expect(preview.headers.get('cache-control')).toContain('no-store')
+    const html = await preview.text()
+    expect(html).toContain('content="A pond with &quot;fish&quot; &amp; frogs?"')
+    expect(html).toContain('property="og:url" content="' + ORIGIN + path + '"')
+    expect(html).toContain('property="og:image" content="' + ORIGIN + imagePath + '"')
+    expect(html).toContain('name="twitter:image" content="' + ORIGIN + imagePath + '"')
+    expect(html).not.toContain('Private resolution rules.')
+    expect(html).not.toContain(coverImageUrl)
+    expect(await (await fetchPage(path, { method: 'HEAD' })).text()).toBe('')
+    const image = await fetchPage(imagePath)
+    expect(image.status).toBe(200)
+    expect(image.headers.get('content-type')).toBe('image/png')
+    expect(new Uint8Array(await image.arrayBuffer())).toEqual(new Uint8Array([9, 8, 7]))
+    expect((await fetchPage(coverImageUrl)).status).toBe(401)
+    expect((await fetchPage('/someone-else/pond')).status).toBe(302)
+    expect((await fetchPage(path, { headers: { 'sec-fetch-mode': 'navigate' } })).status).toBe(302)
+    expect(await (await fetchPage(path, { headers: { cookie: member.cookie } })).text()).toBe(
+      'Member page'
+    )
+  })
+
+  it('checks the current cover, listing status and file type on each request', async () => {
+    const creator = creatorOf(await operatorMember(), 'Operator')
+    const coverImageUrl = await upload('original.png')
+    const replacement = await upload('replacement.png')
+    const mislabeledImage = await upload('rules.png', 'application/pdf')
+    await seedMarket(creator, 'banner-edits', { data: { coverImageUrl } })
+    const path = '/' + creator.username + '/banner-edits'
+    const imagePath = '/media/market-banners/banner-edits/'
+    const edit = (field: string, value: string | number | null) =>
+      env.DB.prepare("update contracts set data = json_set(data, ?, ?) where id = 'banner-edits'")
+        .bind('$.' + field, value)
+        .run()
+
+    await edit('coverImageUrl', replacement)
+    expect((await fetchPage(imagePath + 'original.png')).status).toBe(404)
+    expect((await fetchPage(imagePath + 'replacement.png')).status).toBe(200)
+    await edit('visibility', 'unlisted')
+    expect((await fetchPage(path)).status).toBe(302)
+    expect((await fetchPage(imagePath + 'replacement.png')).status).toBe(404)
+    await edit('visibility', 'public')
+    await edit('deleted', 1)
+    expect((await fetchPage(path)).status).toBe(302)
+    expect((await fetchPage(imagePath + 'replacement.png')).status).toBe(404)
+    await edit('deleted', 0)
+    await edit('coverImageUrl', null)
+    expect((await fetchPage(path)).status).toBe(302)
+    expect((await fetchPage(imagePath + 'replacement.png')).status).toBe(404)
+    await edit('coverImageUrl', mislabeledImage)
+    expect((await fetchPage(path)).status).toBe(302)
+    expect((await fetchPage(imagePath + 'rules.png')).status).toBe(404)
+    await edit('coverImageUrl', '/media/user-images/operator/missing.png')
+    expect((await fetchPage(path)).status).toBe(302)
+    expect((await fetchPage(imagePath + 'missing.png')).status).toBe(404)
+    await edit('coverImageUrl', 'https://images.example.test/banner.jpg')
+    const external = await fetchPage(path)
+    expect(external.status).toBe(200)
+    expect(await external.text()).toContain(
+      'property="og:image" content="https://images.example.test/banner.jpg"'
+    )
   })
 })
 

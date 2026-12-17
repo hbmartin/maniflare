@@ -5,6 +5,7 @@ import { escapeRegExp } from 'lodash'
 import type { APIPath } from 'common/api/schema'
 import { APIError } from 'common/api/utils'
 import { BRANDING_ASSET_PATHS } from 'common/instance-branding'
+import { MARKET_BANNER_PATH } from 'common/market-banner'
 import { apiKeyFromHeaders } from 'shared/auth/options'
 import { elapsedSince, recordMetric } from 'shared/metrics'
 import { log } from 'shared/monitoring/log'
@@ -16,6 +17,7 @@ import { workerHandlers } from '../worker-routes'
 import type { Auth } from 'shared/auth/auth'
 import { getAuth, requireMember, type AppEnv } from './auth'
 import { serveBrandingAsset } from './branding-assets'
+import { serveMarketBanner } from './market-preview'
 import { serveMedia, upload } from './media'
 import { connectRealtime } from './realtime'
 import { serverTiming, startTimings } from './server-timing'
@@ -130,6 +132,7 @@ export function createApiApp() {
   root.get('/ws', connectRealtime)
   root.get(BRANDING_ASSET_PATHS.logo, (c) => serveBrandingAsset(c, 'logo'))
   root.get(BRANDING_ASSET_PATHS.favicon, (c) => serveBrandingAsset(c, 'favicon'))
+  root.get(MARKET_BANNER_PATH + ':marketId/:filename', serveMarketBanner)
   root.get('/media/*', serveMedia)
   return root
 }

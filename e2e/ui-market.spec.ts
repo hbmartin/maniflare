@@ -32,6 +32,50 @@ async function create(page: Page, question: string) {
   return { id: id as string, path: new URL(url, 'http://localhost').pathname }
 }
 
+test('market links preview their banner and open through sign-in', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const author = await browser.newPage({ baseURL })
+  try {
+    await signIn(author, 'market-banner')
+    await join(author, 'market-banner')
+    const question = 'Will the club spot an owl this month?'
+    const market = await create(author, question)
+    const bytes = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+      'base64'
+    )
+    const upload = await author.request.post('/api/upload', {
+      multipart: { file: { name: 'owl.png', mimeType: 'image/png', buffer: bytes } },
+    })
+    expect(upload.ok(), await upload.text()).toBe(true)
+    const { url: coverImageUrl } = await upload.json()
+    await post(author, '/api/v0/market/' + market.id + '/update', { coverImageUrl })
+    const filename = coverImageUrl.split('/').at(-1)
+    const imageUrl = new URL('/media/market-banners/' + market.id + '/' + filename, baseURL).href
+
+    const preview = await page.request.get(market.path, {
+      headers: { 'user-agent': 'Slackbot-LinkExpanding/1.0', range: 'bytes=0-32768' },
+      maxRedirects: 0,
+    })
+    expect(preview.status()).toBe(200)
+    expect(await preview.text()).toContain('property="og:image" content="' + imageUrl + '"')
+    const image = await page.request.get(imageUrl)
+    expect(image.status()).toBe(200)
+    expect(await image.body()).toEqual(bytes)
+    expect((await page.request.get(coverImageUrl)).status()).toBe(401)
+
+    await page.goto(market.path)
+    await expect(page).toHaveURL(/\/sign-in\?next=/)
+    await author.goto(market.path)
+    await expect(author.locator('meta[property="og:image"]')).toHaveAttribute('content', imageUrl)
+  } finally {
+    await author.close()
+  }
+})
+
 test('the market page: your position, Follow, comments and the rules', async ({
   page,
   browser,

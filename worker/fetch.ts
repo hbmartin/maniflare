@@ -1,6 +1,7 @@
 import { setInProcessApi } from 'common/api/in-process'
 import { signInPathForPage } from 'common/auth/auth-pages'
 import { cookieHeaderHasSession, PUBLIC_PAGE_PATHS } from 'common/auth/session-cookie'
+import { log } from 'shared/monitoring/log'
 import { createOutbox } from 'shared/realtime/outbox'
 import { runWithContext, tryGetContext, type RuntimeContext } from 'shared/runtime/context'
 import type { Env } from 'shared/runtime/env'
@@ -78,6 +79,20 @@ export function createFetchHandler(
         })
       const signIn = signInRedirect(request)
       if (signIn) {
+        // Browser navigations go straight to sign-in. Link fetchers can read
+        // the limited public card before the member page would render.
+        if (
+          (request.method === 'GET' || request.method === 'HEAD') &&
+          request.headers.get('sec-fetch-mode') !== 'navigate'
+        ) {
+          try {
+            const { marketLinkPreview } = await import('api/hono/market-preview')
+            const preview = await marketLinkPreview(request, env)
+            if (preview) return preview
+          } catch (error) {
+            log.error(error)
+          }
+        }
         recordSignInRedirect(signIn)
         return signIn
       }
@@ -175,5 +190,8 @@ export function signInRedirect(request: Request) {
   if (PUBLIC_PAGE_PATHS.includes(url.pathname)) return undefined
   if (cookieHeaderHasSession(request.headers.get('cookie'))) return undefined
   const signIn = new URL(signInPathForPage(url), url)
-  return Response.redirect(signIn.toString(), 302)
+  return new Response(null, {
+    status: 302,
+    headers: { location: signIn.toString(), 'cache-control': 'private, no-store' },
+  })
 }
