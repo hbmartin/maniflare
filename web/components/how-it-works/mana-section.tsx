@@ -70,7 +70,7 @@ function stepText(step: MaryStep) {
     case 'join':
       return `Mary joins with ${formatMoney(MARY.start)} from her invitation.`
     case 'bet':
-      return `She bets ${formatMoney(MARY.bet)} on Yes at ${formatPercent(MARY.buyChance)} and gets ${formatShares(MARY.shares)} shares. They’re worth ${formatMoney(step.positionValue)} now, so her net worth stays the same.`
+      return `She bets ${formatMoney(MARY.bet)} on Yes at ${formatPercent(MARY.buyChance)}. Her bet buys ${formatShares(MARY.shares)} shares and moves the chance to ${formatPercent(MARY.chanceAfterBet)}, so they’re worth ${formatMoney(step.positionValue)} at the new chance. Selling them would move it back down, so they’d fetch about what she paid.`
     case 'rise':
       return `Others bet Yes too, and the chance rises to ${formatPercent(MARY.laterChance)}. Her shares are now worth ${formatMoney(step.positionValue)}.`
     case 'transfer':
