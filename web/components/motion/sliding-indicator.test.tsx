@@ -13,8 +13,18 @@ const boxes: Record<string, { x: number; width: number }> = {
 }
 // The indicator's transform each time it's laid out: where a slide starts.
 let starts: string[] = []
+// A browser's observer reports each element's size once it's laid out.
+class ReportingResizeObserver {
+  constructor(private callback: () => void) {}
+  observe() {
+    queueMicrotask(() => this.callback())
+  }
+  disconnect() {}
+}
+
 beforeEach(() => {
   starts = []
+  vi.stubGlobal('ResizeObserver', ReportingResizeObserver)
   const box = (el: HTMLElement) => boxes[el.dataset.tab ?? ''] ?? { x: 0, width: 0 }
   vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (
     this: HTMLElement
@@ -53,7 +63,8 @@ test('the underline goes under the chosen tab, then slides between tabs', async 
     await act(async () => root.render(<Tabs chosen="a" />))
     const list = container.firstElementChild as HTMLElement
     const indicator = container.querySelector<HTMLElement>('.motion-indicator')!
-    // Placed straight away; from now on it, not the tab, shows the choice.
+    // Placed once the list is laid out; from now on it, not the tab, shows
+    // the choice.
     assert.equal(list.hasAttribute('data-indicator'), true)
     assert.equal(indicator.style.transform, 'translate(0px, 0px)')
     assert.equal(indicator.style.width, '40px')

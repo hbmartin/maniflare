@@ -19,20 +19,25 @@ export function useSlidingIndicator(
   chosen: string | number | undefined,
   cover = false
 ) {
-  // A change of choice slides it.
+  // A change of choice slides it, once it has been placed. The first
+  // placement waits for the observer below: placing it here would force a
+  // layout of the page for each indicator while the page hydrates.
   useSafeLayoutEffect(() => {
     const element = indicator.current
-    if (element) placeIndicator(element, selector, { slide: true, cover })
+    if (element?.parentElement?.hasAttribute('data-indicator'))
+      placeIndicator(element, selector, { slide: true, cover })
   }, [indicator, selector, chosen, cover])
 
-  // A change of size (fonts loading, a narrower window) puts it in place.
+  // The observer reports each item's size once the browser has laid the
+  // list out, which places it, and again when a size changes (fonts
+  // loading, a narrower window), which puts it back in place.
   useEffect(() => {
     const element = indicator.current
     const list = element?.parentElement
-    if (!element || !list || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(() =>
-      placeIndicator(element, selector, { slide: false, cover })
-    )
+    if (!element || !list) return
+    const place = () => placeIndicator(element, selector, { slide: false, cover })
+    if (typeof ResizeObserver === 'undefined') return place()
+    const observer = new ResizeObserver(place)
     for (const item of list.children) if (item !== element) observer.observe(item)
     return () => observer.disconnect()
   }, [indicator, selector, cover])
