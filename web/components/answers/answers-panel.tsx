@@ -464,7 +464,7 @@ export const EditAnswerModal = (props: {
                     }
                   }}
                   placeholder="#RRGGBB"
-                  className="h-8! px-2! font-mono text-xs"
+                  className="h-8! px-2! text-sm"
                   maxLength={7}
                 />
                 <Button size="2xs" color="gray-outline" onClick={() => saveColor(customHex, close)}>
@@ -475,7 +475,7 @@ export const EditAnswerModal = (props: {
           )}
         />
 
-        {error ? <span className="text-red-500">{error}</span> : null}
+        {error ? <span className="text-error">{error}</span> : null}
       </Col>
     </Modal>
   )
@@ -566,7 +566,7 @@ export function AnswerComponent(props: {
     {
       name: 'author info',
       nonButtonContent: (
-        <div className="text-ink-400 select-none whitespace-pre-wrap px-4 py-1 text-xs">
+        <div className="text-ink-600 select-none whitespace-pre-wrap px-4 py-1 text-sm">
           <span>
             {answerCreatorIsNotContractCreator ? (
               <span>
@@ -709,7 +709,7 @@ export function AnswerComponent(props: {
       )}
 
       <Col>
-        <Row className={'select-none flex-wrap items-center justify-end gap-2 px-3 py-0.5 text-xs'}>
+        <Row className={'select-none flex-wrap items-center justify-end gap-2 px-3 py-0.5 text-sm'}>
           <Row className="text-ink-500 flex-wrap gap-1.5">
             {user && shouldShowPositions && myMetric && (
               <AnswerPosition

@@ -52,6 +52,12 @@ const visitorAddresses = {
   // Stage 4, the market chart (e2e/ui-chart.spec.ts).
   chart: '10.0.9.1',
   'chart-choice': '10.0.9.2',
+  // Stage 4, the market page (ui-market.spec.ts).
+  'market-author': '10.0.10.1',
+  'market-bettor': '10.0.10.2',
+  'market-resolver': '10.0.10.3',
+  'market-caller': '10.0.10.4',
+  'market-latecomer': '10.0.10.5',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {

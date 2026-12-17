@@ -30,17 +30,17 @@ export function CreatorBannedFromBettingInfo(props: { contract: Contract; creato
     (summaryMetric != null && (summaryMetric.invested > 0 || summaryMetric.profit !== 0))
 
   return (
-    <div className="mt-2 rounded-md border border-green-200 bg-green-50 p-3">
+    <div className="border-ink-200 bg-canvas-50 mt-2 rounded-md border p-3">
       <Row className="items-start gap-2">
-        <InformationCircleIcon className="h-5 w-5 shrink-0 text-green-600" />
+        <InformationCircleIcon className="text-ink-600 h-5 w-5 shrink-0" aria-hidden />
         <Col className="items-start gap-1">
-          <span className="text-sm font-medium text-green-800">
+          <span className="text-ink-900 text-sm font-medium">
             The creator has blocked themselves from betting in this market.
           </span>
           {hasPosition && (
             <>
               <button
-                className="text-xs text-green-700 underline hover:text-green-900"
+                className="text-primary-700 min-h-11 text-sm underline"
                 onClick={() => setShowPosition(!showPosition)}
               >
                 {showPosition ? 'Hide' : 'View'} creator's existing position
@@ -48,7 +48,7 @@ export function CreatorBannedFromBettingInfo(props: { contract: Contract; creato
               {showPosition && (
                 <div className="mt-1 w-full rounded-md border border-green-200 bg-white p-2">
                   {isMulti ? (
-                    <table className="w-full text-xs text-gray-700">
+                    <table className="text-ink-700 w-full text-sm tabular-nums">
                       <thead>
                         <tr className="border-b border-gray-200 text-left text-gray-500">
                           <th className="pb-1 pr-4 font-medium">Answer</th>
@@ -109,7 +109,7 @@ function CreatorMetricRow(props: { metric: ContractMetric }) {
   const hasShares = yesShares > 1 || noShares > 1
 
   return (
-    <Row className="flex-wrap items-center gap-3 text-xs text-gray-700">
+    <Row className="text-ink-700 flex-wrap items-center gap-3 text-sm">
       <Col>
         <span className="text-gray-500">Spent</span>
         <span>{formatMoney(invested)}</span>

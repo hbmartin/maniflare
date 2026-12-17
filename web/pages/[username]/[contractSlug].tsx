@@ -1,3 +1,4 @@
+import { MarketPageDetails } from 'common/api/market-page'
 import { ContractParams, MaybeAuthedContractParams } from 'common/contract'
 import { getSeoDescription } from 'common/contract-seo'
 import { getContractParams } from 'common/contract-params'
@@ -13,7 +14,9 @@ import Custom404 from '../404'
 // The signed-in Member comes with the page, so what depends on them (the
 // Manage bar, their position) renders on the server rather than popping in.
 // If that read fails, the browser loads them as before.
-type MarketPageProps = MaybeAuthedContractParams & { auth?: User }
+// The page's details (API bets, and once resolved its results) come with it
+// too; if that read fails, the browser reads them.
+type MarketPageProps = MaybeAuthedContractParams & { auth?: User; details?: MarketPageDetails }
 
 export const getServerSideProps = withServerApi<MarketPageProps>(async (ctx, api) => {
   const [contract, auth] = await Promise.all([
@@ -24,17 +27,22 @@ export const getServerSideProps = withServerApi<MarketPageProps>(async (ctx, api
 
   if (contract.deleted) return { props: { state: 'deleted', ...signedIn } }
 
+  const [params, details] = await Promise.all([
+    getContractParams(contract, api),
+    api('market/:id/page-details', { id: contract.id }).catch(() => undefined),
+  ])
   return {
     props: {
       state: 'authed',
       seoDescription: getSeoDescription(contract),
-      params: removeUndefinedProps(await getContractParams(contract, api)),
+      params: removeUndefinedProps(params),
+      ...(details && { details }),
       ...signedIn,
     },
   }
 })
 
-export default function ContractPage(props: MaybeAuthedContractParams) {
+export default function ContractPage(props: MarketPageProps) {
   if (props.state === 'deleted') {
     return (
       <Page trackPageView={false}>
@@ -46,11 +54,19 @@ export default function ContractPage(props: MaybeAuthedContractParams) {
   }
 
   return (
-    <NonPrivateContractPage contractParams={props.params} seoDescription={props.seoDescription} />
+    <NonPrivateContractPage
+      contractParams={props.params}
+      seoDescription={props.seoDescription}
+      details={props.details}
+    />
   )
 }
 
-function NonPrivateContractPage(props: { contractParams: ContractParams; seoDescription: string }) {
+function NonPrivateContractPage(props: {
+  contractParams: ContractParams
+  seoDescription: string
+  details: MarketPageDetails | undefined
+}) {
   const { contract } = props.contractParams
 
   if (!contract) {
@@ -60,7 +76,7 @@ function NonPrivateContractPage(props: { contractParams: ContractParams; seoDesc
   return (
     <Page trackPageView={false} width="wide">
       <ContractSEO contract={contract} description={props.seoDescription} />
-      <ContractPageContent key={contract.id} {...props.contractParams} />
+      <ContractPageContent key={contract.id} {...props.contractParams} details={props.details} />
     </Page>
   )
 }

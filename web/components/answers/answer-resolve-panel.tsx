@@ -1,8 +1,7 @@
 import { sortBy, sum } from 'lodash'
 import { useEffect, useState } from 'react'
 import clsx from 'clsx'
-import { XCircleIcon } from '@heroicons/react/20/solid'
-import { FaSearch } from 'react-icons/fa'
+import { CheckIcon, MagnifyingGlassIcon, XCircleIcon } from '@heroicons/react/20/solid'
 import { MultiContract } from 'common/contract'
 import { Col } from '../layout/col'
 import { APIError, api } from 'web/lib/api/api'
@@ -45,7 +44,7 @@ function ResolutionSearchInput(props: { query: string; setQuery: (q: string) => 
         className="bg-canvas-50! h-8! w-full rounded-full! pl-7! text-sm"
         placeholder="Search answers"
       />
-      <FaSearch className="text-ink-400 absolute left-2 top-2 h-4 w-4" />
+      <MagnifyingGlassIcon className="text-ink-500 absolute left-2 top-2 h-4 w-4" aria-hidden />
       {query && (
         <button className="absolute right-2 top-1" onClick={() => setQuery('')}>
           <XCircleIcon className="fill-ink-500 h-6 w-6" />
@@ -53,22 +52,6 @@ function ResolutionSearchInput(props: { query: string; setQuery: (q: string) => 
       )}
     </div>
   )
-}
-
-function getAnswerResolveButtonColor(
-  resolveOption: string | undefined,
-  answers: string[],
-  chosenAnswers: { [answerId: string]: number }
-) {
-  return resolveOption === 'CANCEL'
-    ? 'yellow'
-    : resolveOption === 'CHOOSE_ONE' && answers.length
-      ? 'green'
-      : resolveOption === 'CHOOSE_MULTIPLE' &&
-          answers.length > 1 &&
-          answers.every((answer) => chosenAnswers[answer] > 0)
-        ? 'blue'
-        : 'indigo'
 }
 
 function getAnswerResolveButtonDisabled(
@@ -172,7 +155,7 @@ function AnswersResolveOptions(props: {
           {!isInModal && (
             <ResolveConfirmationButton
               size="xl"
-              color={getAnswerResolveButtonColor(resolveOption, answerIds, chosenAnswers)}
+              color="indigo"
               label={getAnswerResolveButtonLabel(resolveOption, chosenText, answerIds)}
               marketTitle={contract.question}
               disabled={getAnswerResolveButtonDisabled(resolveOption, answerIds, chosenAnswers)}
@@ -182,7 +165,7 @@ function AnswersResolveOptions(props: {
           )}
           {isInModal && (
             <Button
-              color={getAnswerResolveButtonColor(resolveOption, answerIds, chosenAnswers)}
+              color="indigo"
               disabled={
                 isSubmitting ||
                 getAnswerResolveButtonDisabled(resolveOption, answerIds, chosenAnswers)
@@ -197,7 +180,7 @@ function AnswersResolveOptions(props: {
         </Row>
       </div>
 
-      {!!error && <div className="text-scarlet-500">{error}</div>}
+      {!!error && <div className="text-error">{error}</div>}
       {resolveOption === 'CANCEL' && (
         <div className="text-warning">
           Cancel all bets and refund the mana members spent. You repay earned fees.
@@ -381,7 +364,7 @@ function ResolutionAnswerItem(props: {
           <>
             {showChoice === 'radio' && (
               <input
-                className={clsx('checked:bg-purple-500!')}
+                className="checked:bg-primary-600!"
                 type="radio"
                 name="opt"
                 checked={isChosen}
@@ -391,7 +374,7 @@ function ResolutionAnswerItem(props: {
             )}
             {showChoice === 'checkbox' && (
               <input
-                className={clsx('checked:bg-purple-500!')}
+                className="checked:bg-primary-600!"
                 type="checkbox"
                 name="opt"
                 checked={isChosen}
@@ -634,12 +617,10 @@ export const IndependentAnswersResolvePanel = (props: {
                       className={clsx(
                         'font-semibold',
                         resolution === 'YES'
-                          ? 'text-green-500'
+                          ? 'text-teal-700'
                           : resolution === 'NO'
-                            ? 'text-red-500'
-                            : resolution === 'CANCEL'
-                              ? 'text-yellow-500'
-                              : 'text-blue-500'
+                            ? 'text-scarlet-700'
+                            : 'text-ink-700'
                       )}
                     >
                       {resolution}
@@ -649,7 +630,10 @@ export const IndependentAnswersResolvePanel = (props: {
                     </div>
 
                     {isCompleted && (
-                      <div className="ml-2 text-sm font-medium text-green-500">✓ Completed</div>
+                      <div className="text-ink-700 ml-2 inline-flex items-center gap-1 text-sm font-medium">
+                        <CheckIcon className="h-4 w-4" aria-hidden />
+                        Completed
+                      </div>
                     )}
 
                     {isCurrentlyProcessing && (
@@ -662,10 +646,10 @@ export const IndependentAnswersResolvePanel = (props: {
               )
             })}
           </div>
-          {error && <div className="text-scarlet-500 p-3">{error}</div>}
+          {error && <div className="text-error p-3">{error}</div>}
           <Row className="justify-end gap-3">
             {!isSubmitting && !hasCompletedAll && (
-              <Button color="gray" onClick={() => setIsShowingConfirmation(false)}>
+              <Button color="gray-outline" onClick={() => setIsShowingConfirmation(false)}>
                 Back
               </Button>
             )}
@@ -866,7 +850,10 @@ export const IndependentAnswersUnresolvePanel = (props: {
                   <Row className="items-center gap-2">
                     <div className="text-ink-500 text-sm font-semibold">UNRESOLVE</div>
                     {isCompleted && (
-                      <div className="ml-2 text-sm font-medium text-green-500">✓ Completed</div>
+                      <div className="text-ink-700 ml-2 inline-flex items-center gap-1 text-sm font-medium">
+                        <CheckIcon className="h-4 w-4" aria-hidden />
+                        Completed
+                      </div>
                     )}
                     {isCurrentlyProcessing && (
                       <div className="text-ink-500 ml-2 animate-pulse text-sm font-medium">
@@ -879,19 +866,16 @@ export const IndependentAnswersUnresolvePanel = (props: {
             })}
           </div>
 
-          {error && <div className="text-scarlet-500 p-3">{error}</div>}
+          {error && <div className="text-error p-3">{error}</div>}
 
           <Row className="justify-end gap-3">
             {!isSubmitting && !hasCompletedAll && (
-              <Button color="gray" onClick={() => setIsShowingConfirmation(false)}>
+              <Button color="gray-outline" onClick={() => setIsShowingConfirmation(false)}>
                 Back
               </Button>
             )}
             {!isSubmitting && !hasCompletedAll && (
-              <Button
-                color={hasPartiallyCompleted ? 'indigo' : 'red-outline'}
-                onClick={unresolveAnswers}
-              >
+              <Button color={hasPartiallyCompleted ? 'indigo' : 'red'} onClick={unresolveAnswers}>
                 {hasPartiallyCompleted ? 'Continue unresolving' : 'Submit all unresolutions'}
               </Button>
             )}
@@ -935,7 +919,7 @@ export const IndependentAnswersUnresolvePanel = (props: {
 
         <ResolutionSearchInput query={query} setQuery={setQuery} />
 
-        {!!error && <div className="text-scarlet-500 p-2">{error}</div>}
+        {!!error && <div className="text-error p-2">{error}</div>}
 
         <Col className="gap-2">
           {filteredAnswers.map((answer) => (
@@ -1077,12 +1061,10 @@ function IndependentResolutionAnswerItem(props: {
               className={clsx(
                 'text-sm font-semibold',
                 selectedResolution === 'YES'
-                  ? 'text-green-500'
+                  ? 'text-teal-700'
                   : selectedResolution === 'NO'
-                    ? 'text-red-500'
-                    : selectedResolution === 'CANCEL'
-                      ? 'text-yellow-500'
-                      : 'text-blue-500'
+                    ? 'text-scarlet-700'
+                    : 'text-ink-700'
               )}
             >
               {selectedResolution}
@@ -1115,7 +1097,7 @@ function IndependentResolutionAnswerItem(props: {
           )}
 
           {selectedResolution && (
-            <Button color="gray" size="xs" onClick={() => onRemoveResolution(answer.id)}>
+            <Button color="gray-outline" size="xs" onClick={() => onRemoveResolution(answer.id)}>
               Remove
             </Button>
           )}
@@ -1164,7 +1146,7 @@ function IndependentUnresolveAnswerItem(props: {
         end={
           isResolved ? (
             <input
-              className={clsx('checked:bg-purple-500!')}
+              className="checked:bg-primary-600!"
               type="checkbox"
               name="unresolve-opt"
               checked={isSelected}
@@ -1172,7 +1154,7 @@ function IndependentUnresolveAnswerItem(props: {
               value={answer.id}
             />
           ) : (
-            <span className="text-ink-500 text-xs">Not resolved</span>
+            <span className="text-ink-600 text-sm">Not resolved</span>
           )
         }
       />

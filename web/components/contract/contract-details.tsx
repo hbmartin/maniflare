@@ -1,4 +1,4 @@
-import { PencilIcon } from '@heroicons/react/20/solid'
+import { ClockIcon, LockClosedIcon, PencilIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import dayjs from 'dayjs'
 import duration from 'dayjs/plugin/duration'
@@ -16,8 +16,6 @@ import { MemberAvatar } from 'web/components/markets/member-avatar'
 import { UserLink } from '../widgets/user-link'
 import { NO_CLOSE_TIME_TYPES } from 'common/contract'
 import { updateMarket } from 'web/lib/api/api'
-import { FaClock } from 'react-icons/fa6'
-import { MdLockClock } from 'react-icons/md'
 import { MOD_ACTION_TEXT_CLASS } from '../moderation/mod-action'
 import { UserHovercard } from '../user/user-hovercard'
 import { useDisplayUserById } from 'web/hooks/use-users'
@@ -102,9 +100,9 @@ export function CloseDate(props: {
           closeTime && (
             <Row className="flex-nowrap items-center gap-1 whitespace-nowrap">
               {passed ? (
-                <MdLockClock className="text-ink-500 h-5 w-5" aria-hidden />
+                <LockClosedIcon className="text-ink-500 h-5 w-5" aria-hidden />
               ) : (
-                <FaClock className="text-ink-500 h-3.5 w-3.5" aria-hidden />
+                <ClockIcon className="text-ink-500 h-4 w-4" aria-hidden />
               )}
               <DeadlineText time={closeTime} verbs={['Closes', 'Closed']} placement="bottom-end" />
             </Row>
@@ -178,7 +176,7 @@ export const EditCloseTimeModal = (props: {
         <div className="border-ink-200 border-b px-6 pb-4 pt-6">
           <Row className="items-center gap-3">
             <div className="bg-primary-100 dark:bg-primary-900/30 flex h-10 w-10 items-center justify-center rounded-full">
-              <FaClock className="text-primary-600 dark:text-primary-400 h-5 w-5" />
+              <ClockIcon className="text-primary-700 h-5 w-5" aria-hidden />
             </div>
             <Col className="gap-0.5">
               <h2 className="text-ink-900 text-lg font-semibold">
@@ -195,10 +193,7 @@ export const EditCloseTimeModal = (props: {
         <div className="px-6 py-5">
           <Col className="gap-4">
             <Col className="gap-2">
-              <label
-                htmlFor="close-date"
-                className="text-ink-600 text-xs font-medium uppercase tracking-wide"
-              >
+              <label htmlFor="close-date" className="text-ink-600 text-sm font-medium">
                 Date
               </label>
               <Input
@@ -213,10 +208,7 @@ export const EditCloseTimeModal = (props: {
               />
             </Col>
             <Col className="gap-2">
-              <label
-                htmlFor="close-time"
-                className="text-ink-600 text-xs font-medium uppercase tracking-wide"
-              >
+              <label htmlFor="close-time" className="text-ink-600 text-sm font-medium">
                 Time
               </label>
               <Input
@@ -245,8 +237,8 @@ export const EditCloseTimeModal = (props: {
         <div className="border-ink-200 bg-canvas-50 border-t px-6 py-4">
           <Row className="items-center justify-between">
             {isCurrentlyOpen ? (
-              <Button size="xs" color="red-outline" onClick={() => onSave(Date.now())}>
-                <MdLockClock className="mr-1.5 h-4 w-4" />
+              <Button size="xs" color="gray-outline" onClick={() => onSave(Date.now())}>
+                <LockClosedIcon className="mr-1.5 h-4 w-4" aria-hidden />
                 Close now
               </Button>
             ) : (

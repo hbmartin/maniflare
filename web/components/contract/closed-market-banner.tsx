@@ -70,7 +70,7 @@ export function ClosedMarketBanner(props: {
             Bets pay out when it does.
           </p>
           {(isAdmin || isMod) && !showResolver && (
-            <Button color="purple" size="sm" onClick={onResolve}>
+            <Button color="gray-outline" size="sm" onClick={onResolve}>
               {isAdmin ? 'Admin resolve' : 'Mod resolve'}
             </Button>
           )}

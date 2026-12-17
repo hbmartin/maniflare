@@ -6,10 +6,10 @@ import { useState } from 'react'
 import { type Contract, isMultiCpmm } from 'common/contract'
 import { useAdmin, useTrusted } from 'web/hooks/use-admin'
 import { useUser } from 'web/hooks/use-user'
-import { Button, buttonClass, type ColorType } from '../buttons/button'
+import { Button, buttonClass } from '../buttons/button'
 import { duplicateContractHref } from '../buttons/duplicate-contract-button'
 import { Row } from '../layout/row'
-import { ModActionBadge } from '../moderation/mod-action'
+import { MOD_ACTION_TEXT_CLASS, ModActionBadge } from '../moderation/mod-action'
 import DropdownMenu from '../widgets/dropdown-menu'
 import { ChangeBannerModal } from './change-banner-button'
 import { EditCloseTimeModal } from './contract-details'
@@ -18,7 +18,7 @@ import { canBeResolved } from './closed-market-banner'
 
 /**
  * The creator's tools for their market, in one place. Mods and Admins see it
- * too, in purple, for markets that aren't theirs.
+ * too, marked as a Mod action, for markets that aren't theirs.
  */
 export function ManageBar(props: {
   contract: Contract
@@ -55,7 +55,7 @@ export function ManageBar(props: {
 
   const { isResolved, outcomeType } = contract
   const modAction = !isCreator
-  const color: ColorType = modAction ? 'purple-outline' : 'gray-outline'
+  const color = 'gray-outline'
   const hasRules = outcomeType === 'BINARY' || outcomeType === 'MULTIPLE_CHOICE'
   const canEditCloseDate = !isResolved && outcomeType !== 'STONK'
   const canChangeImage = isCreator || isAdmin
@@ -70,7 +70,7 @@ export function ManageBar(props: {
         <span
           className={clsx(
             'inline-flex items-center gap-1 text-sm font-semibold',
-            modAction ? 'text-purple-700 dark:text-purple-400' : 'text-ink-700'
+            modAction ? MOD_ACTION_TEXT_CLASS : 'text-ink-700'
           )}
         >
           {modAction && <ModActionBadge admin={isAdmin} />}

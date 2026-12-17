@@ -87,9 +87,7 @@ export function AddLiquidityModal(props: {
         {/* Contributors Section */}
         {lps.length > 0 && (
           <div>
-            <div className="text-ink-600 mb-2 text-xs font-medium uppercase tracking-wide">
-              Contributors
-            </div>
+            <div className="text-ink-600 mb-2 text-sm font-medium">Contributors</div>
             <div className="bg-canvas-50 divide-ink-200 divide-y rounded-lg border">
               {lps.map((lp) => (
                 <div key={lp.id} className="px-3 py-2.5">
@@ -390,9 +388,7 @@ function AddLiquidityControl(props: {
       {/* Preview Changes */}
       {hasChanges && (mode === 'remove' ? !!plan : contract.mechanism === 'cpmm-1') && (
         <div className="bg-canvas-50 rounded-lg border px-4 py-3">
-          <div className="text-ink-600 mb-2 text-xs font-medium uppercase tracking-wide">
-            Preview
-          </div>
+          <div className="text-ink-600 mb-2 text-sm font-medium">Preview</div>
           <div className="space-y-1.5 text-sm">
             <PreviewRow
               label="Total liquidity"
@@ -429,7 +425,7 @@ function AddLiquidityControl(props: {
                   </>
                 }
                 to={
-                  <span className={clsx(aboveMax && 'text-scarlet-500')}>
+                  <span className={clsx(aboveMax && 'text-error')}>
                     {formatWithCommas(Math.round(newPool.YES))} /{' '}
                     {formatWithCommas(Math.round(newPool.NO))}
                   </span>
@@ -445,7 +441,7 @@ function AddLiquidityControl(props: {
         onClick={submit}
         disabled={isLoading || !!error || !amount}
         loading={isLoading}
-        color={mode === 'add' ? 'indigo' : 'yellow'}
+        color="indigo"
         size="xl"
         className="w-full"
       >

@@ -755,8 +755,8 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   })
 
   await test.step('updates an open binary Holders tab after a sale and buy', async () => {
-    await operator.getByRole('tab', { name: /Holders?$/ }).click()
-    await expect(operator.getByRole('tab', { name: '1 Holder', exact: true })).toBeVisible()
+    await operator.getByRole('tab', { name: /^Holders/ }).click()
+    await expect(operator.getByRole('tab', { name: 'Holders 1', exact: true })).toBeVisible()
     const sold = await member.request.post(`/api/v0/market/${created.body.id}/sell`, {
       data: { outcome: 'YES' },
     })
@@ -766,7 +766,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       data: { contractId: created.body.id, outcome: 'YES', amount: 20 },
     })
     expect(bought.ok(), await bought.text()).toBe(true)
-    await expect(operator.getByRole('tab', { name: '1 Holder', exact: true })).toBeVisible()
+    await expect(operator.getByRole('tab', { name: 'Holders 1', exact: true })).toBeVisible()
   })
 
   const spoiler = operator.getByRole('button', { name: 'Show spoiler' })
@@ -807,14 +807,14 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     const firstBet = await operator.request.post('/api/v0/bet', trade)
     expect(firstBet.ok(), await firstBet.text()).toBe(true)
     await operator.goto(new URL(market.url, 'http://x').pathname)
-    await operator.getByRole('tab', { name: /Holders?$/ }).click()
-    await expect(operator.getByRole('tab', { name: '1 Holder', exact: true })).toBeVisible()
-    const holders = operator.getByRole('tabpanel', { name: /Holder/ })
+    await operator.getByRole('tab', { name: /^Holders/ }).click()
+    await expect(operator.getByRole('tab', { name: 'Holders 1', exact: true })).toBeVisible()
+    const holders = operator.getByRole('tabpanel', { name: /^Holders/ })
     await expect(holders.getByRole('button', { name: 'Blue (1)' })).toBeVisible()
 
     const secondBet = await member.request.post('/api/v0/bet', trade)
     expect(secondBet.ok(), await secondBet.text()).toBe(true)
-    await expect(operator.getByRole('tab', { name: '2 Holders', exact: true })).toBeVisible()
+    await expect(operator.getByRole('tab', { name: 'Holders 2', exact: true })).toBeVisible()
     await expect(holders.getByRole('button', { name: 'Blue (2)' })).toBeVisible()
   })
 

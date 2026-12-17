@@ -1,3 +1,4 @@
+import { BanknotesIcon } from '@heroicons/react/24/outline'
 import { useEffect } from 'react'
 import { Modal } from 'web/components/layout/modal'
 import { Col } from 'web/components/layout/col'
@@ -33,15 +34,12 @@ export function MarketLoanModal(props: {
   return (
     <Modal open={isOpen} setOpen={setOpen} size="md">
       <Col className="bg-canvas-0 text-ink-1000 max-h-[85vh] overflow-y-auto">
-        {/* Header */}
-        <Col className="border-ink-200 gap-3 border-b px-6 pb-4 pt-6">
+        <Col className="border-ink-200 gap-1 border-b px-6 pb-4 pt-6">
           <Row className="items-center gap-3">
-            <div className="text-4xl">🏦</div>
-            <Col className="gap-0.5">
-              <h2 className="text-ink-900 text-xl font-semibold">Loans on this market</h2>
-              <p className="text-ink-600 text-sm">Overview of your outstanding loans</p>
-            </Col>
+            <BanknotesIcon className="text-ink-700 h-8 w-8 shrink-0" aria-hidden />
+            <h2 className="text-ink-900 text-xl font-semibold">Loans on this market</h2>
           </Row>
+          <p className="text-ink-600 text-sm">What you have borrowed against this position</p>
         </Col>
 
         {!loanData ? (
@@ -50,85 +48,47 @@ export function MarketLoanModal(props: {
           </Col>
         ) : (
           <>
-            {/* Loan Breakdown Section */}
-            <Col className="border-ink-200 gap-4 border-b px-6 py-5">
-              <h3 className="text-ink-900 text-sm font-semibold">Loan breakdown</h3>
-
-              {/* Daily Loan Card */}
-              <div className="rounded-lg border border-green-200 bg-green-50 p-4 dark:border-green-800 dark:bg-green-900/20">
-                <Row className="items-start justify-between">
-                  <Col className="gap-1">
-                    <Row className="items-center gap-2">
-                      <span className="text-lg">🎁</span>
-                      <span className="font-semibold text-green-800 dark:text-green-200">
-                        Daily loan
-                      </span>
-                    </Row>
-                    <p className="text-sm text-green-700 dark:text-green-300">No interest</p>
-                  </Col>
-                  <Col className="items-end">
-                    <span className="text-2xl font-bold text-green-700 dark:text-green-300">
-                      {formatMoney(currentFreeLoan)}
-                    </span>
-                    <span className="text-xs text-green-600 dark:text-green-400">Outstanding</span>
-                  </Col>
-                </Row>
-              </div>
-
-              {/* Margin Loans Card */}
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-900/20">
-                <Row className="items-start justify-between">
-                  <Col className="gap-1">
-                    <Row className="items-center gap-2">
-                      <span className="text-lg">📈</span>
-                      <span className="font-semibold text-amber-800 dark:text-amber-200">
-                        Margin loans
-                      </span>
-                    </Row>
-                    <p className="text-sm text-amber-700 dark:text-amber-300">
-                      {LOAN_DAILY_INTEREST_RATE * 100}% daily interest
-                    </p>
-                  </Col>
-                  <Col className="items-end">
-                    <span className="text-2xl font-bold text-amber-700 dark:text-amber-300">
-                      {formatMoney(currentMarginLoan)}
-                    </span>
-                    <span className="text-xs text-amber-600 dark:text-amber-400">Outstanding</span>
-                  </Col>
-                </Row>
-              </div>
-
-              {/* Total */}
-              <div className="bg-canvas-50 rounded-lg border p-4">
-                <Row className="items-center justify-between">
-                  <span className="text-ink-700 font-medium">Total outstanding loan</span>
-                  <span className="text-ink-900 text-2xl font-bold">
-                    {formatMoney(totalOutstandingLoan)}
-                  </span>
-                </Row>
-              </div>
+            <Col className="border-ink-200 gap-3 border-b px-6 py-5">
+              <LoanRow title="Daily loan" detail="No interest" amount={currentFreeLoan} />
+              <LoanRow
+                title="Margin loans"
+                detail={`${LOAN_DAILY_INTEREST_RATE * 100}% interest a day`}
+                amount={currentMarginLoan}
+              />
+              <Row className="border-ink-200 items-center justify-between border-t pt-3">
+                <span className="text-ink-700 font-medium">Total outstanding</span>
+                <span className="text-ink-900 text-2xl font-bold tabular-nums">
+                  {formatMoney(totalOutstandingLoan)}
+                </span>
+              </Row>
             </Col>
 
-            {/* Automatic Repayment Notice */}
-            <div className="px-6 py-5">
-              <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-900/20">
-                <Row className="items-start gap-3">
-                  <span className="text-xl">✨</span>
-                  <Col className="gap-2">
-                    <p className="font-semibold text-blue-800 dark:text-blue-200">
-                      Loans are repaid automatically
-                    </p>
-                    <p className="text-sm text-blue-700 dark:text-blue-300">
-                      When you sell positions or markets resolve, your loans are automatically
-                      repaid. Margin loans are repaid first to stop interest from accruing.
-                    </p>
-                  </Col>
-                </Row>
-              </div>
-            </div>
+            <Col className="gap-1 px-6 py-5">
+              <p className="text-ink-900 font-semibold">Loans are repaid automatically</p>
+              <p className="text-ink-700 text-sm">
+                When you sell or the market resolves, your loans are repaid first. Margin loans are
+                repaid before the daily loan, so they stop costing interest.
+              </p>
+            </Col>
           </>
         )}
       </Col>
     </Modal>
+  )
+}
+
+function LoanRow(props: { title: string; detail: string; amount: number }) {
+  const { title, detail, amount } = props
+  return (
+    <Row className="items-center justify-between gap-4">
+      <Col>
+        <span className="text-ink-900 font-semibold">{title}</span>
+        <span className="text-ink-600 text-sm">{detail}</span>
+      </Col>
+      <Col className="items-end">
+        <span className="text-ink-900 text-xl font-bold tabular-nums">{formatMoney(amount)}</span>
+        <span className="text-ink-600 text-xs">Outstanding</span>
+      </Col>
+    </Row>
   )
 }

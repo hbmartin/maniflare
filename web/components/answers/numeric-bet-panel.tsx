@@ -91,7 +91,7 @@ export const NumericBetPanel = (props: {
         ? formatNumberExpectedValue(range[0], contract) + ` or ${labels.higher}`
         : `${range[0]} ≤ val < ${range[1]}`
 
-  const modeColor = mode === 'less than' || mode === 'more than' ? 'purple' : 'gray-outline'
+  const modeColor = mode === 'less than' || mode === 'more than' ? 'indigo' : 'gray-outline'
 
   const roundToEpsilon = (num: number) => Number(num.toFixed(2))
   const shouldIncludeAnswer = (a: Answer) => {
@@ -302,9 +302,7 @@ export const NumericBetPanel = (props: {
           </Button>
         </Row>
       ) : (
-        <Col
-          className={clsx('mt-2 gap-4 rounded-md px-3 py-2', 'bg-purple-50 dark:bg-purple-900/30')}
-        >
+        <Col className={clsx('mt-2 gap-4 rounded-md px-3 py-2', 'bg-primary-50')}>
           <Row className={'justify-between'}>
             <span className={'ml-1 text-xl'}>{betLabel}</span>
             <Row className={'items-center'}>
@@ -346,7 +344,7 @@ export const NumericBetPanel = (props: {
               <Row className={'gap-1'}>
                 <span className={'text-ink-700'}>To win:</span>
                 <MoneyDisplay amount={potentialPayout} />
-                <span className="text-green-500">{'+' + currentReturnPercent}</span>
+                <span className="text-teal-700">{'+' + currentReturnPercent}</span>
               </Row>
               <Row className={'gap-1'}>
                 <span className={'text-ink-700'}>New estimate:</span>

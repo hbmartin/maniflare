@@ -194,6 +194,7 @@ export const API_ROUTES = {
   'follow-user': { method: 'POST', public: false },
   markallnotifications: { method: 'POST', public: false },
   'market/:id/position-counts': { method: 'GET', public: false },
+  'market/:id/page-details': { method: 'GET', public: false },
   'market/:id/profit-rank': { method: 'GET', public: false },
   'market/:id/versus-positions': { method: 'GET', public: false },
   'get-held-market-ids': { method: 'GET', public: false },

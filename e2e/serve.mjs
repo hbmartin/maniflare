@@ -79,6 +79,12 @@ const vars = {
     'ui-design-admin@e2e.test',
     'ui-design-bettor@e2e.test',
     'ui-design-newcomer@e2e.test',
+    // Stage 4: the market page (e2e/ui-market.spec.ts).
+    'ui-market-author@e2e.test',
+    'ui-market-bettor@e2e.test',
+    'ui-market-resolver@e2e.test',
+    'ui-market-caller@e2e.test',
+    'ui-market-latecomer@e2e.test',
     'deactivated@e2e.test',
     // Stage 4, layout (e2e/ui-layout.spec.ts). ui-layout-invitee joins on an
     // Invitation instead.

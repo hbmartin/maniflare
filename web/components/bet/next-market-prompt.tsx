@@ -1,4 +1,4 @@
-import { XMarkIcon } from '@heroicons/react/24/outline'
+import { CheckIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import { maxBy } from 'lodash'
 import Link from 'next/link'
@@ -472,9 +472,7 @@ function TriggeredNextMarketPrompt(props: {
       )}
     >
       <Row className="items-center justify-between">
-        <span className="text-primary-700 text-xs font-semibold uppercase tracking-wide">
-          Picked for you
-        </span>
+        <span className="text-primary-700 text-sm font-semibold">Picked for you</span>
         <button
           type="button"
           className="text-ink-400 hover:text-ink-700 -mr-1 rounded-sm p-1 transition-colors"
@@ -644,7 +642,10 @@ function NextMarketRow(props: {
         )}
       </Col>
       {completed ? (
-        <span className="text-ink-500 shrink-0 text-xs">Bet placed ✓</span>
+        <span className="text-ink-600 inline-flex shrink-0 items-center gap-1 text-sm">
+          <CheckIcon className="h-4 w-4" aria-hidden />
+          Bet placed
+        </span>
       ) : isBinary && yesProb !== undefined ? (
         <Row className="shrink-0 gap-1">
           <Button

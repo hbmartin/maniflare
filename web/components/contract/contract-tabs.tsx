@@ -7,7 +7,7 @@ import { Bet } from 'common/bet'
 import { ContractComment } from 'common/comment'
 import { BinaryContract, Contract, isMultiCpmm } from 'common/contract'
 import { buildArray } from 'common/util/array'
-import { maybePluralize, shortFormatNumber } from 'common/util/format'
+import { shortFormatNumber } from 'common/util/format'
 import { BetsTabContent } from 'web/components/contract/bets-tab-content'
 import { CommentsTabContent } from 'web/components/contract/comments-tab-content'
 import { UserPositionsTable } from 'web/components/contract/user-positions-table'
@@ -32,7 +32,8 @@ export function ContractTabs(props: {
   pinnedComments: ContractComment[]
   totalComments: number
   setGraphUser?: (user: DisplayUser | undefined) => void
-  setHideGraph?: (hide: boolean) => void
+  // Whether any Bet came through the API: only then can they be hidden.
+  hasApiBets: boolean
 }) {
   const {
     staticContract,
@@ -47,7 +48,7 @@ export function ContractTabs(props: {
     totalBets,
     pinnedComments,
     setGraphUser,
-    setHideGraph,
+    hasApiBets,
   } = props
 
   const clearReply = useEvent(() => setReplyTo?.(undefined))
@@ -56,39 +57,23 @@ export function ContractTabs(props: {
   const [totalPositions, setTotalPositions] = useState(props.totalPositions)
   const [totalComments, setTotalComments] = useState(props.totalComments)
 
-  const commentsTitle =
-    (totalComments > 0 ? `${shortFormatNumber(totalComments)} ` : '') +
-    maybePluralize('Comment', totalComments)
-
-  const tradesTitle =
-    (totalBets > 0 ? `${shortFormatNumber(totalBets)} ` : '') + maybePluralize('Bet', totalBets)
-
-  const positionsTitle =
-    (totalPositions > 0 ? `${shortFormatNumber(totalPositions)} ` : '') +
-    maybePluralize('Holder', totalPositions)
+  const showHolders =
+    totalBets > 0 && (liveContract.mechanism === 'cpmm-1' || isMultiCpmm(liveContract))
+  const tabNames = buildArray('comments', showHolders && 'positions', totalBets > 0 && 'trades')
 
   return (
     <ControlledTabs
-      labelClassName="text-base!"
+      labelClassName="text-base! min-h-11"
       className="mb-4"
       activeIndex={activeIndex}
-      onClick={(title, i) => {
+      onClick={(_title, i) => {
         setActiveIndex(i)
-        track(
-          `click ${
-            title === commentsTitle
-              ? 'comments'
-              : title === tradesTitle
-                ? 'trades'
-                : title === positionsTitle
-                  ? 'positions'
-                  : 'contract'
-          } tab`
-        )
+        track(`click ${tabNames[i] ?? 'contract'} tab`)
       }}
       tabs={buildArray(
         {
-          title: commentsTitle,
+          title: 'Comments',
+          titleElement: <TabTitle name="Comments" count={totalComments} showZero />,
           content: (
             <CommentsTabContent
               staticContract={staticContract}
@@ -105,21 +90,21 @@ export function ContractTabs(props: {
             />
           ),
         },
-        totalBets > 0 &&
-          (liveContract.mechanism === 'cpmm-1' || isMultiCpmm(liveContract)) && {
-            title: positionsTitle,
-            content: (
-              <UserPositionsTable
-                key={liveContract.id}
-                contract={liveContract as BinaryContract}
-                setTotalPositions={setTotalPositions}
-                setGraphUser={setGraphUser}
-                setHideGraph={setHideGraph}
-              />
-            ),
-          },
+        showHolders && {
+          title: 'Holders',
+          titleElement: <TabTitle name="Holders" count={totalPositions} />,
+          content: (
+            <UserPositionsTable
+              key={liveContract.id}
+              contract={liveContract as BinaryContract}
+              setTotalPositions={setTotalPositions}
+              setGraphUser={setGraphUser}
+            />
+          ),
+        },
         totalBets > 0 && {
-          title: tradesTitle,
+          title: 'Bets',
+          titleElement: <TabTitle name="Bets" count={totalBets} />,
           content: (
             <Col className={'gap-4'}>
               <BetsTabContent
@@ -129,12 +114,28 @@ export function ContractTabs(props: {
                 totalBets={totalBets}
                 setReplyToBet={setReplyTo}
                 setGraphUser={setGraphUser}
-                setHideGraph={setHideGraph}
+                hasApiBets={hasApiBets}
               />
             </Col>
           ),
         }
       )}
     />
+  )
+}
+
+// A tab's name and its count beside it: "Comments 12". Comments shows 0
+// too, so an empty market says so; the others show a count once they have one.
+function TabTitle(props: { name: string; count: number; showZero?: boolean }) {
+  const { name, count, showZero } = props
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {name}{' '}
+      {(count > 0 || showZero) && (
+        <span className="bg-ink-100 text-ink-700 rounded-full px-2 text-sm tabular-nums">
+          {shortFormatNumber(count)}
+        </span>
+      )}
+    </span>
   )
 }

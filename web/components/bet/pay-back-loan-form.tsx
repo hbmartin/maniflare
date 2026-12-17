@@ -115,7 +115,7 @@ export function PayBackLoanForm(props: {
       <Col className="gap-4">
         <div>
           <h3 className="text-ink-900 mb-1 text-base font-semibold">Pay back loan</h3>
-          <p className="text-ink-600 text-xs">
+          <p className="text-ink-600 text-sm">
             {description ??
               'Repay any amount of your outstanding loan. Repayments are split across your markets in proportion to each loan.'}
           </p>
