@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { join, signIn } from './ui-members'
 
@@ -237,3 +237,119 @@ function becomeNumber(id: string) {
     { env: { ...process.env, CI: '1' } }
   )
 }
+
+test('a link alone on its line in a comment shows what it points at', async ({ page, baseURL }) => {
+  await signIn(page, 'market-embeds')
+  await join(page, 'market-embeds')
+  const other = await create(page, 'Will the ferry run on Sundays?')
+  const market = await create(page, 'Will the bridge reopen by June?')
+  const origin = new URL(baseURL!).origin
+  // Nothing goes out to the open web, the YouTube thumbnail included, and a
+  // stand-in answers for the page a link previews.
+  await page.route(
+    (url) => url.hostname !== new URL(origin).hostname,
+    (route) => route.abort()
+  )
+  await page.route('**/api/fetch-link-preview?*', (route) =>
+    route.fulfill({
+      json: {
+        url: 'https://example.com/notice',
+        title: 'Bridge works notice',
+        description: 'The works finish in May.',
+        image: '',
+      },
+    })
+  )
+  const youtube = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+  const marketLink = origin + other.path
+  const previewed = 'https://example.com/notice'
+  await post(page, '/api/v0/comment', {
+    contractId: market.id,
+    content: [
+      'Everything I found about the bridge:',
+      `${origin}/logo.png`,
+      `${origin}/media/bridge-walk.mp4`,
+      youtube,
+      marketLink,
+      previewed,
+      'More at https://example.com/inline in the middle of a line.',
+    ].join('\n'),
+  })
+  await page.goto(market.path)
+  const comments = page.getByRole('tabpanel', { name: /^Comments/ })
+  await comments.getByText('Everything I found about the bridge:').scrollIntoViewIfNeeded()
+
+  await test.step('an image and a video load natively, the video only once played', async () => {
+    const image = comments.locator(`img[src="${origin}/logo.png"]`)
+    await image.scrollIntoViewIfNeeded()
+    await expect(image).toBeVisible()
+    const video = comments.locator('video')
+    await expect(video).toHaveAttribute('src', `${origin}/media/bridge-walk.mp4`)
+    await expect(video).toHaveAttribute('preload', 'none')
+  })
+
+  // Each of the others is its link until it scrolls into view, then what
+  // the link points at; scrolling past an earlier one may already show it,
+  // or swap it in while this scrolls, so this tries again.
+  const reveal = (url: string, shown: Locator) =>
+    expect(() =>
+      comments
+        .getByRole('link', { name: url, exact: true })
+        .or(shown)
+        .first()
+        .scrollIntoViewIfNeeded({ timeout: 5000 })
+    ).toPass()
+
+  await test.step('a YouTube link shows a player that loads on click', async () => {
+    const play = comments.getByRole('button', { name: 'Watch YouTube video' })
+    await reveal(youtube, play)
+    await expect(play).toBeVisible()
+    await expect(comments.locator('iframe')).toHaveCount(0)
+  })
+
+  await test.step('a link to a market in the Club shows its card', async () => {
+    const card = comments.getByRole('link', { name: 'Will the ferry run on Sundays?' })
+    await reveal(marketLink, card)
+    await expect(card).toHaveAttribute('href', other.path)
+  })
+
+  await test.step('any other link shows a preview card', async () => {
+    const card = comments.getByRole('link', { name: /Bridge works notice/ })
+    await reveal(previewed, card)
+    await expect(card).toHaveAttribute('href', previewed)
+    await expect(card).toContainText('The works finish in May.')
+  })
+
+  await test.step('a link within a line stays a link', async () => {
+    await expect(comments.getByText(/^More at .* in the middle of a line\.$/)).toBeVisible()
+    await expect(
+      comments.getByRole('link', { name: 'https://example.com/inline', exact: true })
+    ).toHaveAttribute('target', '_blank')
+  })
+})
+
+test('the server renders Your position, so it shows before any script runs', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, 'market-no-script')
+  await join(page, 'market-no-script')
+  const market = await create(page, 'Will the night bus return?')
+  await post(page, '/api/v0/bet', { contractId: market.id, outcome: 'YES', amount: 20 })
+  const noScript = await browser.newContext({
+    baseURL,
+    javaScriptEnabled: false,
+    storageState: await page.context().storageState(),
+  })
+  try {
+    const visitor = await noScript.newPage()
+    await visitor.goto(market.path)
+    const card = visitor.getByRole('region', { name: 'Your position' })
+    await expect(card).toBeVisible()
+    await expect(card.getByText(/^You hold [\d.]+ YES shares\./)).toBeVisible()
+    await expect(card).toContainText('Ṁ20')
+  } finally {
+    await noScript.close()
+  }
+})
