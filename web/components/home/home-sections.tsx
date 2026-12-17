@@ -161,7 +161,7 @@ function NeedsYouSection({ needsYou }: { needsYou: NeedsYou }) {
               href={contractPath(market) + '#resolve'}
               prefetch={false}
               aria-label={'Resolve ' + market.question}
-              className="bg-primary-500 hover:bg-primary-600 inline-flex min-h-11 shrink-0 items-center rounded-xl px-4 font-semibold text-white"
+              className="bg-primary-500 hover:bg-primary-solid-hover inline-flex min-h-11 shrink-0 items-center rounded-xl px-4 font-semibold text-white"
             >
               Resolve
             </Link>

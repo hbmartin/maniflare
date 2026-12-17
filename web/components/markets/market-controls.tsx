@@ -330,7 +330,7 @@ function Filters({
             Clear filters
           </button>
           <button
-            className="bg-primary-500 hover:bg-primary-600 min-h-11 rounded-xl px-5 font-semibold text-white"
+            className="bg-primary-500 hover:bg-primary-solid-hover min-h-11 rounded-xl px-5 font-semibold text-white"
             type="submit"
           >
             Apply filters

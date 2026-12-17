@@ -223,7 +223,7 @@ function ScopeChoice(props: { scope: Scope; setScope: (scope: Scope) => void }) 
           className={clsx(
             'min-h-11 rounded-full border px-3 text-sm font-semibold transition-colors',
             scope === value
-              ? 'border-primary-600 bg-primary-600 text-white'
+              ? 'border-primary-500 bg-primary-500 text-white'
               : 'border-ink-300 text-ink-700 hover:bg-canvas-50 bg-canvas-0'
           )}
         >
