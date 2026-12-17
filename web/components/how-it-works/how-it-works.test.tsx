@@ -5,6 +5,7 @@ import { test, vi } from 'vitest'
 
 import { InstanceContext } from 'web/lib/instance'
 import HowItWorksPage from 'web/pages/how-it-works'
+import { MarketsHeading } from 'web/components/markets/market-controls'
 import { HOW_IT_WORKS_SECTIONS, SIMULATOR_ID } from './sections'
 
 vi.mock('web/components/layout/page', () => ({
@@ -69,4 +70,12 @@ test('the page renders its text and figures with the page, in the glossary’s w
   // It leads on to the pages that show a Member's own figures.
   for (const href of ['/club/calibration', '/my-calibration', '/me/bets', '/club/leagues'])
     assert.ok(html.includes(`href="${href}"`), href)
+})
+
+test('Reading a chance on Markets leads to the Chance section', () => {
+  const html = renderToStaticMarkup(<MarketsHeading title="Markets" directory={false} />)
+  assert.match(
+    html,
+    /href="\/how-it-works#chance"[^>]*>Learn more<span class="sr-only"> about chances<\/span>/
+  )
 })

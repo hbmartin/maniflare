@@ -68,6 +68,13 @@ export function TradeModal(props: {
     >
       <div className="max-h-[calc(var(--modal-viewport-height,100dvh)-var(--modal-top-spacing))] overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:p-6">
         {children}
+        <Link
+          href="/how-it-works#simulator"
+          prefetch={false}
+          className="text-primary-700 mt-1 inline-flex min-h-11 items-center text-sm font-semibold hover:underline"
+        >
+          Try the simulator
+        </Link>
       </div>
     </Modal>
   )
