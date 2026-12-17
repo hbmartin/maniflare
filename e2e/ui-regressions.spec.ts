@@ -113,14 +113,14 @@ test('keeps the Leaderboard in sync with the topic URL', async ({ page }) => {
         scroll: false,
       })
     })
-    await expect(page.getByText('on Fast topic markets.', { exact: false })).toBeVisible()
+    await expect(page.getByText('Betting profit on Fast topic markets:')).toBeVisible()
     await ranks
     const finished = page.waitForResponse((response) =>
       new URL(response.url()).pathname.endsWith('/group/slow')
     )
     slowTopic.release()
     await (await finished).finished()
-    await expect(page.getByText('on Fast topic markets.', { exact: false })).toBeVisible()
+    await expect(page.getByText('Betting profit on Fast topic markets:')).toBeVisible()
 
     await page.getByRole('button', { name: 'Show all topics' }).click()
     await expect(page).toHaveURL(
@@ -239,8 +239,10 @@ test('preserves sibling parameters and history for profile and notification cont
 test('old page addresses move permanently to the current ones and keep their query', async ({
   page,
 }) => {
-  // Signed out, the proxy sends every page to sign-in before Next's redirects run.
+  // Signed out, the proxy sends every page to sign-in before Next's redirects
+  // run; without a username, a page sends the Member to onboarding.
   await signIn(page, 'redirects')
+  await join(page, 'redirects')
   const moved = [
     ['/home', '/'],
     ['/home?t=Following', '/?t=Following'],
@@ -261,8 +263,7 @@ test('old page addresses move permanently to the current ones and keep their que
   // A Topic named Calibration keeps its own address.
   for (const path of ['/topic/calibration', '/topic/portfolio', '/club/calibration']) {
     const response = await page.request.get(path, { maxRedirects: 0 })
-    expect(response.status(), path).not.toBe(308)
-    expect(response.status(), path).not.toBe(307)
+    expect([200, 404], path).toContain(response.status())
   }
   // A Topic's old Live tab opens its Activity.
   const live = await page.request.get('/topic/anything?tab=Live&x=1', { maxRedirects: 0 })

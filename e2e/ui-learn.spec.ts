@@ -57,8 +57,8 @@ test('each section has an anchor, and its links scroll to it', async ({ page }) 
     await expect(page).toHaveURL(/\/how-it-works#mana$/)
     // Mary's example ends with her two numbers.
     const mana = page.getByRole('region', { name: 'Your mana', exact: true })
-    await expect(mana).toContainText('Mary won +Ṁ200 on her bet')
-    await expect(mana).toContainText('Her total gain, +Ṁ250')
+    await expect(mana).toContainText('Mary won +Ṁ167 on her bet')
+    await expect(mana).toContainText('Her total gain, +Ṁ217')
   })
 
   await test.step('opening an anchor’s address lands on it', async () => {

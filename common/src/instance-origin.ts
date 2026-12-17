@@ -2,13 +2,18 @@
 // have to be absolute: in API responses, emails and copied share links.
 // In the browser it's the page's origin. On the server the backend says
 // what it is: the origin of the request being served, or the INSTANCE_URL
-// var where there is no request, as in scheduled jobs.
+// var where there is no request, as in scheduled jobs. OpenNext bundles the
+// web app with its own copy of this module, so the backend's reader lives on
+// globalThis, where a page rendered on the server finds it too.
 
-let serverOrigin: () => string | undefined = () => undefined
+const KEY = Symbol.for('maniflare.server-origin')
+type OriginReader = () => string | undefined
+const serverOrigin = () =>
+  ((globalThis as Record<symbol, unknown>)[KEY] as OriginReader | undefined)?.()
 
 /** Set once by the backend, to read the origin of the request it serves. */
-export const setServerOrigin = (fn: () => string | undefined) => {
-  serverOrigin = fn
+export const setServerOrigin = (fn: OriginReader) => {
+  ;(globalThis as Record<symbol, unknown>)[KEY] = fn
 }
 
 export function instanceOrigin(): string {
