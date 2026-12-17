@@ -34,7 +34,7 @@ import { getMultiNumericAnswerBucketRangeNames } from 'common/number'
 import { getPseudoProbability } from 'common/pseudo-numeric'
 import { STONK_INITIAL_PROB } from 'common/stonk'
 import { removeUndefinedProps } from 'common/util/object'
-import { formatMoney } from 'common/util/format'
+import { formatMoney, formatMoneyPrecise } from 'common/util/format'
 import { randomString } from 'common/util/random'
 import { slugify } from 'common/util/slugify'
 import { camelCase, first } from 'lodash'
@@ -211,7 +211,11 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
     if (!user) throw new APIError(401, "We couldn't find you. Sign in again.")
 
     if (!isFree && totalMarketCost > user.balance)
-      throw new APIError(403, `Your balance must be at least ${formatMoney(totalMarketCost)}.`)
+      throw new APIError(
+        403,
+        `Your balance must be at least ${formatMoneyPrecise(totalMarketCost)}.`,
+        { needed: totalMarketCost, balance: user.balance }
+      )
     if (isFree) {
       const contractsToday = await tx.oneOrNone(
         `select count(*) as count from contracts where creator_id = $1 and created_time > $2`,

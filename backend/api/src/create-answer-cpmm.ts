@@ -18,7 +18,7 @@ import { noFees } from 'common/fees'
 import { getAnswerCostFromLiquidity } from 'common/tier'
 import { User } from 'common/user'
 import { filterDefined } from 'common/util/array'
-import { formatMoney } from 'common/util/format'
+import { formatMoneyPrecise } from 'common/util/format'
 import { floatingEqual } from 'common/util/math'
 import { removeUndefinedProps } from 'common/util/object'
 import { randomString } from 'common/util/random'
@@ -199,7 +199,8 @@ const createAnswerCpmmMain = async (
     if (user.balance < answerCost)
       throw new APIError(
         403,
-        `Your balance is too low: adding an answer costs ${formatMoney(answerCost)}`
+        `Your balance is too low: adding an answer costs ${formatMoneyPrecise(answerCost)}`,
+        { needed: answerCost, balance: user.balance }
       )
 
     const unresolvedAnswers = answers.filter((a) => !a.resolution)

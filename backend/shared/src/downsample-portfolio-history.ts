@@ -7,7 +7,9 @@ import { log } from 'shared/utils'
 // the original points move to the archive. Each User is revisited weekly.
 
 const BUCKET_MS = 6 * HOUR_MS
-const COLUMNS = ['balance', 'investment_value', 'total_deposits', 'loan_total']
+// Profit is no longer written, but rows from before still carry it: keep it
+// through the archive until the migration that drops the column.
+const COLUMNS = ['balance', 'investment_value', 'total_deposits', 'loan_total', 'profit']
 
 export async function downsamplePortfolioHistory() {
   const db = createSupabaseDirectClient()

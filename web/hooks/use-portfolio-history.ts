@@ -14,9 +14,9 @@ export const usePortfolioHistory = (userId: string, period: Period) => {
     `user-portfolio-history-${userId}`
   )
 
+  // A copy from an earlier visit shows at once, and is read again: a chart
+  // that stopped at the first visit would sit beside fresher figures.
   useEffect(() => {
-    if (portfolioHistories[cutoff]) return
-
     api('get-user-portfolio-history', { userId, period })
       .then((portfolioHistory) => {
         setPortfolioHistories((prev) => ({

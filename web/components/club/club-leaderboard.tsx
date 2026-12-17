@@ -1,13 +1,16 @@
 import { ArrowSmallDownIcon, ArrowSmallUpIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import Link from 'next/link'
+import { useEffect } from 'react'
 
-import type {
-  ClubLeaderboard,
-  ClubLeaderboardEntry,
-  ClubLeaderboardKind,
-  ClubLeaderboardPeriod,
+import {
+  monthOf,
+  type ClubLeaderboard,
+  type ClubLeaderboardEntry,
+  type ClubLeaderboardKind,
+  type ClubLeaderboardPeriod,
 } from 'common/club-leaderboard'
+import { clearAPIGetterCache } from 'client-common/hooks/use-api-getter'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { formatMoneyChange, formatWithCommas } from 'common/util/format'
 import { buttonClass } from 'web/components/buttons/button'
@@ -16,6 +19,7 @@ import { NoTopicsYet, useClubHasTopics } from 'web/components/topics/no-topics'
 import { Avatar } from 'web/components/widgets/avatar'
 import { ChoicesToggleGroup } from 'web/components/widgets/choices-toggle-group'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
+import { usePageShownCount } from 'web/hooks/use-page-visible'
 import { useShowInvites } from 'web/hooks/use-show-invites'
 import { useTopicFromRouter } from 'web/hooks/use-topic-from-router'
 import { useUser } from 'web/hooks/use-user'
@@ -32,7 +36,9 @@ const PERIODS: Record<string, ClubLeaderboardPeriod> = {
 
 /**
  * Every Member, ranked live. `initial` is the default view (Betting profit,
- * all time, every topic), rendered on the server; the others load here.
+ * all time, every topic), rendered on the server; the others load here. The
+ * choices last for the tab session, but the figures are read again on every
+ * visit and whenever the page is shown again: they move with every Bet.
  */
 export function ClubLeaderboardView(props: { initial: ClubLeaderboard }) {
   const { initial } = props
@@ -41,7 +47,7 @@ export function ClubLeaderboardView(props: { initial: ClubLeaderboard }) {
   const showInvites = useShowInvites(true)
   const hasTopics = useClubHasTopics()
   const { topic, setTopicSlug, topicLoading } = useTopicFromRouter()
-  const [kind, setKind] = usePersistentInMemoryState<ClubLeaderboardKind>(
+  const [chosenKind, setKind] = usePersistentInMemoryState<ClubLeaderboardKind>(
     'profit',
     'club-leaderboard-kind'
   )
@@ -49,33 +55,54 @@ export function ClubLeaderboardView(props: { initial: ClubLeaderboard }) {
     'all-time',
     'club-leaderboard-period'
   )
-  // A topic ranks all time only.
+  // A topic ranks by Betting profit, all time only.
+  const kind = topic ? 'profit' : chosenKind
   const period = topic ? 'all-time' : chosenPeriod
+  const shown = usePageShownCount()
   const isDefault = kind === 'profit' && period === 'all-time' && !topic && !topicLoading
+  // The server's copy is fresh until the page is hidden and shown again.
+  const useInitial = isDefault && shown === 0
   const { data, error, loading, refresh } = useAPIGetter(
     'club-leaderboard',
-    isDefault || topicLoading
+    useInitial || topicLoading
       ? undefined
       : {
           kind,
           period,
-          ...(period === 'month' ? { timeZone } : {}),
+          ...(period === 'month' ? { month: monthOf(new Date(), timeZone), timeZone } : {}),
           ...(topic ? { topicId: topic.id } : {}),
         },
     undefined,
     'club-leaderboard'
   )
-  const board = isDefault ? initial : loading || topicLoading ? undefined : data
+  // Read again when the page comes back into view. The first time, the
+  // default view switches from the server's copy to a request of its own.
+  useEffect(() => {
+    if (shown > 1 || (shown === 1 && !isDefault)) void refresh()
+  }, [shown])
+  // Each visit reads fresh figures: forget this one's when leaving.
+  useEffect(() => () => clearAPIGetterCache('club-leaderboard'), [])
+  const board = useInitial ? initial : loading || topicLoading ? undefined : data
   const mine = board?.entries.find((e) => e.userId === user?.id)
+  const rankedCount = board?.entries.filter((e) => e.rank !== null).length ?? 0
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="text-ink-600 max-w-md text-sm">
-          {kind === 'profit'
-            ? 'What each member has won or lost betting'
-            : 'How much each member’s net worth has grown since they joined, from bets and everything else'}
-          {topic ? ` on ${topic.name} markets.` : period === 'month' ? ', this month.' : '.'}
+          {topic ? (
+            <>
+              <span className="text-ink-1000 font-semibold">
+                Betting profit on {topic.name} markets:
+              </span>{' '}
+              what each member who bet on them has won or lost, all time. Total gain covers all of a
+              member’s Mana, so it isn’t split by topic.
+            </>
+          ) : kind === 'profit' ? (
+            `What each member has won or lost betting${period === 'month' ? ', this month.' : '.'}`
+          ) : (
+            `How much each member’s net worth has grown since they joined, from bets and everything else${period === 'month' ? ', this month.' : '.'}`
+          )}
         </p>
         {showInvites && (
           <Link href="/me/invitations" className={buttonClass('sm', 'indigo')}>
@@ -90,6 +117,7 @@ export function ClubLeaderboardView(props: { initial: ClubLeaderboard }) {
           choicesMap={KINDS}
           currentChoice={kind}
           setChoice={(next) => setKind(next as ClubLeaderboardKind)}
+          disabledOptions={topic ? ['total-gain'] : undefined}
         />
         <ChoicesToggleGroup
           ariaLabel="Period"
@@ -120,10 +148,14 @@ export function ClubLeaderboardView(props: { initial: ClubLeaderboard }) {
         )}
       </div>
 
-      {mine && board && <YourRank entry={mine} of={board.entries.length} />}
+      {mine && board && <YourRank entry={mine} of={rankedCount} />}
 
       {board ? (
-        <LeaderboardTable entries={board.entries} highlightUserId={user?.id} />
+        <LeaderboardTable
+          entries={board.entries}
+          highlightUserId={user?.id}
+          empty={topic ? `No one has bet on ${topic.name} markets yet.` : 'No members to rank yet.'}
+        />
       ) : error ? (
         <div role="alert" className="flex flex-col items-center gap-2 py-10 text-center">
           <p className="text-ink-700">Couldn’t load the leaderboard.</p>
@@ -147,13 +179,17 @@ function YourRank(props: { entry: ClubLeaderboardEntry; of: number }) {
   return (
     <div className="bg-canvas-50 border-ink-200 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3">
       <span className="text-ink-700 text-sm">Your rank</span>
-      <span className="flex items-center gap-3">
-        <RankMove change={entry.rankChange} />
-        <span className="text-ink-1000 text-lg font-semibold tabular-nums">
-          #{formatWithCommas(entry.rank)}{' '}
-          <span className="text-ink-500 text-sm font-normal">of {formatWithCommas(of)}</span>
+      {entry.rank === null ? (
+        <span className="text-ink-600 text-sm">No history for this period</span>
+      ) : (
+        <span className="flex items-center gap-3">
+          <RankMove change={entry.rankChange} />
+          <span className="text-ink-1000 text-lg font-semibold tabular-nums">
+            #{formatWithCommas(entry.rank)}{' '}
+            <span className="text-ink-500 text-sm font-normal">of {formatWithCommas(of)}</span>
+          </span>
         </span>
-      </span>
+      )}
     </div>
   )
 }
@@ -184,10 +220,13 @@ function RankMove(props: { change: number | null }) {
   )
 }
 
-function LeaderboardTable(props: { entries: ClubLeaderboardEntry[]; highlightUserId?: string }) {
-  const { entries, highlightUserId } = props
-  if (entries.length === 0)
-    return <p className="text-ink-600 py-8 text-center">No members to rank yet.</p>
+function LeaderboardTable(props: {
+  entries: ClubLeaderboardEntry[]
+  highlightUserId?: string
+  empty: string
+}) {
+  const { entries, highlightUserId, empty } = props
+  if (entries.length === 0) return <p className="text-ink-600 py-8 text-center">{empty}</p>
   return (
     <ol
       aria-label="Leaderboard"
@@ -202,7 +241,7 @@ function LeaderboardTable(props: { entries: ClubLeaderboardEntry[]; highlightUse
           )}
         >
           <span className="text-ink-600 w-8 shrink-0 text-sm font-semibold tabular-nums">
-            {e.rank}
+            {e.rank ?? '–'}
           </span>
           <Avatar
             username={e.username}
@@ -218,11 +257,15 @@ function LeaderboardTable(props: { entries: ClubLeaderboardEntry[]; highlightUse
             >
               {e.username}
             </Link>
-            {!e.hasBets && <span className="text-ink-500 text-xs">no bets yet</span>}
+            {!e.hasBets ? (
+              <span className="text-ink-500 text-xs">no bets yet</span>
+            ) : e.score === null ? (
+              <span className="text-ink-500 text-xs">no history for this period</span>
+            ) : null}
           </span>
           <RankMove change={e.rankChange} />
           <span className="text-ink-1000 w-24 shrink-0 text-right font-semibold tabular-nums">
-            {formatMoneyChange(e.score)}
+            {e.score === null ? '–' : formatMoneyChange(e.score)}
           </span>
         </li>
       ))}

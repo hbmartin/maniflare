@@ -1,6 +1,6 @@
 import { canSendMana } from 'common/can-send-mana'
 import { buildArray } from 'common/util/array'
-import { formatMoney } from 'common/util/format'
+import { formatMoney, formatMoneyAtMost, formatMoneyPrecise } from 'common/util/format'
 import { createManaPaymentNotification } from 'shared/create-notification'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import {
@@ -65,7 +65,8 @@ export const managram: APIHandler<'managram'> = onlyUsersWhoCanPerformAction(
       if (balance < total) {
         throw new APIError(
           403,
-          `Your balance is too low: this transfer needs ${formatMoney(total)} and you have ${formatMoney(balance)}`
+          `Your balance is too low: this transfer needs ${formatMoneyPrecise(total)} and you have ${formatMoneyAtMost(balance)}`,
+          { needed: total, balance }
         )
       }
 

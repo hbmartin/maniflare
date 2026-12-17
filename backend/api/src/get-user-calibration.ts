@@ -102,8 +102,9 @@ export const getUserCalibration: APIHandler<'get-user-calibration'> = async (pro
   // Betting profit, live, as the leaderboard, profile and My bets show it;
   // over the last 12 months, measured from the snapshot that stood a year
   // ago (0 for a Member who joined since).
-  const money = await getMembersMoney(pg, [userId])
-  const totalProfit = money[userId]?.bettingProfit ?? 0
+  const timestamp = Date.now()
+  const live = (await getMembersMoney(pg, [userId]))[userId]
+  const totalProfit = live?.bettingProfit ?? 0
   const then = yearAgo as
     | { balance: number; investment_value: number; total_deposits: number }
     | undefined
@@ -122,6 +123,14 @@ export const getUserCalibration: APIHandler<'get-user-calibration'> = async (pro
     performanceStats: {
       totalProfit,
       profit365: totalProfit - yearAgoProfit,
+      live: live
+        ? {
+            timestamp,
+            balance: live.balance,
+            investmentValue: live.investmentValue,
+            totalDeposits: live.totalDeposits,
+          }
+        : null,
     },
   }
 }
