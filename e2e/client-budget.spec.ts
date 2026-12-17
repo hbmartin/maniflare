@@ -11,6 +11,10 @@ import { join, signIn } from './ui-members'
 // sees only the first-load chunks; this sees everything the page fetches
 // until it settles, chunks loaded on mount included.
 //
+// Scripts the page prefetches for the routes it links to are counted apart:
+// Next fetches them with a <link rel="prefetch">, then runs them when the
+// browser is idle, for the next page, and that page's ceiling covers them.
+//
 // Sizes are compressed, as a Member downloads them. Each script counts its
 // transfer size when the server compressed it; when it didn't (the local
 // Worker may not), it counts the file gzipped at level 9, as the manifest
@@ -32,13 +36,17 @@ const rules = (origin: string, marketUrl: string) =>
   ].join('\n')
 
 type Script = { path: string; bytes: number }
+type Scripts = { run: Script[]; prefetched: Script[] }
 
-/** The page's scripts in a fresh context, by path, with their compressed sizes. */
+/**
+ * The page's scripts in a fresh context, by path, with their compressed
+ * sizes: those it runs, and those it only prefetched.
+ */
 async function coldScripts(
   browser: Browser,
   options: BrowserContextOptions,
   path: string
-): Promise<Script[]> {
+): Promise<Scripts> {
   const context = await browser.newContext(options)
   try {
     const page = await context.newPage()
@@ -66,16 +74,20 @@ async function coldScripts(
         { intervals: [1000], timeout: 30_000 }
       )
       .toBe(true)
-    const entries = await page.evaluate(() =>
-      (performance.getEntriesByType('resource') as PerformanceResourceTiming[])
+    const { entries, prefetchLinks } = await page.evaluate(() => ({
+      entries: (performance.getEntriesByType('resource') as PerformanceResourceTiming[])
         .map((entry) => ({
           url: new URL(entry.name),
           encoded: entry.encodedBodySize,
           decoded: entry.decodedBodySize,
         }))
         .filter(({ url }) => url.origin === location.origin && url.pathname.endsWith('.js'))
-        .map(({ url, encoded, decoded }) => ({ path: url.pathname, encoded, decoded }))
-    )
+        .map(({ url, ...rest }) => ({ path: url.pathname, ...rest })),
+      prefetchLinks: Array.from(
+        document.querySelectorAll<HTMLLinkElement>('link[rel="prefetch"]')
+      ).map((link) => new URL(link.href).pathname),
+    }))
+    const prefetched = new Set(prefetchLinks)
     const scripts = new Map<string, number>()
     for (const { path, encoded, decoded } of entries) {
       if (scripts.has(path)) continue
@@ -85,13 +97,22 @@ async function coldScripts(
         : gzipSync(await (await context.request.get(path)).body(), { level: 9 }).length
       scripts.set(path, bytes)
     }
-    return [...scripts].map(([path, bytes]) => ({ path, bytes }))
+    const all = [...scripts].map(([path, bytes]) => ({ path, bytes }))
+    return {
+      run: all.filter((s) => !prefetched.has(s.path)),
+      prefetched: all.filter((s) => prefetched.has(s.path)),
+    }
   } finally {
     await context.close()
   }
 }
 
 const kib = (scripts: Script[]) => scripts.reduce((sum, s) => sum + s.bytes, 0) / KIB
+const largest = (scripts: Script[]) =>
+  [...scripts]
+    .sort((a, b) => b.bytes - a.bytes)
+    .slice(0, 12)
+    .map((s) => `  ${(s.bytes / KIB).toFixed(1).padStart(6)} KiB  ${s.path}`)
 
 test('a cold browser downloads no more JavaScript than the budget allows', async ({
   page,
@@ -131,16 +152,22 @@ test('a cold browser downloads no more JavaScript than the budget allows', async
   const { cookies } = await page.context().storageState()
   const options: BrowserContextOptions = { baseURL, storageState: { cookies, origins: [] } }
 
-  const home = await coldScripts(browser, options, '/')
-  const market = await coldScripts(browser, options, marketPath)
-  // What the market page adds to what Home already brought: near enough the
-  // shared code plus Home's own, so this is at most what the route adds.
+  const homeLoad = await coldScripts(browser, options, '/')
+  const marketLoad = await coldScripts(browser, options, marketPath)
+  const home = homeLoad.run
+  const market = marketLoad.run
+  // What the market page runs beyond what Home ran: near enough the shared
+  // code plus Home's own, so this is at most what the route adds.
   const homePaths = new Set(home.map((s) => s.path))
   const added = market.filter((s) => !homePaths.has(s.path))
 
   const report = [
-    `Home: ${kib(home).toFixed(0)} KiB in ${home.length} scripts (ceiling ${HOME_CEILING_KIB})`,
-    `Market page: ${kib(market).toFixed(0)} KiB, adding ${kib(added).toFixed(0)} KiB in ${added.length} scripts (ceiling ${ROUTE_CEILING_KIB})`,
+    `Home: ${kib(home).toFixed(0)} KiB in ${home.length} scripts (ceiling ${HOME_CEILING_KIB}), and ${kib(homeLoad.prefetched).toFixed(0)} KiB prefetched for linked pages`,
+    `Market page: ${kib(market).toFixed(0)} KiB, adding ${kib(added).toFixed(0)} KiB in ${added.length} scripts (ceiling ${ROUTE_CEILING_KIB}), and ${kib(marketLoad.prefetched).toFixed(0)} KiB prefetched`,
+    'Largest scripts Home runs:',
+    ...largest(home),
+    'Largest scripts the market page adds:',
+    ...largest(added),
   ].join('\n')
   test.info().annotations.push({ type: 'client budget', description: report })
   console.log(report)
