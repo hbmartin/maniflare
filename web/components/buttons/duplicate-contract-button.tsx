@@ -58,7 +58,7 @@ export function duplicateLinkProps(
 // `rand` makes /create apply the copy. Rendered, it is the market's ID, the
 // same on the server and in the browser; DuplicateLink stamps a fresh one as
 // the link is followed.
-export function duplicateContractHref(
+function duplicateContractHref(
   contract: Contract,
   hasAllAnswers: boolean,
   rand: string = contract.id
