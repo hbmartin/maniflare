@@ -65,6 +65,9 @@ export function formatSpan(ms: number) {
  */
 export function formatPast(time: number, now: number, timeZone: string) {
   const ago = now - time
+  // A time well ahead isn't past: its date, never "just now". A clock a
+  // little behind the server's still reads "just now".
+  if (ago < -MINUTE) return formatDate(time, now, timeZone)
   if (ago < SECOND) return 'just now'
   if (ago < 7 * DAY) return `${formatSpan(ago)} ago`
   return formatDate(time, now, timeZone)
