@@ -126,7 +126,7 @@ test('an independent answer that resolved shows as settled, with what it paid', 
   )
   assert.equal(settledSentence(lines[0]), 'Red resolved YES · paid you Ṁ120')
   assert.equal(settledSentence(lines[1]), 'Blue resolved NO · paid nothing')
-  assert.equal(settledSentence(lines[3]), 'Cut was cancelled · Ṁ12 refunded')
+  assert.equal(settledSentence(lines[3]), 'Cut was cancelled · You got Ṁ12 back')
   // What it paid less what was spent, but a Cancellation's profit is the
   // metric's: none, as if no one had bet.
   assert.equal(lines[0].profit, 40)
@@ -164,17 +164,17 @@ test('a Cancellation takes back what sales returned over what was paid', () => {
         { totalShares: { YES: 2 }, totalAmountInvested: 20, totalAmountSold: 20 }
       )
     ),
-    'Red was cancelled · Nothing to refund: your sales returned what you paid'
+    'Red was cancelled · Nothing to give back: your sales returned what you paid'
   )
 })
 
 test('less than a mana settled reads to the cent, not as nothing', () => {
-  // Ṁ1 in, Ṁ0.75 back from sales: the Cancellation refunds Ṁ0.25.
+  // Ṁ1 in, Ṁ0.75 back from sales: the Cancellation gives back Ṁ0.25.
   const refund = settledLine(
     { resolution: 'CANCEL' },
     { totalShares: { YES: 1 }, totalAmountInvested: 1, totalAmountSold: 0.75 }
   )
-  assert.equal(settledSentence(refund), 'Red was cancelled · Ṁ0.25 refunded')
+  assert.equal(settledSentence(refund), 'Red was cancelled · You got Ṁ0.25 back')
   const payout = settledLine({ resolution: 'YES' }, { totalShares: { YES: 0.3 }, invested: 0.2 })
   assert.equal(settledSentence(payout), 'Red resolved YES · paid you Ṁ0.30')
   const partly = settledLine(

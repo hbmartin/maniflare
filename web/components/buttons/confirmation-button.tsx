@@ -109,11 +109,15 @@ export function ResolveConfirmationButton(props: {
   openModalButtonClass?: string
   marketTitle: string
   label: string
+  // A Cancellation, which undoes the market rather than resolving it to an
+  // outcome: its button and question say so.
+  cancel?: boolean
   color: ColorType
   size: SizeType
   disabled?: boolean
 }) {
   const {
+    cancel,
     onResolve,
     isSubmitting,
     openModalButtonClass,
@@ -136,14 +140,20 @@ export function ResolveConfirmationButton(props: {
         label: 'Back',
       }}
       submitBtn={{
-        label: `Resolve to ${label}`,
+        label: cancel ? 'Cancel market' : `Resolve to ${label}`,
         color: color,
         isSubmitting,
       }}
       onSubmit={onResolve}
     >
       <p>
-        Are you sure you want to resolve "{marketTitle}" to <b>{label}</b>?
+        {cancel ? (
+          <>Are you sure you want to cancel "{marketTitle}"? Every bet on it is undone.</>
+        ) : (
+          <>
+            Are you sure you want to resolve "{marketTitle}" to <b>{label}</b>?
+          </>
+        )}
         <br />
       </p>
     </ConfirmationButton>

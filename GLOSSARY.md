@@ -82,6 +82,10 @@ _Avoid_: expected value, est. value, payout
 What a **Position** pays if its outcome wins: **Mana** 1 a share.
 _Avoid_: return, winnings, expected value
 
+**Cancellation**:
+A resolution that undoes a **Market**, or one of its answers, as if no one had bet: each **Member** gets back what they paid less what their sales returned, and gives back the difference when their sales returned more.
+_Avoid_: N/A, refund, void
+
 **Limit order**:
 A standing **Bet** that fills only at or better than a chosen probability.
 _Avoid_: limit bet, pending bet

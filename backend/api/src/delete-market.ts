@@ -22,7 +22,7 @@ const deleteMarketMain = async (contractId: string, actor: Actor) => {
 
   const { resolution, uniqueBettorCount } = contract
 
-  if (resolution !== 'CANCEL') throw new APIError(403, 'Resolve the market N/A before deleting it')
+  if (resolution !== 'CANCEL') throw new APIError(403, 'Cancel the market before deleting it')
 
   if (uniqueBettorCount && uniqueBettorCount >= 2)
     throw new APIError(403, 'Only a market with fewer than 2 traders can be deleted')

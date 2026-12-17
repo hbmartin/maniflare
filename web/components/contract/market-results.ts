@@ -115,14 +115,14 @@ export function yourResult(
 export const cancellationNet = (metric: ContractMetric) =>
   (metric.totalAmountInvested ?? 0) - (metric.totalAmountSold ?? 0)
 
-/** A Cancellation's net, in words: "Ṁ12 refunded", or "Ṁ5 taken back: …". */
+/** A Cancellation's net, in words: "You got Ṁ12 back", or "Ṁ5 taken back: …". */
 export function refundText(net: number) {
-  // The direction comes from the amount settled: Ṁ0.25 back is a refund,
-  // and only float noise is nothing.
-  if (net > SETTLEMENT_DUST) return `${settledAmount(net)} refunded`
+  // The direction comes from the amount settled: Ṁ0.25 back is still
+  // something back, and only float noise is nothing.
+  if (net > SETTLEMENT_DUST) return `You got ${settledAmount(net)} back`
   if (net < -SETTLEMENT_DUST)
     return `${settledAmount(-net)} taken back: your sales returned more than you paid`
-  return 'Nothing to refund: your sales returned what you paid'
+  return 'Nothing to give back: your sales returned what you paid'
 }
 
 /** Below this a settlement is float noise, not a payment. */

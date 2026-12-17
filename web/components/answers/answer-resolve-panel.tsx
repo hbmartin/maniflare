@@ -72,7 +72,7 @@ function getAnswerResolveButtonLabel(
   answers: string[]
 ) {
   return resolveOption === 'CANCEL'
-    ? 'N/A'
+    ? 'Cancelled'
     : resolveOption === 'CHOOSE_ONE'
       ? chosenText
       : `${answers.length} answers`
@@ -157,6 +157,7 @@ function AnswersResolveOptions(props: {
               size="xl"
               color="indigo"
               label={getAnswerResolveButtonLabel(resolveOption, chosenText, answerIds)}
+              cancel={resolveOption === 'CANCEL'}
               marketTitle={contract.question}
               disabled={getAnswerResolveButtonDisabled(resolveOption, answerIds, chosenAnswers)}
               onResolve={onResolve}
@@ -172,9 +173,11 @@ function AnswersResolveOptions(props: {
               }
               onClick={onResolve}
             >
-              <>
-                Resolve <>{getAnswerResolveButtonLabel(resolveOption, chosenText, answerIds)}</>
-              </>
+              {resolveOption === 'CANCEL' ? (
+                'Cancel market'
+              ) : (
+                <>Resolve {getAnswerResolveButtonLabel(resolveOption, chosenText, answerIds)}</>
+              )}
             </Button>
           )}
         </Row>
@@ -183,7 +186,8 @@ function AnswersResolveOptions(props: {
       {!!error && <div className="text-error">{error}</div>}
       {resolveOption === 'CANCEL' && (
         <div className="text-warning">
-          Cancel all bets and refund the mana members spent. You repay earned fees.
+          Cancel every bet: members get back what they paid, less what their sales returned. You
+          repay earned fees.
         </div>
       )}
     </>

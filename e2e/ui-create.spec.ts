@@ -27,7 +27,7 @@ const templates = [
     format: 'Multiple choice',
     example: 'Who will win family game night on Friday?',
     rules:
-      'Resolves to the answer that does it. If none of them does, it resolves N/A and every bet is refunded.',
+      'Resolves to the answer that does it. If none of them does, the market is cancelled and every bet undone.',
   },
   {
     name: 'When will blank?',

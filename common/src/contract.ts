@@ -348,7 +348,7 @@ export const renderResolution = (resolution: string, prob?: number) => {
     {
       YES: 'YES',
       NO: 'NO',
-      CANCEL: 'N/A',
+      CANCEL: 'Cancelled',
       MKT: formatPercent(prob ?? 0),
     }[resolution] || resolution
   )

@@ -14,7 +14,7 @@ function getNumericResolveButtonLabel(
   outcomeMode: 'NUMBER' | 'CANCEL' | undefined,
   value: number | undefined
 ) {
-  return outcomeMode === 'CANCEL' ? 'N/A' : value ? String(value) : ''
+  return outcomeMode === 'CANCEL' ? 'Cancelled' : value ? String(value) : ''
 }
 
 export function NumericResolutionPanel(props: {
@@ -98,7 +98,9 @@ export function NumericResolutionPanel(props: {
         <div className="flex items-center gap-2 text-sm">
           {
             outcomeMode === 'CANCEL' ? (
-              <>Cancel all bets and refund the mana members spent.</>
+              <>
+                Cancel every bet: members get back what they paid, less what their sales returned.
+              </>
             ) : outcomeMode === 'NUMBER' ? (
               <>
                 Pay out members who brought the market closer to the correct value.
@@ -123,7 +125,11 @@ export function NumericResolutionPanel(props: {
             loading={isSubmitting}
             onClick={resolve}
           >
-            Resolve <>{getNumericResolveButtonLabel(outcomeMode, value)}</>
+            {outcomeMode === 'CANCEL' ? (
+              'Cancel market'
+            ) : (
+              <>Resolve {getNumericResolveButtonLabel(outcomeMode, value)}</>
+            )}
           </Button>
         ) : (
           <ResolveConfirmationButton
@@ -132,6 +138,7 @@ export function NumericResolutionPanel(props: {
             isSubmitting={isSubmitting}
             color="indigo"
             label={getNumericResolveButtonLabel(outcomeMode, value)}
+            cancel={outcomeMode === 'CANCEL'}
             marketTitle={question}
             disabled={buttonDisabled}
           />

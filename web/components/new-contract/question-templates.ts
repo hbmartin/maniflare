@@ -39,7 +39,7 @@ export const QUESTION_TEMPLATES: readonly QuestionTemplate[] = [
     pattern: `Who will ${BLANK}?`,
     outcomeType: 'MULTIPLE_CHOICE',
     rules:
-      'Resolves to the answer that does it. If none of them does, it resolves N/A and every bet is refunded.',
+      'Resolves to the answer that does it. If none of them does, the market is cancelled and every bet undone.',
     example: 'Who will win family game night on Friday?',
   },
   {

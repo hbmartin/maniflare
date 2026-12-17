@@ -93,7 +93,7 @@ export const toDisplayResolution = (
     contract.outcomeType === 'MULTIPLE_CHOICE' ||
     contract.outcomeType === 'MULTI_NUMERIC' ||
     contract.outcomeType === 'DATE'
-  if (resolution === 'CANCEL') return 'N/A'
+  if (resolution === 'CANCEL') return 'Cancelled'
 
   if (contract.outcomeType === 'BINARY') {
     const prob = resolutionProbability ?? getProbability(contract)
