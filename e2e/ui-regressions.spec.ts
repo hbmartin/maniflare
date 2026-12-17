@@ -251,11 +251,18 @@ test('old page addresses move permanently to the current ones and keep their que
     ['/me/account', '/settings'],
     ['/calculator', '/how-it-works#simulator'],
     ['/someone/calibration', '/someone/performance'],
+    ['/someone/calibration?x=1', '/someone/performance?x=1'],
   ]
   for (const [from, to] of moved) {
     const response = await page.request.get(from, { maxRedirects: 0 })
     expect(response.status(), from).toBe(308)
     expect(response.headers().location, from).toBe(to)
+  }
+  // A Topic named Calibration keeps its own address.
+  for (const path of ['/topic/calibration', '/topic/portfolio', '/club/calibration']) {
+    const response = await page.request.get(path, { maxRedirects: 0 })
+    expect(response.status(), path).not.toBe(308)
+    expect(response.status(), path).not.toBe(307)
   }
 })
 

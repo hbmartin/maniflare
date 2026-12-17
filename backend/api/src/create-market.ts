@@ -350,8 +350,8 @@ function getCloseTimestamp(
 }
 
 // A market's address is /[creator]/[slug], so a slug that names one of the
-// profile's own pages would be hidden behind it.
-const PROFILE_PAGE_SLUGS = ['calibration', 'performance']
+// profile's own pages, or an old one that now redirects, would be hidden.
+const PROFILE_PAGE_SLUGS = ['calibration', 'performance', 'portfolio']
 
 const getSlug = (preexistingContract: boolean, proposedSlug: string) => {
   return preexistingContract || PROFILE_PAGE_SLUGS.includes(proposedSlug)
