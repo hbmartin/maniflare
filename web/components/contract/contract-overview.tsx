@@ -557,7 +557,7 @@ const ChoiceOverview = (
           show={showResolver}
         />
       ) : showResolver ? (
-        <GradientContainer>
+        <GradientContainer resolvePanel>
           <AnswersResolvePanel
             contract={contract as CPMMMultiContract}
             onClose={() => setShowResolver(false)}
@@ -698,7 +698,7 @@ const NumberOverview = (props: {
         />
       ) : null}
       {showResolver ? (
-        <GradientContainer>
+        <GradientContainer resolvePanel>
           <AnswersResolvePanel contract={contract} onClose={() => setShowResolver(false)} />
         </GradientContainer>
       ) : (
@@ -779,7 +779,7 @@ const MultiNumericOverview = (props: {
           onClose={() => setShowResolver(false)}
         />
       ) : showResolver ? (
-        <GradientContainer>
+        <GradientContainer resolvePanel>
           <AnswersResolvePanel contract={contract} onClose={() => setShowResolver(false)} />
         </GradientContainer>
       ) : null}
@@ -869,7 +869,7 @@ const MultiDateOverview = (props: {
           onClose={() => setShowResolver(false)}
         />
       ) : showResolver ? (
-        <GradientContainer>
+        <GradientContainer resolvePanel>
           <AnswersResolvePanel contract={contract} onClose={() => setShowResolver(false)} />
         </GradientContainer>
       ) : null}
@@ -928,7 +928,7 @@ const BinaryChoiceOverview = (
     <>
       {results}
       {showResolver ? (
-        <GradientContainer>
+        <GradientContainer resolvePanel>
           <AnswersResolvePanel contract={contract} onClose={() => setShowResolver(false)} />
         </GradientContainer>
       ) : (

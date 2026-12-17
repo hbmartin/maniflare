@@ -30,7 +30,9 @@ export function useSlidingIndicator(
 
   // The observer reports each item's size once the browser has laid the
   // list out, which places it, and again when a size changes (fonts
-  // loading, a narrower window), which puts it back in place.
+  // loading, a narrower window), which puts it back in place. Items added
+  // later (a tab that appears once its data loads) are observed as they
+  // come, and a change to the list puts the indicator back in place.
   useEffect(() => {
     const element = indicator.current
     const list = element?.parentElement
@@ -38,8 +40,30 @@ export function useSlidingIndicator(
     const place = () => placeIndicator(element, selector, { slide: false, cover })
     if (typeof ResizeObserver === 'undefined') return place()
     const observer = new ResizeObserver(place)
-    for (const item of list.children) if (item !== element) observer.observe(item)
-    return () => observer.disconnect()
+    const observed = new Set<Element>()
+    const observeItems = () => {
+      for (const item of list.children) {
+        if (item === element || observed.has(item)) continue
+        observed.add(item)
+        observer.observe(item)
+      }
+    }
+    observeItems()
+    const watcher =
+      typeof MutationObserver === 'undefined'
+        ? undefined
+        : new MutationObserver((records) => {
+            for (const record of records)
+              for (const node of record.removedNodes)
+                if (node instanceof Element && observed.delete(node)) observer.unobserve(node)
+            observeItems()
+            place()
+          })
+    watcher?.observe(list, { childList: true })
+    return () => {
+      watcher?.disconnect()
+      observer.disconnect()
+    }
   }, [indicator, selector, cover])
 }
 

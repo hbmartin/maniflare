@@ -220,8 +220,6 @@ export function ContractPageContent(
   const [editingQuestion, setEditingQuestion] = useState(false)
   const [editingRules, setEditingRules] = useState(false)
   const [editingTopics, setEditingTopics] = useState(false)
-  const resolverRef = useRef<HTMLDivElement>(null)
-  const overviewRef = useRef<HTMLDivElement>(null)
   const openResolver = useEvent(() => {
     setShowUnresolver(false)
     setShowResolver(true)
@@ -231,16 +229,18 @@ export function ContractPageContent(
   useEffect(() => {
     if (isCreator && !isResolved && window.location.hash === '#resolve') openResolver()
   }, [isCreator, isResolved, openResolver])
-  // Bring the resolve panel into view when it opens. A yes/no or numeric
-  // market's opens below the chart; any other market's takes the place of
-  // its answers, at the top of the overview.
-  const resolverBelowChart = outcomeType === 'BINARY' || outcomeType === 'PSEUDO_NUMERIC'
+  // Bring the resolve panel into view when it opens, wherever the market's
+  // type places it: below the chart, in place of the answers, or after a
+  // numeric or date chart. It mounts with this render; wait for its frame.
   useEffect(() => {
     if (!showResolver) return
-    if (resolverBelowChart)
-      resolverRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    else overviewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [showResolver, resolverBelowChart])
+    const frame = requestAnimationFrame(() =>
+      document
+        .querySelector('[data-resolve-panel]')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    )
+    return () => cancelAnimationFrame(frame)
+  }, [showResolver])
   const [showUnresolver, setShowUnresolver] = useState(false)
   const [imageError, setImageError] = useState(false)
   const [showReview, setShowReview] = useState(false)
@@ -375,7 +375,7 @@ export function ContractPageContent(
               setEditing={setEditingRules}
             />
 
-            <Col ref={overviewRef} className="min-w-0 scroll-mt-16 gap-3">
+            <Col className="min-w-0 gap-3">
               <AnswerBetTrackingLocationContext.Provider value="contract page answer">
                 <ContractOverview
                   contract={liveContract}
@@ -441,18 +441,17 @@ export function ContractPageContent(
               </button>
             </div>
           )}
-          <div ref={resolverRef} className="scroll-mt-16" />
           {showResolver &&
             user &&
             (outcomeType === 'PSEUDO_NUMERIC' ? (
-              <GradientContainer className="my-2">
+              <GradientContainer className="my-2" resolvePanel>
                 <NumericResolutionPanel
                   contract={liveContract}
                   onClose={() => setShowResolver(false)}
                 />
               </GradientContainer>
             ) : outcomeType === 'BINARY' ? (
-              <GradientContainer className="my-2">
+              <GradientContainer className="my-2" resolvePanel>
                 <ResolutionPanel contract={liveContract} onClose={() => setShowResolver(false)} />
               </GradientContainer>
             ) : null)}
@@ -502,7 +501,13 @@ export function ContractPageContent(
               <Spacer h={12} />
             </>
           )}
-          <div id="discussion" ref={tabsContainerRef} className="mb-4 scroll-mt-16">
+          <div
+            id="discussion"
+            ref={tabsContainerRef}
+            // Clears the header and the market's toolbar, both sticky; it
+            // must beat the page's rule for every [id].
+            className="mb-4 scroll-mt-[calc(var(--sticky-top,0px)+4rem)]!"
+          >
             <ContractTabs
               staticContract={props.contract}
               liveContract={liveContract}

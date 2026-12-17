@@ -573,7 +573,7 @@ export const IndependentAnswersResolvePanel = (props: {
     const hasPartiallyCompleted = completedResolutions.length > 0 && remainingAnswers.length > 0
 
     return (
-      <GradientContainer>
+      <GradientContainer resolvePanel>
         <Col className="gap-3">
           <div className="text-lg font-semibold">
             {!isProcessing && !hasCompletedAll && !hasPartiallyCompleted

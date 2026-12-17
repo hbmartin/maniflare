@@ -72,6 +72,8 @@ const visitorAddresses = {
   'motion-winner': '10.0.15.2',
   'motion-loser': '10.0.15.3',
   'motion-calm': '10.0.15.4',
+  // Review fixes: the resolve panel scrolls into view (ui-market.spec.ts).
+  'resolve-scroll': '10.0.16.1',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {

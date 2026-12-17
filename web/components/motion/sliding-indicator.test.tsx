@@ -10,20 +10,29 @@ import { placeIndicator, useSlidingIndicator } from './sliding-indicator'
 const boxes: Record<string, { x: number; width: number }> = {
   a: { x: 0, width: 40 },
   b: { x: 56, width: 80 },
+  c: { x: 152, width: 60 },
 }
 // The indicator's transform each time it's laid out: where a slide starts.
 let starts: string[] = []
 // A browser's observer reports each element's size once it's laid out.
+let observedItems: Element[] = []
 class ReportingResizeObserver {
   constructor(private callback: () => void) {}
-  observe() {
+  observe(item: Element) {
+    observedItems.push(item)
     queueMicrotask(() => this.callback())
   }
-  disconnect() {}
+  unobserve(item: Element) {
+    observedItems = observedItems.filter((observed) => observed !== item)
+  }
+  disconnect() {
+    observedItems = []
+  }
 }
 
 beforeEach(() => {
   starts = []
+  observedItems = []
   vi.stubGlobal('ResizeObserver', ReportingResizeObserver)
   const box = (el: HTMLElement) => boxes[el.dataset.tab ?? ''] ?? { x: 0, width: 0 }
   vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (
@@ -41,12 +50,12 @@ beforeEach(() => {
 
 const SELECTED = '[aria-selected="true"]'
 
-function Tabs(props: { chosen: string }) {
+function Tabs(props: { chosen: string; tabs?: string[] }) {
   const indicator = useRef<HTMLSpanElement>(null)
   useSlidingIndicator(indicator, SELECTED, props.chosen)
   return (
     <div data-testid="list">
-      {['a', 'b'].map((tab) => (
+      {(props.tabs ?? ['a', 'b']).map((tab) => (
         <button key={tab} role="tab" data-tab={tab} aria-selected={tab === props.chosen}>
           {tab}
         </button>
@@ -95,4 +104,28 @@ test('a slide starts from the old box, scaled to the new size', () => {
   list.setAttribute('data-indicator', '')
   placeIndicator(indicator, SELECTED, { slide: true, cover: false })
   assert.equal(list.hasAttribute('data-indicator'), false)
+})
+
+test('a tab added after the list was laid out is observed, and the indicator follows it', async () => {
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<Tabs chosen="c" />))
+    const list = container.firstElementChild as HTMLElement
+    const indicator = container.querySelector<HTMLElement>('.motion-indicator')!
+    // Nothing chosen is there yet: the tabs show their own selection.
+    assert.equal(list.hasAttribute('data-indicator'), false)
+
+    await act(async () => root.render(<Tabs chosen="c" tabs={['a', 'b', 'c']} />))
+    const c = container.querySelector('[data-tab="c"]')!
+    assert.ok(observedItems.includes(c))
+    assert.equal(list.hasAttribute('data-indicator'), true)
+    assert.equal(indicator.style.width, '60px')
+    assert.equal(indicator.style.transform, 'translate(152px, 0px)')
+
+    await act(async () => root.render(<Tabs chosen="a" tabs={['a']} />))
+    assert.ok(!observedItems.includes(c))
+  } finally {
+    act(() => root.unmount())
+  }
 })
