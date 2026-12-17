@@ -41,6 +41,14 @@ const visitorAddresses = {
   'shell-phone': '10.0.2.102',
   'shell-inbox': '10.0.2.103',
   'shell-member': '10.0.2.104',
+  // Stage 4, layout (ui-layout.spec.ts).
+  'layout-phone': '10.0.8.1',
+  'layout-titles': '10.0.8.2',
+  'layout-card': '10.0.8.3',
+  'layout-send': '10.0.8.4',
+  'layout-invite': '10.0.8.5',
+  // Joins on an invitation from layout-invite, so not an initial Admin.
+  'layout-invitee': '10.0.8.6',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {
