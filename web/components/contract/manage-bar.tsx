@@ -1,13 +1,13 @@
 import { PencilIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
-import Link from 'next/link'
 import { useState } from 'react'
 
-import { type Contract, isMultiCpmm } from 'common/contract'
+import { canAddLiquidity } from 'common/add-liquidity'
+import { type Contract } from 'common/contract'
 import { useAdmin, useTrusted } from 'web/hooks/use-admin'
 import { useUser } from 'web/hooks/use-user'
 import { Button, buttonClass } from '../buttons/button'
-import { duplicateContractHref } from '../buttons/duplicate-contract-button'
+import { DuplicateLink } from '../buttons/duplicate-contract-button'
 import { Row } from '../layout/row'
 import { MOD_ACTION_TEXT_CLASS, ModActionBadge } from '../moderation/mod-action'
 import DropdownMenu from '../widgets/dropdown-menu'
@@ -59,10 +59,9 @@ export function ManageBar(props: {
   const hasRules = outcomeType === 'BINARY' || outcomeType === 'MULTIPLE_CHOICE'
   const canEditCloseDate = !isResolved && outcomeType !== 'STONK'
   const canChangeImage = isCreator || isAdmin
-  const liquidityContract =
-    !isResolved && (contract.mechanism === 'cpmm-1' || isMultiCpmm(contract)) ? contract : undefined
+  // Only where an add can go through: the modal has nothing to add otherwise.
+  const liquidityContract = canAddLiquidity(contract, isClosed) ? contract : undefined
   const canResolve = canBeResolved(contract) && !isResolved
-  const duplicateHref = duplicateContractHref(contract, hasAllAnswers)
 
   return (
     <nav aria-label="Manage this market" className={className}>
@@ -109,10 +108,15 @@ export function ManageBar(props: {
           </Button>
         )}
         {user && (
-          // No prefetch: the create page is large, and few open it from here.
-          <Link href={duplicateHref} prefetch={false} className={buttonClass('xs', color)}>
+          // A plain link: the create page is large, and few open it from here,
+          // so nothing fetches it ahead, not even on hover.
+          <DuplicateLink
+            contract={contract}
+            hasAllAnswers={hasAllAnswers}
+            className={buttonClass('xs', color)}
+          >
             Duplicate
-          </Link>
+          </DuplicateLink>
         )}
         {/* Once it closes, the banner above carries Resolve. */}
         {canResolve && !isClosed && !showResolver && (

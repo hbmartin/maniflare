@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { maxBy, minBy, sortBy, uniqBy } from 'lodash'
 
 import { Bet } from 'common/bet'
 import { HistoryPoint, MultiPoints } from 'common/chart'
@@ -8,10 +9,17 @@ import { BinaryContract, CPMMMultiContract } from 'common/contract'
 import { periodDurations } from 'common/period'
 import { SizedContainer } from 'web/components/sized-container'
 import { useValueStore, ValueStore } from 'web/hooks/use-value-store'
+import { DateContext } from 'web/lib/member-timezone'
 import { useZoom } from '../chart-zoom'
 import type { PointerMode } from '../helpers'
 import { BinaryContractChart } from './binary'
 import type { ChartRange } from './chart-range'
+import {
+  ChanceLine,
+  clipChanceLines,
+  getBinaryChanceChart,
+  getChoiceChanceChart,
+} from './chance-lines'
 import { ChoiceContractChart } from './choice'
 import { CHART_PLOT_CLASS } from './static-chance-chart'
 import { useDataZoomFetcher, useMultiChoiceDataZoomFetcher } from './zoom-utils'
@@ -26,6 +34,9 @@ type InteractiveProps = {
   onZoom: (zoomed: boolean) => void
   onLoading: (loading: boolean) => void
   onDrawn: () => void
+  // The lines as drawn, over the stretch of time shown: what the legend, the
+  // chart's accessible name and its table describe once the chart is drawn.
+  onDrawnLines: (lines: ChanceLine[]) => void
   pointerMode: PointerMode
   chartAnnotations: ChartAnnotation[]
   hoveredAnnotation: number | null
@@ -50,6 +61,12 @@ export function BinaryInteractiveChart(
     isZoomed: range !== 'allTime',
   })
   useEffect(() => onLoading(loading), [loading])
+  const { renderedAt } = useContext(DateContext)
+  const lines = useMemo(
+    () => getBinaryChanceChart(contract, points, renderedAt).lines,
+    [contract, points, renderedAt]
+  )
+  useReportDrawnLines(lines, range, zoomParams.viewXScale, props.onDrawnLines)
 
   return (
     <SizedContainer className={CHART_PLOT_CLASS + ' text-primary-700'}>
@@ -113,6 +130,13 @@ export function ChoiceInteractiveChart(
     previewStore: hoverStore,
   })
   useEffect(() => onLoading(loading), [loading])
+  const { renderedAt } = useContext(DateContext)
+  const graphedKey = graphedAnswerIds.join(',')
+  const lines = useMemo(
+    () => getChoiceChanceChart(contract, points, graphedAnswerIds, renderedAt).lines,
+    [contract, points, graphedKey, renderedAt]
+  )
+  useReportDrawnLines(lines, range, zoomParams.viewXScale, props.onDrawnLines)
 
   // Read here, so that moving the pointer over the answer list re-renders the
   // chart and nothing else.
@@ -154,6 +178,35 @@ export function ChoiceInteractiveChart(
       )}
     </SizedContainer>
   )
+}
+
+// Reports the lines over the time shown, cut down to the chances the legend
+// and table read: each line's first, lowest, highest and last. Only a change
+// in those is reported.
+const useReportDrawnLines = (
+  lines: ChanceLine[],
+  range: ChartRange,
+  viewXScale: { domain: () => Date[] },
+  onDrawnLines: (lines: ChanceLine[]) => void
+) => {
+  const [viewStart, viewEnd] = viewXScale.domain().map((d) => d.valueOf())
+  const zoomed = range !== 'allTime' && Number.isFinite(viewStart) && viewEnd > viewStart
+  const shown = useMemo(
+    () =>
+      (zoomed ? clipChanceLines(lines, viewStart, viewEnd) : lines).map((line) => ({
+        ...line,
+        points: sortBy(
+          uniqBy(
+            [line.points[0], minBy(line.points, 'y'), maxBy(line.points, 'y'), line.points.at(-1)],
+            (p) => p
+          ).filter((p) => p !== undefined),
+          (p) => p.x
+        ),
+      })),
+    [lines, zoomed, zoomed && viewStart, zoomed && viewEnd]
+  )
+  const shownKey = JSON.stringify(shown)
+  useEffect(() => onDrawnLines(shown), [shownKey])
 }
 
 // Says the chart has drawn, before the browser paints it.

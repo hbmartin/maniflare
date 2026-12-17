@@ -116,7 +116,8 @@ export function UserContractsList(props: {
         />
       </Row>
 
-      <Col className="bg-canvas-0 sticky top-[calc(var(--sticky-top,0px)-1px)] z-20">
+      {/* Sticks under the profile's own sticky header (h-12), not behind it. */}
+      <Col className="bg-canvas-0 sticky top-[calc(var(--sticky-top,0px)+3rem-1px)] z-10">
         <SearchInput
           value={query}
           setValue={setQuery}

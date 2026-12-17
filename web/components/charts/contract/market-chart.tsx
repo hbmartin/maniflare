@@ -19,7 +19,7 @@ import { DateContext } from 'web/lib/member-timezone'
 import { ChartAnnotations, EditChartAnnotationsButton } from '../chart-annotations'
 import { ChartPositionsCarousel } from '../chart-positions'
 import { UserPositionSearchButton } from '../user-position-search-button'
-import { ChanceChart, getBinaryChanceChart, getChoiceChanceChart } from './chance-lines'
+import { ChanceChart, ChanceLine, getBinaryChanceChart, getChoiceChanceChart } from './chance-lines'
 import { ChartRange, ChartRangeControl } from './chart-range'
 import {
   CHART_BOX_CLASS,
@@ -180,6 +180,7 @@ type RangeProps = {
   onZoom: (zoomed: boolean) => void
   onLoading: (loading: boolean) => void
   onDrawn: () => void
+  onDrawnLines: (lines: ChanceLine[]) => void
 }
 
 function MarketChartFrame(props: {
@@ -204,12 +205,16 @@ function MarketChartFrame(props: {
   const [loading, setLoading] = useState(false)
   // Whether the drawn chart has taken over from the server-rendered lines.
   const [isDrawn, setIsDrawn] = useState(false)
+  // What it draws, over the time it shows; until then, the server's lines.
+  const [drawnLines, setDrawnLines] = useState<ChanceLine[]>()
   const rangeProps: RangeProps = {
     range,
     onZoom: (zoomed) => setRange(zoomed ? 'custom' : 'allTime'),
     onLoading: setLoading,
     onDrawn: () => setIsDrawn(true),
+    onDrawnLines: setDrawnLines,
   }
+  const lines = (isDrawn && drawnLines) || chart.lines
   const carouselPositions = props.carouselPositions ?? tools.chartPositions
 
   return (
@@ -242,9 +247,9 @@ function MarketChartFrame(props: {
       </Row>
       <figure className="mt-2 min-w-0" aria-busy={loading}>
         <figcaption className="mb-4">
-          <ChanceLegend lines={chart.lines} />
+          <ChanceLegend lines={lines} />
         </figcaption>
-        <div className={CHART_BOX_CLASS} role="img" aria-label={getChanceSummary(chart.lines)}>
+        <div className={CHART_BOX_CLASS} role="img" aria-label={getChanceSummary(lines)}>
           <StaticChanceLines
             chart={chart}
             area={isBinary}
@@ -253,7 +258,7 @@ function MarketChartFrame(props: {
           />
           {drawn(rangeProps)}
         </div>
-        <ChanceHistoryTable lines={chart.lines} />
+        <ChanceHistoryTable lines={lines} />
       </figure>
       {annotations.chartAnnotations.length > 0 && (
         <ChartAnnotations

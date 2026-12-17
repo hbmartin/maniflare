@@ -28,6 +28,7 @@ const contract = {
 const member = { id: 'u', username: 'dave' } as User
 const details = {
   hasApiBets: false,
+  waitingHolders: 0,
   firstCaller: {
     id: 'c',
     username: 'carol',
@@ -39,12 +40,19 @@ const details = {
   biggestWinner: { id: 'c', username: 'carol', name: 'Carol', profit: 60 },
 }
 
-const render = (metric?: ContractMetric, user: User | null = member) =>
+const render = (
+  metric?: ContractMetric,
+  user: User | null = member,
+  metricState: 'loading' | 'failed' | 'ready' = 'ready',
+  shown: Contract = contract
+) =>
   renderToStaticMarkup(
     <ResultsCard
-      contract={contract}
+      contract={shown}
       details={details}
       metric={metric}
+      metricState={metricState}
+      onRetryMetric={() => {}}
       user={user}
       yourNewBets={[]}
       chart={<figure>chart</figure>}
@@ -82,4 +90,34 @@ test("the Member's own result: a win says so, a loss gets a kind line", () => {
   assert.match(render(), /data-result="none".*You didn’t bet on this market/)
   // Signed out: no result at all.
   assert.doesNotMatch(render(undefined, null), /Your result/)
+})
+
+test("until the Member's metric for this resolution lands, no result, no celebration", () => {
+  const stale = {
+    answerId: null,
+    totalAmountInvested: 20,
+    profit: 16,
+    payout: 36,
+  } as ContractMetric
+  const loading = render(stale, member, 'loading')
+  assert.match(loading, /data-result="loading".*Loading your result/)
+  assert.doesNotMatch(loading, /You won|You didn’t bet/)
+  const failed = render(undefined, member, 'failed')
+  assert.match(failed, /data-result="failed".*Couldn’t load your result.*Try again/)
+  assert.doesNotMatch(failed, /You didn’t bet/)
+})
+
+test('a weighted resolution lists its answers under the outcome', () => {
+  const weighted = {
+    ...contract,
+    outcomeType: 'MULTIPLE_CHOICE',
+    mechanism: 'cpmm-multi-1',
+    resolution: 'CHOOSE_MULTIPLE',
+    answers: [
+      { id: 'a', text: 'Alpha' },
+      { id: 'b', text: 'Beta' },
+    ],
+    resolutions: { a: 70, b: 30 },
+  } as unknown as Contract
+  assert.match(render(undefined, null, 'ready', weighted), /Several answers.*Alpha 70% · Beta 30%/)
 })

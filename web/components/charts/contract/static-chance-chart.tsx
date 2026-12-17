@@ -4,10 +4,11 @@ import { useContext } from 'react'
 import { HistoryPoint, MultiPoints } from 'common/chart'
 import { BinaryContract, CPMMMultiContract } from 'common/contract'
 import { getChartAnswerIds } from 'common/multi-chart'
-import { formatDate, formatDateAndTime } from 'common/util/dates'
+import { formatDate, formatDateAndTime, formatFullDateTime } from 'common/util/dates'
 import { formatPercent } from 'common/util/format'
 import { DAY_MS } from 'common/util/time'
 import { DateContext } from 'web/lib/member-timezone'
+import { REPEAT_DASH } from './answer-colors'
 import { getOptimalTickValues } from '../ticks'
 import {
   CHANCE_VIEW_SIZE,
@@ -81,6 +82,7 @@ export function StaticChanceLines(props: {
                 stroke={line.color}
                 strokeWidth={2}
                 strokeLinejoin="round"
+                strokeDasharray={line.dashed ? REPEAT_DASH : undefined}
                 vectorEffect="non-scaling-stroke"
                 data-line={line.id}
                 data-chance={formatPercent(line.points.at(-1)?.y ?? 0)}
@@ -102,8 +104,20 @@ export function StaticChanceLines(props: {
           className="text-ink-600 absolute inset-x-0 top-full mt-1 flex justify-between gap-4 text-xs tabular-nums"
           aria-hidden
         >
-          <time dateTime={new Date(frame.start).toISOString()}>{start}</time>
-          {end !== start && <time dateTime={new Date(frame.end).toISOString()}>{end}</time>}
+          <time
+            dateTime={new Date(frame.start).toISOString()}
+            title={formatFullDateTime(frame.start, timeZone)}
+          >
+            {start}
+          </time>
+          {end !== start && (
+            <time
+              dateTime={new Date(frame.end).toISOString()}
+              title={formatFullDateTime(frame.end, timeZone)}
+            >
+              {end}
+            </time>
+          )}
         </div>
       </div>
     </div>
@@ -131,11 +145,21 @@ export function ChanceLegend(props: { lines: ChanceLine[]; className?: string })
         const last = line.points.at(-1)
         return (
           <li key={line.id} className="inline-flex min-w-0 items-center gap-1.5">
-            <span
-              aria-hidden
-              className={clsx('h-2.5 w-2.5 shrink-0 rounded-full', line.colorClass)}
-              style={{ backgroundColor: line.color }}
-            />
+            {line.dashed ? (
+              // A repeated colour: its swatch is a dash, as its line is.
+              <span
+                aria-hidden
+                data-swatch="dashed"
+                className={clsx('w-3.5 shrink-0 border-t-2 border-dashed', line.colorClass)}
+                style={{ borderColor: line.color }}
+              />
+            ) : (
+              <span
+                aria-hidden
+                className={clsx('h-2.5 w-2.5 shrink-0 rounded-full', line.colorClass)}
+                style={{ backgroundColor: line.color }}
+              />
+            )}
             <span className="max-w-40 truncate font-semibold" title={line.label}>
               {line.label}
             </span>

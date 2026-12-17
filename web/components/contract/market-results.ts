@@ -1,7 +1,17 @@
+import { sortBy } from 'lodash'
+
 import { FirstCaller } from 'common/api/market-page'
+import { Answer } from 'common/answer'
 import { Contract, isMultiCpmm } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
-import { formatChance, formatMoney, formatMoneyChange, getMoneyNumber } from 'common/util/format'
+import {
+  formatChance,
+  formatMoney,
+  formatMoneyChange,
+  formatMoneyWithDecimals,
+  getMoneyNumber,
+} from 'common/util/format'
+import { versusSide, versusSideProb } from 'common/versus'
 
 /** Whether a resolved market shows the results card in place of its bet buttons. */
 export const showsResultsCard = (contract: Contract) =>
@@ -13,6 +23,8 @@ type MarketOutcome = {
   /** Which side's colour the outcome is written in, if one won. */
   side?: 'YES' | 'NO'
   cancelled?: boolean
+  /** For several answers: which, and how much each paid. */
+  answers?: string
 }
 
 /** What a resolved market resolved to, in words. */
@@ -20,16 +32,54 @@ export function marketOutcome(contract: Contract): MarketOutcome {
   const { resolution } = contract
   if (resolution === 'CANCEL') return { text: 'Cancelled', cancelled: true }
   if (resolution === 'YES' || resolution === 'NO') return { text: resolution, side: resolution }
+  if (isMultiCpmm(contract) && (resolution === 'MKT' || resolution === 'CHOOSE_MULTIPLE')) {
+    const answers = severalAnswersText(contract)
+    return { text: 'Several answers', ...(answers && { answers }) }
+  }
   if (resolution === 'MKT') {
-    if (isMultiCpmm(contract)) return { text: 'Several answers' }
     const prob = contract.resolutionProbability
     return { text: prob != null ? formatChance(prob) : 'A chance' }
   }
   if (isMultiCpmm(contract)) {
     const answer = contract.answers.find((a) => a.id === resolution)
-    if (answer) return { text: answer.isOther ? 'Other' : answer.text }
+    if (answer) return { text: answerName(answer) }
   }
   return { text: 'Resolved' }
+}
+
+const answerName = (answer: Answer) => (answer.isOther ? 'Other' : answer.text)
+
+/**
+ * A multiple-choice market that resolved to more than one answer, in words.
+ * A weighted resolution splits its payout ("Blue 60% · Red 40%"); an
+ * independent market resolves each answer on its own ("Blue, Green YES ·
+ * Red 30%"). Past `limit` parts, the rest are counted ("+2 more").
+ * Undefined if the market has neither.
+ */
+export function severalAnswersText(contract: Contract, limit = Infinity) {
+  const parts = severalAnswersParts(contract)
+  if (!parts) return undefined
+  const shown = parts.slice(0, limit).join(' · ')
+  return parts.length > limit ? `${shown} · +${parts.length - limit} more` : shown
+}
+
+function severalAnswersParts(contract: Contract): string[] | undefined {
+  if (!isMultiCpmm(contract)) return undefined
+  const byId = new Map(contract.answers.map((a) => [a.id, a]))
+  const weights = Object.entries(contract.resolutions ?? {}).filter(([, pct]) => pct > 0)
+  if (weights.length) {
+    return sortBy(weights, ([, pct]) => -pct).map(([id, pct]) => {
+      const answer = byId.get(id)
+      return `${answer ? answerName(answer) : 'An answer'} ${Math.round(pct)}%`
+    })
+  }
+  const yes = contract.answers.filter((a) => a.resolution === 'YES').map(answerName)
+  const partly = contract.answers
+    .filter((a) => a.resolution === 'MKT' && a.resolutionProbability != null)
+    .map((a) => `${answerName(a)} ${formatChance(a.resolutionProbability ?? 0)}`)
+  const parts = [...(yes.length ? [`${yes.join(', ')} YES`] : []), ...partly]
+  if (parts.length) return parts
+  return contract.answers.some((a) => a.resolution) ? ['No answer resolved YES'] : undefined
 }
 
 type YourResult =
@@ -62,18 +112,33 @@ export function yourResult(
  */
 function refundText(metric: ContractMetric) {
   const net = metric.totalAmountInvested - (metric.totalAmountSold ?? 0)
-  const shown = getMoneyNumber(net)
-  if (shown > 0) return `${formatMoney(net)} refunded`
-  if (shown < 0) return `${formatMoney(-net)} taken back: your sales returned more than you paid`
+  // The direction comes from the amount settled, not the amount shown: Ṁ0.25
+  // back is a refund, though it rounds to Ṁ0.
+  if (net > REFUND_DUST) return `${refundAmount(net)} refunded`
+  if (net < -REFUND_DUST)
+    return `${refundAmount(-net)} taken back: your sales returned more than you paid`
   return 'Nothing to refund: your sales returned what you paid'
 }
 
+// Below this a settlement is float noise, not a payment.
+const REFUND_DUST = 0.005
+
+const refundAmount = (amount: number) =>
+  getMoneyNumber(amount) === 0 ? formatMoneyWithDecimals(amount) : formatMoney(amount)
+
 /** "bet YES on Blue at 45%": what the first caller did, and the Chance then. */
 export function firstCallerText(contract: Contract, caller: FirstCaller) {
+  // A versus market reads as backing one answer, whichever answer the Bet
+  // was stored on: NO on the first answer backs the second.
+  const side = caller.answerId ? versusSide(contract, caller) : undefined
+  if (side)
+    return `bet on ${answerName(side.answer)} at ${formatChance(
+      versusSideProb(caller.outcome, caller.prob)
+    )}`
   const answer =
     caller.answerId && isMultiCpmm(contract)
       ? contract.answers.find((a) => a.id === caller.answerId)
       : undefined
-  const on = answer ? ` on ${answer.isOther ? 'Other' : answer.text}` : ''
+  const on = answer ? ` on ${answerName(answer)}` : ''
   return `bet ${caller.outcome}${on} at ${formatChance(caller.prob)}`
 }

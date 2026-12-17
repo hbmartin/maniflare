@@ -1194,7 +1194,7 @@ test("gathers a market's tools in the Manage bar and says who a closed market wa
   expect(closed.ok(), await closed.text()).toBe(true)
   await page.goto(marketPath)
   const banner = page.getByRole('status').filter({ hasText: /^Closed / })
-  await expect(banner).toContainText('No one bet on it.')
+  await expect(banner).toContainText('No one is holding shares in it.')
   await expect(manage.getByRole('button', { name: 'Resolve early' })).toHaveCount(0)
   await banner.getByRole('button', { name: 'Resolve', exact: true }).click()
   await expect(banner.getByRole('button', { name: 'Resolve', exact: true })).toHaveCount(0)

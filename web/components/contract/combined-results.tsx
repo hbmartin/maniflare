@@ -17,6 +17,9 @@ type CombinedResultsProps = {
   hasBets?: boolean
 }
 
+// Given the live market, so it acts on what the card shows.
+const renderAction = (market: Contract) => <Action contract={market} />
+
 /** Search results, a topic's markets and a profile's Markets: a market card each. */
 export function CombinedResults(props: CombinedResultsProps) {
   const {
@@ -43,7 +46,7 @@ export function CombinedResults(props: CombinedResultsProps) {
           details={details.get(contract.id)}
           answers={answersByContractId?.[contract.id]}
           hideCreator={hideAvatars}
-          actions={hideActions ? undefined : <Action contract={contract} />}
+          actions={hideActions ? undefined : renderAction}
           onSelect={onContractClick ? () => onContractClick(contract) : undefined}
           selected={highlightContractIds?.includes(contract.id)}
         />

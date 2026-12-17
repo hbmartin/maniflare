@@ -53,7 +53,10 @@ import { useNowAtDeadlines } from 'web/hooks/use-now-at-deadlines'
 import { useReview } from 'web/hooks/use-review'
 import { useSaveCampaign } from 'web/hooks/use-save-campaign'
 import { useSaveContractVisitsLocally } from 'web/hooks/use-save-visits'
-import { useAllSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
+import {
+  SeededContractMetrics,
+  useSavedContractMetricsStatus,
+} from 'web/hooks/use-saved-contract-metrics'
 import { useTracking } from 'web/hooks/use-tracking'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { useDisplayUserById } from 'web/hooks/use-users'
@@ -72,6 +75,8 @@ export function ContractPageContent(
   props: ContractParams & {
     // Read with the page; undefined if that read failed.
     details?: MarketPageDetails
+    // The viewer's positions, read with the page.
+    myMetrics?: SeededContractMetrics
   }
 ) {
   const {
@@ -94,8 +99,14 @@ export function ContractPageContent(
 
   const user = useUser()
 
-  const allMetrics = useAllSavedContractMetrics(liveContract)
+  const {
+    metrics: allMetrics,
+    fresh: metricsFresh,
+    failed: metricsFailed,
+    retry: retryMetrics,
+  } = useSavedContractMetricsStatus(liveContract, undefined, props.myMetrics)
   const myContractMetrics = allMetrics?.find(isSummary)
+  const metricState = metricsFresh ? 'ready' : metricsFailed ? 'failed' : 'loading'
   const topContractMetrics = props.topContractMetrics
 
   const privateUser = usePrivateUser()
@@ -144,24 +155,32 @@ export function ContractPageContent(
 
   const { isResolved, outcomeType, resolution, closeTime, creatorId } = liveContract
 
-  // What the page shows beyond the market. Read again if the page came
-  // without it, or if the market resolved while open: its results are new.
-  const [details, setDetails] = useState(props.details)
-  const resolvedSinceLoad = !!isResolved && !props.contract.isResolved
-  const needsDetails = !props.details || resolvedSinceLoad
+  // What the page shows beyond the market, for the resolution it was read
+  // at. Read again if the page came without it, or when the market resolves,
+  // unresolves or resolves again: its results are new. Until then the old
+  // results aren't shown under the new outcome.
+  const resolutionTime = liveContract.resolutionTime ?? null
+  const [readDetails, setReadDetails] = useState({
+    forResolutionTime: props.contract.resolutionTime ?? null,
+    details: props.details,
+  })
+  const detailsCurrent = readDetails.forResolutionTime === resolutionTime
+  const details = detailsCurrent ? readDetails.details : undefined
+  const needsDetails = !detailsCurrent || !readDetails.details
   useEffect(() => {
     if (!needsDetails) return
     let cancelled = false
+    const forResolutionTime = resolutionTime
     api('market/:id/page-details', { id: props.contract.id })
       .then((read) => {
-        if (!cancelled) setDetails(read)
+        if (!cancelled) setReadDetails({ forResolutionTime, details: read })
       })
       .catch((error) => console.error(error))
     return () => {
       cancelled = true
     }
-  }, [needsDetails, resolvedSinceLoad, props.contract.id])
-  const hasApiBets = !!details?.hasApiBets || bets.some((bet) => bet.isApi)
+  }, [needsDetails, resolutionTime, props.contract.id])
+  const hasApiBets = !!readDetails.details?.hasApiBets || bets.some((bet) => bet.isApi)
 
   const resultsShown = showsResultsCard(liveContract)
   const positionCard = useMemo(
@@ -182,12 +201,14 @@ export function ContractPageContent(
         contract={liveContract}
         details={details}
         metric={myContractMetrics}
+        metricState={metricState}
+        onRetryMetric={retryMetrics}
         user={user}
         yourNewBets={yourNewBets}
         chart={chart}
       />
     ),
-    [liveContract, details, myContractMetrics, user, yourNewBets]
+    [liveContract, details, myContractMetrics, metricState, retryMetrics, user, yourNewBets]
   )
   const { coverImageUrl } = liveContract
 
@@ -199,8 +220,6 @@ export function ContractPageContent(
   const [editingQuestion, setEditingQuestion] = useState(false)
   const [editingRules, setEditingRules] = useState(false)
   const [editingTopics, setEditingTopics] = useState(false)
-  const resolverRef = useRef<HTMLDivElement>(null)
-  const overviewRef = useRef<HTMLDivElement>(null)
   const openResolver = useEvent(() => {
     setShowUnresolver(false)
     setShowResolver(true)
@@ -210,16 +229,18 @@ export function ContractPageContent(
   useEffect(() => {
     if (isCreator && !isResolved && window.location.hash === '#resolve') openResolver()
   }, [isCreator, isResolved, openResolver])
-  // Bring the resolve panel into view when it opens. A yes/no or numeric
-  // market's opens below the chart; any other market's takes the place of
-  // its answers, at the top of the overview.
-  const resolverBelowChart = outcomeType === 'BINARY' || outcomeType === 'PSEUDO_NUMERIC'
+  // Bring the resolve panel into view when it opens, wherever the market's
+  // type places it: below the chart, in place of the answers, or after a
+  // numeric or date chart. It mounts with this render; wait for its frame.
   useEffect(() => {
     if (!showResolver) return
-    if (resolverBelowChart)
-      resolverRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    else overviewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [showResolver, resolverBelowChart])
+    const frame = requestAnimationFrame(() =>
+      document
+        .querySelector('[data-resolve-panel]')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    )
+    return () => cancelAnimationFrame(frame)
+  }, [showResolver])
   const [showUnresolver, setShowUnresolver] = useState(false)
   const [imageError, setImageError] = useState(false)
   const [showReview, setShowReview] = useState(false)
@@ -344,6 +365,7 @@ export function ContractPageContent(
             <ClosedMarketBanner
               contract={liveContract}
               isClosed={isClosed}
+              waitingHolders={readDetails.details?.waitingHolders}
               showResolver={showResolver}
               onResolve={openResolver}
             />
@@ -353,7 +375,7 @@ export function ContractPageContent(
               setEditing={setEditingRules}
             />
 
-            <Col ref={overviewRef} className="min-w-0 scroll-mt-16 gap-3">
+            <Col className="min-w-0 gap-3">
               <AnswerBetTrackingLocationContext.Provider value="contract page answer">
                 <ContractOverview
                   contract={liveContract}
@@ -419,18 +441,17 @@ export function ContractPageContent(
               </button>
             </div>
           )}
-          <div ref={resolverRef} className="scroll-mt-16" />
           {showResolver &&
             user &&
             (outcomeType === 'PSEUDO_NUMERIC' ? (
-              <GradientContainer className="my-2">
+              <GradientContainer className="my-2" resolvePanel>
                 <NumericResolutionPanel
                   contract={liveContract}
                   onClose={() => setShowResolver(false)}
                 />
               </GradientContainer>
             ) : outcomeType === 'BINARY' ? (
-              <GradientContainer className="my-2">
+              <GradientContainer className="my-2" resolvePanel>
                 <ResolutionPanel contract={liveContract} onClose={() => setShowResolver(false)} />
               </GradientContainer>
             ) : null)}
@@ -480,7 +501,13 @@ export function ContractPageContent(
               <Spacer h={12} />
             </>
           )}
-          <div id="discussion" ref={tabsContainerRef} className="mb-4 scroll-mt-16">
+          <div
+            id="discussion"
+            ref={tabsContainerRef}
+            // Clears the header and the market's toolbar, both sticky; it
+            // must beat the page's rule for every [id].
+            className="mb-4 scroll-mt-[calc(var(--sticky-top,0px)+4rem)]!"
+          >
             <ContractTabs
               staticContract={props.contract}
               liveContract={liveContract}

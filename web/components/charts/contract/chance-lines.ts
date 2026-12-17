@@ -3,9 +3,9 @@ import { sortBy } from 'lodash'
 import { getAnswerProbability, getDisplayProbability } from 'common/calculate'
 import { HistoryPoint, MultiPoints } from 'common/chart'
 import { BinaryContract, MultiContract } from 'common/contract'
-import { getFittedProbDomain } from 'common/multi-chart'
+import { getFittedProbDomain, getStepValueAt } from 'common/multi-chart'
 import { getEndDate } from 'web/components/charts/chart-zoom'
-import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
+import { getAnswerColor, getDashedAnswerIds } from 'web/components/charts/contract/answer-colors'
 import { GRAPH_Y_DIVISOR } from 'web/components/charts/contract/chart-constants'
 
 // What a market's chance chart draws, worked out without drawing it, so the
@@ -17,6 +17,8 @@ export type ChanceLine = {
   // A CSS colour. `currentColor` takes the colour of `colorClass`.
   color: string
   colorClass?: string
+  // Drawn dashed: an earlier line has the same colour.
+  dashed?: boolean
   // In time order. The last is the line's chance now, or where it ended.
   points: { x: number; y: number }[]
 }
@@ -73,15 +75,17 @@ export const getChoiceChanceChart = (
   const start = contract.createdTime
 
   const lines: ChanceLine[] = []
-  for (const answer of answers) {
+  const drawn = answers.filter((a) => history[a.id]?.some(isFinitePoint))
+  const dashed = getDashedAnswerIds(drawn)
+  for (const answer of drawn) {
     const points = (history[answer.id] ?? []).filter(isFinitePoint).map(({ x, y }) => ({ x, y }))
-    if (!points.length) continue
     const chance = getAnswerProbability(contract, answer.id)
     const until = answer.resolution ? answer.resolutionTime : end
     lines.push({
       id: answer.id,
-      label: answer.text,
+      label: answer.isOther ? 'Other' : answer.text,
       color: getAnswerColor(answer),
+      ...(dashed.has(answer.id) && { dashed: true }),
       points: until === undefined ? points : [...points, { x: until, y: chance }],
     })
   }
@@ -98,6 +102,22 @@ export const getChoiceChanceChart = (
   const [lo, hi] = getFittedProbDomain(min, max, GRAPH_Y_DIVISOR)
   return { lines, frame: { start, end, lo, hi } }
 }
+
+// The lines over part of the chart's span, as a zoomed chart shows them: each
+// starts at its chance when the window opens and ends at its chance when it
+// closes. A line with nothing in the window is left out.
+export const clipChanceLines = (lines: ChanceLine[], start: number, end: number) =>
+  lines.flatMap((line) => {
+    const { points } = line
+    const opening = getStepValueAt(points, start)
+    const inside = points.filter((p) => p.x > start && p.x <= end)
+    const clipped = [...(opening === undefined ? [] : [{ x: start, y: opening }]), ...inside]
+    const last = clipped.at(-1)
+    if (!last) return []
+    // A line that goes on past the window ends at its edge.
+    if (last.x < end && (points.at(-1)?.x ?? 0) > end) clipped.push({ x: end, y: last.y })
+    return [{ ...line, points: clipped }]
+  })
 
 export const CHANCE_VIEW_SIZE = 1000
 const round = (n: number) => Math.round(n * 10) / 10

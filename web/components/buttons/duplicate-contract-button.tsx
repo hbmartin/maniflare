@@ -1,3 +1,5 @@
+import { AnchorHTMLAttributes, MouseEvent } from 'react'
+
 import { getCopiedAnswerProbs } from 'common/answer-probs'
 import { Contract, isMultiCpmm } from 'common/contract'
 import { getMappedValue } from 'common/pseudo-numeric'
@@ -7,11 +9,60 @@ import { NewQuestionParams } from 'web/components/new-contract/contract-types'
 import { getPrecision } from 'common/src/number'
 import { randomString } from 'common/util/random'
 
+/**
+ * A link to /create, filled in from `contract`. Its href is the same on the
+ * server and in the browser; following it (click, middle-click, or the menu
+ * that opens or copies it) stamps a fresh `rand` first, which is what makes
+ * /create take the copy over its saved draft, every time.
+ */
+export function DuplicateLink(
+  props: {
+    contract: Contract
+    // Whether contract.answers holds every answer (see duplicateContractHref)
+    hasAllAnswers: boolean
+  } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>
+) {
+  const { contract, hasAllAnswers, onClick, children, ...rest } = props
+  return (
+    <a {...rest} {...duplicateLinkProps(contract, hasAllAnswers, onClick)}>
+      {children}
+    </a>
+  )
+}
+
+/** DuplicateLink's href and handlers, for a link drawn elsewhere (a menu's). */
+export function duplicateLinkProps(
+  contract: Contract,
+  hasAllAnswers: boolean,
+  onClick?: (e: MouseEvent<HTMLAnchorElement>) => void
+) {
+  const stamp = (e: MouseEvent<HTMLAnchorElement>) => {
+    e.currentTarget.href = duplicateContractHref(contract, hasAllAnswers, randomString(6))
+  }
+  return {
+    href: duplicateContractHref(contract, hasAllAnswers),
+    onClick: (e: MouseEvent<HTMLAnchorElement>) => {
+      stamp(e)
+      onClick?.(e)
+    },
+    onAuxClick: stamp,
+    onContextMenu: stamp,
+  }
+}
+
 // Pass along the Uri to create a new contract. The page of a big multiple
 // choice market holds only its top answers until the live contract loads, so
 // the copy carries the answers, and their odds, only once hasAllAnswers: a
 // subset would open as the whole market, at odds inflated to fill 100%.
-export function duplicateContractHref(contract: Contract, hasAllAnswers: boolean) {
+//
+// `rand` makes /create apply the copy. Rendered, it is the market's ID, the
+// same on the server and in the browser; DuplicateLink stamps a fresh one as
+// the link is followed.
+export function duplicateContractHref(
+  contract: Contract,
+  hasAllAnswers: boolean,
+  rand: string = contract.id
+) {
   // Don't set a closeTime that's in the past
   const closeTime = (contract?.closeTime ?? 0) <= Date.now() ? 0 : contract.closeTime
   const params = {
@@ -75,8 +126,7 @@ export function duplicateContractHref(contract: Contract, hasAllAnswers: boolean
     params.groupSlugs = contract.groupSlugs
   }
 
-  // lets you duplicate a contract multiple times
-  params.rand = randomString(6)
+  params.rand = rand
 
   return `/create?params=` + encodeURIComponent(JSON.stringify(params))
 }

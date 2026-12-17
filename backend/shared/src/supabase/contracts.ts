@@ -36,6 +36,24 @@ export const getUniqueBettorIds = async (contractId: string, pg: SupabaseDirectC
   return res.map((r) => r.user_id as string)
 }
 
+// The Members still waiting on a market's resolution: those holding shares
+// in an outcome that hasn't settled. That is the market's own Position on a
+// yes/no or numeric market, and each answer not yet resolved on a market of
+// answers, whose resolved answers have paid out.
+export const WAITING_HOLDERS_SQL = `
+  select count(distinct m.user_id) as count
+  from user_contract_metrics m
+  join contracts c on c.id = m.contract_id
+  left join answers a on a.id = m.answer_id
+  where m.contract_id = $1 and m.has_shares = 1
+    and (
+      (m.answer_id is null and c.mechanism not like 'cpmm-multi%')
+      or (m.answer_id is not null and a.resolution_time is null)
+    )`
+
+export const getWaitingHolderCount = async (contractId: string, pg: SupabaseDirectClient) =>
+  await pg.one(WAITING_HOLDERS_SQL, [contractId], (r: { count: number }) => Number(r.count))
+
 export const getContractsDirect = async (contractIds: string[], pg: SupabaseDirectClient) => {
   const ids = uniq(contractIds)
   if (ids.length === 0) return [] as Contract[]

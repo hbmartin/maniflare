@@ -119,6 +119,8 @@ const vars = {
     'ui-motion-calm@e2e.test',
     // The cold-browser JavaScript budget (e2e/client-budget.spec.ts).
     'ui-budget@e2e.test',
+    // Review fixes: the resolve panel scrolls into view (e2e/ui-market.spec.ts).
+    'ui-resolve-scroll@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
   ANALYTICS_SQL_DISABLED: 'true',

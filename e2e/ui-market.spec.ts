@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process'
+
 import { expect, test, type Page } from '@playwright/test'
 
 import { join, signIn } from './ui-members'
@@ -167,3 +169,71 @@ test('a resolved market shows its results in place of the bet buttons', async ({
     await late.close()
   }
 })
+
+// Each market type puts its resolve panel somewhere else: below the chart, in
+// place of the answers, or after a numeric or date chart. Opening it brings
+// it into view on a phone, wherever it is.
+test('Resolve early brings the resolve panel into view on every kind of market', async ({
+  page,
+}) => {
+  await signIn(page, 'resolve-scroll')
+  const { username } = await join(page, 'resolve-scroll')
+  await page.setViewportSize({ width: 390, height: 844 })
+  const closeTime = Date.now() + 7 * DAY
+  const year = (y: number) => Date.UTC(y, 6, 1)
+  const kinds = {
+    MULTI_NUMERIC: {
+      outcomeType: 'MULTI_NUMERIC',
+      answers: ['0-10', '10-20', '20-30'],
+      midpoints: [5, 15, 25],
+      shouldAnswersSumToOne: true,
+      unit: 'kg',
+    },
+    DATE: {
+      outcomeType: 'DATE',
+      answers: ['2027', '2028', '2029'],
+      midpoints: [year(2027), year(2028), year(2029)],
+      shouldAnswersSumToOne: true,
+      timezone: 'UTC',
+    },
+    // Creating one is turned off: it starts as buckets and becomes a number.
+    NUMBER: {
+      outcomeType: 'MULTI_NUMERIC',
+      answers: ['0-10', '10-20', '20-30'],
+      midpoints: [5, 15, 25],
+      shouldAnswersSumToOne: true,
+      unit: '',
+    },
+  }
+  for (const [kind, data] of Object.entries(kinds)) {
+    await test.step(kind, async () => {
+      const { id, slug } = await post(page, '/api/v0/market', {
+        question: `Where will the ${kind.toLowerCase()} market's resolver open?`,
+        closeTime,
+        liquidityTier: 100,
+        ...data,
+      })
+      if (kind === 'NUMBER') becomeNumber(id)
+      await page.goto(`/${username}/${slug}`)
+      const panel = page.locator('[data-resolve-panel]')
+      await expect(panel).toHaveCount(0)
+      await page
+        .getByRole('navigation', { name: 'Manage this market' })
+        .getByRole('button', { name: 'Resolve early' })
+        .click()
+      await expect(panel).toBeInViewport()
+    })
+  }
+})
+
+// Turns a bucketed market into a NUMBER market, as one made before creating
+// them was turned off.
+function becomeNumber(id: string) {
+  const sql = `UPDATE contracts SET data = json_set(data, '$.outcomeType', 'NUMBER', '$.min', 0,
+    '$.max', 30) WHERE id = '${id.replaceAll("'", "''")}'`
+  execFileSync(
+    'node_modules/.bin/wrangler',
+    ['d1', 'execute', 'DB', '--local', '--persist-to', '.wrangler/e2e', '--command', sql],
+    { env: { ...process.env, CI: '1' } }
+  )
+}

@@ -19,14 +19,16 @@ export function canBeResolved(contract: Contract) {
 export function ClosedMarketBanner(props: {
   contract: Contract
   isClosed: boolean
+  // Members holding shares in an outcome not yet settled, if known.
+  waitingHolders: number | undefined
   showResolver: boolean
   onResolve: () => void
 }) {
-  const { contract, isClosed, showResolver, onResolve } = props
+  const { contract, isClosed, waitingHolders, showResolver, onResolve } = props
   const user = useUser()
   const isAdmin = useAdmin()
   const isMod = useTrusted()
-  const { closeTime, isResolved, creatorId, creatorName, uniqueBettorCount } = contract
+  const { closeTime, isResolved, creatorId, creatorName } = contract
   if (!isClosed || isResolved || !closeTime || !canBeResolved(contract)) return null
 
   const isCreator = !!user && user.id === creatorId
@@ -35,7 +37,6 @@ export function ClosedMarketBanner(props: {
       Closed <DateTime time={closeTime} format="date" />.
     </>
   )
-  const traders = uniqueBettorCount ?? 0
 
   return (
     <div
@@ -46,12 +47,7 @@ export function ClosedMarketBanner(props: {
         <Row className="flex-wrap items-center justify-between gap-3">
           <Col className="gap-0.5">
             <p className="font-semibold">
-              {closed}{' '}
-              {traders === 0
-                ? 'No one bet on it.'
-                : traders === 1
-                  ? '1 member is waiting for your answer.'
-                  : `${traders} members are waiting for your answer.`}
+              {closed} {waitingText(waitingHolders)}
             </p>
             <p className="text-sm">
               Resolve it to pay out, or extend the close date if it closed too early.
@@ -78,4 +74,12 @@ export function ClosedMarketBanner(props: {
       )}
     </div>
   )
+}
+
+/** "3 members are waiting for your answer." Nothing until the count loads. */
+export function waitingText(waitingHolders: number | undefined) {
+  if (waitingHolders === undefined) return ''
+  if (waitingHolders === 0) return 'No one is holding shares in it.'
+  if (waitingHolders === 1) return '1 member is waiting for your answer.'
+  return `${waitingHolders} members are waiting for your answer.`
 }
