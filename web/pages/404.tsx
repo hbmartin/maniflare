@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import Head from 'next/head'
-import Link from 'next/link'
 
 import { Col } from 'web/components/layout/col'
 import { Page } from 'web/components/layout/page'
 import { PageHeader } from 'web/components/layout/page-header'
+import { FindYourWay } from 'web/components/widgets/find-your-way'
 import { useInstance } from 'web/lib/instance'
 
 // The Worker serves this page, with status 404, for any URL that finds
@@ -26,35 +26,7 @@ export default function Custom404(props: { customText?: string }) {
               ? 'This market may have been deleted, or the link may be mistyped.'
               : 'Nothing lives at this address. The link may be mistyped or out of date.')}
         </p>
-        <form action="/" method="get" role="search" className="flex gap-2">
-          <label htmlFor="not-found-search" className="sr-only">
-            Search markets
-          </label>
-          <input
-            id="not-found-search"
-            name="q"
-            type="search"
-            placeholder="Search markets"
-            className="border-ink-300 bg-canvas-0 focus:border-primary-500 focus:ring-primary-500 min-h-11 min-w-0 flex-1 rounded-md border px-3 py-2"
-          />
-          <button
-            type="submit"
-            className="bg-primary-500 hover:bg-primary-solid-hover min-h-11 rounded-md px-4 py-2 font-semibold text-white"
-          >
-            Search
-          </button>
-        </form>
-        <p className="text-ink-700">
-          Or go to{' '}
-          <Link href="/" className="text-primary-700 underline">
-            Markets
-          </Link>{' '}
-          or{' '}
-          <Link href="/me/bets" className="text-primary-700 underline">
-            My bets
-          </Link>
-          .
-        </p>
+        <FindYourWay />
       </Col>
     </Page>
   )

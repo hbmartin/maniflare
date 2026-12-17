@@ -1,10 +1,10 @@
 import Head from 'next/head'
-import Link from 'next/link'
 
 import { Col } from 'web/components/layout/col'
 import { Page } from 'web/components/layout/page'
 import { PageHeader } from 'web/components/layout/page-header'
 import { Row } from 'web/components/layout/row'
+import { FindYourWay } from 'web/components/widgets/find-your-way'
 import { useInstance } from 'web/lib/instance'
 
 // Served, built ahead of time, when a page fails on the server.
@@ -29,17 +29,7 @@ export default function Custom500() {
             Try again
           </button>
         </Row>
-        <p className="text-ink-700">
-          Or go to{' '}
-          <Link href="/" className="text-primary-700 underline">
-            Markets
-          </Link>{' '}
-          or{' '}
-          <Link href="/me/bets" className="text-primary-700 underline">
-            My bets
-          </Link>
-          .
-        </p>
+        <FindYourWay />
       </Col>
     </Page>
   )

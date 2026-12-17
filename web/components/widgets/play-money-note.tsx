@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { createContext, useContext, useEffect, useState } from 'react'
 
 import { Button } from 'web/components/buttons/button'
+import { createValueStore, useValueStore } from 'web/hooks/use-value-store'
 import { memberListCookie } from 'web/lib/member-list-cookie'
 
 /** The Members who have seen the note in this browser. */
@@ -9,6 +10,11 @@ export const playMoneyNoteSeen = memberListCookie('maniflare-play-money-seen')
 
 /** Who has seen the note, as the request's cookie said: see `_app`. */
 export const PlayMoneyNoteSeenContext = createContext<string[]>([])
+
+// Who chose Got it on this page. The sidebar and the phone header each have a
+// copy, one hidden by the breakpoint, so dismissing one hides both: resizing
+// across the breakpoint mustn't bring the note back.
+const dismissed = createValueStore<readonly string[]>([])
 
 /**
  * A one-time note beside the Balance that Ṁ is play money. It shows on the
@@ -22,13 +28,15 @@ export const PlayMoneyNoteSeenContext = createContext<string[]>([])
 export function PlayMoneyNote(props: { userId: string; layout: 'sidebar' | 'header' }) {
   const { userId, layout } = props
   const seen = useContext(PlayMoneyNoteSeenContext).includes(userId)
-  const [showing, setShowing] = useState(!seen)
+  // Seen on an earlier page: the server's answer, kept for this page's life.
+  const [showing] = useState(!seen)
+  const gotIt = useValueStore(dismissed).includes(userId)
 
   useEffect(() => {
     if (!seen) playMoneyNoteSeen.add(userId)
   }, [seen, userId])
 
-  if (!showing) return null
+  if (!showing || gotIt) return null
   return (
     <div
       role="note"
@@ -46,7 +54,7 @@ export function PlayMoneyNote(props: { userId: string; layout: 'sidebar' | 'head
         size="xs"
         color="gray-white"
         className="-mb-1 -ml-2.5 self-start"
-        onClick={() => setShowing(false)}
+        onClick={() => dismissed.set([...dismissed.get(), userId])}
       >
         Got it
       </Button>
