@@ -233,34 +233,10 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
     filterDefined(recentCommentRecords.map((rc) => rc.reply_to_data?.id))
   )
 
-  const baseCommentData = recentCommentRecords
-    .filter((rc) => !rc.reply_to_data?.hidden && !rc.data.hidden)
-    .filter(
-      (rc) =>
-        !hasContentWithText(rc.data.content, [
-          '"label":"mods"',
-          'please resolve',
-          'resolve please',
-          'this can resolve',
-          'plz',
-          'pls',
-          'resolves yes',
-          'resolves no',
-        ]) &&
-        !hasContentWithText(rc.reply_to_data?.content, [
-          '"label":"mods"',
-          'please resolve',
-          'resolve please',
-          'this can resolve',
-          'plz',
-          'pls',
-          'resolves yes',
-          'resolves no',
-        ]) &&
-        !rc.data.isApi
-    )
-
-    .flatMap((rc) => filterDefined([rc.reply_to_data, rc.data]))
+  // The query left out hidden, API and noisy comments, and their replies.
+  const baseCommentData = recentCommentRecords.flatMap((rc) =>
+    filterDefined([rc.reply_to_data, rc.data])
+  )
   const initialUniqueComments = uniqBy(baseCommentData, 'id')
 
   const contractIds = uniq([
@@ -325,15 +301,10 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
   }
 }
 
-function hasContentWithText(content: string | undefined, texts: string[]): boolean {
-  const lower = (content ?? '').toLowerCase()
-  return texts.some((text) => lower.includes(text.toLowerCase()))
-}
-
 // Phrases that make a comment noise in the Club's activity: asks to resolve,
 // and pings to the mods.
 const NOISE_PHRASES = [
-  '"label":"mods"',
+  '@mods',
   'please resolve',
   'resolve please',
   'this can resolve',
@@ -345,8 +316,7 @@ const NOISE_PHRASES = [
 
 /**
  * SQL for a comment, or the one it replies to, that the activity can show:
- * not hidden and not noise (LIKE ignores ASCII case, as hasContentWithText
- * does). The phrases are fixed, with no LIKE wildcards, so they're inlined.
+ * not hidden and not noise (LIKE ignores ASCII case). The phrases are fixed, with no LIKE wildcards, so they're inlined.
  */
 function commentShown(alias: string) {
   return [
