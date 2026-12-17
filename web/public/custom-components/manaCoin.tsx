@@ -1,18 +1,8 @@
 import clsx from 'clsx'
 import { ENV_CONFIG } from 'common/envs/constants'
 
+/** The mana sign, Ṁ, in the text's own colour: never a coin picture. */
 export function ManaCoin(props: { className?: string }) {
   const { className } = props
-  return (
-    <img
-      src="/mana.svg"
-      alt={ENV_CONFIG.moneyMoniker}
-      className={clsx('inline-block', className)}
-      style={{
-        width: '1em',
-        height: '1em',
-        marginRight: '0.1em',
-      }}
-    />
-  )
+  return <span className={clsx('inline-block', className)}>{ENV_CONFIG.moneyMoniker}</span>
 }

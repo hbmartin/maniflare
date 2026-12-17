@@ -49,7 +49,7 @@ export const mechanicalRules = {
     const file = path.relative(root, context.getFilename())
     // Files that use the glyph itself, not an amount.
     const glyphOnly = {
-      'web/public/custom-components/manaCoin.tsx': 'the coin image’s alt text',
+      'web/public/custom-components/manaCoin.tsx': 'the mana sign on its own',
       'web/components/editor/emoji/emoji-suggestion.ts': 'the :mana: emoji’s character',
       'web/components/widgets/amount-input.tsx': 'the input’s prefix, beside the number typed',
       'web/components/charts/helpers.tsx': 'the axis kind the chart compares against',
