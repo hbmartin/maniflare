@@ -15,6 +15,7 @@ import { Select } from 'web/components/widgets/select'
 import ShortToggle from 'web/components/widgets/short-toggle'
 import { RangeSlider, Slider } from 'web/components/widgets/slider'
 import { Subtitle } from 'web/components/widgets/subtitle'
+import { emailError, TextField } from 'web/components/widgets/text-field'
 import { Title } from 'web/components/widgets/title'
 
 export default function StylePage() {
@@ -40,6 +41,7 @@ export default function StylePage() {
         <LoadingIndicator />
       </div>
       <Subtitle>Inputs</Subtitle>
+      <TextFieldExample />
       <div className="flex flex-wrap gap-2">
         <Input placeholder="Input" />
         <Input disabled placeholder="Input disabled=true" />
@@ -62,6 +64,38 @@ export default function StylePage() {
       <AlertBox title="Alert box">this is a warning message!</AlertBox>
       <AlertBox title="Alert box with no text" />
     </Page>
+  )
+}
+
+function TextFieldExample() {
+  const [email, setEmail] = useState('')
+  const [submitted, setSubmitted] = useState(false)
+  const [sent, setSent] = useState(false)
+  return (
+    <form
+      noValidate
+      className="max-w-md"
+      onSubmit={(e) => {
+        e.preventDefault()
+        setSubmitted(true)
+        setSent(!emailError(email))
+      }}
+    >
+      <TextField
+        label="Email"
+        type="email"
+        value={email}
+        onChange={(value) => {
+          setEmail(value)
+          setSent(false)
+        }}
+        helper={sent ? 'Sent.' : 'The error waits until you leave the field or press Send.'}
+        error={emailError(email)}
+        submitted={submitted}
+        success={sent}
+        action={{ label: 'Send' }}
+      />
+    </form>
   )
 }
 

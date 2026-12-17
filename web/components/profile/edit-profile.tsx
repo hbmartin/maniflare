@@ -6,7 +6,7 @@ import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { ExpandingInput } from 'web/components/widgets/expanding-input'
-import { Input } from 'web/components/widgets/input'
+import { TextField } from 'web/components/widgets/text-field'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { useUser } from 'web/hooks/use-user'
 import { api, updateUser } from 'web/lib/api/api'
@@ -24,20 +24,26 @@ function EditUserField(props: {
 
   return (
     <Col className="gap-2">
-      <label className="text-ink-600 text-sm font-medium">{label}</label>
+      {field === 'bio' && (
+        <label htmlFor={`profile-${field}`} className="text-ink-900 text-sm font-medium">
+          {label}
+        </label>
+      )}
       {field === 'bio' ? (
         <ExpandingInput
+          id={`profile-${field}`}
           className="min-h-[80px] w-full py-3! text-sm"
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder={placeholder}
         />
       ) : (
-        <Input
-          type="text"
-          className={'w-full sm:w-96'}
+        <TextField
+          label={label}
+          type={field === 'website' ? 'url' : 'text'}
+          className="w-full sm:w-96"
           value={value}
-          onChange={(e) => setValue(e.target.value || '')}
+          onChange={setValue}
           placeholder={placeholder}
         />
       )}
@@ -185,24 +191,17 @@ export const EditProfile = (props: { user: User }) => {
       </Col>
 
       {/* Username */}
-      <Col className="gap-2">
-        <label htmlFor="username" className="text-ink-600 text-sm font-medium">
-          Username
-        </label>
-        <p id="username-help" className="text-ink-600 text-sm">
-          Your name in the club: it shows on your profile, bets and comments.
-        </p>
-        <Input
-          id="username"
-          aria-describedby="username-help"
-          disabled={loading || user.canChangeUsername === false}
-          type="text"
-          placeholder="Username"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          className="w-full sm:w-96"
-        />
-      </Col>
+      <TextField
+        id="username"
+        label="Username"
+        helper="Your name in the club: it shows on your profile, bets and comments."
+        disabled={loading || user.canChangeUsername === false}
+        placeholder="Username"
+        autoComplete="username"
+        value={username}
+        onChange={setUsername}
+        className="w-full sm:w-96"
+      />
 
       <EditUserField
         label="Bio"
