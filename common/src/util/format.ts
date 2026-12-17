@@ -154,8 +154,8 @@ export function formatPercentOfShown(amount: number, of: number) {
 
 /** A Chance: a whole percent, with <1% and >99% at the ends. */
 export function formatChance(zeroToOne: number) {
-  if (zeroToOne > 0 && zeroToOne < 0.005) return '<1%'
-  if (zeroToOne < 1 && zeroToOne > 0.995) return '>99%'
+  if (zeroToOne > 0 && zeroToOne <= 0.005) return '<1%'
+  if (zeroToOne < 1 && zeroToOne >= 0.995) return '>99%'
   return `${Math.round(zeroToOne * 100)}%`
 }
 

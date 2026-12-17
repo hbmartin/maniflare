@@ -21,17 +21,15 @@ type MemberRow = DisplayUserRow & {
   createdTime: number
   hasBets: number
 }
-type Snapshot = {
+type Standing = {
   user_id: string
-  balance: number
-  investment_value: number
-  total_deposits: number
+  bet: number
+  ts: number | null
+  balance: number | null
+  investment_value: number | null
+  total_deposits: number | null
+  net_worth: number | null
 }
-/**
- * A Member at a time: whether a Bet of theirs had moved Mana by then and,
- * for Total gain when none had, their Mana received less Mana sent.
- */
-type Standing = { user_id: string; bet: number; net: number | null }
 
 /**
  * The Club's Leaderboard: every ranked Member, best first, by live Betting
@@ -57,22 +55,6 @@ export async function rankClubMembers(
   const weekAgo = now - WEEK_MS
   // A month that began within the week has no ranking a week ago.
   const rankedWeekAgo = since === null || since <= weekAgo
-  // Each ranked Member's last snapshot at or before a time: one seek on the
-  // (user_id, ts) index per Member, so the cost follows the Club's size, not
-  // the history's. Snapshots come every minute for active Members, so a scan
-  // of every row before a time grows all year.
-  const snapshotsAt = (time: number | null) =>
-    time === null
-      ? 'select null where false'
-      : `select h.user_id, h.balance, h.investment_value, h.total_deposits
-      from users u
-      join user_portfolio_history h on h.id = (
-        select p.id from user_portfolio_history p
-        where p.user_id = u.id and p.ts <= ${time}
-        order by p.ts desc, p.id desc
-        limit 1
-      )
-      where ${rankedMembersSql('u')}`
   // Whether a Bet of the Member `u` had moved Mana by a time. `amount` is what
   // has filled so far, so a Limit order counts from its first fill, not from
   // when it was placed; a fill of a sale moves Mana too. A Bet stored before
@@ -87,64 +69,63 @@ export async function rankClubMembers(
           b.created_time
         ) <= ${time}
     )`
-  // Each ranked Member's Standing at a time. Until a Bet of theirs moved
-  // Mana, their Balance was their Mana received less Mana sent, from the
-  // ledger: only Total gain needs it, so only it sums the ledger, and only
-  // for them. Materialized, so the `case` doesn't run betBy a second time.
+  // Seek the last snapshot once per Member. Before their first fill, Total
+  // gain can replay wallet activity after that snapshot, or from signup.
+  // A paid answer creates an ante after market creation, outside the ledger.
+  // Initial antes and ordinary liquidity adds already have ledger entries.
   const standingAt = (time: number | null) =>
     time === null
       ? 'select null where false'
       : `with standing as materialized (
-        select u.id as user_id, ${betBy(time)} as bet
-        from users u where ${rankedMembersSql('u')}
+        select u.id as user_id, u.created_time, ${betBy(time)} as bet,
+          h.ts, h.balance, h.investment_value, h.total_deposits
+        from users u
+        left join user_portfolio_history h on h.id = (
+          select p.id from user_portfolio_history p
+          where p.user_id = u.id and p.ts <= ${time}
+          order by p.ts desc, p.id desc
+          limit 1
+        )
+        where ${rankedMembersSql('u')}
       )
-      select s.user_id, s.bet, ${
+      select s.*, ${
         kind === 'total-gain'
           ? `case when s.bet = 0 then
-            coalesce((select sum(t.amount) from txns t
-              where t.to_type = 'USER' and t.to_id = s.user_id and t.created_time <= ${time}), 0)
+            coalesce(s.balance + s.investment_value, 0)
+            + coalesce((select sum(t.amount) from txns t
+              where t.to_type = 'USER' and t.to_id = s.user_id
+                and t.created_time between coalesce(s.ts + 1, s.created_time) and ${time}), 0)
             - coalesce((select sum(t.amount) from txns t
-              where t.from_type = 'USER' and t.from_id = s.user_id and t.created_time <= ${time}), 0)
+              where t.from_type = 'USER' and t.from_id = s.user_id
+                and t.created_time between coalesce(s.ts + 1, s.created_time) and ${time}), 0)
+            - coalesce((select sum(l.data ->> 'amount') from contract_liquidity l
+              join contracts c on c.id = l.contract_id
+              where l.user_id = s.user_id
+                and l.created_time between coalesce(s.ts + 1, s.created_time) and ${time}
+                and l.created_time > c.created_time
+                and l.data ->> 'isAnte' = 1 and l.data ->> 'answerId' is not null
+                and l.data ->> 'amount' > 0), 0)
           end`
           : 'null'
-      } as net
+      } as net_worth
       from standing s`
   const pastTime = rankedWeekAgo ? weekAgo : null
   const moneyStatements = membersMoneyStatements(rankedMembersSet())
-  const [members, weekSnapshots, sinceSnapshots, weekStandings, sinceStandings, ...moneyRows] =
-    (await pg.multi(
-      [
-        `select ${displayUserColumns('u')}, u.created_time as "createdTime",
-          exists (select 1 from contract_bets b where b.user_id = u.id) as "hasBets"
-        from users u where ${rankedMembersSql('u')}`,
-        snapshotsAt(pastTime),
-        snapshotsAt(since),
-        standingAt(pastTime),
-        standingAt(since),
-        ...moneyStatements,
-      ].join(';\n')
-    )) as [MemberRow[], Snapshot[], Snapshot[], Standing[], Standing[], ...unknown[][]]
+  const [members, weekStandings, sinceStandings, ...moneyRows] = (await pg.multi(
+    [
+      `select ${displayUserColumns('u')}, u.created_time as "createdTime",
+        exists (select 1 from contract_bets b where b.user_id = u.id) as "hasBets"
+      from users u where ${rankedMembersSql('u')}`,
+      standingAt(pastTime),
+      standingAt(since),
+      ...moneyStatements,
+    ].join(';\n')
+  )) as [MemberRow[], Standing[], Standing[], ...unknown[][]]
   const money = readMembersMoney(moneyRows)
-  const atSince = {
-    snapshots: keyBy(sinceSnapshots, 'user_id'),
-    standings: keyBy(sinceStandings, 'user_id'),
-  }
-  const atWeekAgo = {
-    snapshots: keyBy(weekSnapshots, 'user_id'),
-    standings: keyBy(weekStandings, 'user_id'),
-  }
+  const atSince = keyBy(sinceStandings, 'user_id')
+  const atWeekAgo = keyBy(weekStandings, 'user_id')
 
   const live = (m: MoneyLike) => (kind === 'profit' ? m.bettingProfit : m.totalGain)
-  const fromSnapshot = (s: Snapshot, startingMana: number) => {
-    const netWorth = s.balance + s.investment_value
-    return kind === 'profit' ? netWorth - s.total_deposits : netWorth - startingMana
-  }
-  // A Member's figure at `time`. Until a Bet of theirs moved Mana, they had
-  // no Betting profit, and a Net worth equal to the Mana the ledger had given
-  // them: that comes before any snapshot, since snapshots stop while a Member
-  // is inactive and would miss a Transfer since. After, the snapshot that
-  // stood then. 'joined later' when they joined after it; NO_HISTORY when
-  // they had bet but no snapshot stood.
   const figureAt = (
     member: MemberRow,
     time: number,
@@ -152,10 +133,11 @@ export async function rankClubMembers(
   ): number | typeof JOINED_LATER | typeof NO_HISTORY => {
     if (member.createdTime > time) return JOINED_LATER
     const { startingMana } = money[member.id] ?? NO_MONEY
-    const standing = at.standings[member.id]
-    if (!standing?.bet) return kind === 'profit' ? 0 : (standing?.net ?? 0) - startingMana
-    const snapshot = at.snapshots[member.id]
-    return snapshot ? fromSnapshot(snapshot, startingMana) : NO_HISTORY
+    const standing = at[member.id]
+    if (!standing?.bet) return kind === 'profit' ? 0 : (standing?.net_worth ?? 0) - startingMana
+    if (standing.ts === null) return NO_HISTORY
+    const netWorth = (standing.balance ?? 0) + (standing.investment_value ?? 0)
+    return kind === 'profit' ? netWorth - (standing.total_deposits ?? 0) : netWorth - startingMana
   }
   // What the period's figure is measured from: a Member who joined during it
   // counts from zero, as both figures are at joining.

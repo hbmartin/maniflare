@@ -1,5 +1,4 @@
 import clsx from 'clsx'
-import { difference } from 'lodash'
 import Link from 'next/link'
 import { memo, useEffect, useRef, useState } from 'react'
 
@@ -32,7 +31,6 @@ import {
   contractsById,
   groupByMarket,
   mergePages,
-  newItemKeys,
   typesFor,
   type ActivityFilter,
   type ActivityItem,
@@ -170,9 +168,11 @@ function ActivityResults(props: {
   const [page, setPage] = useState<ActivityPage>()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
-  const [pending, setPending] = useState<string[]>([])
+  const [pending, setPending] = useState<ActivityPage['activityUpdate']>()
   const top = useRef<HTMLDivElement>(null)
-  const load = useEvent((offset: number) => api('get-site-activity', { ...request, offset }))
+  const load = useEvent((offset: number) =>
+    api('get-site-activity', { ...request, offset, withActivityCursor: offset === 0 })
+  )
 
   useEffect(() => {
     let current = true
@@ -203,76 +203,95 @@ function ActivityResults(props: {
     groups.filter((g) => g.items.some((i) => i.kind === 'result')).map((g) => g.contract.id)
   )
 
-  // A broadcast only says something may have arrived. The server says what:
-  // it applies rules a broadcast doesn't tell (the topic, follows, hidden and
-  // noisy comments), so the page reads its first page again a moment later.
-  // One read covers the broadcasts meanwhile, however busy the Club is, and a
-  // hidden tab waits to read until it's shown again.
   const visible = useIsPageVisible()
-  const check = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const missed = useRef(false)
+  const cursor = page?.activityCursor
+  const wasHidden = useRef(!visible)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const inFlight = useRef<AbortController>(undefined)
+  const dirty = useRef(false)
   const failures = useRef(0)
-  const countFresh = useEvent((fresh: ActivityPage) => {
-    const arrived = newItemKeys(fresh, items)
-    if (arrived.length)
-      setPending((prev) => {
-        const added = difference(arrived, prev)
-        return added.length ? [...prev, ...added] : prev
-      })
-  })
-  const checkFirstPage = useEvent(() => {
-    check.current = undefined
-    if (!visible) {
-      missed.current = true
-      return
-    }
-    load(0).then(
-      (fresh) => {
+
+  const probe = useEvent(async () => {
+    timer.current = undefined
+    if (!visible || !cursor || inFlight.current) return
+    dirty.current = false
+    const controller = new AbortController()
+    inFlight.current = controller
+    try {
+      const { activityUpdate } = await api(
+        'get-site-activity',
+        { ...request, offset: 0, activityAfter: cursor },
+        { signal: controller.signal }
+      )
+      if (controller.signal.aborted) return
+      failures.current = 0
+      setPending(activityUpdate)
+    } catch {
+      if (controller.signal.aborted) return
+      if (failures.current >= FIRST_PAGE_CHECK_RETRIES) {
         failures.current = 0
-        countFresh(fresh)
-      },
-      // A broadcast said something may have arrived: try again, a few times,
-      // further apart, rather than wait for the next one.
-      () => {
-        if (failures.current >= FIRST_PAGE_CHECK_RETRIES) {
-          failures.current = 0
-          return
-        }
+      } else {
         failures.current += 1
-        if (!check.current)
-          check.current = setTimeout(
-            checkFirstPage,
-            FIRST_PAGE_CHECK_DELAY_MS * 2 ** failures.current
-          )
+        dirty.current = true
       }
-    )
+    } finally {
+      if (inFlight.current === controller) {
+        inFlight.current = undefined
+        if (dirty.current && visible)
+          timer.current = setTimeout(probe, FIRST_PAGE_CHECK_DELAY_MS * 2 ** failures.current)
+      }
+    }
   })
   const scheduleCheck = useEvent(() => {
-    if (!check.current) check.current = setTimeout(checkFirstPage, FIRST_PAGE_CHECK_DELAY_MS)
+    dirty.current = true
+    if (visible && !timer.current && !inFlight.current)
+      timer.current = setTimeout(probe, FIRST_PAGE_CHECK_DELAY_MS)
   })
   useEffect(() => {
-    if (!visible || !missed.current) return
-    missed.current = false
-    scheduleCheck()
-  }, [visible, scheduleCheck])
-  useEffect(() => () => clearTimeout(check.current), [])
+    if (!visible) wasHidden.current = true
+    else if (cursor && wasHidden.current) {
+      wasHidden.current = false
+      scheduleCheck()
+    }
+  }, [visible, cursor, scheduleCheck])
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current)
+      timer.current = undefined
+      inFlight.current?.abort()
+      inFlight.current = undefined
+      dirty.current = false
+      failures.current = 0
+    },
+    []
+  )
 
   useApiSubscription({
     topics: ACTIVITY_TOPICS,
-    enabled: !!page,
+    enabled: !!cursor,
     onBroadcast: ({ topic, data }) => {
       const scope = {
         types: typesFor(filter),
         blockedUserIds: request.blockedUserIds ?? NONE,
         blockedContractIds: request.blockedContractIds ?? NONE,
       }
-      if (broadcastItemKeys(topic, data, scope).length) scheduleCheck()
+      const contract =
+        topic === 'global/updated-contract'
+          ? (data as { contract?: Partial<Contract> }).contract
+          : undefined
+      if (
+        contract?.resolution !== undefined ||
+        contract?.visibility !== undefined ||
+        contract?.deleted ||
+        broadcastItemKeys(topic, data, scope).length
+      )
+        scheduleCheck()
     },
   })
 
   const showNew = () => {
     top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-    onReload(pending)
+    onReload(pending?.keys ?? NONE)
   }
 
   return (
@@ -281,13 +300,14 @@ function ActivityResults(props: {
         aria-live="polite"
         className="sticky top-[calc(var(--sticky-top,0px)+0.5rem)] z-10 flex justify-center empty:hidden"
       >
-        {pending.length > 0 && (
+        {pending && pending.keys.length > 0 && (
           <button
             type="button"
             onClick={showNew}
             className="motion-arrive bg-primary-500 hover:bg-primary-solid-hover min-h-11 rounded-full px-4 text-sm font-semibold text-white shadow-md"
           >
-            {pending.length} new
+            {pending.keys.length}
+            {pending.hasMore ? '+' : ''} new
           </button>
         )}
       </div>

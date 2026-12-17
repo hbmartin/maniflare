@@ -4,7 +4,7 @@ import { unseenNotificationGroupKey, type UnseenNotification } from 'common/noti
 import { calendarDay } from 'common/util/dates'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { testDatabase, type TestDatabase } from 'shared/test/d1'
-import { getUnseenNotifications } from './get-notifications'
+import { getNotifications, getUnseenNotifications } from './get-notifications'
 
 vi.mock('shared/supabase/init', async (importOriginal) => ({
   ...(await importOriginal<typeof import('shared/supabase/init')>()),
@@ -101,6 +101,39 @@ describe('the unseen notification count', () => {
       expect((await badge(timeZone)).count).toBe(11)
       expect(await clientCount(timeZone)).toBe(11)
     }
+  })
+
+  it('recovers the same legacy creator for the Inbox, badge and lightweight list', async () => {
+    for (const [id, creator] of [
+      ['market-a', 'ann'],
+      ['market-b', 'bob'],
+    ]) {
+      t.insert('contracts', { id, data: { id, creatorId: creator } })
+    }
+    notify(3, (i) => ({
+      createdTime: start + i + 1,
+      sourceType: 'contract',
+      sourceUpdateType: 'created',
+      reason: 'contract_from_followed_user',
+      sourceContractId: i === 1 ? 'market-b' : 'market-a',
+      ...(i === 2 && { sourceUserId: 'ann' }),
+    }))
+
+    const result = await t.run(() =>
+      getNotifications(
+        { limit: 10 },
+        { uid: 'viewer' } as never,
+        new Request('https://example.test/api/get-notifications')
+      )
+    )
+    const inbox = Array.isArray(result) ? result : result.result
+    expect(inbox.map((row) => row.sourceUserId)).toEqual(['ann', 'bob', 'ann'])
+    const groups = new Set(
+      inbox.map((row) => unseenNotificationGroupKey(row, calendarDay(row.createdTime, 'UTC')))
+    )
+    expect(groups.size).toBe(2)
+    expect((await badge()).count).toBe(groups.size)
+    expect(await clientCount('UTC')).toBe(groups.size)
   })
 
   it('counts thousands of notices in one UTC query or two local-time queries', async () => {

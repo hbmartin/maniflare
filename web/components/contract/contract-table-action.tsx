@@ -180,7 +180,7 @@ function SmallResolutionPanel(props: { contract: Contract; setOpen: (open: boole
     <IndependentAnswersResolvePanel
       contract={contract as CPMMMultiContract}
       onClose={() => setOpen(false)}
-      show={true}
+      inModal
     />
   ) : outcomeType === 'MULTIPLE_CHOICE' ? (
     <AnswersResolvePanel

@@ -146,6 +146,67 @@ describeSqlite('the Leaderboard over a period', () => {
     expect(entries.find((e) => e.username === 'fay')?.score).toBe(0)
   })
 
+  it('charges a paid answer to the month it was added, with or without a recent snapshot', async () => {
+    const t = setUp()
+    const marketTime = since - 10 * DAY
+    const answerTime = marketTime + DAY
+    t.insert('contracts', {
+      id: 'paid-answers',
+      data: JSON.stringify({ id: 'paid-answers', createdTime: marketTime }),
+    })
+    for (const [id, snapshotTime, snapshotBalance] of [
+      ['recent', answerTime + 1, 950],
+      ['stale', answerTime - 1, 1000],
+      ['missing', undefined, 0],
+    ] as const) {
+      t.member(id, october, { balance: 950, deposits: 950 })
+      if (snapshotTime !== undefined) t.snapshot(id, snapshotTime, snapshotBalance, snapshotBalance)
+      t.insert('contract_liquidity', {
+        contract_id: 'paid-answers',
+        liquidity_id: id,
+        data: JSON.stringify({
+          userId: id,
+          createdTime: answerTime,
+          isAnte: true,
+          answerId: id,
+          amount: 50,
+        }),
+      })
+    }
+    t.member('provider', october, { balance: 850, deposits: 850 })
+    for (const [amount, createdTime, isAnte] of [
+      [100, marketTime, true],
+      [50, answerTime, false],
+    ] as const) {
+      t.insert('txns', {
+        id: `subsidy-${amount}`,
+        created_time: createdTime,
+        from_id: 'provider',
+        from_type: 'USER',
+        to_id: 'paid-answers',
+        to_type: 'CONTRACT',
+        amount,
+        category: 'ADD_SUBSIDY',
+        data: '{}',
+      })
+      t.insert('contract_liquidity', {
+        contract_id: 'paid-answers',
+        liquidity_id: `l-${amount}`,
+        data: JSON.stringify({
+          userId: 'provider',
+          amount,
+          createdTime,
+          isAnte,
+          answerId: 'initial',
+        }),
+      })
+    }
+    const { entries } = await board(t, 'total-gain')
+    for (const username of ['recent', 'stale', 'missing', 'provider']) {
+      expect(entries.find((e) => e.username === username)?.score).toBe(0)
+    }
+  })
+
   it('counts a Limit order from its first fill, not from when it was placed', async () => {
     const t = setUp()
     // Gil's order, placed in November, first filled on Dec 3: he hadn't bet

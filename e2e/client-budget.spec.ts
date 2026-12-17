@@ -65,12 +65,18 @@ type Scripts = { run: Script[]; prefetched: Script[] }
 async function coldScripts(
   browser: Browser,
   options: BrowserContextOptions,
-  path: string
+  path: string,
+  saveData = false
 ): Promise<Scripts> {
   const context = await browser.newContext(options)
   try {
     const page = await context.newPage()
-    await page.addInitScript(() => performance.setResourceTimingBufferSize(2000))
+    await page.addInitScript((saveData) => {
+      performance.setResourceTimingBufferSize(2000)
+      Object.defineProperty(navigator, 'connection', {
+        value: { saveData, effectiveType: '4g' },
+      })
+    }, saveData)
     await page.goto(path)
     await hydrated(page)
     // Settled: no new script for a second. (The network itself may never go
@@ -172,9 +178,13 @@ test('a cold browser downloads no more JavaScript than the budget allows', async
   const { cookies } = await page.context().storageState()
   const options: BrowserContextOptions = { baseURL, storageState: { cookies, origins: [] } }
 
+  const homeWithoutWarmup = await coldScripts(browser, options, '/', true)
   const homeLoad = await coldScripts(browser, options, '/')
   const marketLoad = await coldScripts(browser, options, marketPath)
   const home = [...homeLoad.run, ...homeLoad.prefetched]
+  const homeOwn = [...homeWithoutWarmup.run, ...homeWithoutWarmup.prefetched]
+  const homeOwnPaths = new Set(homeOwn.map((script) => script.path))
+  const warmup = home.filter((script) => !homeOwnPaths.has(script.path))
   // What the market page fetches beyond the shared code, prefetches for the
   // pages it links to aside: those pages' own ceilings cover them.
   const sharedPaths = shared()
@@ -186,7 +196,9 @@ test('a cold browser downloads no more JavaScript than the budget allows', async
   const homeCeiling = HOME_CEILING_KIB + WARMUP_CEILING_KIB
 
   const report = [
-    `Home: ${kib(home).toFixed(0)} KiB in ${home.length} scripts (ceiling ${homeCeiling}: ${HOME_CEILING_KIB} its own, ${WARMUP_CEILING_KIB} warming the market page); ${kib(homeLoad.prefetched).toFixed(0)} KiB of it prefetched`,
+    `Home total: ${kib(home).toFixed(0)} KiB (ceiling ${homeCeiling})`,
+    `Home without warmup: ${kib(homeOwn).toFixed(0)} KiB (ceiling ${HOME_CEILING_KIB})`,
+    `Market warmup: ${kib(warmup).toFixed(0)} KiB (ceiling ${WARMUP_CEILING_KIB})`,
     `Market page: adds ${kib(added).toFixed(0)} KiB in ${added.length} scripts to the shared code (ceiling ${ROUTE_CEILING_KIB}), and prefetched ${kib(marketLoad.prefetched).toFixed(0)} KiB`,
     'Largest scripts Home downloads:',
     ...largest(home),
@@ -197,6 +209,9 @@ test('a cold browser downloads no more JavaScript than the budget allows', async
   console.log(report)
 
   expect(home.length, 'Home loaded no scripts').toBeGreaterThan(0)
+  expect(warmup.length, 'Home did not warm the market route').toBeGreaterThan(0)
+  expect(kib(homeOwn), report).toBeLessThanOrEqual(HOME_CEILING_KIB)
+  expect(kib(warmup), report).toBeLessThanOrEqual(WARMUP_CEILING_KIB)
   expect(kib(home), report).toBeLessThanOrEqual(homeCeiling)
   expect(kib(added), report).toBeLessThanOrEqual(ROUTE_CEILING_KIB)
 })

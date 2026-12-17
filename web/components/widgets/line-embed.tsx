@@ -13,7 +13,7 @@ import { linkClass } from './site-link'
  */
 export function LineEmbedView(props: { embed: LineEmbed }) {
   const { embed } = props
-  if (embed.kind === 'image') return <ImageEmbed url={embed.url} />
+  if (embed.kind === 'image') return <ImageEmbed key={embed.url} url={embed.url} />
   if (embed.kind === 'video')
     return (
       // A Member's own clip: there are no captions to offer.
@@ -30,6 +30,8 @@ export function LineEmbedView(props: { embed: LineEmbed }) {
 
 function ImageEmbed(props: { url: string }) {
   const { url } = props
+  const [failed, setFailed] = useState(false)
+  if (failed) return <EmbedLink url={url} />
   return (
     // Members write no alt text, so the link names what it opens.
     <a
@@ -44,6 +46,7 @@ function ImageEmbed(props: { url: string }) {
         alt=""
         loading="lazy"
         decoding="async"
+        onError={() => setFailed(true)}
         className="max-h-[400px] max-w-full rounded-md object-contain"
       />
     </a>
@@ -81,7 +84,11 @@ function LazyEmbed(props: { embed: LineEmbed }) {
   return (
     <div ref={ref} className="my-1">
       {RichEmbed ? (
-        <RichEmbed embed={embed} fallback={link} image={<ImageEmbed url={embed.url} />} />
+        <RichEmbed
+          embed={embed}
+          fallback={link}
+          image={<ImageEmbed key={embed.url} url={embed.url} />}
+        />
       ) : (
         link
       )}

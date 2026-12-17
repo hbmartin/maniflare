@@ -55,7 +55,8 @@ export type UnseenNotification = Pick<
   | 'sourceContractId'
   | 'sourceTitle'
   | 'sourceUserId'
->
+> &
+  Partial<Pick<Notification, 'sourceUserUsername'>>
 
 export const UNSEEN_NOTIFICATION_BADGE_LIMIT = 30
 
@@ -84,12 +85,17 @@ export function notificationTitle(
 }
 
 export function unseenNotificationGroupKey(notification: UnseenNotification, day: string) {
-  const { reason, sourceContractId, sourceTitle, sourceUserId } = notification
+  const { reason, sourceContractId, sourceTitle, sourceUserId, sourceUserUsername } = notification
   if (isManaBonus(notification)) return JSON.stringify([day, 'mana-bonuses'])
   if (DAY_ONLY_GROUP_REASONS.includes(reason)) {
-    // The Inbox names a new market's creator by the username it reads for
-    // sourceUserId, so the id groups them as it does, even after a rename.
-    const creator = reason === 'contract_from_followed_user' ? (sourceUserId ?? null) : null
+    const creator =
+      reason !== 'contract_from_followed_user'
+        ? null
+        : sourceUserId
+          ? `id:${sourceUserId}`
+          : sourceUserUsername
+            ? `username:${sourceUserUsername}`
+            : null
     return JSON.stringify([day, true, reason, creator])
   }
   return JSON.stringify([day, false, sourceContractId ?? null, sourceTitle ?? null])
@@ -383,7 +389,14 @@ export type ContractResolutionData = {
   totalShareholders?: number
   profit?: number
   answerId?: string
+  answerText?: string
   token?: ContractToken
+}
+
+export function cancellationSettlementText(payout: number, format: (amount: number) => string) {
+  if (payout >= 0.005) return `You got ${format(payout)} back.`
+  if (payout <= -0.005) return `${format(-payout)} was taken back.`
+  return ''
 }
 
 export type UniqueBettorData = {

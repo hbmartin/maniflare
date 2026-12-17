@@ -291,18 +291,6 @@ export function ContractPageContent(
   useEffect(() => {
     if (isCreator && !isResolved && window.location.hash === '#resolve') openResolver()
   }, [isCreator, isResolved, openResolver])
-  // Bring the resolve panel into view when it opens, wherever the market's
-  // type places it: below the chart, in place of the answers, or after a
-  // numeric or date chart. It mounts with this render; wait for its frame.
-  useEffect(() => {
-    if (!showResolver) return
-    const frame = requestAnimationFrame(() =>
-      document
-        .querySelector('[data-resolve-panel]')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    )
-    return () => cancelAnimationFrame(frame)
-  }, [showResolver])
   const [showUnresolver, setShowUnresolver] = useState(false)
   const [imageError, setImageError] = useState(false)
   const [showReview, setShowReview] = useState(false)

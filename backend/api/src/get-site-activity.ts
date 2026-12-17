@@ -1,8 +1,9 @@
 import { convertBet, convertContract } from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import { APIHandler } from 'api/helpers/endpoint'
 import { CommentWithTotalReplies } from 'common/comment'
 import { filterDefined } from 'common/util/array'
-import { keyBy, mapValues, uniq, uniqBy } from 'lodash'
+import { keyBy, mapValues, omit, uniq, uniqBy } from 'lodash'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { contractColumnsToSelect } from 'shared/utils'
 import { isValidContractSql } from 'shared/supabase/contracts'
@@ -21,6 +22,8 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
     onlyFollowedUsers = false,
     userId,
     topicIds,
+    withActivityCursor,
+    activityAfter,
   } = props
   const pg = createSupabaseDirectClient()
 
@@ -46,6 +49,8 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
     relatedContracts: [],
     resolvedContracts: [],
     answerTexts: {},
+    ...(withActivityCursor && { activityCursor: '0:0:0:0:0:0' }),
+    ...(activityAfter && { activityUpdate: { keys: [], hasMore: false } }),
   }
   // Get followed topic IDs if user wants to filter by followed topics
   let followedTopicIds: string[] = []
@@ -123,15 +128,17 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
     LIMIT $3 OFFSET $4;
   `
 
+  const betColumns = `cb.*, cb.rowid as activity_rowid, cb.created_time as activity_time,
+    'bet-' || cb.bet_id as activity_key`
   // Build queries
   const recentBetsQuery = types.includes('bets')
-    ? `SELECT cb.* FROM contract_bets cb
+    ? `SELECT ${betColumns} FROM contract_bets cb
        WHERE abs(cb.amount) >= $7
        ${betsEnd}`
     : 'select null where false;'
 
   const limitOrdersQuery = types.includes('limit-orders')
-    ? `SELECT cb.* FROM contract_bets cb
+    ? `SELECT ${betColumns} FROM contract_bets cb
        WHERE (cb.data ->> '$.orderAmount') - cb.amount > $7 * 0.9
          AND cb.is_filled = false
          AND cb.is_cancelled = false
@@ -142,6 +149,9 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
     ? `SELECT
            cc.contract_id,
            cc.comment_id,
+           cc.rowid as activity_rowid,
+           cc.created_time as activity_time,
+           'comment-' || cc.comment_id as activity_key,
            cc.data,
            cc2.data as reply_to_data
        FROM contract_comments cc
@@ -157,7 +167,9 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
     : 'select null where false;'
 
   const newContractsQuery = types.includes('markets')
-    ? `SELECT c.* FROM contracts c
+    ? `SELECT c.*, c.rowid as activity_rowid, c.created_time as activity_time,
+         'market-' || c.id as activity_key
+       FROM contracts c
        WHERE ${isValidContractSql('c')}
          AND ${filters('c.id', 'c.creator_id')}
        ORDER BY c.created_time DESC, c.rowid DESC
@@ -167,7 +179,9 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
   // Results: listed markets, newest resolution first. A deleted market is
   // resolved too, and isn't one.
   const resultsQuery = types.includes('results')
-    ? `SELECT c.* FROM contracts c
+    ? `SELECT c.*, c.rowid as activity_rowid, c.resolution_time as activity_time,
+         'result-' || c.id || '-' || c.resolution_time as activity_key
+       FROM contracts c
        WHERE c.resolution_time is not null
          AND c.visibility = 'public'
          AND c.deleted = 0
@@ -197,6 +211,13 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
     followedUserIds, // New parameter $10
   ])
 
+  // Each stream is in descending timestamp/rowid order. New items form a
+  // prefix, so its first row beyond the page also tells us if there are more.
+  if (activityAfter) {
+    return { ...emptyReturn, activityUpdate: activityUpdate(results, limit, activityAfter) }
+  }
+  const activityCursor = withActivityCursor ? createActivityCursor(results, limit) : undefined
+
   // Read one extra item per stream, before hiding comments or filtering out
   // closed markets. A short visible page can still have older activity.
   const hasMore = results.some((stream) => stream.length > limit)
@@ -217,7 +238,11 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
       : undefined,
   }))
   const newContracts = results[3].slice(0, limit)
-  const resolvedContracts = filterDefined(results[4].slice(0, limit).map(convertContract))
+  const resolvedContracts = filterDefined(
+    results[4]
+      .slice(0, limit)
+      .map((row) => convertContract(withoutActivityFields(row as Row<'contracts'> & ActivityRow)))
+  )
   // A multiple-choice market resolved to one answer names it by id.
   const chosenAnswerIds = uniq(
     filterDefined(
@@ -287,18 +312,59 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
 
   return {
     hasMore,
+    ...(activityCursor && { activityCursor }),
     bets: recentBets
       .concat(limitOrders)
-      .map(convertBet)
+      .map((row) => convertBet(withoutActivityFields(row as Row<'contract_bets'> & ActivityRow)))
       .filter((b) => contractsResult.some((c) => c.id === b.contractId)),
     comments: commentsWithReplyCounts.filter((c) =>
       contractsResult.some((con) => con.id === c.contractId)
     ),
-    newContracts: filterDefined(newContracts.map(convertContract)),
+    newContracts: filterDefined(
+      newContracts.map((row) =>
+        convertContract(withoutActivityFields(row as Row<'contracts'> & ActivityRow))
+      )
+    ),
     relatedContracts: filterDefined(contractsResult),
     resolvedContracts,
     answerTexts: Object.fromEntries(answerRows.map((a) => [a.id, a.text ?? ''])),
   }
+}
+
+type ActivityRow = {
+  activity_rowid: number
+  activity_time: number
+  activity_key: string
+}
+
+const withoutActivityFields = <T extends ActivityRow>(row: T) =>
+  omit(row, ['activity_rowid', 'activity_time', 'activity_key'])
+
+/** The newest timestamp shown, and each stream's last rowid at that timestamp. */
+function createActivityCursor(streams: ActivityRow[][], limit: number) {
+  const heads = streams.map((stream) => (limit > 0 ? stream[0] : undefined))
+  const time = Math.max(0, ...heads.map((row) => row?.activity_time ?? 0))
+  return [time, ...heads.map((row) => (row?.activity_time === time ? row.activity_rowid : 0))].join(
+    ':'
+  )
+}
+
+function activityUpdate(streams: ActivityRow[][], limit: number, cursor: string) {
+  const [time, ...rowIds] = cursor.split(':').map(Number)
+  const keys = new Set<string>()
+  let hasMore = false
+  streams.forEach((stream, index) => {
+    for (const [position, row] of stream.entries()) {
+      if (
+        row.activity_time < time ||
+        (row.activity_time === time && row.activity_rowid <= rowIds[index])
+      )
+        break
+      if (position === limit) hasMore = true
+      else keys.add(row.activity_key)
+    }
+  })
+  return { keys: [...keys], hasMore }
 }
 
 // Phrases that make a comment noise in the Club's activity: asks to resolve,

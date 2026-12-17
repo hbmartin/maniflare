@@ -68,3 +68,13 @@ test('an http image stays a link: an https page would block it', async () => {
   expect(host.querySelector('img')).toBeNull()
   expect(host.querySelector('a')?.textContent).toBe(url)
 })
+
+test('a failed image request restores the original link', async () => {
+  const url = 'https://img.example/photo'
+  previews.set(url, imagePreview(url))
+  const host = await show(url)
+  act(() => host.querySelector('img')!.dispatchEvent(new Event('error')))
+  expect(host.querySelector('img')).toBeNull()
+  expect(host.querySelector('a')?.textContent).toBe(url)
+  expect(host.querySelector('a')?.getAttribute('href')).toBe(url)
+})

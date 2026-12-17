@@ -101,6 +101,28 @@ describe('renderEmail', () => {
     expect(text).not.toMatch(/<\/?(p|div|a|table)\b/)
   })
 
+  it.each(['market-resolved-bulk', 'market-resolved-no-bets-bulk'] as const)(
+    '%s names the cancelled answer and shows a signed settlement',
+    (template) => {
+      const input = job()
+      const { text } = renderEmail(
+        {
+          ...input,
+          template,
+          data: {
+            ...input.data,
+            cancellation: 'answer',
+            answerText: 'Rise',
+            cancellationSettlement: 'M7 was taken back.',
+          },
+        },
+        'Test Markets'
+      )
+      expect(text).toMatch(/cancelled Rise on/)
+      expect(text).toContain('M7 was taken back.')
+    }
+  )
+
   it.each([undefined, '  ', 'teal'])('uses default indigo for %j', (color) => {
     const { html } = renderEmail(job(), 'Test Markets', color)
     const styles = linkStyles(html)

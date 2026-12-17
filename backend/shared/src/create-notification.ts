@@ -619,6 +619,10 @@ const sendContractResolvedNotifications = async (
       data: removeUndefinedProps({
         outcome,
         answerId,
+        answerText:
+          outcome === 'CANCEL' && answerId && 'answers' in contract
+            ? contract.answers.find((answer) => answer.id === answerId)?.text
+            : undefined,
         userInvestment: userIdToContractMetrics?.[userId]?.invested ?? 0,
         userPayout: userPayouts[userId] ?? 0,
         profitRank: sortedProfits.findIndex((p) => p.userId === userId) + 1,

@@ -1,6 +1,5 @@
 import {
   CommentNotificationData,
-  isManaBonus,
   Notification,
   notification_source_types,
   NotificationGroup,
@@ -409,7 +408,7 @@ export function useGroupedNotifications(
       regularNotifications,
       timeZone,
       (n) => n.reason === 'contract_from_followed_user',
-      (n, day) => day + n.sourceUserUsername
+      unseenNotificationGroupKey
     )
     const groupedMentionNotifications = groupSpecificNotifications(
       sortedNotifications,
@@ -463,23 +462,8 @@ function groupGeneralNotifications(
 ) {
   if (!sortedNotifications) return []
 
-  const groupedNotificationsByDayAndContract = groupBy(
-    sortedNotifications,
-    (n) =>
-      calendarDay(n.createdTime, timeZone) +
-      // A day's mana bonuses, whatever they were for, are one line.
-      (isManaBonus(n)
-        ? 'mana-bonuses'
-        : n.reason === 'market_movements'
-          ? 'market_movements'
-          : // A day's Transfers are one line, whatever title they were stored with.
-            n.reason === 'mana_payment_received'
-            ? 'transfers'
-            : // New markets group by their creator, as on the Following tab, never
-              // with other notices about the same market.
-              n.reason === 'contract_from_followed_user'
-              ? `new-markets${n.sourceUserUsername}`
-              : `${n.sourceTitle}${n.sourceContractId}`)
+  const groupedNotificationsByDayAndContract = groupBy(sortedNotifications, (n) =>
+    unseenNotificationGroupKey(n, calendarDay(n.createdTime, timeZone))
   )
   const mostRecentNotification = first(sortedNotifications)
   const groupedNotifications = groupNotifications(groupedNotificationsByDayAndContract)

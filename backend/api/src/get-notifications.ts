@@ -8,6 +8,12 @@ import {
 } from 'common/notification'
 import { createSupabaseDirectClient, type SupabaseDirectClient } from 'shared/supabase/init'
 
+// A followed market names its creator. Older notices only stored the market.
+const creatorId = (data: string, marketCreator: string) =>
+  `coalesce(nullif(${data} ->> 'sourceUserId', ''), ${marketCreator})`
+const legacyMarketCreator = `(select creator_id from contracts where id = data ->> 'sourceContractId')`
+const unseenCreatorId = creatorId('data', legacyMarketCreator)
+
 export const getNotifications: APIHandler<'get-notifications'> = async (props, auth) => {
   const { limit, after } = props
   const pg = createSupabaseDirectClient()
@@ -38,7 +44,12 @@ export const getNotifications: APIHandler<'get-notifications'> = async (props, a
     -- New notifications record the actor directly. Only infer actors from
     -- legacy rows when the source type identifies who acted.
     select recent.data, actor.username as actor_username,
-      owner.username as owner_username
+      owner.username as owner_username,
+      case when recent.data ->> 'reason' = 'contract_from_followed_user'
+        then ${creatorId('recent.data', 'market.creator_id')} end as followed_creator_id,
+      (select a.text from answers a where a.id = recent.data -> 'data' ->> 'answerId'
+        and a.contract_id = market.id
+        and recent.data -> 'data' ->> 'outcome' = 'CANCEL') as cancelled_answer_text
     from recent
     left join contracts market on market.id = recent.data ->> 'sourceContractId'
     left join users owner on owner.id = market.creator_id
@@ -87,6 +98,12 @@ export const getNotifications: APIHandler<'get-notifications'> = async (props, a
     const sourceUserUsername = row.actor_username || notification.sourceUserUsername || ''
     return {
       ...notification,
+      ...(row.followed_creator_id && { sourceUserId: row.followed_creator_id }),
+      ...(row.cancelled_answer_text &&
+        notification.data &&
+        !('answerText' in notification.data) && {
+          data: { ...notification.data, answerText: row.cancelled_answer_text },
+        }),
       sourceUserUsername,
       sourceUserName: sourceUserUsername || (notification.sourceUserName ? 'Unknown user' : ''),
       sourceContractCreatorUsername:
@@ -163,7 +180,8 @@ async function countUnseenGroups(
        case when ${dayOnly} then null else data ->> 'sourceTitle' end as title,
        case when ${bonus} then null when ${dayOnly} then data ->> 'reason' end as reason,
        case when ${bonus} then null
-         when data ->> 'reason' = 'contract_from_followed_user' then data ->> 'sourceUserId'
+         when data ->> 'reason' = 'contract_from_followed_user' then
+           coalesce('id:' || ${unseenCreatorId}, 'username:' || nullif(data ->> 'sourceUserUsername', ''))
        end as creator
      ${unseenSince} ${range}
      limit $(limit)`,
@@ -186,7 +204,9 @@ function readNewestUnseen(pg: SupabaseDirectClient, userId: string, seenAfter: n
        data ->> 'sourceType' as source_type,
        data ->> 'sourceContractId' as source_contract_id,
        data ->> 'sourceTitle' as source_title,
-       data ->> 'sourceUserId' as source_user_id
+       case when data ->> 'reason' = 'contract_from_followed_user' then ${unseenCreatorId}
+         else data ->> 'sourceUserId' end as source_user_id,
+       data ->> 'sourceUserUsername' as source_user_username
      ${unseenSince}
      order by created_time desc, id desc limit $(limit)`,
     { userId, seenAfter, limit: legacyUnseenLimit },
@@ -199,6 +219,7 @@ function readNewestUnseen(pg: SupabaseDirectClient, userId: string, seenAfter: n
       sourceContractId: row.source_contract_id ?? undefined,
       sourceTitle: row.source_title ?? undefined,
       sourceUserId: row.source_user_id ?? undefined,
+      sourceUserUsername: row.source_user_username ?? '',
     })
   )
 }

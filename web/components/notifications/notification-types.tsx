@@ -28,6 +28,7 @@ import {
   AirdropData,
   BetFillData,
   BetReplyNotificationData,
+  cancellationSettlementText,
   ContractResolutionData,
   getSourceUrl,
   Notification,
@@ -36,7 +37,7 @@ import {
 } from 'common/notification'
 import { MANIFOLD_AVATAR_URL, MANIFOLD_USER_NAME, MANIFOLD_USER_USERNAME } from 'common/user'
 import { formatDeadline } from 'common/util/dates'
-import { formatMoney } from 'common/util/format'
+import { formatMoney, formatMoneyWithDecimals } from 'common/util/format'
 import { floatingEqual } from 'common/util/math'
 import { removeUndefinedProps } from 'common/util/object'
 
@@ -678,8 +679,18 @@ function MarketResolvedNotification(props: {
     sourceContractTitle,
     sourceContractCreatorUsername,
   } = notification
-  const { userInvestment, userPayout, profitRank, totalShareholders } =
-    (data as ContractResolutionData) ?? {}
+  const {
+    outcome,
+    answerId,
+    answerText,
+    userInvestment,
+    userPayout,
+    profitRank,
+    totalShareholders,
+  } = (data as ContractResolutionData) ?? {}
+  const cancelled = outcome
+    ? outcome === 'CANCEL'
+    : sourceText === 'CANCEL' || sourceText === 'Cancelled' || sourceText === 'N/A'
   const profit = userPayout - userInvestment
   const profitable = profit > 0 && !floatingEqual(userInvestment, 0)
   const betterThan = (totalShareholders ?? 0) - (profitRank ?? 0)
@@ -687,23 +698,22 @@ function MarketResolvedNotification(props: {
     profitRank && totalShareholders && betterThan > 0
       ? `you outperformed ${betterThan} other${betterThan > 1 ? 's' : ''}`
       : ''
-  const secondaryTitle =
-    sourceText === 'CANCEL' && userInvestment > 0 ? (
-      <>The {formatMoney(userInvestment)} you spent has been returned to you</>
-    ) : sourceText === 'CANCEL' && Math.abs(userPayout) > 0 ? (
-      <>The {formatMoney(-userPayout)} you won has been taken back</>
-    ) : profitable ? (
-      <>
-        Your {formatMoney(userInvestment)} won{' '}
-        <span className="text-teal-700">+{formatMoney(profit)}</span>
-        {comparison ? `, and ${comparison}` : ``}
-      </>
-    ) : userInvestment > 0 ? (
-      <>
-        You lost {formatMoney(Math.abs(profit))}
-        {comparison ? `, but ${comparison}` : ``}
-      </>
-    ) : null
+  const secondaryTitle = cancelled ? (
+    cancellationSettlementText(userPayout, (amount) =>
+      amount < 1 ? formatMoneyWithDecimals(amount) : formatMoney(amount)
+    )
+  ) : profitable ? (
+    <>
+      Your {formatMoney(userInvestment)} won{' '}
+      <span className="text-teal-700">+{formatMoney(profit)}</span>
+      {comparison ? `, and ${comparison}` : ``}
+    </>
+  ) : userInvestment > 0 ? (
+    <>
+      You lost {formatMoney(Math.abs(profit))}
+      {comparison ? `, but ${comparison}` : ``}
+    </>
+  ) : null
 
   const [openRateModal, setOpenRateModal] = useState(false)
 
@@ -738,30 +748,30 @@ function MarketResolvedNotification(props: {
   const resolverUsername = sourceUserUsername
   const resolverAvatarUrl = notification.sourceUserAvatarUrl
 
-  const content =
-    sourceText === 'CANCEL' ? (
-      <>
-        <NotificationUserLink userId={sourceId} name={resolverName} username={resolverUsername} />{' '}
-        cancelled {isChildOfGroup && <span>the market</span>}
-        {!isChildOfGroup && (
-          <span>
-            {' '}
-            <PrimaryNotificationLink text={sourceContractTitle} truncatedLength={'xl'} />
-          </span>
-        )}
-      </>
-    ) : (
-      <>
-        <NotificationUserLink userId={sourceId} name={resolverName} username={resolverUsername} />{' '}
-        resolved {isChildOfGroup && <span>the market</span>}
-        {!isChildOfGroup && (
-          <span>
-            <PrimaryNotificationLink text={sourceContractTitle} truncatedLength={'xl'} />
-          </span>
-        )}{' '}
-        to {resolutionDescription()}
-      </>
-    )
+  const content = cancelled ? (
+    <>
+      <NotificationUserLink userId={sourceId} name={resolverName} username={resolverUsername} />{' '}
+      cancelled {answerId && (answerText ? `“${answerText}”` : 'an answer')}
+      {isChildOfGroup && !answerId && 'the market'}
+      {!isChildOfGroup && (
+        <>
+          {answerId ? ' on ' : ' '}
+          <PrimaryNotificationLink text={sourceContractTitle} truncatedLength={'xl'} />
+        </>
+      )}
+    </>
+  ) : (
+    <>
+      <NotificationUserLink userId={sourceId} name={resolverName} username={resolverUsername} />{' '}
+      resolved {isChildOfGroup && <span>the market</span>}
+      {!isChildOfGroup && (
+        <span>
+          <PrimaryNotificationLink text={sourceContractTitle} truncatedLength={'xl'} />
+        </span>
+      )}{' '}
+      to {resolutionDescription()}
+    </>
+  )
 
   const [justNowReview, setJustNowReview] = useState<null | Rating>(null)
   const userReview = useReview(notification.sourceId, notification.userId)
@@ -808,9 +818,7 @@ function MarketResolvedNotification(props: {
               }}
               symbol={
                 <NotificationSymbol
-                  icon={
-                    sourceText === 'CANCEL' ? NoSymbolIcon : profitable ? BanknotesIcon : CheckIcon
-                  }
+                  icon={cancelled ? NoSymbolIcon : profitable ? BanknotesIcon : CheckIcon}
                 />
               }
             />
