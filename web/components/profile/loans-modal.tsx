@@ -1,3 +1,4 @@
+import { BuildingLibraryIcon } from '@heroicons/react/24/outline'
 import { useEffect } from 'react'
 
 import { User } from 'common/user'
@@ -40,7 +41,7 @@ export function LoansModal(props: {
         {/* Header */}
         <Col className="border-ink-200 gap-3 border-b px-6 pb-4 pt-6">
           <Row className="items-center gap-3">
-            <div className="text-4xl">🏦</div>
+            <BuildingLibraryIcon className="text-ink-600 h-9 w-9" aria-hidden />
             <Col className="gap-0.5">
               <h2 className="text-ink-900 text-xl font-semibold">Loans</h2>
               <p className="text-ink-600 text-sm">Free daily loans against your positions</p>
@@ -51,9 +52,7 @@ export function LoansModal(props: {
         {/* Key Metrics */}
         <Row className="border-ink-100 gap-3 border-b px-6 py-4">
           <Col className="flex-1 gap-1">
-            <span className="text-ink-500 text-xs font-medium uppercase tracking-wide">
-              Total outstanding loan
-            </span>
+            <span className="text-ink-600 text-sm font-medium">Total outstanding loan</span>
             <span className="text-ink-900 text-2xl font-semibold">{formatMoney(totalLoan)}</span>
           </Col>
         </Row>
@@ -66,7 +65,7 @@ export function LoansModal(props: {
               Free loans are claimed daily via the golden chest and are interest-free. They are
               distributed proportionally across your unresolved positions.
             </p>
-            <p className="text-ink-500 text-xs">Each loan is deducted when its market resolves.</p>
+            <p className="text-ink-600 text-sm">Each loan is deducted when its market resolves.</p>
           </Col>
         </Col>
 

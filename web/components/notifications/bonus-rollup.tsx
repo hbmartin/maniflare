@@ -47,7 +47,7 @@ export function BonusRollup(props: { group: NotificationGroup; now: number }) {
         )}
         <RelativeTimestamp
           time={latestCreatedTime}
-          className={clsx('text-xs', isSeen ? 'text-ink-700' : 'text-primary-600')}
+          className={clsx('text-xs', isSeen ? 'text-ink-600' : 'text-primary-700')}
         />
         {expanded ? (
           <ChevronUpIcon className="text-ink-500 h-5 w-5 shrink-0" aria-hidden />

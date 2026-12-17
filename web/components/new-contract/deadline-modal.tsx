@@ -79,7 +79,7 @@ export function DeadlineModal({
           initTime="23:59"
         />
         {error && (
-          <p role="alert" className="text-scarlet-600 font-semibold">
+          <p role="alert" className="text-error font-semibold">
             {error}
           </p>
         )}

@@ -1,7 +1,6 @@
-import { TrashIcon } from '@heroicons/react/20/solid'
+import { ClipboardDocumentIcon, TrashIcon } from '@heroicons/react/20/solid'
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { AiOutlineCopy } from 'react-icons/ai'
 
 import { Button } from 'web/components/buttons/button'
 import { ConfirmationButton } from 'web/components/buttons/confirmation-button'
@@ -9,6 +8,7 @@ import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { DateTime } from 'web/components/widgets/date-time'
 import { Input } from 'web/components/widgets/input'
+import { TextField } from 'web/components/widgets/text-field'
 import { Title } from 'web/components/widgets/title'
 import { createApiKey, deleteApiKey, listApiKeys, type ApiKeySummary } from 'web/lib/auth/client'
 import { copyToClipboard } from 'web/lib/util/copy'
@@ -58,19 +58,22 @@ export function ApiKeys() {
           }}
         />
       ))}
-      <Row className="items-stretch gap-3">
-        <Input
-          aria-label="Name for a new API key"
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void make()
+        }}
+      >
+        <TextField
+          label="Name for a new API key"
           placeholder="Name for a new key"
           value={name}
           maxLength={32}
-          onChange={(e) => setName(e.target.value)}
-          className="w-48"
+          onChange={setName}
+          className="w-full sm:w-96"
+          action={{ label: 'Make a key', loading: busy }}
         />
-        <Button color="indigo" loading={busy} onClick={make}>
-          Make a key
-        </Button>
-      </Row>
+      </form>
     </Col>
   )
 }
@@ -103,7 +106,7 @@ function NewKey(props: { apiKey: string; onDone: () => void }) {
             }
           }}
         >
-          <AiOutlineCopy className="h-5 w-5" />
+          <ClipboardDocumentIcon className="h-5 w-5" aria-hidden />
         </Button>
         <Button color="gray-white" onClick={onDone}>
           Done

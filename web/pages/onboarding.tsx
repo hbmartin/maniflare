@@ -5,7 +5,7 @@ import { AuthCard, errorMessage } from 'web/components/auth/auth-card'
 import { SignInSubmitButton } from 'web/components/auth/sign-in-submit-button'
 import { useSignInConfetti } from 'web/components/auth/use-sign-in-confetti'
 import { Col } from 'web/components/layout/col'
-import { Input } from 'web/components/widgets/input'
+import { TextField } from 'web/components/widgets/text-field'
 import { api } from 'web/lib/api/api'
 import { onboardingPageProps } from 'web/lib/api/server-api'
 import { finishOnboarding, signOut } from 'web/lib/auth/client'
@@ -23,12 +23,17 @@ export default function OnboardingPage() {
   // Joining and signing out each end by leaving the page, so only one runs.
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState<string>()
+  const [submitted, setSubmitted] = useState(false)
   const [playConfetti, confetti] = useSignInConfetti()
   const trimmedUsername = username.trim()
+  const usernameProblem = /^[A-Za-z0-9_]{1,25}$/.test(trimmedUsername)
+    ? undefined
+    : 'A username has only letters, numbers and underscores, 25 at most.'
 
   const join = async (e: FormEvent) => {
     e.preventDefault()
-    if (busy || signingOut) return
+    setSubmitted(true)
+    if (busy || signingOut || usernameProblem) return
     playConfetti()
     setUsername(trimmedUsername)
     setBusy(true)
@@ -46,22 +51,19 @@ export default function OnboardingPage() {
     <AuthCard title="Pick a username">
       <form onSubmit={join}>
         <Col className="gap-4">
-          <label className="text-ink-700 flex flex-col gap-1 text-sm">
-            Username
-            <Input
-              required
-              // eslint-disable-next-line jsx-a11y/no-autofocus -- the form's one field
-              autoFocus
-              pattern={String.raw`\s*[A-Za-z0-9_]{1,25}\s*`}
-              title="1 to 25 letters, numbers or underscores"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              onBlur={(e) => setUsername(e.currentTarget.value.trim())}
-            />
-            <span className="text-ink-500 text-xs">
-              Use 1 to 25 letters, numbers or underscores. Your username is in your profile's link.
-            </span>
-          </label>
+          <TextField
+            label="Username"
+            required
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- the form's one field
+            autoFocus
+            autoComplete="username"
+            value={username}
+            onChange={setUsername}
+            onBlur={() => setUsername(trimmedUsername)}
+            helper="Use 1 to 25 letters, numbers or underscores. Your username is in your profile's link."
+            error={trimmedUsername ? usernameProblem : undefined}
+            submitted={submitted}
+          />
           <p className="text-ink-700 text-sm wrap-anywhere">
             {trimmedUsername ? `Members will see @${trimmedUsername} on your bets. ` : ''}
             You’ll bet with mana (Ṁ), the club’s play money.
@@ -83,7 +85,7 @@ export default function OnboardingPage() {
         </Col>
       </form>
       {error && (
-        <p className="text-scarlet-600 text-sm" role="alert">
+        <p className="text-error text-sm" role="alert">
           {error}
         </p>
       )}

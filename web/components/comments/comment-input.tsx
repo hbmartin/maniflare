@@ -126,7 +126,13 @@ function CommentInput(props: {
   ) : (
     <Row className={clsx(className, 'mb-2 w-full gap-1 sm:gap-2')}>
       <div className="isolate shrink-0">
-        <Avatar avatarUrl={user?.avatarUrl} username={user?.username} size="sm" />
+        <Avatar
+          avatarUrl={user?.avatarUrl}
+          username={user?.username}
+          name={user?.name}
+          userId={user?.id}
+          size="sm"
+        />
       </div>
       <CommentInputTextArea
         editor={editor}
@@ -236,10 +242,7 @@ export function CommentInputTextArea(props: {
       editor={editor}
       simple
       hideToolbar={hideToolbar}
-      className={clsx(
-        modCommentOn &&
-          'border-purple-400! focus-within:border-purple-500! focus-within:ring-purple-500!'
-      )}
+      className={clsx(modCommentOn && 'border-ink-500!')}
     >
       <Row className={''}>
         {modComment && !isSubmitting && submit && (
@@ -253,7 +256,7 @@ export function CommentInputTextArea(props: {
               className={clsx(
                 'px-2 transition-colors',
                 modCommentOn
-                  ? 'text-purple-600 hover:text-purple-800 dark:text-purple-400 dark:hover:text-purple-300'
+                  ? 'text-ink-1000 hover:text-ink-700'
                   : 'text-ink-500 hover:text-ink-700'
               )}
               onClick={() => modComment.setOn(!modCommentOn)}
@@ -270,10 +273,11 @@ export function CommentInputTextArea(props: {
           submit &&
           (commentTypes[0] === 'comment' || commentTypes[0] === 'top-level-post') && (
             <button
+              aria-label={modCommentOn ? 'Post mod comment' : 'Post comment'}
               className={clsx(
-                'active:bg-ink-300 disabled:text-ink-300 px-4 transition-colors',
+                'active:bg-ink-300 disabled:text-ink-300 min-h-11 px-4 transition-colors',
                 modCommentOn
-                  ? 'text-purple-600 hover:text-purple-800 dark:text-purple-400 dark:hover:text-purple-300'
+                  ? 'text-ink-1000 hover:text-ink-700'
                   : 'text-ink-500 hover:text-ink-700'
               )}
               disabled={!editor || editor.isEmpty}

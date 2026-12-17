@@ -503,7 +503,7 @@ function AchievementsSection(props: { userId: string }) {
         })
         return (
           <Col key={bucket} className="gap-3">
-            <div className="text-ink-800 flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
+            <div className="text-ink-800 flex items-center gap-2 text-sm font-semibold">
               {bucket}
               <span className="bg-ink-200 h-px flex-1" />
             </div>
@@ -570,15 +570,6 @@ function AchievementBadgeCard(props: {
 }) {
   const { title, description, value, rank, percentile, bucket, imageSrc } = props
 
-  const bucketStyle: Record<typeof props.bucket, string> = {
-    'Top 50 members': 'from-fuchsia-500 to-indigo-500',
-    'Top 200 members': 'from-indigo-500 to-sky-500',
-    'Top 1000 members': 'from-sky-500 to-teal-500',
-    'Top 5000 members': 'from-emerald-500 to-lime-500',
-    'Top 20,000 members': 'from-slate-500 to-zinc-500',
-    'To earn': 'from-zinc-400 to-zinc-600',
-  }
-
   return (
     <div
       className="border-ink-200 group relative rounded-xl border p-px transition-shadow hover:shadow-lg"
@@ -586,13 +577,12 @@ function AchievementBadgeCard(props: {
     >
       {rank != null && rank <= 20000 && (
         <div className="absolute right-0 top-0 z-20">
-          <div className="bg-primary-500 text-ink-0 rounded-bl-lg px-2 py-1 text-xs font-semibold shadow-xs">
+          <div className="bg-primary-500 rounded-bl-lg px-2 py-1 text-sm font-semibold tabular-nums text-white shadow-xs">
             #{rank}
           </div>
         </div>
       )}
-      {/* gradient ring */}
-      <div className={clsx('h-full rounded-xl bg-linear-to-br', bucketStyle[bucket])}>
+      <div className="h-full rounded-xl">
         <div className="bg-canvas-0 flex h-full flex-col items-center space-y-3 rounded-[11px] px-4 pb-6 pt-6">
           <div
             className={clsx(

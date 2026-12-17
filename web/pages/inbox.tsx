@@ -304,7 +304,7 @@ function PinnedNotifications({ items }: { items: Notification[] }) {
         </button>
       </div>
       {failed && (
-        <p role="alert" className="text-scarlet-600 px-3">
+        <p role="alert" className="text-error px-3">
           Couldn’t dismiss these updates. Try again.
         </p>
       )}

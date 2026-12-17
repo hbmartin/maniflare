@@ -17,18 +17,6 @@ import { EditCloseTimeModal } from 'web/components/contract/contract-details'
 import { XMarkIcon } from '@heroicons/react/20/solid'
 import { ModActionBadge, ModActionTag } from 'web/components/moderation/mod-action'
 
-function getResolveButtonColor(outcome: resolution | undefined) {
-  return outcome === 'YES'
-    ? 'green'
-    : outcome === 'NO'
-      ? 'red'
-      : outcome === 'CANCEL'
-        ? 'yellow'
-        : outcome === 'MKT'
-          ? 'blue'
-          : 'indigo'
-}
-
 function getResolveButtonLabel(outcome: resolution | undefined, prob: number | undefined) {
   return outcome === 'CANCEL' ? 'N/A' : outcome === 'MKT' ? `${prob ?? ''}%` : (outcome ?? '')
 }
@@ -103,7 +91,11 @@ export function ResolutionPanel(props: {
       <YesNoCancelSelector selected={outcome} onSelect={setOutcome} />
 
       <Spacer h={4} />
-      {!!error && <div className="text-scarlet-500">{error}</div>}
+      {!!error && (
+        <div className="text-error" role="alert">
+          {error}
+        </div>
+      )}
 
       <Row className={'items-center justify-between gap-3'}>
         <div className="text-sm">
@@ -131,7 +123,7 @@ export function ResolutionPanel(props: {
         {!inModal && (
           <ResolveConfirmationButton
             size="xl"
-            color={getResolveButtonColor(outcome)}
+            color="indigo"
             label={getResolveButtonLabel(outcome, prob)}
             marketTitle={contract.question}
             disabled={!outcome}
@@ -141,7 +133,7 @@ export function ResolutionPanel(props: {
         )}
         {inModal && (
           <Button
-            color={getResolveButtonColor(outcome)}
+            color="indigo"
             disabled={!outcome || isSubmitting}
             loading={isSubmitting}
             onClick={resolve}
@@ -181,10 +173,7 @@ export function ResolveHeader(props: {
               {!isCreator && <ModActionTag className="mr-2" />}
               If {isCreator ? 'your' : 'this'} market closed too early{' '}
             </span>
-            <Button
-              color={isCreator ? 'gray' : 'purple-outline'}
-              onClick={() => setIsEditingCloseTime(true)}
-            >
+            <Button color="gray-outline" onClick={() => setIsEditingCloseTime(true)}>
               {!isCreator && <ModActionBadge className="mr-1" />}
               Extend the close time
             </Button>

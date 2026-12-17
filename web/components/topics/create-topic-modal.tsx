@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { createGroup } from 'web/lib/api/api'
 import { Col } from '../layout/col'
 import { Modal, SCROLLABLE_MODAL_CLASS } from '../layout/modal'
-import { Input } from '../widgets/input'
+import { TextField } from '../widgets/text-field'
 import { PrivacyStatusView } from './topic-privacy-modal'
 import { Button } from 'web/components/buttons/button'
 import { Row } from 'web/components/layout/row'
@@ -66,19 +66,15 @@ export function CreateTopicModal(props: {
         </Col>
         {errorText && <div className={'text-error'}>{errorText}</div>}
 
-        <Col>
-          <label htmlFor="topic-name" className="mb-2 ml-1 mt-0">
-            Topic name
-          </label>
-          <Input
-            id="topic-name"
-            placeholder={'Your topic name'}
-            disabled={isSubmitting}
-            value={name}
-            maxLength={MAX_GROUP_NAME_LENGTH}
-            onChange={(e) => setName(e.target.value || '')}
-          />
-        </Col>
+        <TextField
+          id="topic-name"
+          label="Topic name"
+          placeholder="Your topic name"
+          disabled={isSubmitting}
+          value={name}
+          maxLength={MAX_GROUP_NAME_LENGTH}
+          onChange={setName}
+        />
 
         <Col>
           <span className="mb-2 ml-1 mt-0">Type</span>

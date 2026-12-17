@@ -1,63 +1,75 @@
 import Router from 'next/router'
 import clsx from 'clsx'
-import {
-  memo,
-  MouseEvent,
-  useEffect,
-  useState,
-  type ComponentType,
-  type MouseEventHandler,
-} from 'react'
-import { UserCircleIcon, UserIcon, UsersIcon } from '@heroicons/react/20/solid'
+import { memo, MouseEvent, useState } from 'react'
 import Image from 'next/image'
-import { floor } from 'lodash'
-import { isFresh } from 'web/components/user/profile-username'
-import { LuSprout } from 'react-icons/lu'
+
+import { DEFAULT_AVATAR_URL } from 'common/user'
 
 export type AvatarSizeType = '2xs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+
+const SIZES = {
+  '2xs': { px: 16, box: 'h-4 w-4 text-[0.5rem]' },
+  xs: { px: 24, box: 'h-6 w-6 text-[0.625rem]' },
+  sm: { px: 32, box: 'h-8 w-8 text-xs' },
+  md: { px: 40, box: 'h-10 w-10 text-sm' },
+  lg: { px: 48, box: 'h-12 w-12 text-base' },
+  xl: { px: 96, box: 'h-24 w-24 text-3xl' },
+}
+
+// Pastel initials until a Member adds a photo: each Member keeps one of these,
+// picked from their id. No purple, so it never reads as the accent or a badge.
+const PASTELS = [
+  'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100',
+  'bg-sky-100 text-sky-800 dark:bg-sky-900 dark:text-sky-100',
+  'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-100',
+  'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100',
+  'bg-lime-100 text-lime-800 dark:bg-lime-900 dark:text-lime-100',
+  'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-100',
+  'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-100',
+  'bg-pink-100 text-pink-800 dark:bg-pink-900 dark:text-pink-100',
+]
+
+/** The same pastel for a Member everywhere: a hash of their id (or username). */
+export function avatarPastel(key: string) {
+  let hash = 0
+  for (const char of key) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
+  return PASTELS[hash % PASTELS.length]
+}
+
+/** Up to two initials: the first letters of the name's first two words. */
+export function avatarInitials(name: string) {
+  const words = name.trim().replace(/^@/, '').split(/\s+/)
+  const letters = words
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0] ?? '')
+    .join('')
+  return letters.toUpperCase() || '?'
+}
+
+const isPhoto = (url: string | undefined): url is string =>
+  !!url && url !== DEFAULT_AVATAR_URL && !/\.gif(\?|$)/i.test(url)
+
 export const Avatar = memo(
   (props: {
     username?: string
+    /** The Member's name, for their initials; their username if not given. */
+    name?: string
+    /** The Member's id, which picks their pastel; their username if not given. */
+    userId?: string
     avatarUrl?: string
     noLink?: boolean
     size?: AvatarSizeType
     className?: string
     preventDefault?: boolean
+    /** @deprecated Ignored: an avatar no longer marks new Members. */
     createdTime?: number
-    fallbackIcon?: ComponentType<{ className?: string; onClick?: MouseEventHandler<SVGSVGElement> }>
   }) => {
-    const {
-      username,
-      noLink,
-      size,
-      className,
-      preventDefault,
-      createdTime,
-      fallbackIcon: FallbackIcon = UserCircleIcon,
-    } = props
-    const [avatarUrl, setAvatarUrl] = useState(props.avatarUrl)
-    useEffect(() => setAvatarUrl(props.avatarUrl), [props.avatarUrl])
-    const s =
-      size == '2xs'
-        ? 4
-        : size == 'xs'
-          ? 6
-          : size == 'sm'
-            ? 8
-            : size == 'md'
-              ? 10
-              : size == 'lg'
-                ? 12
-                : size == 'xl'
-                  ? 24
-                  : 10
-    const sizeInPx = s * 4
-
-    const isUserFresh = createdTime ? isFresh(createdTime) : false
-
-    // Check if the avatar URL is a GIF (potentially animated) and exclude it
-    const isAnimatedFormat = avatarUrl?.toLowerCase().match(/\.gif(\?|$)/)
-    const shouldShowImage = avatarUrl && !isAnimatedFormat
+    const { username, name, userId, avatarUrl, noLink, size = 'md', className } = props
+    const { preventDefault } = props
+    // A photo that fails to load (a 403 from its host, say) falls back to initials.
+    const [failed, setFailed] = useState<string>()
+    const { px, box } = SIZES[size]
+    const label = name ?? username
 
     const onClick = (e: MouseEvent) => {
       if (!noLink && username) {
@@ -69,64 +81,51 @@ export const Avatar = memo(
       }
     }
 
-    // there can be no avatar URL or username in the feed, we show a "submit comment"
-    // item with a fake grey user circle guy even if you aren't signed in
+    if (isPhoto(avatarUrl) && avatarUrl !== failed) {
+      return (
+        <Image
+          width={px}
+          height={px}
+          className={clsx(
+            'bg-canvas-0 my-0 block shrink-0 rounded-full object-cover',
+            box,
+            !noLink && 'cursor-pointer',
+            className
+          )}
+          src={avatarUrl}
+          onClick={onClick}
+          alt={`${username ?? 'Unknown member'} avatar`}
+          onError={() => setFailed(avatarUrl)}
+        />
+      )
+    }
     return (
-      <div className={clsx(isUserFresh && 'relative h-fit w-fit')}>
-        {shouldShowImage ? (
-          <Image
-            width={sizeInPx}
-            height={sizeInPx}
-            className={clsx(
-              'bg-canvas-0 my-0 shrink-0 rounded-full object-cover',
-              `w-${s} h-${s}`,
-              !noLink && 'cursor-pointer',
-              isUserFresh && 'ring-1 ring-green-500',
-              className
-            )}
-            style={{ maxWidth: `${s * 0.25}rem` }}
-            src={avatarUrl}
-            onClick={onClick}
-            alt={`${username ?? 'Unknown member'} avatar`}
-            onError={() => {
-              // If the image doesn't load, clear the avatarUrl to show the default
-              // Mostly for localhost, when getting a 403 from googleusercontent
-              setAvatarUrl('')
-            }}
-          />
-        ) : (
-          <FallbackIcon
-            className={clsx(
-              `bg-canvas-0 shrink-0 rounded-full w-${s} h-${s} text-ink-500`,
-              isUserFresh && 'ring-1 ring-green-500',
-              className
-            )}
-            onClick={onClick}
-          />
+      // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- the name beside it is the link
+      <span
+        role="img"
+        aria-label={`${username ?? 'Unknown member'} avatar`}
+        className={clsx(
+          'flex shrink-0 select-none items-center justify-center rounded-full font-semibold leading-none',
+          box,
+          label ? avatarPastel(userId ?? username ?? label) : 'bg-ink-200 text-ink-600',
+          !noLink && username && 'cursor-pointer',
+          className
         )}
-        {isUserFresh && (
-          <div className="absolute -right-2 top-[-0.41rem] rotate-45">
-            <LuSprout className="h-4 w-4 text-green-500" />
-          </div>
-        )}
-      </div>
+        onClick={onClick}
+      >
+        {label ? avatarInitials(label).slice(0, size === '2xs' ? 1 : 2) : '?'}
+      </span>
     )
   }
 )
 
-export function EmptyAvatar(props: { className?: string; size?: number; multi?: boolean }) {
-  const { className, size = 8, multi } = props
-  const insize = size - floor(size / 3)
-  const Icon = multi ? UsersIcon : UserIcon
-
-  return (
-    <div
-      className={clsx(
-        `flex shrink-0 h-${size} w-${size} bg-ink-200 items-center justify-center rounded-full`,
-        className
-      )}
-    >
-      <Icon className={`h-${insize} w-${insize} text-ink-500`} aria-hidden />
-    </div>
-  )
+/** A neutral circle where no Member is known yet. */
+export function EmptyAvatar(props: {
+  className?: string
+  size?: number
+  /** Kept for callers; a group shows the same circle. */
+  multi?: boolean
+}) {
+  const { className, size = 8 } = props
+  return <div className={clsx(`h-${size} w-${size} bg-ink-200 shrink-0 rounded-full`, className)} />
 }

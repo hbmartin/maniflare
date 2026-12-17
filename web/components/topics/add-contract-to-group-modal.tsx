@@ -85,7 +85,7 @@ export const AddContractToGroupButton = (props: { groupSlug: string }) => {
   return (
     <>
       {addPermission !== 'none' && (
-        <Button color={modAction ? 'purple' : undefined} onClick={() => setOpen(true)}>
+        <Button onClick={() => setOpen(true)}>
           {modAction && <ModActionBadge className="mr-1" />}
           Add a market
         </Button>

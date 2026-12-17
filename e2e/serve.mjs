@@ -75,6 +75,10 @@ const vars = {
     'me-performance@e2e.test',
     'ui-club@e2e.test',
     'ui-club-author@e2e.test',
+    // Stage 4, design system (e2e/ui-design.spec.ts).
+    'ui-design-admin@e2e.test',
+    'ui-design-bettor@e2e.test',
+    'ui-design-newcomer@e2e.test',
     'deactivated@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',

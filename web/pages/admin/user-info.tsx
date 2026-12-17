@@ -160,7 +160,13 @@ export default function AdminUserInfoPage() {
                       className="hover:bg-canvas-50 flex w-full items-center gap-3 p-3 text-left"
                       onClick={() => selectUser(user)}
                     >
-                      <Avatar username={user.username} avatarUrl={user.avatarUrl} size="sm" />
+                      <Avatar
+                        username={user.username}
+                        name={user.name}
+                        userId={user.id}
+                        avatarUrl={user.avatarUrl}
+                        size="sm"
+                      />
                       <div className="min-w-0 flex-1">
                         <div className="font-medium">
                           @{user.username}
@@ -197,6 +203,8 @@ export default function AdminUserInfoPage() {
               <Row className="mb-4 items-center gap-4">
                 <Avatar
                   username={selectedUser.username}
+                  name={selectedUser.name}
+                  userId={selectedUser.id}
                   avatarUrl={selectedUser.avatarUrl}
                   size="lg"
                 />
@@ -286,7 +294,7 @@ export default function AdminUserInfoPage() {
               </div>
 
               <Row className="gap-3">
-                <Button type="button" color="gray" onClick={() => setSelectedUser(null)}>
+                <Button type="button" color="gray-outline" onClick={() => setSelectedUser(null)}>
                   Cancel
                 </Button>
               </Row>

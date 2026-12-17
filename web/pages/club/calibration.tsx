@@ -90,7 +90,7 @@ function CalibrationCard(props: {
   return (
     <div className="border-ink-200 dark:border-ink-300 bg-canvas-0 hover:shadow-ink-900/5 relative overflow-hidden rounded-2xl border shadow-xs transition-shadow duration-300 hover:shadow-lg">
       {/* Card Header */}
-      <div className="border-ink-100 dark:border-ink-200 from-canvas-0 via-canvas-0 to-primary-50/30 dark:to-primary-900/10 border-b bg-linear-to-r px-6 py-5">
+      <div className="border-ink-100 dark:border-ink-200 border-b px-6 py-5">
         <Row className="flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-ink-900 text-xl font-semibold tracking-tight">
@@ -116,12 +116,10 @@ function CalibrationCard(props: {
         </div>
 
         {/* Chart Container */}
-        <div className="border-ink-100 dark:border-ink-200 from-canvas-50/50 to-canvas-0 relative rounded-xl border bg-linear-to-br p-4 sm:p-6">
+        <div className="border-ink-100 dark:border-ink-200 bg-canvas-0 relative rounded-xl border p-4 sm:p-6">
           {/* Y-axis label */}
           <div className="absolute -left-2 top-1/2 -translate-y-1/2 -rotate-90">
-            <span className="text-ink-500 whitespace-nowrap text-xs font-medium uppercase tracking-wider">
-              Resolved yes
-            </span>
+            <span className="text-ink-600 whitespace-nowrap text-sm font-medium">Resolved yes</span>
           </div>
 
           {/* Chart */}
@@ -133,9 +131,7 @@ function CalibrationCard(props: {
 
           {/* X-axis label */}
           <div className="mt-4 text-center">
-            <span className="text-ink-500 text-xs font-medium uppercase tracking-wider">
-              Market chance
-            </span>
+            <span className="text-ink-600 text-sm font-medium">Market chance</span>
           </div>
         </div>
 
@@ -193,7 +189,7 @@ function CalibrationCard(props: {
                 </MethodologyStep>
               </ol>
               <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 dark:border-amber-800/50 dark:bg-amber-900/20">
-                <p className="text-xs leading-relaxed text-amber-800 dark:text-amber-200">
+                <p className="text-sm leading-relaxed text-amber-800 dark:text-amber-200">
                   <span className="font-semibold">Note:</span> This methodology uses bet-weighted
                   rather than time-weighted calibration. Market calibration may be better than
                   reflected here, as large miscalibrated bets are usually corrected immediately.
@@ -271,7 +267,7 @@ function CalibrationChart(props: {
       }
       Tooltip={({ point }) => (
         <div className="text-ink-900 text-sm">
-          <div className="text-ink-500 mb-1 text-xs uppercase tracking-wide">Calibration point</div>
+          <div className="text-ink-600 mb-1 text-sm">Calibration point</div>
           <div className="font-semibold">Predicted: {formatPct(point.x)}</div>
           <div className="font-semibold">Actual: {formatPct(point.y)}</div>
         </div>

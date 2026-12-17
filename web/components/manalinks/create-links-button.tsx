@@ -48,7 +48,7 @@ export function CreateLinksButton(props: {
         </Col>
       </Modal>
 
-      <Button color={'purple'} onClick={() => setOpen(true)} className={clsx('whitespace-nowrap')}>
+      <Button color="indigo" onClick={() => setOpen(true)} className={clsx('whitespace-nowrap')}>
         <ModActionBadge admin className="mr-1" />
         Create a Manalink
       </Button>

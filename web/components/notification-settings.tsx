@@ -218,7 +218,6 @@ function NotificationSettingLine(props: {
 
   const navigateToSection = useContext(SectionRoutingContext)
   const highlight = navigateToSection === subscriptionTypeKey
-  const isOptOutSection = subscriptionTypeKey === 'opt_out_all'
   // An email's settings link names the line it's about: bring it into view.
   const line = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -253,7 +252,6 @@ function NotificationSettingLine(props: {
             }
             label={'Web'}
             disabled={optOutAll.includes('browser')}
-            colorMode={isOptOutSection ? 'warning' : 'primary'}
           />
           {emailsEnabled.includes(subscriptionTypeKey) && (
             <SwitchSetting
@@ -272,14 +270,13 @@ function NotificationSettingLine(props: {
                   setEnabled: setEmailEnabled,
                 })
               }
-              colorMode={isOptOutSection ? 'warning' : 'primary'}
               label={'Email'}
               disabled={optOutAll.includes('email')}
             />
           )}
         </Row>
         {error && (
-          <span role="alert" className="text-scarlet-600">
+          <span role="alert" className="text-error">
             {error}
           </span>
         )}

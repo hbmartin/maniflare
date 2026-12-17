@@ -78,7 +78,7 @@ export const FollowMarketButton = (props: {
     <>
       <Button
         size="xs"
-        color={following ? 'indigo-white' : 'gray-outline'}
+        color={following ? 'gray-white' : 'gray-outline'}
         className="min-h-11 min-w-24 gap-1 sm:min-w-28 motion-safe:transition-transform motion-safe:enabled:hover:-translate-y-0.5 motion-safe:enabled:active:scale-[.98]"
         aria-label={
           failed ? 'Retry follow status' : following ? 'Unfollow market' : 'Follow market'

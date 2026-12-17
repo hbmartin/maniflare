@@ -15,6 +15,7 @@ import { Select } from 'web/components/widgets/select'
 import ShortToggle from 'web/components/widgets/short-toggle'
 import { RangeSlider, Slider } from 'web/components/widgets/slider'
 import { Subtitle } from 'web/components/widgets/subtitle'
+import { emailError, TextField } from 'web/components/widgets/text-field'
 import { Title } from 'web/components/widgets/title'
 
 export default function StylePage() {
@@ -40,6 +41,7 @@ export default function StylePage() {
         <LoadingIndicator />
       </div>
       <Subtitle>Inputs</Subtitle>
+      <TextFieldExample />
       <div className="flex flex-wrap gap-2">
         <Input placeholder="Input" />
         <Input disabled placeholder="Input disabled=true" />
@@ -65,6 +67,38 @@ export default function StylePage() {
   )
 }
 
+function TextFieldExample() {
+  const [email, setEmail] = useState('')
+  const [submitted, setSubmitted] = useState(false)
+  const [sent, setSent] = useState(false)
+  return (
+    <form
+      noValidate
+      className="max-w-md"
+      onSubmit={(e) => {
+        e.preventDefault()
+        setSubmitted(true)
+        setSent(!emailError(email))
+      }}
+    >
+      <TextField
+        label="Email"
+        type="email"
+        value={email}
+        onChange={(value) => {
+          setEmail(value)
+          setSent(false)
+        }}
+        helper={sent ? 'Sent.' : 'The error waits until you leave the field or press Send.'}
+        error={emailError(email)}
+        submitted={submitted}
+        success={sent}
+        action={{ label: 'Send' }}
+      />
+    </form>
+  )
+}
+
 function ButtonSection() {
   const [disabled, setDisabled] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -73,49 +107,22 @@ function ButtonSection() {
     <>
       <div className="flex flex-wrap gap-2">
         <Button disabled={disabled} loading={loading}>
-          indigo
-        </Button>
-        <Button disabled={disabled} loading={loading} color="indigo-outline">
-          indigo-outline
-        </Button>
-        <Button disabled={disabled} loading={loading} color="gradient">
-          gradient
-        </Button>
-        <Button disabled={disabled} loading={loading} color="gradient-pink">
-          gradient-pink
-        </Button>
-        <Button disabled={disabled} loading={loading} color="gold">
-          gold
-        </Button>
-        <Button disabled={disabled} loading={loading} color="blue">
-          blue
-        </Button>
-        <Button disabled={disabled} loading={loading} color="gray">
-          gray
+          Primary (indigo)
         </Button>
         <Button disabled={disabled} loading={loading} color="gray-outline">
-          gray-outline
+          Secondary (gray-outline)
         </Button>
         <Button disabled={disabled} loading={loading} color="gray-white">
-          gray-white
-        </Button>
-        <Button disabled={disabled} loading={loading} color="green">
-          green
-        </Button>
-        <Button disabled={disabled} loading={loading} color="green-outline">
-          green-outline
-        </Button>
-        <Button disabled={disabled} loading={loading} color="yellow">
-          yellow
-        </Button>
-        <Button disabled={disabled} loading={loading} color="yellow-outline">
-          yellow-outline
+          Ghost (gray-white)
         </Button>
         <Button disabled={disabled} loading={loading} color="red">
-          red
+          Danger (red)
         </Button>
-        <Button disabled={disabled} loading={loading} color="red-outline">
-          red-outline
+        <Button disabled={disabled} loading={loading} color="green">
+          Bet YES (green)
+        </Button>
+        <Button disabled={disabled} loading={loading} color="red">
+          Bet NO (red)
         </Button>
       </div>
 

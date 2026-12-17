@@ -464,7 +464,7 @@ module.exports = {
           950: '#3e1316',
         },
         warning: '#F0D630',
-        error: '#E70D3D',
+        error: 'rgb(var(--color-error) / <alpha-value>)',
         scarlet: {
           50: 'rgb(var(--color-no-50) /  <alpha-value>)',
           100: 'rgb(var(--color-no-100) / <alpha-value>)',
@@ -477,6 +477,9 @@ module.exports = {
           800: 'rgb(var(--color-no-800) / <alpha-value>)',
           900: 'rgb(var(--color-no-900) / <alpha-value>)',
           950: 'rgb(var(--color-no-950) / <alpha-value>)',
+          // The Bet NO and danger fill behind white text, in both themes.
+          solid: 'rgb(var(--color-no-solid) / <alpha-value>)',
+          'solid-hover': 'rgb(var(--color-no-solid-hover) / <alpha-value>)',
         },
         teal: {
           50: 'rgb(var(--color-yes-50) /  <alpha-value>)',
@@ -490,6 +493,9 @@ module.exports = {
           800: 'rgb(var(--color-yes-800) / <alpha-value>)',
           900: 'rgb(var(--color-yes-900) / <alpha-value>)',
           950: 'rgb(var(--color-yes-950) / <alpha-value>)',
+          // The Bet YES fill behind white text, in both themes.
+          solid: 'rgb(var(--color-yes-solid) / <alpha-value>)',
+          'solid-hover': 'rgb(var(--color-yes-solid-hover) / <alpha-value>)',
         },
       },
       // https://github.com/tailwindlabs/tailwindcss-typography?tab=readme-ov-file#customizing-the-css

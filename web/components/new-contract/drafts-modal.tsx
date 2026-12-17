@@ -117,7 +117,7 @@ export function DraftsModal(props: {
                       </Button>
                       <Button
                         className="min-h-11"
-                        color="red-outline"
+                        color={confirm === id ? 'red' : 'gray-outline'}
                         onClick={() => (confirm === id ? deleteDraft(id) : setConfirm(id))}
                         disabled={deletingDraftId !== null}
                         loading={deletingDraftId === id}

@@ -83,7 +83,7 @@ export const CloseTimeSection = (props: {
           ariaLabel="Close date presets"
           choicesMap={closeDateMap}
           disabled={submitState === 'LOADING'}
-          className={clsx('flex-wrap gap-1!', outcomeType == 'POLL' ? 'text-xs sm:text-sm' : '')}
+          className={clsx('flex-wrap gap-1!', outcomeType == 'POLL' ? 'text-sm' : '')}
         />
       </Row>
       {!neverCloses && (

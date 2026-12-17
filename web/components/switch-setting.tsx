@@ -1,7 +1,7 @@
 import { Switch } from '@headlessui/react'
 import clsx from 'clsx'
 import { Tooltip } from 'web/components/widgets/tooltip'
-import ShortToggle, { ToggleColorMode } from './widgets/short-toggle'
+import ShortToggle from './widgets/short-toggle'
 
 export const SwitchSetting = (props: {
   checked: boolean
@@ -10,9 +10,8 @@ export const SwitchSetting = (props: {
   disabled: boolean
   context?: string
   pending?: boolean
-  colorMode?: ToggleColorMode
 }) => {
-  const { colorMode, checked, onChange, label, disabled } = props
+  const { checked, onChange, label, disabled } = props
   return (
     <Switch.Group as="div" className="flex items-center gap-3">
       <Tooltip
@@ -24,12 +23,7 @@ export const SwitchSetting = (props: {
               : ''
         }
       >
-        <ShortToggle
-          colorMode={colorMode}
-          on={checked}
-          setOn={onChange}
-          disabled={disabled || props.pending}
-        />
+        <ShortToggle on={checked} setOn={onChange} disabled={disabled || props.pending} />
       </Tooltip>
       <Switch.Label
         className={clsx(

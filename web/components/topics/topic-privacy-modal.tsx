@@ -16,7 +16,7 @@ export function PrivacyStatusView(props: {
     <Col
       className={clsx(
         'cursor-pointer rounded-lg px-4 py-2',
-        isSelected ? 'from-primary-100 ring-primary-500 bg-linear-to-br to-transparent ring-2' : '',
+        isSelected ? 'bg-primary-50 ring-primary-500 ring-2' : '',
         size == 'md' ? 'gap-1' : ''
       )}
       onClick={onClick}

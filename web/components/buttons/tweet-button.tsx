@@ -5,7 +5,7 @@ import { formatMoney } from 'common/util/format'
 import { getShareUrl } from 'common/util/share'
 import { trackCallback } from 'web/lib/service/analytics'
 import { buttonClass } from './button'
-import { PiXLogo } from 'react-icons/pi'
+import { XLogoIcon } from 'web/components/icons/x-logo-icon'
 
 export function TweetButton(props: { tweetText: string; className?: string }) {
   const { tweetText, className } = props
@@ -18,7 +18,7 @@ export function TweetButton(props: { tweetText: string; className?: string }) {
       target="_blank"
       rel="noreferrer"
     >
-      <PiXLogo className="h-4 w-4" />
+      <XLogoIcon className="h-4 w-4" />
       <span>Share</span>
     </a>
   )

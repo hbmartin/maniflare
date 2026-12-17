@@ -16,11 +16,7 @@ export function UnresolveButton(props: { contractId: string; modAction?: boolean
 
   return (
     <>
-      <Button
-        size="2xs"
-        color={modAction ? 'purple-outline' : 'gray'}
-        onClick={() => setOpen(true)}
-      >
+      <Button size="2xs" color="gray-outline" onClick={() => setOpen(true)}>
         {modAction && <ModActionBadge className="mr-1" />}
         Unresolve
       </Button>
@@ -29,7 +25,7 @@ export function UnresolveButton(props: { contractId: string; modAction?: boolean
         open={open}
         setOpen={setOpen}
       >
-        <h1 className="dark:text-warning mb-4 block text-2xl font-normal">⚠️ Unresolve</h1>
+        <h2 className="mb-4 text-xl font-semibold">Unresolve this market?</h2>
         <div className="text-ink-700 mb-3">
           Unresolving will undo the resolution of this market. This will take back any payouts from
           members and put them back in the market. If you are sure you want to do this, type in
@@ -37,7 +33,7 @@ export function UnresolveButton(props: { contractId: string; modAction?: boolean
         </div>
         <Row className={'gap-2'}>
           <Input
-            className="w-40 text-xs"
+            className="w-40 text-sm"
             type="text"
             placeholder="UNRESOLVE"
             value={text}
@@ -61,7 +57,7 @@ export function UnresolveButton(props: { contractId: string; modAction?: boolean
             loading={unresolving}
             disabled={text !== 'UNRESOLVE' || unresolving}
             size="xs"
-            color="yellow"
+            color="red"
           >
             Unresolve
           </Button>

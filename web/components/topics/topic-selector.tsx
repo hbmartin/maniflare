@@ -186,7 +186,7 @@ export function TopicSelector(props: {
                   )}
                 >
                   <Row className="items-center gap-2">
-                    <PlusCircleIcon className="h-4 w-4 text-teal-500" />
+                    <PlusCircleIcon className="h-4 w-4 text-teal-700" />
                     <span className="text-sm">Create a new topic</span>
                   </Row>
                 </ComboboxOption>
@@ -273,7 +273,7 @@ export function TopicPillSelector(props: {
             <div className="flex">
               <input
                 type="text"
-                className="bg-ink-200 dark:bg-ink-300 focus:ring-primary-500 mx-1 mb-1 w-full rounded-md border-none px-3 py-0.5 text-xs"
+                className="bg-ink-200 dark:bg-ink-300 focus:ring-primary-500 mx-1 mb-1 w-full rounded-md border-none px-3 py-0.5 text-sm"
                 placeholder="search"
                 // eslint-disable-next-line jsx-a11y/no-autofocus -- the field just opened
                 autoFocus

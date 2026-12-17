@@ -144,7 +144,7 @@ export function EmbedModal(props: {
 
         <Row className="gap-2">
           <Button
-            color={embed ? 'indigo' : 'gray'}
+            color={embed ? 'indigo' : 'gray-outline'}
             style={{ cursor: embed ? 'pointer' : 'not-allowed' }}
             onClick={() => {
               if (editor && embed) {
@@ -159,7 +159,7 @@ export function EmbedModal(props: {
             {isXPost ? 'Insert link' : 'Embed'}
           </Button>
           <Button
-            color="gray"
+            color="gray-outline"
             onClick={() => {
               setInput('')
               setOpen(false)

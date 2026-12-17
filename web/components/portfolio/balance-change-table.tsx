@@ -16,18 +16,23 @@ import {
 } from 'common/balance-change'
 import Link from 'next/link'
 import {
-  FaArrowRightArrowLeft,
-  FaArrowTrendDown,
-  FaArrowTrendUp,
-  FaBackward,
-} from 'react-icons/fa6'
+  ArrowsRightLeftIcon,
+  ArrowTrendingDownIcon,
+  ArrowTrendingUpIcon,
+  BackwardIcon,
+  BanknotesIcon,
+  BuildingLibraryIcon,
+  CheckCircleIcon,
+  GiftIcon,
+  HeartIcon,
+} from '@heroicons/react/20/solid'
+import { DropletIcon } from 'web/components/icons/droplet-icon'
 import { contractPathWithoutContract } from 'common/contract'
 import { linkClass } from 'web/components/widgets/site-link'
 import { ScaleIcon } from '@heroicons/react/24/outline'
 import { CalendarIcon } from '@heroicons/react/20/solid'
 import { Input } from 'web/components/widgets/input'
 import { assertUnreachable } from 'common/util/types'
-import { AnyTxnCategory } from 'common/txn'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { Button } from 'web/components/buttons/button'
 import { QuestType } from 'common/quest'
@@ -303,15 +308,11 @@ function ChangeIcon(props: {
   const image = (
     <>
       <div
-        className={clsx(avatarSize === 'sm' ? 'h-8 w-8' : 'h-10 w-10', 'rounded-full', className)}
-      />
-      <div
-        className="absolute  self-center text-lg"
-        style={{
-          top: '50%',
-          right: '50%',
-          transform: 'translate(50%, -50%)',
-        }}
+        className={clsx(
+          avatarSize === 'sm' ? 'h-8 w-8' : 'h-10 w-10',
+          'flex items-center justify-center rounded-full',
+          className
+        )}
       >
         {symbol}
       </div>
@@ -364,26 +365,27 @@ const BetBalanceChangeRow = (props: {
           slug={slug ? contractPathWithoutContract(creatorUsername, slug) : undefined}
           symbol={
             type === 'loan_payment' ? (
-              '🏦'
+              <BuildingLibraryIcon className="h-5 w-5" aria-hidden />
             ) : (
               <div>
                 {direction === 'up' ? (
-                  <FaArrowTrendUp className={'h-5 w-5 '} />
+                  <ArrowTrendingUpIcon className={'h-5 w-5 '} />
                 ) : direction === 'down' ? (
-                  <FaArrowTrendDown className={'h-5 w-5'} />
+                  <ArrowTrendingDownIcon className={'h-5 w-5'} />
                 ) : (
-                  <FaArrowRightArrowLeft className={'h-4 w-4'} />
+                  <ArrowsRightLeftIcon className={'h-4 w-4'} />
                 )}
               </div>
             )
           }
-          className={
+          className={clsx(
+            'bg-ink-100',
             direction === 'up'
-              ? 'bg-teal-500'
+              ? 'text-teal-700'
               : direction === 'down'
-                ? 'bg-scarlet-400'
-                : 'bg-blue-400'
-          }
+                ? 'text-red-700 dark:text-red-400'
+                : 'text-ink-700'
+          )}
         />
       </Col>
       <Col className={'w-full overflow-x-hidden'}>
@@ -400,7 +402,7 @@ const BetBalanceChangeRow = (props: {
           )}
           <span
             className={clsx(
-              'inline-flex whitespace-nowrap',
+              'inline-flex whitespace-nowrap tabular-nums',
               amount > 0 ? 'text-teal-700' : 'text-ink-600'
             )}
           >
@@ -436,25 +438,6 @@ const TxnBalanceChangeRow = (props: {
   const { change, balance, avatarSize, hideBalance } = props
   const { contract, amount, type, user, description } = change
 
-  const reasonToBgClassNameMap: Partial<{
-    [key in AnyTxnCategory]: string
-  }> = {
-    QUEST_REWARD: 'bg-amber-400',
-    CREATE_CONTRACT_ANTE: 'bg-indigo-400',
-    CONTRACT_RESOLUTION_PAYOUT: 'bg-yellow-200',
-    CONTRACT_UNDO_RESOLUTION_PAYOUT: 'bg-canvas-100',
-    SIGNUP_BONUS: 'bg-yellow-200',
-    LEAGUE_PRIZE: 'bg-indigo-400',
-    BOUNTY_POSTED: 'bg-indigo-400',
-    BOUNTY_AWARDED: 'bg-teal-600',
-    MANA_PAYMENT: 'bg-teal-400',
-    LOAN: 'bg-amber-500',
-    MARGIN_LOAN: 'bg-amber-500',
-    ADD_SUBSIDY: 'bg-red-100',
-    UNIQUE_BETTOR_BONUS: 'bg-sky-400',
-    ADMIN_REWARD: 'bg-linear-to-br from-pink-300 via-purple-300 to-primary-400',
-  }
-
   return (
     <Row className={'gap-2'}>
       <Col className={'mt-0.5'}>
@@ -467,19 +450,19 @@ const TxnBalanceChangeRow = (props: {
           }
           symbol={
             type === 'MANA_PAYMENT' ? (
-              '💸'
+              <BanknotesIcon className="h-5 w-5" aria-hidden />
             ) : type === 'ADD_SUBSIDY' ? (
-              '💧'
+              <DropletIcon className="h-5 w-5" level="full" aria-hidden />
             ) : type === 'CONTRACT_RESOLUTION_PAYOUT' ? (
-              '🎉'
+              <CheckCircleIcon className="h-5 w-5" aria-hidden />
             ) : type === 'CONTRACT_UNDO_RESOLUTION_PAYOUT' ? (
-              <FaBackward className={'h-5 w-5 text-white'} />
+              <BackwardIcon className="h-5 w-5" aria-hidden />
             ) : type === 'CREATE_CONTRACT_ANTE' || type === 'BOUNTY_POSTED' ? (
-              <ScaleIcon className={'-ml-px mb-1 h-5 w-5'} />
+              <ScaleIcon className="h-5 w-5" aria-hidden />
             ) : type === 'ADMIN_REWARD' ? (
-              '❤️'
+              <HeartIcon className="h-5 w-5" aria-hidden />
             ) : type === 'LOAN' || type === 'MARGIN_LOAN' ? (
-              '🏦'
+              <BuildingLibraryIcon className="h-5 w-5" aria-hidden />
             ) : [
                 'UNIQUE_BETTOR_BONUS',
                 'SIGNUP_BONUS',
@@ -487,12 +470,12 @@ const TxnBalanceChangeRow = (props: {
                 'LEAGUE_PRIZE',
                 'BOUNTY_AWARDED',
               ].includes(type) ? (
-              '🎁'
+              <GiftIcon className="h-5 w-5" aria-hidden />
             ) : (
               ''
             )
           }
-          className={reasonToBgClassNameMap[type] ?? 'bg-canvas-100'}
+          className="bg-ink-100 text-ink-700"
         />
       </Col>
       <Col className={'w-full'}>
@@ -512,7 +495,9 @@ const TxnBalanceChangeRow = (props: {
             <div className={clsx('line-clamp-2')}>{txnTitle(change)}</div>
           )}
 
-          <span className={clsx('shrink-0', amount > 0 ? 'text-teal-700' : 'text-ink-600')}>
+          <span
+            className={clsx('shrink-0 tabular-nums', amount > 0 ? 'text-teal-700' : 'text-ink-600')}
+          >
             {amount > 0 ? '+' : '-'}
             {formatMoney(amount).replace('-', '')}
           </span>

@@ -1,3 +1,4 @@
+import { ApiMark } from 'web/components/widgets/api-mark'
 import {
   EllipsisHorizontalIcon,
   EyeSlashIcon,
@@ -15,8 +16,7 @@ import { buildArray } from 'common/util/array'
 import { formatPercent } from 'common/util/format'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import { PiPushPinBold } from 'react-icons/pi'
-import { TiPin } from 'react-icons/ti'
+import { PushPinIcon } from 'web/components/icons/push-pin-icon'
 import { useAdminOrMod } from 'web/hooks/use-admin'
 
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
@@ -36,7 +36,6 @@ import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 import { OutcomeLabel } from '../outcome-label'
 import { UserHovercard } from '../user/user-hovercard'
-import { InfoTooltip } from '../widgets/info-tooltip'
 import { UserLink } from '../widgets/user-link'
 import { commenterAndBettorMatch } from 'web/components/comments/comment-thread-style'
 import { CommentEditHistoryButton } from './comment-edit-history-button'
@@ -161,7 +160,7 @@ export function FeedCommentHeader(props: {
               linkClassName="text-ink-500"
             />
           )}
-          {!inTimeline && isApi && <InfoTooltip text="Placed via API">🤖</InfoTooltip>}
+          {!inTimeline && isApi && <ApiMark />}
         </span>
         <Row className="gap-1">
           {!inTimeline && menuProps && (
@@ -173,12 +172,18 @@ export function FeedCommentHeader(props: {
             />
           )}
           {bountyAwarded && bountyAwarded > 0 && (
-            <span className="select-none text-teal-600">
+            <span className="select-none text-teal-700">
               +
               <MoneyDisplay amount={bountyAwarded} />
             </span>
           )}
-          {isPinned && <TiPin className="text-primary-500 inline h-4 w-4" />}
+          {isPinned && (
+            <PushPinIcon
+              className="text-primary-700 inline h-4 w-4"
+              aria-label="Pinned"
+              role="img"
+            />
+          )}
         </Row>
       </Row>
     </Col>
@@ -353,7 +358,10 @@ function DotMenu(props: {
           (isMod || isContractCreator) && {
             name: comment.pinned ? 'Unpin' : 'Pin',
             icon: (
-              <PiPushPinBold className={clsx('h-5 w-5', isContractCreator && 'text-primary-500')} />
+              <PushPinIcon
+                className={clsx('h-5 w-5', isContractCreator && 'text-primary-700')}
+                aria-hidden
+              />
             ),
             modAction: !isContractCreator,
             onClick: async () => {
@@ -438,7 +446,7 @@ function DotMenu(props: {
 
 function ModCommentLabel() {
   return (
-    <span className="ml-1.5 mr-1 whitespace-nowrap rounded-full bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-800 dark:bg-purple-900 dark:text-purple-200">
+    <span className="border-ink-300 text-ink-700 ml-1.5 mr-1 whitespace-nowrap rounded-full border px-1.5 py-px text-xs font-medium">
       Mod comment
     </span>
   )

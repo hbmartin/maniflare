@@ -63,7 +63,7 @@ export function BanBanner({ bans }: { bans: UserBan[] }) {
                 </span>
                 {alertCount > 0 && (
                   <Row className="hidden items-center gap-1 sm:flex">
-                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-yellow-400 text-[10px] font-bold text-yellow-900">
+                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-yellow-400 text-xs font-bold text-yellow-900">
                       !
                     </span>
                     <span className="text-yellow-200">
@@ -81,7 +81,7 @@ export function BanBanner({ bans }: { bans: UserBan[] }) {
           </Row>
           <button
             onClick={() => setShowDetailsModal(true)}
-            className="rounded-sm bg-white/20 px-3 py-1 text-xs font-medium hover:bg-white/30"
+            className="min-h-11 rounded-sm bg-white/20 px-3 py-1 text-sm font-medium hover:bg-white/30 sm:min-h-0"
           >
             View details
           </button>
@@ -134,7 +134,7 @@ export function BanBanner({ bans }: { bans: UserBan[] }) {
                     <p className="text-yellow-900">{alert.reason}</p>
                     <button
                       onClick={() => handleDismissAlert(alert.id)}
-                      className="shrink-0 rounded-sm px-2 py-1 text-xs font-medium text-yellow-700 transition-colors hover:bg-yellow-200 hover:text-yellow-800"
+                      className="min-h-11 shrink-0 rounded-sm px-2 py-1 text-sm font-medium text-yellow-700 sm:min-h-0 transition-colors hover:bg-yellow-200 hover:text-yellow-800"
                     >
                       Dismiss
                     </button>
@@ -148,7 +148,7 @@ export function BanBanner({ bans }: { bans: UserBan[] }) {
           <div className="border-ink-200 border-t pt-4">
             <button
               onClick={() => setShowDetailsModal(false)}
-              className="bg-primary-500 hover:bg-primary-600 w-full rounded-lg px-4 py-2 font-medium text-white transition-colors"
+              className="bg-primary-500 hover:bg-primary-solid-hover w-full rounded-lg px-4 py-2 font-medium text-white transition-colors"
             >
               Got it
             </button>
@@ -207,7 +207,7 @@ function BanTypeCard({ bans, banType }: { bans: UserBan[]; banType: BanType }) {
                   : 'Active'}
             </span>
           </Row>
-          <span className="text-xs text-red-700">{getBanTypeDescription(banType)}</span>
+          <span className="text-error text-sm">{getBanTypeDescription(banType)}</span>
           {ban?.reason && (
             <p className="mt-1 text-sm text-red-800">
               <span className="font-medium">Reason:</span>{' '}

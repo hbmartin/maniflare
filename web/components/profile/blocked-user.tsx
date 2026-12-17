@@ -22,6 +22,8 @@ export function BlockedUser(props: { user: User; privateUser: PrivateUser }) {
           <UserHovercard userId={user.id}>
             <Avatar
               username={user.username}
+              name={user.name}
+              userId={user.id}
               avatarUrl={user.avatarUrl}
               size={'xl'}
               className="bg-canvas-0 shadow-primary-300 shadow-xs"

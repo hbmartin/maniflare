@@ -1,8 +1,7 @@
-import { XMarkIcon } from '@heroicons/react/24/outline'
+import { UserGroupIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import Link from 'next/link'
 import { useState } from 'react'
-import { BsPeopleFill } from 'react-icons/bs'
 import { LiteGroup, groupPath } from 'common/group'
 import { formatWithCommas } from 'common/util/format'
 import { IconButton } from 'web/components/buttons/button'
@@ -68,7 +67,7 @@ export const TopicsSidebar = (props: {
       {/* Main Topics Section */}
       <Col className="bg-canvas-0 border-ink-200 overflow-hidden rounded-xl border shadow-xs">
         <div className="border-ink-100 bg-canvas-50 border-b px-4 py-3">
-          <h2 className="text-ink-700 text-sm font-semibold uppercase tracking-wide">
+          <h2 className="text-ink-700 text-sm font-semibold">
             {above.length > 0 ? 'Main topic' : 'Top-level topic'}
           </h2>
         </div>
@@ -99,7 +98,7 @@ export const TopicsSidebar = (props: {
       {/* Subtopics Section */}
       <Col className="bg-canvas-0 border-ink-200 overflow-hidden rounded-xl border shadow-xs">
         <div className="border-ink-100 bg-canvas-50 border-b px-4 py-3">
-          <h2 className="text-ink-700 text-sm font-semibold uppercase tracking-wide">Subtopics</h2>
+          <h2 className="text-ink-700 text-sm font-semibold">Subtopics</h2>
         </div>
         <Col className="divide-ink-100 divide-y">
           {below.length > 0 ? (
@@ -141,24 +140,25 @@ const TopicRow = (props: { topic: LiteGroup; onRemove?: (topic: LiteGroup) => vo
         {topic.name}
       </div>
       <Row className="text-ink-400 group-hover:text-ink-500 w-20 shrink-0 items-center justify-start gap-1 text-xs tabular-nums transition-colors">
-        <BsPeopleFill className="h-3.5 w-3.5" />
+        <UserGroupIcon className="h-3.5 w-3.5" />
         <span>{formatWithCommas(topic.totalMembers ?? 0)}</span>
       </Row>
       {/* Only mods can remove parent/subtopics */}
       {onRemove && (
         <IconButton
+          aria-label={'Remove ' + topic.name}
           onClick={(e) => {
             e.stopPropagation()
             e.preventDefault()
             onRemove(topic)
           }}
           className={clsx(
-            '-mr-1 opacity-0 transition-opacity group-hover:opacity-100',
+            '-mr-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100',
             MOD_ACTION_TEXT_CLASS
           )}
           size="xs"
         >
-          <XMarkIcon className="h-4 w-4" />
+          <XMarkIcon className="h-4 w-4" aria-hidden />
         </IconButton>
       )}
     </Link>

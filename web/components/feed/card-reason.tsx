@@ -1,9 +1,7 @@
 import clsx from 'clsx'
-import { HiSparkles } from 'react-icons/hi'
 import { Row } from '../layout/row'
 import { DateTime } from '../widgets/date-time'
-import { FireIcon, UserIcon } from '@heroicons/react/24/outline'
-import { FaGem } from 'react-icons/fa'
+import { FireIcon, SparklesIcon, StarIcon, UserIcon } from '@heroicons/react/24/outline'
 
 export function CardReason(props: {
   reason: 'importance' | 'freshness' | 'conversion' | 'followed'
@@ -18,14 +16,14 @@ export function CardReason(props: {
   } else if (reason === 'freshness') {
     return (
       <Row className={clsx('text-ink-400 items-center gap-1 text-sm', className)}>
-        <HiSparkles className={'h-4 w-4 text-yellow-400'} />
+        <SparklesIcon className="h-4 w-4" aria-hidden />
         trending
       </Row>
     )
   } else if (reason === 'conversion') {
     return (
       <Row className={clsx('text-ink-400 items-center gap-1.5 text-sm', className)}>
-        <FaGem className="h-3 w-3 text-blue-400" />
+        <StarIcon className="h-4 w-4" aria-hidden />
         interesting
       </Row>
     )
@@ -59,7 +57,7 @@ function ProbabilityChange(props: { probChange: number; since?: number }) {
     <span
       className={clsx(
         'text-ink-500 my-auto items-center gap-1 text-sm',
-        positiveChange ? 'text-teal-600' : 'text-scarlet-600'
+        positiveChange ? 'text-teal-700' : 'text-ink-700'
       )}
     >
       <span className="font-bold">

@@ -6,6 +6,7 @@ import type { MouseEvent } from 'react'
 import { NotificationsIcon } from 'web/components/notifications-icon'
 import { useUser } from 'web/hooks/use-user'
 import { goToSignIn } from 'web/lib/auth/client'
+import { PlayMoneyNote } from 'web/components/widgets/play-money-note'
 import { track } from 'web/lib/service/analytics'
 import { AvatarMenu } from './avatar-menu'
 import { ManifoldLogo } from './manifold-logo'
@@ -107,7 +108,12 @@ export function PrimaryNavigation(props: { layout: 'sidebar' | 'bottom'; classNa
           )
         })}
       </ul>
-      {desktop && user && <AvatarMenu user={user} layout="sidebar" className="mt-auto pt-4" />}
+      {desktop && user && (
+        <div className="mt-auto pt-4">
+          <PlayMoneyNote userId={user.id} layout="sidebar" />
+          <AvatarMenu user={user} layout="sidebar" />
+        </div>
+      )}
     </nav>
   )
 }

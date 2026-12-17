@@ -47,7 +47,7 @@ export const MentionList = forwardRef((props: SuggestionProps<DisplayUser>, ref)
           <button
             className={clsx(
               'flex h-8 w-full max-w-80 cursor-pointer select-none items-center gap-2 truncate  px-4 sm:max-w-100',
-              selectedIndex === i ? 'text-ink-0 bg-primary-500' : 'text-ink-900'
+              selectedIndex === i ? 'bg-primary-500 text-white' : 'text-ink-900'
             )}
             onClick={() => submitUser(i)}
             key={user.id}

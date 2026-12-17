@@ -32,10 +32,22 @@ export function FeedLiquidity(props: {
   return (
     <Row className={clsx('items-stretch gap-2', className)}>
       {isSelf ? (
-        <Avatar avatarUrl={user.avatarUrl} username={user.username} size={avatarSize} />
+        <Avatar
+          avatarUrl={user.avatarUrl}
+          username={user.username}
+          name={user.name}
+          userId={user.id}
+          size={avatarSize}
+        />
       ) : showUser && bettor ? (
         <UserHovercard userId={userId}>
-          <Avatar avatarUrl={bettor.avatarUrl} username={bettor.username} size={avatarSize} />
+          <Avatar
+            avatarUrl={bettor.avatarUrl}
+            username={bettor.username}
+            name={bettor.name}
+            userId={bettor.id}
+            size={avatarSize}
+          />
         </UserHovercard>
       ) : (
         <div className="relative px-1">

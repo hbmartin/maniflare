@@ -1,4 +1,5 @@
-import { ClockIcon } from '@heroicons/react/24/outline'
+import { ClockIcon, TrophyIcon } from '@heroicons/react/24/outline'
+import { DivisionDot } from 'web/components/leagues/division-badge'
 import clsx from 'clsx'
 import { groupBy, sortBy } from 'lodash'
 import { useRouter } from 'next/router'
@@ -173,15 +174,6 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
     Object.keys(divisionToCohorts).map((division) => +division),
     (division) => division
   ).reverse()
-  const divisionIcons: { [key: number]: string } = {
-    0: '🤖',
-    1: '🥉',
-    2: '🥈',
-    3: '🥇',
-    4: '💿',
-    5: '💎',
-    6: '🎖️',
-  }
   const [prizesModalOpen, setPrizesModalOpen] = useState(false)
   const { query, replace } = useRouter()
   const { leagueSlugs = [] } = query as { leagueSlugs?: string[] }
@@ -296,7 +288,7 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
               onClick={() => setPrizesModalOpen(true)}
               className="text-ink-500 hover:text-ink-700 text-sm"
             >
-              🏆 View prizes
+              View prizes
             </button>
           </Row>
         </div>
@@ -343,7 +335,7 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
                           : 'text-ink-500 hover:text-ink-700 border-transparent'
                       )}
                     >
-                      <span>{divisionIcons[div]}</span>
+                      <DivisionDot division={div} />
                       <span>{DIVISION_NAMES[div]}</span>
                       {isUserDivision && (
                         <span className="bg-primary-100 text-primary-700 rounded-sm px-1.5 py-0.5 text-xs font-medium">
@@ -418,49 +410,42 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
 
 // Division styling for the user card
 const DIVISION_CARD_STYLES: {
-  [key: number]: { border: string; bg: string; text: string; icon: string }
+  [key: number]: { border: string; bg: string; text: string }
 } = {
   0: {
     border: 'border-slate-400 dark:border-slate-800',
     bg: 'bg-slate-50 dark:bg-slate-800/30',
     text: 'text-slate-600 dark:text-slate-300',
-    icon: '🤖',
   },
   1: {
     border: 'border-amber-400 dark:border-amber-800',
     bg: 'bg-amber-50 dark:bg-amber-950/20',
     text: 'text-amber-600 dark:text-amber-400',
-    icon: '🥉',
   },
   2: {
     border: 'border-slate-400 dark:border-slate-800',
     bg: 'bg-slate-50 dark:bg-slate-800/30',
     text: 'text-slate-600 dark:text-slate-300',
-    icon: '🥈',
   },
   3: {
     border: 'border-yellow-500 dark:border-yellow-800',
     bg: 'bg-yellow-50 dark:bg-yellow-950/20',
     text: 'text-yellow-600 dark:text-yellow-400',
-    icon: '🥇',
   },
   4: {
     border: 'border-cyan-400 dark:border-cyan-800',
     bg: 'bg-cyan-50 dark:bg-cyan-950/20',
     text: 'text-cyan-600 dark:text-cyan-400',
-    icon: '💿',
   },
   5: {
-    border: 'border-violet-400 dark:border-violet-800',
-    bg: 'bg-violet-50 dark:bg-violet-950/20',
-    text: 'text-violet-600 dark:text-violet-400',
-    icon: '💎',
+    border: 'border-blue-400 dark:border-blue-800',
+    bg: 'bg-blue-50 dark:bg-blue-950/20',
+    text: 'text-blue-700 dark:text-blue-400',
   },
   6: {
     border: 'border-rose-400 dark:border-rose-800',
     bg: 'bg-rose-50 dark:bg-rose-950/20',
     text: 'text-rose-600 dark:text-rose-400',
-    icon: '🎖️',
   },
 }
 
@@ -491,7 +476,7 @@ function UserLeagueStatus(props: {
             divisionStyle.bg
           )}
         >
-          <span className="text-2xl">{divisionStyle.icon}</span>
+          <TrophyIcon className={clsx('h-6 w-6', divisionStyle.text)} aria-hidden />
           <span className={clsx('text-xs font-semibold', divisionStyle.text)}>
             {currentDivision}
           </span>
@@ -504,6 +489,8 @@ function UserLeagueStatus(props: {
               <Avatar
                 avatarUrl={userData.avatarUrl ?? ''}
                 username={userData.username}
+                name={userData.name}
+                userId={userData.id}
                 size="xs"
                 noLink
               />
@@ -525,11 +512,7 @@ function UserLeagueStatus(props: {
           <span
             className={clsx(
               'text-sm font-medium',
-              mana_earned > 0
-                ? 'text-teal-600'
-                : mana_earned < 0
-                  ? 'text-scarlet-500'
-                  : 'text-ink-500'
+              mana_earned > 0 ? 'text-teal-700' : mana_earned < 0 ? 'text-ink-700' : 'text-ink-500'
             )}
           >
             {mana_earned > 0 ? '+' : ''}

@@ -265,7 +265,7 @@ export function BanModal({
               </button>
               {activeBanTypes.length >= 1 && (
                 <Button
-                  color="red-outline"
+                  color="red"
                   size="2xs"
                   className="shrink-0"
                   onClick={(e) => {
@@ -312,7 +312,7 @@ export function BanModal({
                       <p className="mt-1 text-sm text-red-800">
                         Reason: {ban.reason || 'No reason provided'}
                       </p>
-                      <p className="text-ink-500 mt-1 text-xs">
+                      <p className="text-ink-600 mt-1 text-sm">
                         Banned by: @{modName} on <DateTime time={ban.created_at} format="date" />
                       </p>
                     </div>
@@ -339,7 +339,7 @@ export function BanModal({
                         </Button>
                       </Row>
                       <p className="mt-1 text-sm text-yellow-800">Message: {alert.reason}</p>
-                      <p className="text-ink-500 mt-1 text-xs">
+                      <p className="text-ink-600 mt-1 text-sm">
                         Sent by: @{modName} on <DateTime time={alert.created_at} format="date" />
                       </p>
                     </div>
@@ -552,7 +552,7 @@ export function BanModal({
             ban from {user.name}?
           </p>
           <Row className="gap-2">
-            <Button color="green" loading={isSubmitting} onClick={handleUnban}>
+            <Button color="indigo" loading={isSubmitting} onClick={handleUnban}>
               Remove ban
             </Button>
             <Button color="gray-white" onClick={() => setUnbanModalOpen(false)}>
@@ -576,7 +576,7 @@ export function BanModal({
             )}
           </p>
           <Row className="gap-2">
-            <Button color="green" loading={isSubmitting} onClick={handleRemoveAllBans}>
+            <Button color="indigo" loading={isSubmitting} onClick={handleRemoveAllBans}>
               Remove all bans
             </Button>
             <Button color="gray-white" onClick={() => setRemoveAllBansModalOpen(false)}>
@@ -719,7 +719,7 @@ function BanBannerPreview({
                           new
                         </span>
                       </Row>
-                      <span className="text-xs text-red-700">
+                      <span className="text-error text-sm">
                         {getBanTypeDescription(banType as BanType)}
                       </span>
                       {reason.trim() && (
@@ -770,7 +770,7 @@ function BanBannerPreview({
                           </span>
                         )}
                       </Row>
-                      <span className="text-xs text-red-700">{getBanTypeDescription(type)}</span>
+                      <span className="text-error text-sm">{getBanTypeDescription(type)}</span>
                       {existingReason && (
                         <p className="mt-1 text-sm text-red-800">
                           <span className="font-medium">Reason:</span>{' '}
@@ -904,7 +904,7 @@ function BanHistoryRecord({
         <span className="font-medium">{getBanTypeDisplayName(record.ban_type)}</span>
         <span className="text-ink-500 text-xs">{durationText}</span>
       </Row>
-      <div className="text-ink-600 mt-1 space-y-1 text-xs">
+      <div className="text-ink-600 mt-1 space-y-1 text-sm">
         <p>
           <strong>Banned:</strong> <DateTime time={record.created_at} format="date" /> by @
           {bannedByName}

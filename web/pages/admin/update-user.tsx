@@ -143,7 +143,13 @@ export default function AdminUpdateUserPage() {
                       className="hover:bg-canvas-50 flex w-full items-center gap-3 p-3 text-left"
                       onClick={() => selectUser(user)}
                     >
-                      <Avatar username={user.username} avatarUrl={user.avatarUrl} size="sm" />
+                      <Avatar
+                        username={user.username}
+                        name={user.name}
+                        userId={user.id}
+                        avatarUrl={user.avatarUrl}
+                        size="sm"
+                      />
                       <div className="font-medium">@{user.username}</div>
                     </button>
                   ))}
@@ -159,6 +165,8 @@ export default function AdminUpdateUserPage() {
               <Row className="mb-4 items-center gap-4">
                 <Avatar
                   username={selectedUser.username}
+                  name={selectedUser.name}
+                  userId={selectedUser.id}
                   avatarUrl={
                     resetAvatar && !formData.avatarUrl ? DEFAULT_AVATAR_URL : selectedUser.avatarUrl
                   }
@@ -222,7 +230,7 @@ export default function AdminUpdateUserPage() {
                         setFormData((prev) => ({ ...prev, avatarUrl: '' }))
                       }}
                       disabled={isSubmitting}
-                      color="gray"
+                      color="gray-outline"
                       size="sm"
                     >
                       Use default
@@ -242,7 +250,7 @@ export default function AdminUpdateUserPage() {
                     rows={3}
                     className="w-full max-w-md"
                   />
-                  <div className="text-ink-500 mt-1 text-xs">
+                  <div className="text-ink-600 mt-1 text-sm">
                     @mentions and https:// links become clickable on the profile.
                   </div>
                 </div>
@@ -293,7 +301,7 @@ export default function AdminUpdateUserPage() {
                     Update profile
                   </Button>
 
-                  <Button type="button" color="gray" onClick={() => setSelectedUser(null)}>
+                  <Button type="button" color="gray-outline" onClick={() => setSelectedUser(null)}>
                     Cancel
                   </Button>
                 </Row>

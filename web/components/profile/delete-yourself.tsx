@@ -28,7 +28,7 @@ export function DeleteYourselfButton(props: { username: string }) {
       }}
       submitBtn={{
         label: 'Deactivate',
-        color: deleteAccountConfirmation == 'deactivate me' ? 'red' : 'gray',
+        color: deleteAccountConfirmation == 'deactivate me' ? 'red' : 'gray-outline',
       }}
       onSubmitWithSuccess={async () => {
         if (deleteAccountConfirmation == 'deactivate me') {

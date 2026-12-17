@@ -120,7 +120,7 @@ export default function DropdownMenu(props: {
                           !(item.modAction || item.adminAction)
                             ? 'text-ink-700'
                             : item.destructive
-                              ? 'text-scarlet-600'
+                              ? 'text-error'
                               : MOD_ACTION_TEXT_CLASS,
                           'flex w-full items-center gap-2 px-4 py-2 text-left text-sm',
                           item.className

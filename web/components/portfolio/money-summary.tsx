@@ -92,7 +92,7 @@ function Figure(props: { name: string; help: ReactNode; value: string; sign?: nu
       <dd
         className={clsx(
           'text-xl font-bold tabular-nums leading-tight wrap-anywhere sm:text-2xl',
-          sign > 0 ? 'text-teal-700' : sign < 0 ? 'text-scarlet-700' : 'text-ink-1000'
+          sign > 0 ? 'text-teal-700' : sign < 0 ? 'text-ink-700' : 'text-ink-1000'
         )}
       >
         {value}
