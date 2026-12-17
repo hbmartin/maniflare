@@ -220,7 +220,9 @@ test('Markets separates deadlines and personal follows and opens one link per ro
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.getByRole('button', { name: 'Open', exact: true }).click()
     await expect(page.locator('html')).toHaveClass(/\bdark\b/)
-    await row(latest).getByText('65%', { exact: true }).click()
+    // A tap on the chance lands on the card's link, which covers the card.
+    const chance = (await row(latest).getByText('65%', { exact: true }).boundingBox())!
+    await page.mouse.click(chance.x + chance.width / 2, chance.y + chance.height / 2)
     await expect(page).toHaveURL(latest.path)
     await expect(page.getByRole('heading', { level: 1, name: latest.question })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'How this resolves' })).toBeVisible()
