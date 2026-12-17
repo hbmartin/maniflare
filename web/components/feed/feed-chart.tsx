@@ -46,7 +46,6 @@ export function FeedBinaryChart(props: {
         zoomY
         className={className}
         size={'sm'}
-        noWatermark
         startTime={startDate}
       />
     )

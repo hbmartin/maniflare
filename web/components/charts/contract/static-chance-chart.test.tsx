@@ -1,0 +1,170 @@
+import assert from 'node:assert/strict'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, test } from 'vitest'
+
+import { Answer } from 'common/answer'
+import { getAnswerProbability, getDisplayProbability } from 'common/calculate'
+import { BinaryContract, CPMMMultiContract } from 'common/contract'
+import { setInstanceTimezoneSource } from 'common/instance-timezone'
+import { formatPercent } from 'common/util/format'
+import { DateContext } from 'web/lib/member-timezone'
+import { getAnswerColor } from './answer-colors'
+import { getBinaryChanceChart, getChoiceChanceChart, getStepPath } from './chance-lines'
+import { StaticMarketChart } from './static-chance-chart'
+
+const opened = Date.parse('2027-01-01T08:00:00Z')
+const renderedAt = Date.parse('2027-01-11T08:00:00Z')
+
+afterEach(() => setInstanceTimezoneSource(() => undefined))
+
+const binary = (overrides: Partial<BinaryContract> = {}) =>
+  ({
+    id: 'c1',
+    outcomeType: 'BINARY',
+    mechanism: 'cpmm-1',
+    createdTime: opened,
+    closeTime: renderedAt + 86_400_000,
+    lastBetTime: opened + 3_600_000,
+    pool: { YES: 39, NO: 61 },
+    p: 0.5,
+    initialProbability: 0.5,
+    ...overrides,
+  }) as BinaryContract
+
+const answer = (id: string, index: number, prob: number) =>
+  ({
+    id,
+    index,
+    text: `Answer ${id}`,
+    createdTime: opened,
+    poolYes: 100 * (1 - prob),
+    poolNo: 100 * prob,
+    p: 0.5,
+    prob,
+  }) as Answer
+
+const choice = (answers: Answer[]) =>
+  ({
+    id: 'c2',
+    outcomeType: 'MULTIPLE_CHOICE',
+    mechanism: 'cpmm-multi-1',
+    shouldAnswersSumToOne: true,
+    addAnswersMode: 'ANYONE',
+    createdTime: opened,
+    closeTime: renderedAt + 86_400_000,
+    lastBetTime: opened + 7_200_000,
+    answers,
+  }) as unknown as CPMMMultiContract
+
+function render(node: React.ReactNode) {
+  setInstanceTimezoneSource(() => 'America/Los_Angeles')
+  const dates = {
+    timeZone: 'America/Los_Angeles',
+    renderedAt,
+    chosen: false,
+    chooseTimezone: () => {},
+  }
+  return renderToStaticMarkup(<DateContext.Provider value={dates}>{node}</DateContext.Provider>)
+}
+
+// The last vertical position a path reaches, in its 1000-unit square.
+const lastY = (d: string) => Number(d.match(/(?:V|M\S+ )([\d.]+)$/)?.[1])
+
+test('a yes/no chart runs to now and ends at the exact current chance', () => {
+  const contract = binary()
+  const history = [
+    { x: opened, y: 0.5 },
+    { x: opened + 1_000, y: 0.3 },
+    { x: opened + 3_600_000, y: 0.61 },
+  ]
+  const { lines, frame } = getBinaryChanceChart(contract, history, renderedAt)
+  const chance = getDisplayProbability(contract)
+  assert.equal(frame.end, renderedAt)
+  assert.deepEqual(lines[0].points.at(-1), { x: renderedAt, y: chance })
+
+  const d = getStepPath(lines[0].points, frame)
+  assert.ok(d.startsWith('M0 500'))
+  assert.ok(d.includes('H1000V'))
+  assert.equal(lastY(d), Math.round((1 - chance) * 10000) / 10)
+
+  const html = render(<StaticMarketChart contract={contract} points={history} />)
+  assert.match(html, /<path d="M0 500[^"]*"/)
+  assert.match(html, new RegExp(`data-chance="${formatPercent(chance)}"`))
+  // The lowest and highest chances are in the table for screen readers.
+  assert.match(html, /<td>50%<\/td><td>30%<\/td><td>61%<\/td><td>61%<\/td>/)
+  assert.match(html, /role="img" aria-label="Yes · 50% to 61%"/)
+  assert.doesNotMatch(html, /NaN|Infinity/)
+})
+
+test('a market resolved to a chance ends at that chance', () => {
+  const contract = binary({
+    resolution: 'MKT',
+    resolutionProbability: 0.72,
+    resolutionTime: renderedAt - 1,
+  })
+  const { lines } = getBinaryChanceChart(contract, [{ x: opened, y: 0.5 }], renderedAt)
+  assert.equal(lines[0].points.at(-1)?.y, 0.72)
+})
+
+test('a closed market’s chart ends when it closed, and a market with no bets is a level line', () => {
+  const closeTime = opened + 86_400_000
+  const contract = binary({ closeTime, lastBetTime: undefined })
+  const { lines, frame } = getBinaryChanceChart(contract, [], renderedAt)
+  assert.equal(frame.end, closeTime)
+  assert.deepEqual(
+    lines[0].points.map((p) => p.x),
+    [opened, closeTime]
+  )
+  assert.equal(new Set(lines[0].points.map((p) => p.y)).size, 1)
+  const html = render(<StaticMarketChart contract={contract} points={[]} />)
+  assert.doesNotMatch(html, /NaN|Infinity/)
+})
+
+test('a multiple choice chart draws its graphed answers in palette order with their colours', () => {
+  const answers = [answer('b', 1, 0.3), answer('a', 0, 0.2), answer('c', 2, 0.5)]
+  const contract = choice(answers)
+  const history = {
+    a: [{ x: opened, y: 0.33 }],
+    b: [{ x: opened, y: 0.33 }],
+    c: [
+      { x: opened, y: 0.33 },
+      { x: opened + 7_200_000, y: 0.5 },
+    ],
+  }
+  const { lines, frame } = getChoiceChanceChart(contract, history, ['c', 'b', 'a'], renderedAt)
+  assert.deepEqual(
+    lines.map((l) => l.id),
+    ['a', 'b', 'c']
+  )
+  assert.deepEqual(
+    lines.map((l) => l.color),
+    [answers[1], answers[0], answers[2]].map(getAnswerColor)
+  )
+  for (const line of lines) {
+    assert.equal(line.points.at(-1)?.y, getAnswerProbability(contract, line.id))
+    assert.equal(line.points.at(-1)?.x, renderedAt)
+  }
+  // The chance axis fits the lines, on twentieths.
+  assert.deepEqual([frame.lo, frame.hi], [0.2, 0.5])
+
+  const html = render(<StaticMarketChart contract={contract} points={history} />)
+  const drawn = [...html.matchAll(/data-line="(\w+)"/g)].map((m) => m[1])
+  assert.deepEqual(drawn, ['a', 'b', 'c'])
+  const legend = [...html.matchAll(/title="Answer (\w+)"/g)].map((m) => m[1])
+  assert.deepEqual(legend, ['a', 'b', 'c'])
+  assert.doesNotMatch(html, /NaN|Infinity/)
+})
+
+test('an answer without a line yet is left for the drawn chart to fetch', () => {
+  const answers = [answer('a', 0, 0.4), answer('b', 1, 0.6)]
+  const { lines } = getChoiceChanceChart(
+    choice(answers),
+    { a: [{ x: opened, y: 0.5 }] },
+    ['a', 'b'],
+    renderedAt
+  )
+  assert.deepEqual(
+    lines.map((l) => l.id),
+    ['a']
+  )
+})

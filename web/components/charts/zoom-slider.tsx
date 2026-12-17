@@ -1,5 +1,6 @@
 import { RangeSlider } from '../widgets/slider'
-import { ZoomParams, formatDateInRange } from './helpers'
+import type { ZoomParams } from './chart-zoom'
+import { formatDateInRange } from './helpers'
 import clsx from 'clsx'
 import { useMemo } from 'react'
 import { Col } from '../layout/col'

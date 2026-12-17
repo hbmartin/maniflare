@@ -4,25 +4,21 @@ import { first, last, maxBy, minBy } from 'lodash'
 import { useMemo } from 'react'
 
 import { Bet } from 'common/bet'
-import { getAnswerProbability, getProbability } from 'common/calculate'
+import { getProbability } from 'common/calculate'
 import { HistoryPoint } from 'common/chart'
 import { ChartPosition } from 'common/chart-position'
-import { BinaryContract, CPMMMultiContract } from 'common/contract'
-import { getVersusAnswers } from 'common/versus'
+import { BinaryContract } from 'common/contract'
 import { YES_GRAPH_COLOR } from 'common/envs/constants'
 import { ChartAnnotation } from 'common/chart-annotation'
 import { buildArray } from 'common/util/array'
 import { SizedContainer } from 'web/components/sized-container'
 import { ChartAnnotations } from '../chart-annotations'
 import { ChartPositionsCarousel } from '../chart-positions'
-import { SingleValueHistoryChart, SingleValueStackedHistoryChart } from '../generic-charts'
-import { formatPct, getEndDate, getRightmostVisibleDate, PointerMode, ZoomParams } from '../helpers'
-import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
-import {
-  MultiBinaryChartTooltip,
-  SingleContractChartTooltip,
-  SingleContractPoint,
-} from './single-value'
+import { SingleValueHistoryChart } from '../svg-charts'
+import { formatPct, PointerMode } from '../helpers'
+import { getEndDate, getRightmostVisibleDate } from '../chart-zoom'
+import type { ZoomParams } from '../chart-zoom'
+import { SingleContractChartTooltip, SingleContractPoint } from './single-value'
 import { GRAPH_Y_DIVISOR } from 'web/components/charts/contract/chart-constants'
 
 const getVisibleYRange = (params: {
@@ -51,7 +47,7 @@ const getVisibleYRange = (params: {
   return [minYValue, maxYValue]
 }
 
-const BinaryContractChart = (props: {
+export const BinaryContractChart = (props: {
   contract: BinaryContract
   betPoints: SingleContractPoint[]
   width: number
@@ -66,7 +62,6 @@ const BinaryContractChart = (props: {
   hoveredChartPosition?: ChartPosition | null
   setHoveredChartPosition?: (position: ChartPosition | null) => void
   graphColor?: string
-  noWatermark?: boolean
   zoomY?: boolean
   startTime?: number
 }) => {
@@ -85,7 +80,6 @@ const BinaryContractChart = (props: {
     hoveredChartPosition,
     setHoveredChartPosition,
     graphColor,
-    noWatermark,
     zoomY,
     startTime,
   } = props
@@ -138,7 +132,6 @@ const BinaryContractChart = (props: {
       chartPositions={chartPositions}
       hoveredChartPosition={hoveredChartPosition}
       setHoveredChartPosition={setHoveredChartPosition}
-      noWatermark={noWatermark}
     />
   )
 }
@@ -159,7 +152,6 @@ export function SizedBinaryChart(props: {
   chartPositions?: ChartPosition[]
   hoveredChartPosition?: ChartPosition | null
   setHoveredChartPosition?: (position: ChartPosition | null) => void
-  noWatermark?: boolean
   zoomY?: boolean
   startTime?: number
 }) {
@@ -178,7 +170,6 @@ export function SizedBinaryChart(props: {
     chartPositions,
     hoveredChartPosition,
     setHoveredChartPosition,
-    noWatermark,
     zoomY,
     startTime,
   } = props
@@ -208,7 +199,6 @@ export function SizedBinaryChart(props: {
             chartPositions={chartPositions}
             hoveredChartPosition={hoveredChartPosition}
             setHoveredChartPosition={setHoveredChartPosition}
-            noWatermark={noWatermark}
             zoomY={zoomY}
             startTime={startTime}
           />
@@ -229,70 +219,5 @@ export function SizedBinaryChart(props: {
         />
       ) : null}
     </>
-  )
-}
-
-export const MultiBinaryChart = (props: {
-  contract: CPMMMultiContract
-  betPoints: SingleContractPoint[]
-  width: number
-  height: number
-  zoomParams?: ZoomParams
-  showZoomer?: boolean
-  zoomY?: boolean
-}) => {
-  const { contract, width, height, zoomParams, betPoints, showZoomer, zoomY } = props
-
-  const start = first(betPoints)?.x ?? contract.createdTime
-  const end = getEndDate(contract)
-  const { main: mainBinaryMCAnswer, other: otherBinaryMCAnswer } = getVersusAnswers(contract) ?? {
-    main: contract.answers[0],
-    other: contract.answers[1],
-  }
-  const endP = getAnswerProbability(contract as CPMMMultiContract, mainBinaryMCAnswer.id)
-
-  const [bottom, top] = [mainBinaryMCAnswer, otherBinaryMCAnswer].map(getAnswerColor)
-  const stringifiedBetPoints = JSON.stringify(betPoints)
-  const now = useMemo(() => Date.now(), [stringifiedBetPoints, endP])
-
-  const data = useMemo(() => {
-    return [{ x: start, y: 0.5 }, ...betPoints, { x: end ?? now, y: endP }]
-  }, [end, endP, betPoints])
-
-  const rightmostDate = getRightmostVisibleDate(end, last(betPoints)?.x, now)
-
-  const xScale = scaleTime([start, rightmostDate], [0, width])
-
-  const [minYValue, maxYValue] = getVisibleYRange({
-    data,
-    zoomY,
-    zoomParams,
-  })
-
-  const yScale = scaleLinear([minYValue, maxYValue], [height, 0])
-
-  return (
-    <SingleValueStackedHistoryChart
-      w={width}
-      h={height}
-      xScale={xScale}
-      yScale={yScale}
-      rightmostDate={rightmostDate}
-      zoomParams={zoomParams}
-      showZoomer={showZoomer}
-      data={data}
-      topColor={top}
-      bottomColor={bottom}
-      Tooltip={(props) => (
-        <MultiBinaryChartTooltip
-          ttProps={props}
-          xScale={zoomParams?.viewXScale ?? xScale}
-          topColor={top}
-          topLabel={otherBinaryMCAnswer.text}
-          bottomColor={bottom}
-          bottomLabel={mainBinaryMCAnswer.text}
-        />
-      )}
-    />
   )
 }

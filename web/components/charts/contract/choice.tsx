@@ -11,16 +11,10 @@ import { scaleLinear, scaleTime } from 'd3-scale'
 import { last, pick, sortBy } from 'lodash'
 import { useMemo } from 'react'
 import { Row } from 'web/components/layout/row'
-import { MultiValueHistoryChart } from '../generic-charts'
-import {
-  formatDateInRange,
-  formatPct,
-  getEndDate,
-  getRightmostVisibleDate,
-  PointerMode,
-  TooltipProps,
-  ZoomParams,
-} from '../helpers'
+import { MultiValueHistoryChart } from '../svg-charts'
+import { formatDateInRange, formatPct, PointerMode, TooltipProps } from '../helpers'
+import { getEndDate, getRightmostVisibleDate } from '../chart-zoom'
+import type { ZoomParams } from '../chart-zoom'
 import { GRAPH_Y_DIVISOR } from 'web/components/charts/contract/chart-constants'
 import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 
