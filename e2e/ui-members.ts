@@ -30,6 +30,9 @@ const visitorAddresses = {
   'not-found': '10.0.2.25',
   manage: '10.0.2.26',
   'manage-viewer': '10.0.2.27',
+  // The Club (ui-club.spec.ts).
+  club: '10.0.3.1',
+  'club-author': '10.0.3.2',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {
