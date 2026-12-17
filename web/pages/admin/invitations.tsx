@@ -5,6 +5,8 @@ import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 import { useEvent } from 'client-common/hooks/use-event'
 import { invitationStatus, type Invitation, type InvitationNomination } from 'common/invitation'
 import type { Notification } from 'common/notification'
+import { adminOnly } from 'web/components/admin/admin-only'
+import { AdminPage } from 'web/components/admin/admin-page'
 import { Button } from 'web/components/buttons/button'
 import { AdminNominations } from 'web/components/invitations/admin-nominations'
 import { deliveryMessage } from 'web/components/invitations/delivery-message'
@@ -13,12 +15,9 @@ import { MadeBy } from 'web/components/invitations/made-by'
 import { Joined } from 'web/components/invitations/my-invitations'
 import { useRowAction } from 'web/components/invitations/use-row-action'
 import { Col } from 'web/components/layout/col'
-import { Page } from 'web/components/layout/page'
-import { PageHeader } from 'web/components/layout/page-header'
 import { SectionHeading } from 'web/components/layout/section-heading'
 import { Row } from 'web/components/layout/row'
 import { emailError, TextField } from 'web/components/widgets/text-field'
-import { SEO } from 'web/components/SEO'
 import { DateTime } from 'web/components/widgets/date-time'
 import { Input } from 'web/components/widgets/input'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
@@ -32,6 +31,8 @@ import { formatMoney } from 'common/util/format'
 // and any role. Invitations don't expire; an Admin can revoke or re-send one.
 // Admins also choose who else may invite (ADR 0006) and decide the
 // Nominations Users make under the approval policy.
+
+export const getServerSideProps = adminOnly()
 
 export default function InvitationsPage() {
   const user = useUser()
@@ -94,49 +95,46 @@ export default function InvitationsPage() {
   }
 
   return (
-    <Page trackPageView={'admin invitations page'}>
-      <SEO
-        title="Invitations"
-        description="Invite members, resend or revoke invitations."
-        url="/admin/invitations"
+    <AdminPage
+      title="Invitations"
+      description="Invite members, resend or revoke invitations."
+      url="/admin/invitations"
+      trackPageView="admin invitations page"
+    >
+      <InvitationSettingsForm
+        settings={settings.data}
+        onSaved={(saved) => {
+          settings.setData(saved)
+          void settings.refresh()
+        }}
       />
-      <Col className="w-full gap-6 px-4 pb-10 lg:px-8">
-        <PageHeader title="Invitations" className="pb-0" />
-        <InvitationSettingsForm
-          settings={settings.data}
-          onSaved={(saved) => {
-            settings.setData(saved)
-            void settings.refresh()
-          }}
-        />
-        <Col>
-          <Row className="items-center justify-between gap-3">
-            <SectionHeading>Nominations</SectionHeading>
-            <Button
-              size="xs"
-              color="gray-outline"
-              loading={loadingNominations}
-              onClick={refreshNominations}
-            >
-              Refresh nominations
-            </Button>
-          </Row>
-          {nominationsError && (
-            <p className="text-ink-600 py-2" role="status">
-              Could not refresh nominations.
-            </p>
-          )}
-          {nominations && <AdminNominations nominations={nominations} onChange={refreshAll} />}
-        </Col>
-        <AdminInviteForm onInvited={refresh} />
-        <Col className="divide-ink-200 divide-y">
-          {invitations.map((invitation) => (
-            <InvitationRow key={invitation.id} invitation={invitation} onChange={refresh} />
-          ))}
-          {data && !invitations.length && <p className="text-ink-600 py-4">No invitations yet.</p>}
-        </Col>
+      <Col>
+        <Row className="items-center justify-between gap-3">
+          <SectionHeading>Nominations</SectionHeading>
+          <Button
+            size="xs"
+            color="gray-outline"
+            loading={loadingNominations}
+            onClick={refreshNominations}
+          >
+            Refresh nominations
+          </Button>
+        </Row>
+        {nominationsError && (
+          <p className="text-ink-600 py-2" role="status">
+            Could not refresh nominations.
+          </p>
+        )}
+        {nominations && <AdminNominations nominations={nominations} onChange={refreshAll} />}
       </Col>
-    </Page>
+      <AdminInviteForm onInvited={refresh} />
+      <Col className="divide-ink-200 divide-y">
+        {invitations.map((invitation) => (
+          <InvitationRow key={invitation.id} invitation={invitation} onChange={refresh} />
+        ))}
+        {data && !invitations.length && <p className="text-ink-600 py-4">No invitations yet.</p>}
+      </Col>
+    </AdminPage>
   )
 }
 
