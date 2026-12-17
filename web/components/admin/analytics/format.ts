@@ -1,7 +1,8 @@
+import { formatWithCommas } from 'common/util/format'
 import { dateTimeFormat } from 'common/util/intl'
 
 /** A count, in full: 1,284. */
-export const formatCount = (n: number) => Math.round(n).toLocaleString()
+export const formatCount = (n: number) => formatWithCommas(Math.round(n))
 
 /** A duration: 85 ms, or 1.2 s from a second up. */
 export const formatMs = (ms: number) =>
