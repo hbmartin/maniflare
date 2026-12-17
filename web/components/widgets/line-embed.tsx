@@ -8,27 +8,12 @@ import { linkClass } from './site-link'
 /**
  * What a line that is a lone link shows. Images and video files load
  * natively (lazily, and a video only once played); YouTube, Markets and link
- * previews show as the link until it scrolls into view, then load.
+ * previews show as the link until it scrolls into view, then load. A preview
+ * that finds an image with no extension to say so shows it as an image.
  */
 export function LineEmbedView(props: { embed: LineEmbed }) {
   const { embed } = props
-  if (embed.kind === 'image')
-    return (
-      <a
-        href={embed.url}
-        target="_blank"
-        rel="noopener noreferrer ugc"
-        className="not-prose my-2 block"
-      >
-        <img
-          src={embed.url}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="max-h-[400px] max-w-full rounded-md object-contain"
-        />
-      </a>
-    )
+  if (embed.kind === 'image') return <ImageEmbed url={embed.url} />
   if (embed.kind === 'video')
     return (
       // A Member's own clip: there are no captions to offer.
@@ -43,7 +28,34 @@ export function LineEmbedView(props: { embed: LineEmbed }) {
   return <LazyEmbed embed={embed} />
 }
 
-type RichEmbedProps = { embed: LineEmbed; fallback: React.ReactNode }
+function ImageEmbed(props: { url: string }) {
+  const { url } = props
+  return (
+    // Members write no alt text, so the link names what it opens.
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer ugc"
+      aria-label="Image (opens in a new tab)"
+      className="not-prose my-2 block"
+    >
+      <img
+        src={url}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        className="max-h-[400px] max-w-full rounded-md object-contain"
+      />
+    </a>
+  )
+}
+
+type RichEmbedProps = {
+  embed: LineEmbed
+  fallback: React.ReactNode
+  /** What the link shows if its preview finds an image. */
+  image: React.ReactNode
+}
 
 function LazyEmbed(props: { embed: LineEmbed }) {
   const { embed } = props
@@ -68,7 +80,11 @@ function LazyEmbed(props: { embed: LineEmbed }) {
   const link = <EmbedLink url={embed.url} />
   return (
     <div ref={ref} className="my-1">
-      {RichEmbed ? <RichEmbed embed={embed} fallback={link} /> : link}
+      {RichEmbed ? (
+        <RichEmbed embed={embed} fallback={link} image={<ImageEmbed url={embed.url} />} />
+      ) : (
+        link
+      )}
     </div>
   )
 }

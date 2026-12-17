@@ -24,6 +24,7 @@ import {
   setPersistentLocalState,
 } from 'web/hooks/use-persistent-local-state'
 import { uploadPublicImage } from 'web/lib/api/upload'
+import { draftKey } from './draft-keys'
 import { GIFModal } from './gif-modal'
 
 // Comments, rules, Topic abouts and reviews are plain text (ADR 0008),
@@ -43,9 +44,6 @@ export type PlainTextComposer = {
   uploading: boolean
   textareaRef: RefObject<HTMLTextAreaElement | null>
 }
-
-// A new prefix: drafts saved by the old editor were rich text.
-const draftKey = (key: string) => `plain-text ${key}`
 
 export function usePlainTextComposer(props: {
   /** Saves a draft under this key while the Member writes. */
@@ -74,6 +72,19 @@ export function usePlainTextComposer(props: {
     }, 500)
   )
 
+  // Whether the composer is open, and on which draft. An upload that ends
+  // after either changed is dropped: it would write over the draft as it is
+  // now with the text as it was then.
+  const mounted = useRef(false)
+  const openKey = useRef(storageKey)
+  useLayoutEffect(() => {
+    mounted.current = true
+    openKey.current = storageKey
+    return () => {
+      mounted.current = false
+    }
+  }, [storageKey])
+
   // The server can't see a draft, so it's read once mounted.
   useEffect(() => {
     if (!storageKey) return
@@ -86,7 +97,8 @@ export function usePlainTextComposer(props: {
 
   const setValue = useEvent((text: string) => {
     setStateValue(text)
-    if (storageKey) save(storageKey, text)
+    // Nothing saves once closed: the last save was flushed then.
+    if (storageKey && mounted.current) save(storageKey, text)
   })
 
   const clear = useEvent(() => {
@@ -127,9 +139,11 @@ export function usePlainTextComposer(props: {
   const uploadImages = useEvent(async (files: File[]) => {
     const images = files.filter((file) => file.type.startsWith('image'))
     if (!images.length) return
+    const key = storageKey
     setUploading(true)
     try {
       const urls = await Promise.all(images.map((file) => uploadPublicImage('default', file)))
+      if (!mounted.current || openKey.current !== key) return
       // One insert: each reads the text as last rendered, so a second would
       // overwrite the first.
       insertLine(urls.map((url) => (url.startsWith('/') ? instanceUrl(url) : url)).join('\n'))

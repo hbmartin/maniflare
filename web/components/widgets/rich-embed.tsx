@@ -9,8 +9,8 @@ import { LinkPreviewCard } from './link-preview-card'
 
 // Loaded once a lone link scrolls into view (line-embed.tsx).
 
-export function RichEmbed(props: { embed: LineEmbed; fallback: ReactNode }) {
-  const { embed, fallback } = props
+export function RichEmbed(props: { embed: LineEmbed; fallback: ReactNode; image: ReactNode }) {
+  const { embed, fallback, image } = props
   if (embed.kind === 'youtube')
     return (
       <div className="not-prose my-2 max-w-xl overflow-hidden rounded-md">
@@ -18,7 +18,7 @@ export function RichEmbed(props: { embed: LineEmbed; fallback: ReactNode }) {
       </div>
     )
   if (embed.kind === 'market') return <MarketEmbed slug={embed.market.slug} fallback={fallback} />
-  return <LinkEmbed url={embed.url} fallback={fallback} />
+  return <LinkEmbed url={embed.url} fallback={fallback} image={image} />
 }
 
 function MarketEmbed(props: { slug: string; fallback: ReactNode }) {
@@ -32,9 +32,11 @@ function MarketEmbed(props: { slug: string; fallback: ReactNode }) {
   )
 }
 
-function LinkEmbed(props: { url: string; fallback: ReactNode }) {
-  const { url, fallback } = props
+function LinkEmbed(props: { url: string; fallback: ReactNode; image: ReactNode }) {
+  const { url, fallback, image } = props
   const { data } = useAPIGetter('fetch-link-preview', { url })
+  // An image whose address doesn't say so; over http it would be mixed content.
+  if (data?.isImage && /^https:/i.test(url)) return <>{image}</>
   if (!data?.title) return <>{fallback}</>
   return <LinkPreviewCard preview={{ ...data, url }} />
 }
