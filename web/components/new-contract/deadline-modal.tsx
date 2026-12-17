@@ -1,6 +1,5 @@
 import { useState } from 'react'
 
-import { dateTimeFormat } from 'common/util/intl'
 import { Button } from 'web/components/buttons/button'
 import { Modal } from 'web/components/layout/modal'
 import { validateDeadline } from 'web/lib/validation/contract-validation'
@@ -9,20 +8,6 @@ import type { FormState } from './contextual-editor-panel'
 import { isLinkedCloseTimePending } from './utils/linked-market-state'
 
 type Deadline = Pick<FormState, 'closeDate' | 'closeHoursMinutes' | 'neverCloses'>
-
-export function formatDeadline(state: FormState) {
-  if (state.neverCloses || (!state.closeDate && state.outcomeType === 'POLL')) return 'Never'
-  const close = new Date(state.closeDate + 'T' + (state.closeHoursMinutes ?? '23:59'))
-  if (!Number.isFinite(close.getTime())) return 'Choose a close date'
-  return dateTimeFormat('default', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  }).format(close)
-}
 
 export function DeadlineModal({
   state,

@@ -1,6 +1,7 @@
 import { ChevronDownIcon } from '@heroicons/react/20/solid'
 import dayjs from 'dayjs'
 import { isEqual } from 'lodash'
+import dynamic from 'next/dynamic'
 import Router from 'next/router'
 import { useQueryState } from 'nuqs'
 import { useEffect, useRef, useState } from 'react'
@@ -29,11 +30,10 @@ import { ActionBar } from './action-bar'
 import { AnswerFields, inputStyle } from './answer-fields'
 import { ContextualEditorPanel, FormState } from './contextual-editor-panel'
 import { CostSection } from './cost-section'
-import { DeadlineModal, formatDeadline } from './deadline-modal'
-import { DraftsModal } from './drafts-modal'
 import { LinkedMarketField } from './linked-market-field'
 import { MarketRules, MarketTopics, QuestionField } from './market-preview'
 import { ProminentTypeSelector } from './prominent-type-selector'
+import { formatDeadline } from './utils/format-deadline'
 import { scrollToFirstError } from './utils/scroll-to-error'
 import { getAnteAnswerCount } from './utils/get-ante-answer-count'
 import {
@@ -55,6 +55,14 @@ import {
 
 import { NewQuestionParams } from './contract-types'
 export type { NewQuestionParams } from './contract-types'
+
+// Each opens on a click, so each loads then, not with /create.
+const DeadlineModal = dynamic(() => import('./deadline-modal').then((m) => m.DeadlineModal), {
+  ssr: false,
+})
+const DraftsModal = dynamic(() => import('./drafts-modal').then((m) => m.DraftsModal), {
+  ssr: false,
+})
 
 export function NewContractPanel(props: { creator: User; params?: NewQuestionParams }) {
   const { creator, params } = props
