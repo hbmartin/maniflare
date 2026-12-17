@@ -13,11 +13,12 @@ import {
 } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
 import { getStonkDisplayShares } from 'common/stonk'
+import { formatMoneyChange } from 'common/util/format'
 import { User } from 'common/user'
 import { getVersusAnswers, mergeVersusMetricsByUser } from 'common/versus'
-import { first, orderBy, partition, throttle, uniq, uniqBy } from 'lodash'
+import { maxBy, orderBy, partition, throttle, uniq, uniqBy } from 'lodash'
 import { memo, ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { FaArrowTrendUp } from 'react-icons/fa6'
+import { ArrowTrendingUpIcon, ChevronDownIcon } from '@heroicons/react/20/solid'
 import { PillButton } from 'web/components/buttons/pill-button'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
@@ -38,7 +39,6 @@ import { useFollows } from 'web/hooks/use-follows'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
-import TriangleDownFillIcon from 'web/lib/icons/triangle-down-fill-icon.svg'
 import { track } from 'web/lib/service/analytics'
 import { MoneyDisplay } from '../bet/money-display'
 import { getPseudonym } from 'web/components/charts/contract/answer-colors'
@@ -101,10 +101,12 @@ export const UserPositionsTable = memo(function UserPositionsTableContent(props:
   }
   const answers = answer ? [answer] : !isMultiCpmm(contract) ? [] : contract.answers
 
+  // Opens on the leading answer: the winner once resolved, else the likeliest.
   const [currentAnswerId, setCurrentAnswerId] = useState<string | undefined>(
     answers.length > 0
       ? (getMainBinaryMCAnswer(contract)?.id ??
-          first(orderBy(answers, 'totalLiquidity', 'desc'))?.id)
+          answers.find((a) => a.id === contract.resolution)?.id ??
+          maxBy(answers, (a) => a.prob)?.id)
       : undefined
   )
   const [page, setPage] = useState(0)
@@ -380,10 +382,11 @@ export const UserPositionsTable = memo(function UserPositionsTableContent(props:
         <Row className={'mb-2 mt-1 items-center justify-between gap-2'}>
           <Row className={'font-semibold '}>
             {sortBy === 'profit' ? (
-              <span className="text-ink-600">Overall profit</span>
+              <span className="text-ink-600">Profit across all answers</span>
             ) : answers.length >= 4 ? (
               <Select
-                className="h-9 w-full max-w-sm"
+                aria-label="Answer"
+                className="min-h-11 w-full max-w-sm"
                 value={currentAnswerId}
                 onChange={(e) => {
                   setCurrentAnswerId(e.target.value)
@@ -490,61 +493,40 @@ const BinaryUserPositionsTable = memo(function BinaryUserPositionsTabContent(pro
   const isStonk = contract.outcomeType === 'STONK'
   const isPseudoNumeric = contract.outcomeType === 'PSEUDO_NUMERIC'
   const mainBinaryMCAnswer = getMainBinaryMCAnswer(contract)
-  const getPositionsTitle = (outcome: 'YES' | 'NO') => {
-    return outcome === 'YES' ? (
-      <span>
-        {totalYesPositions}{' '}
-        {mainBinaryMCAnswer ? (
-          <OutcomeLabel
-            contract={contract}
-            outcome={outcome}
-            truncate={'short'}
-            pseudonym={getPseudonym(contract)}
-          />
-        ) : isBinary ? (
-          <>
-            <YesLabel />
-          </>
-        ) : isStonk ? (
-          <>
-            <BuyLabel />
-          </>
-        ) : isPseudoNumeric ? (
-          <>
-            <HigherLabel />
-          </>
-        ) : (
-          <></>
-        )}
+  const sideLabel = (outcome: 'YES' | 'NO') =>
+    mainBinaryMCAnswer ? (
+      <OutcomeLabel
+        contract={contract}
+        outcome={outcome}
+        truncate={'short'}
+        pseudonym={getPseudonym(contract)}
+      />
+    ) : isStonk ? (
+      outcome === 'YES' ? (
+        <BuyLabel />
+      ) : (
+        <ShortLabel />
+      )
+    ) : isPseudoNumeric ? (
+      outcome === 'YES' ? (
+        <HigherLabel />
+      ) : (
+        <LowerLabel />
+      )
+    ) : isBinary && outcome === 'YES' ? (
+      <YesLabel />
+    ) : isBinary ? (
+      <NoLabel />
+    ) : null
+  // "Team YES · 12": the side, and how many Members hold it.
+  const getPositionsTitle = (outcome: 'YES' | 'NO') => (
+    <span className="font-semibold">
+      Team {sideLabel(outcome)}{' '}
+      <span className="text-ink-600 font-normal tabular-nums">
+        · {outcome === 'YES' ? totalYesPositions : totalNoPositions}
       </span>
-    ) : (
-      <span>
-        {totalNoPositions}{' '}
-        {mainBinaryMCAnswer ? (
-          <OutcomeLabel
-            pseudonym={getPseudonym(contract)}
-            contract={contract}
-            outcome={outcome}
-            truncate={'short'}
-          />
-        ) : isBinary ? (
-          <>
-            <NoLabel />
-          </>
-        ) : isStonk ? (
-          <>
-            <ShortLabel />
-          </>
-        ) : isPseudoNumeric ? (
-          <>
-            <LowerLabel />
-          </>
-        ) : (
-          <></>
-        )}{' '}
-      </span>
-    )
-  }
+    </span>
+  )
 
   // Calculate placeholders based on totalYes/No positions for the current view.
   const maxSidePositions = Math.max(totalYesPositions, totalNoPositions)
@@ -567,11 +549,11 @@ const BinaryUserPositionsTable = memo(function BinaryUserPositionsTabContent(pro
             <Col className={'w-1/2'}>
               <Row className={'justify-between p-2'}>
                 {sortBy === 'profit' ? (
-                  <span>Profit</span>
+                  <span className="font-semibold">In profit</span>
                 ) : (
-                  <span>{getPositionsTitle('YES')}</span>
+                  getPositionsTitle('YES')
                 )}
-                {sortBy === 'shares' && <span className="text-ink-600">To win</span>}
+                {sortBy === 'shares' && <span className="text-ink-600 text-sm">Payout</span>}
               </Row>
               {visibleLeftPositions.map((position) => {
                 const outcome = 'YES'
@@ -579,7 +561,11 @@ const BinaryUserPositionsTable = memo(function BinaryUserPositionsTabContent(pro
                   <PositionRow
                     key={position.userId + outcome}
                     position={position}
-                    colorClassName={isBinaryMulti(contract) ? 'text-indigo-500' : 'text-teal-500'}
+                    colorClassName={
+                      sortBy === 'profit' || isBinaryMulti(contract)
+                        ? 'text-ink-900'
+                        : 'text-teal-700'
+                    }
                     currentUser={currentUser}
                     followedUsers={followedUsers}
                     numberToShow={
@@ -594,7 +580,7 @@ const BinaryUserPositionsTable = memo(function BinaryUserPositionsTabContent(pro
                           <MoneyDisplay amount={position.totalShares[outcome] ?? 0} />
                         )
                       ) : (
-                        <MoneyDisplay amount={position.profit} />
+                        formatMoneyChange(position.profit)
                       )
                     }
                     invested={position.invested}
@@ -606,8 +592,12 @@ const BinaryUserPositionsTable = memo(function BinaryUserPositionsTabContent(pro
             </Col>
             <Col className={'w-1/2'}>
               <Row className={'justify-between p-2'}>
-                {sortBy === 'profit' ? <span>Loss</span> : <span>{getPositionsTitle('NO')}</span>}
-                {sortBy === 'shares' && <span className="text-ink-600">To win</span>}
+                {sortBy === 'profit' ? (
+                  <span className="font-semibold">At a loss</span>
+                ) : (
+                  getPositionsTitle('NO')
+                )}
+                {sortBy === 'shares' && <span className="text-ink-600 text-sm">Payout</span>}
               </Row>
               {visibleRightPositions.map((position) => {
                 const outcome = 'NO'
@@ -615,7 +605,11 @@ const BinaryUserPositionsTable = memo(function BinaryUserPositionsTabContent(pro
                   <PositionRow
                     key={position.userId + outcome}
                     position={position}
-                    colorClassName={isBinaryMulti(contract) ? 'text-amber-600' : 'text-scarlet-600'}
+                    colorClassName={
+                      sortBy === 'profit' || isBinaryMulti(contract)
+                        ? 'text-ink-900'
+                        : 'text-scarlet-700'
+                    }
                     currentUser={currentUser}
                     followedUsers={followedUsers}
                     numberToShow={
@@ -630,7 +624,7 @@ const BinaryUserPositionsTable = memo(function BinaryUserPositionsTabContent(pro
                           <MoneyDisplay amount={position.totalShares[outcome] ?? 0} />
                         )
                       ) : (
-                        <MoneyDisplay amount={position.profit} />
+                        formatMoneyChange(position.profit)
                       )
                     }
                     invested={position.invested}
@@ -711,9 +705,10 @@ const PositionRow = memo(function PositionRow(props: {
   return (
     <Col
       className={clsx(
-        'border-ink-300 border-b',
-        currentUser?.id === position.userId && 'bg-amber-500/20',
-        followedUsers?.includes(position.userId) && 'bg-blue-500/20'
+        'border-ink-200 border-b',
+        currentUser?.id === position.userId
+          ? 'bg-primary-50'
+          : followedUsers?.includes(position.userId) && 'bg-canvas-50'
       )}
     >
       <Row
@@ -746,9 +741,15 @@ const PositionRow = memo(function PositionRow(props: {
           </Row>
         </div>
         <Col>
-          <span className={clsx(colorClassName, 'shrink-0', 'text-right')}>{numberToShow}</span>
+          <span className={clsx(colorClassName, 'shrink-0 text-right font-semibold tabular-nums')}>
+            {numberToShow}
+          </span>
           {invested > -99999999 && invested < 9999999999 && (
-            <span className={clsx('text-ink-500 hidden shrink-0 text-right text-xs sm:flex')}>
+            <span
+              className={clsx(
+                'text-ink-600 hidden shrink-0 text-right text-xs tabular-nums sm:flex'
+              )}
+            >
               Spent <MoneyDisplay amount={invested} />
             </span>
           )}
@@ -773,7 +774,7 @@ const PositionRow = memo(function PositionRow(props: {
                 if (position.maxSharesOutcome === 'YES') {
                   return (
                     <Row className="justify-between">
-                      <span className="text-ink-500">Avg chance</span>
+                      <span className="text-ink-500">Average chance</span>
                       <span>{Math.round(yesPrice * 100)}%</span>
                     </Row>
                   )
@@ -781,11 +782,11 @@ const PositionRow = memo(function PositionRow(props: {
                 return (
                   <>
                     <Row className="justify-between">
-                      <span className="text-ink-500">Avg chance</span>
+                      <span className="text-ink-500">Average chance</span>
                       <span>{Math.round(yesPrice * 100)}%</span>
                     </Row>
                     <Row className="justify-between">
-                      <span className="text-ink-500">Avg chance (N)</span>
+                      <span className="text-ink-500">Average chance of NO</span>
                       <span>{Math.round(noPrice * 100)}%</span>
                     </Row>
                   </>
@@ -810,7 +811,7 @@ const PositionRow = memo(function PositionRow(props: {
                     <span>{Math.round(position.lastProb * 100)}%</span>
                   </Row>
                   <Row className="justify-between">
-                    <span className="text-ink-500">Chance at last bet (N)</span>
+                    <span className="text-ink-500">Chance of NO at last bet</span>
                     <span>{Math.round((1 - position.lastProb) * 100)}%</span>
                   </Row>
                 </>
@@ -819,9 +820,9 @@ const PositionRow = memo(function PositionRow(props: {
           <button
             type="button"
             onClick={handleGraphTrades}
-            className="text-primary-600 hover:bg-primary-100 flex w-fit cursor-pointer items-center gap-2 rounded-md py-1 text-sm font-medium transition-colors"
+            className="text-primary-700 hover:bg-primary-100 flex min-h-11 w-fit cursor-pointer items-center gap-2 rounded-md text-sm font-medium transition-colors"
           >
-            <FaArrowTrendUp className="h-4 w-4" />
+            <ArrowTrendingUpIcon className="h-4 w-4" aria-hidden />
             Graph bets
           </button>
         </Col>
@@ -854,19 +855,22 @@ function LoadingPositionsRows() {
   )
 }
 
-function SortRow(props: { sort: string; onSortClick: () => void }) {
+function SortRow(props: { sort: 'position' | 'profit'; onSortClick: () => void }) {
   const { sort, onSortClick } = props
   return (
-    <Row className="items-center justify-end gap-4 whitespace-nowrap">
-      <Row className="items-center gap-1">
-        <span className="text-ink-400 text-sm">Sort by:</span>
-        <button className="text-ink-600 w-20 text-sm" onClick={onSortClick}>
-          <Row className="items-center gap-1">
-            {sort}
-            <TriangleDownFillIcon className=" h-2 w-2" />
-          </Row>
-        </button>
-      </Row>
+    <Row className="items-center justify-end gap-1 whitespace-nowrap">
+      <span className="text-ink-600 text-sm">Sort by</span>
+      <button
+        type="button"
+        aria-label={`Sort by ${sort}: change to ${sort === 'position' ? 'profit' : 'position'}`}
+        className="text-ink-900 hover:bg-canvas-50 min-h-11 rounded-md px-2 text-sm font-medium"
+        onClick={onSortClick}
+      >
+        <Row className="items-center gap-1">
+          {sort === 'position' ? 'Position' : 'Profit'}
+          <ChevronDownIcon className="h-4 w-4" aria-hidden />
+        </Row>
+      </button>
     </Row>
   )
 }
