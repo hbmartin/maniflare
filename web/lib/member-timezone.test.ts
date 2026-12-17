@@ -21,3 +21,12 @@ test('ignores a missing, malformed or unknown timezone', () => {
   assert.equal(readTimezoneCookie(`${TIMEZONE_COOKIE}=%E0%A4%A`), undefined)
   assert.equal(readTimezoneCookie(`${TIMEZONE_COOKIE}=Mars%2FOlympus`), undefined)
 })
+
+test('gives the canonical name, and refuses names that are not timezones', () => {
+  assert.deepEqual(readTimezoneCookie(`${TIMEZONE_COOKIE}=america%2Flos_angeles`), {
+    timeZone: 'America/Los_Angeles',
+    chosen: false,
+  })
+  for (const value of ['__proto__', 'constructor', 'toString', 'x'.repeat(100)])
+    assert.equal(readTimezoneCookie(`${TIMEZONE_COOKIE}=${value}`), undefined, value)
+})

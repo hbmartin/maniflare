@@ -28,6 +28,12 @@ describe('formatPast', () => {
     expect(formatPast(now - 6 * DAY, now, LA)).toBe('6 days ago')
   })
 
+  it('reads a time a clock skew ahead as just now, and one well ahead as its date', () => {
+    expect(formatPast(now + 30 * SECOND, now, LA)).toBe('just now')
+    expect(formatPast(now + 2 * DAY, now, LA)).not.toBe('just now')
+    expect(formatPast(now + 2 * DAY, now, LA)).toBe(formatDate(now + 2 * DAY, now, LA))
+  })
+
   it('then gives the date, with the year only when it differs', () => {
     expect(formatPast(now - 7 * DAY, now, LA)).toBe('Dec 9')
     expect(formatPast(Date.UTC(2025, 5, 1, 19), now, LA)).toBe('Jun 1, 2025')
