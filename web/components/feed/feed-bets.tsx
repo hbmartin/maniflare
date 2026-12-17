@@ -355,6 +355,8 @@ export const FeedBet = memo(function FeedBet(props: {
                 size={avatarSize ?? 'sm'}
                 avatarUrl={user?.avatarUrl}
                 username={user?.username}
+                name={user?.name}
+                userId={user?.id}
                 className="mt-0.5 shrink-0"
               />
             </UserHovercard>
@@ -409,6 +411,8 @@ export const FeedBetWithGraphAction = memo(function FeedBetWithGraphAction(props
                 size={avatarSize ?? 'sm'}
                 avatarUrl={user?.avatarUrl}
                 username={user?.username}
+                name={user?.name}
+                userId={user?.id}
                 className="mt-0.5 shrink-0"
               />
             </UserHovercard>
@@ -465,6 +469,8 @@ export const FeedReplyBet = memo(function FeedReplyBet(props: {
               size={avatarSize}
               avatarUrl={users[0]?.avatarUrl}
               username={users[0]?.username}
+              name={users[0]?.name}
+              userId={users[0]?.id}
             />
           </UserHovercard>
         ) : (

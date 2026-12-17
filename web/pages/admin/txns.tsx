@@ -104,7 +104,13 @@ const TxnRow = ({
       <td>
         {txn.fromType === 'USER' && a ? (
           <Row className="gap-1">
-            <Avatar username={a.username} avatarUrl={a.avatarUrl} size="xs" />
+            <Avatar
+              username={a.username}
+              name={a.name}
+              userId={a.id}
+              avatarUrl={a.avatarUrl}
+              size="xs"
+            />
             <UserLink user={a} />
           </Row>
         ) : (
@@ -114,7 +120,13 @@ const TxnRow = ({
       <td>
         {txn.toType === 'USER' && b ? (
           <Row className="gap-1">
-            <Avatar username={b.username} avatarUrl={b.avatarUrl} size="xs" />
+            <Avatar
+              username={b.username}
+              name={b.name}
+              userId={b.id}
+              avatarUrl={b.avatarUrl}
+              size="xs"
+            />
             <UserLink user={b} />
           </Row>
         ) : (

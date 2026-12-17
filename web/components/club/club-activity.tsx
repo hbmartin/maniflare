@@ -334,7 +334,13 @@ function CommentLine(props: { contract: Contract; comment: CommentWithTotalRepli
   return (
     <div className="flex flex-col gap-1 py-1">
       <div className="text-ink-600 flex flex-wrap items-center gap-x-2 text-sm">
-        <Avatar size="xs" username={comment.userUsername} avatarUrl={comment.userAvatarUrl} />
+        <Avatar
+          size="xs"
+          username={comment.userUsername}
+          name={comment.userName}
+          userId={comment.userId}
+          avatarUrl={comment.userAvatarUrl}
+        />
         <UserLink
           user={{ id: comment.userId, name: comment.userName, username: comment.userUsername }}
           className="text-ink-900 font-semibold"
@@ -353,7 +359,13 @@ function MarketCreatedLine(props: { contract: Contract }) {
   const { contract } = props
   return (
     <div className="text-ink-600 flex flex-wrap items-center gap-x-2 py-1 text-sm">
-      <Avatar size="xs" username={contract.creatorUsername} avatarUrl={contract.creatorAvatarUrl} />
+      <Avatar
+        size="xs"
+        username={contract.creatorUsername}
+        name={contract.creatorName}
+        userId={contract.creatorId}
+        avatarUrl={contract.creatorAvatarUrl}
+      />
       <UserLink
         user={{
           id: contract.creatorId,

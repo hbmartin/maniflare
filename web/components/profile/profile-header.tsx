@@ -6,7 +6,7 @@ import type { APIResponse } from 'common/api/schema'
 import { CALIBRATION_MIN_MARKETS } from 'common/calibration'
 import type { User, UserBan } from 'common/user'
 import { formatMoneyChange, formatWithCommas, getMoneyNumber } from 'common/util/format'
-import { isFresh, RestrictedBadge, UserBadge } from 'web/components/user/profile-username'
+import { RestrictedBadge, UserBadge } from 'web/components/user/profile-username'
 import { Avatar } from 'web/components/widgets/avatar'
 import { DateTime } from 'web/components/widgets/date-time'
 
@@ -33,13 +33,20 @@ export function ProfileHeader(props: {
   return (
     <header className="mx-4 flex flex-col gap-3 pt-1">
       <div className="flex flex-wrap items-start gap-3">
-        <Avatar username={user.username} avatarUrl={user.avatarUrl} size="xl" noLink />
+        <Avatar
+          username={user.username}
+          name={user.name}
+          userId={user.id}
+          avatarUrl={user.avatarUrl}
+          size="xl"
+          noLink
+        />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1">
             <h1 className="text-ink-1000 text-2xl font-bold leading-tight wrap-anywhere sm:text-3xl">
               {user.name}
             </h1>
-            <UserBadge isBot={user.isBot} role={user.role} fresh={isFresh(user.createdTime)} />
+            <UserBadge isBot={user.isBot} role={user.role} />
             {user.userDeleted ? (
               <span className="ml-1.5 rounded-full bg-yellow-100 px-2.5 py-0.5 text-xs font-medium text-yellow-800 dark:bg-yellow-700 dark:text-yellow-100">
                 Deactivated

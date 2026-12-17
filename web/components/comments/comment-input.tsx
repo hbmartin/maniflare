@@ -126,7 +126,13 @@ function CommentInput(props: {
   ) : (
     <Row className={clsx(className, 'mb-2 w-full gap-1 sm:gap-2')}>
       <div className="isolate shrink-0">
-        <Avatar avatarUrl={user?.avatarUrl} username={user?.username} size="sm" />
+        <Avatar
+          avatarUrl={user?.avatarUrl}
+          username={user?.username}
+          name={user?.name}
+          userId={user?.id}
+          size="sm"
+        />
       </div>
       <CommentInputTextArea
         editor={editor}

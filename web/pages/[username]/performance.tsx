@@ -54,7 +54,14 @@ export default function PerformancePage(props: Props) {
             href={`/${user.username}`}
             className="text-ink-700 flex w-fit items-center gap-2 font-semibold hover:underline"
           >
-            <Avatar username={user.username} avatarUrl={user.avatarUrl} size="sm" noLink />
+            <Avatar
+              username={user.username}
+              name={user.name}
+              userId={user.id}
+              avatarUrl={user.avatarUrl}
+              size="sm"
+              noLink
+            />
             {user.name}
           </Link>
           <h1 className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">

@@ -243,7 +243,14 @@ const UserRow = (props: {
           {/* User info */}
           <UserHovercard userId={user.id} className="min-w-0 flex-1">
             <Row className="items-center gap-2.5">
-              <Avatar avatarUrl={user.avatarUrl} username={user.username} size="sm" noLink />
+              <Avatar
+                avatarUrl={user.avatarUrl}
+                username={user.username}
+                name={user.name}
+                userId={user.id}
+                size="sm"
+                noLink
+              />
               <Link
                 href={`/${user.username}`}
                 onClick={(e) => e.stopPropagation()}

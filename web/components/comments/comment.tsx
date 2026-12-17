@@ -141,6 +141,8 @@ export const FeedComment = memo(function FeedComment(props: {
           <UserHovercard userId={userId} className="z-10 self-start">
             <Avatar
               username={userUsername}
+              name={comment.userName}
+              userId={userId}
               size={isParent ? 'sm' : '2xs'}
               avatarUrl={userAvatarUrl}
             />

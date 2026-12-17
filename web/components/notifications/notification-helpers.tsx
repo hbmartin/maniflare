@@ -157,11 +157,13 @@ export function AvatarNotificationIcon(props: {
   symbol: string | ReactNode
 }) {
   const { notification, symbol } = props
-  const { sourceUserAvatarUrl, sourceUserUsername } = notification
+  const { sourceUserAvatarUrl, sourceUserUsername, sourceUserName, sourceUserId } = notification
   const icon = (
     <>
       <Avatar
         username={sourceUserUsername}
+        name={sourceUserName}
+        userId={sourceUserId}
         avatarUrl={sourceUserAvatarUrl}
         size={NOTIFICATION_ICON_SIZE}
         noLink

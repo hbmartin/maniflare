@@ -143,7 +143,13 @@ export default function AdminUpdateUserPage() {
                       className="hover:bg-canvas-50 flex w-full items-center gap-3 p-3 text-left"
                       onClick={() => selectUser(user)}
                     >
-                      <Avatar username={user.username} avatarUrl={user.avatarUrl} size="sm" />
+                      <Avatar
+                        username={user.username}
+                        name={user.name}
+                        userId={user.id}
+                        avatarUrl={user.avatarUrl}
+                        size="sm"
+                      />
                       <div className="font-medium">@{user.username}</div>
                     </button>
                   ))}
@@ -159,6 +165,8 @@ export default function AdminUpdateUserPage() {
               <Row className="mb-4 items-center gap-4">
                 <Avatar
                   username={selectedUser.username}
+                  name={selectedUser.name}
+                  userId={selectedUser.id}
                   avatarUrl={
                     resetAvatar && !formData.avatarUrl ? DEFAULT_AVATAR_URL : selectedUser.avatarUrl
                   }

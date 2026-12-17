@@ -504,6 +504,8 @@ function UserLeagueStatus(props: {
               <Avatar
                 avatarUrl={userData.avatarUrl ?? ''}
                 username={userData.username}
+                name={userData.name}
+                userId={userData.id}
                 size="xs"
                 noLink
               />

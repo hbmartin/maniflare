@@ -204,7 +204,13 @@ function LeaderboardTable(props: { entries: ClubLeaderboardEntry[]; highlightUse
           <span className="text-ink-600 w-8 shrink-0 text-sm font-semibold tabular-nums">
             {e.rank}
           </span>
-          <Avatar username={e.username} avatarUrl={e.avatarUrl} size="sm" noLink />
+          <Avatar
+            username={e.username}
+            userId={e.userId}
+            avatarUrl={e.avatarUrl}
+            size="sm"
+            noLink
+          />
           <span className="flex min-w-0 flex-1 flex-col">
             <Link
               href={`/${e.username}`}

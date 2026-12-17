@@ -153,7 +153,13 @@ const FetchUserHovercardContent = forwardRef(
         <div className="relative z-10 px-4 py-3">
           <Row className="items-start justify-between">
             <div className="group">
-              <Avatar username={user.username} avatarUrl={user.avatarUrl} size="lg" />
+              <Avatar
+                username={user.username}
+                name={user.name}
+                userId={user.id}
+                avatarUrl={user.avatarUrl}
+                size="lg"
+              />
             </div>
             <FollowButton userId={userId} size="xs" />
           </Row>

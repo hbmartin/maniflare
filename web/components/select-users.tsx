@@ -137,6 +137,8 @@ export function SelectUsers(props: {
                         >
                           <Avatar
                             username={user.username}
+                            name={user.name}
+                            userId={user.id}
                             avatarUrl={user.avatarUrl}
                             size="sm"
                             className="ring-ink-200 dark:ring-ink-400 ring-1"
@@ -171,6 +173,8 @@ export function SelectUsers(props: {
               >
                 <Avatar
                   username={user.username}
+                  name={user.name}
+                  userId={user.id}
                   avatarUrl={user.avatarUrl}
                   size="2xs"
                   className="ring-primary-200 dark:ring-ink-800 ring-1"

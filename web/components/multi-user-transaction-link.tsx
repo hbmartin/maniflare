@@ -38,7 +38,13 @@ export function MultiUserTransactionModal(props: {
                   {userInfo.amount && (
                     <span className="min-w-14 text-teal-500">+{formatMoney(userInfo.amount)}</span>
                   )}
-                  <Avatar username={userInfo.username} avatarUrl={userInfo.avatarUrl} size={'sm'} />
+                  <Avatar
+                    username={userInfo.username}
+                    name={userInfo.name}
+                    userId={userInfo.id}
+                    avatarUrl={userInfo.avatarUrl}
+                    size={'sm'}
+                  />
                   <UserLink user={userInfo} short={short} />
                 </Row>
               </UserHovercard>

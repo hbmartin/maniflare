@@ -380,7 +380,13 @@ function SeeVotesModalContent(props: {
             return (
               <UserHovercard userId={voter.id} key={voter.id}>
                 <Row className="w-full items-center gap-2">
-                  <Avatar username={voter.username} avatarUrl={voter.avatarUrl} size={'sm'} />
+                  <Avatar
+                    username={voter.username}
+                    name={voter.name}
+                    userId={voter.id}
+                    avatarUrl={voter.avatarUrl}
+                    size={'sm'}
+                  />
                   <UserLink user={voter} />
                 </Row>
               </UserHovercard>

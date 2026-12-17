@@ -42,6 +42,8 @@ export function UserResults(props: {
             <Avatar
               key={u.id}
               username={u.username}
+              name={u.name}
+              userId={u.id}
               avatarUrl={u.avatarUrl}
               size="2xs"
               className="-my-0.5 -mr-1 last:mr-0"

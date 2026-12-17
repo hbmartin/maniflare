@@ -437,6 +437,8 @@ function MultiUserNotificationModal(props: {
                 )}
                 <Avatar
                   username={notif.sourceUserUsername}
+                  name={notif.sourceUserName}
+                  userId={notif.sourceUserId}
                   avatarUrl={notif.sourceUserAvatarUrl}
                   size={'sm'}
                 />

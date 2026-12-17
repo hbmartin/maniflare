@@ -157,7 +157,13 @@ export const ReadChartAnnotationModal = (props: {
           <Row className={' justify-between'}>
             <Row className={'items-center gap-2'}>
               <UserHovercard userId={user_id as string}>
-                <Avatar username={author?.username} avatarUrl={author?.avatarUrl} size={'md'} />
+                <Avatar
+                  username={author?.username}
+                  name={author?.name}
+                  userId={author?.id}
+                  avatarUrl={author?.avatarUrl}
+                  size={'md'}
+                />
               </UserHovercard>
               <Col>
                 <UserHovercard userId={user_id as string}>
