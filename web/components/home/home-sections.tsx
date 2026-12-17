@@ -1,4 +1,4 @@
-import { FireIcon } from '@heroicons/react/solid'
+import { FireIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
@@ -10,6 +10,7 @@ import type { APIResponse } from 'common/api/schema'
 import type { HomeSummary, NeedsYou, NeedsYouMarket } from 'common/home'
 import type { User } from 'common/user'
 import { formatMoney, formatMoneyChange } from 'common/util/format'
+import { SectionHeading } from 'web/components/layout/section-heading'
 import { positionWords } from 'web/components/markets/row-words'
 import { TimeText } from 'web/components/widgets/date-text'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
@@ -116,7 +117,7 @@ function YourLine({ summary }: { summary: HomeSummary | undefined }) {
               <span
                 className={clsx(
                   'inline-flex items-center gap-1',
-                  !summary.streakToday && 'text-ink-500'
+                  !summary.streakToday && 'text-ink-600'
                 )}
               >
                 <FireIcon aria-hidden className="h-4 w-4 shrink-0" />
@@ -156,9 +157,7 @@ function NeedsYouSection({ needsYou }: { needsYou: NeedsYou }) {
       aria-labelledby="needs-you-title"
       className="bg-canvas-0 border-ink-200 rounded-2xl border px-4 py-3"
     >
-      <h2 id="needs-you-title" className="text-ink-1000 text-lg font-bold">
-        Needs you
-      </h2>
+      <SectionHeading id="needs-you-title">Needs you</SectionHeading>
       <ul className="divide-ink-100 divide-y">
         {toResolve.map((market) => (
           <li key={market.id} className="flex items-center gap-3 py-2.5">
@@ -172,7 +171,7 @@ function NeedsYouSection({ needsYou }: { needsYou: NeedsYou }) {
               href={contractPath(market) + '#resolve'}
               prefetch={false}
               aria-label={'Resolve ' + market.question}
-              className="bg-primary-500 hover:bg-primary-600 inline-flex min-h-11 shrink-0 items-center rounded-xl px-4 font-semibold text-white"
+              className="bg-primary-500 hover:bg-primary-solid-hover inline-flex min-h-11 shrink-0 items-center rounded-xl px-4 font-semibold text-white"
             >
               Resolve
             </Link>

@@ -9,7 +9,7 @@ import { linkClass } from './site-link'
 import { UserHovercard } from '../user/user-hovercard'
 import { useDisplayUserById } from 'web/hooks/use-users'
 import { type UserRole } from 'common/user'
-import { isFresh, UserBadge } from 'web/components/user/profile-username'
+import { UserBadge } from 'web/components/user/profile-username'
 
 function shortenName(name: string, maxLength: number = 10) {
   const firstName = name.split(' ')[0]
@@ -74,15 +74,12 @@ export function UserLink(props: {
     )
   }
 
-  const { username, createdTime, isBot } = user
-  const fresh = createdTime ? isFresh(createdTime) : false
+  const { username, isBot } = user
   const shortName = short ? shortenName(username, maxLength) : username
   const children = (
     <span className="inline-flex flex-row flex-nowrap items-center gap-1">
       <span className="max-w-[200px] truncate">{shortName}</span>
-      {!hideBadge && (
-        <UserBadge isBot={isBot} role={user.role} fresh={fresh} marketCreator={marketCreator} />
-      )}
+      {!hideBadge && <UserBadge isBot={isBot} role={user.role} marketCreator={marketCreator} />}
     </span>
   )
   if (noLink) {

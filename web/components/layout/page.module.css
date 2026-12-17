@@ -1,0 +1,17 @@
+/* Where something that sticks to the top of a page stops: under the phone
+   header while it shows, at the top of the window otherwise. */
+.page {
+  --sticky-top: 0px;
+}
+
+@media (width < 1024px) {
+  .page[data-phone-header] {
+    --sticky-top: calc(3.5rem + env(safe-area-inset-top, 0px));
+  }
+}
+
+/* A link to a place on the page (the skip link, a section's #id) scrolls it
+   to just below the phone header, not under it. */
+.page [id] {
+  scroll-margin-top: calc(var(--sticky-top) + 0.5rem);
+}

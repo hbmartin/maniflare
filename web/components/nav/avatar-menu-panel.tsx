@@ -7,7 +7,7 @@ import {
   MenuSection,
   MenuSeparator,
 } from '@headlessui/react'
-import { CheckIcon } from '@heroicons/react/solid'
+import { CheckIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import Link from 'next/link'
 import type { ReactNode } from 'react'

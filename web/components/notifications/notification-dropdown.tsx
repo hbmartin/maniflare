@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import {
-  DotsVerticalIcon,
+  EllipsisVerticalIcon,
   EyeIcon,
-  EyeOffIcon,
+  EyeSlashIcon,
   MinusCircleIcon,
   PlusCircleIcon,
-} from '@heroicons/react/solid'
+} from '@heroicons/react/20/solid'
 import { useRequestGeneration } from 'client-common/hooks/use-request-generation'
 import { api } from 'web/lib/api/api'
 import { Notification } from 'common/notification'
@@ -46,7 +46,7 @@ export default function NotificationDropdown(props: { notification: Notification
                   notification.sourceTitle ||
                   notification.sourceUserUsername}
               </span>
-              <DotsVerticalIcon className="h-4 w-4" />
+              <EllipsisVerticalIcon className="h-4 w-4" />
             </>
           }
           menuWidth="w-52"
@@ -136,7 +136,7 @@ function useNotificationFollowItem(notification: Notification) {
         }
       : {
           name: following ? 'Unfollow market' : 'Follow market',
-          icon: following ? <EyeOffIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />,
+          icon: following ? <EyeSlashIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />,
           onClick: async () => {
             const current = ++generation.current
             try {

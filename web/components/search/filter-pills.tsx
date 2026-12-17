@@ -1,4 +1,4 @@
-import { XCircleIcon } from '@heroicons/react/solid'
+import { XCircleIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { ReactNode } from 'react'
 
@@ -41,7 +41,7 @@ export function FilterPill(props: {
           : color === 'minimalist-indigo' && selected
             ? minimalistIndigoSelectedClass
             : selected
-              ? 'hover:bg-primary-600 focus-visible:bg-primary-600 bg-primary-500 text-white'
+              ? 'hover:bg-primary-solid-hover focus-visible:bg-primary-solid-hover bg-primary-500 text-white'
               : unselectedClass,
         className
       )}

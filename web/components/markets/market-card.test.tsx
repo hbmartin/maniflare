@@ -1,0 +1,187 @@
+import assert from 'node:assert/strict'
+import type { ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { test } from 'vitest'
+
+import type { MarketRowDetails } from 'common/api/market-row'
+import type { Contract } from 'common/contract'
+import { DateContext } from 'web/lib/member-timezone'
+import { MarketCard, MarketResult, marketCardVariant } from './market-card'
+
+const DAY = 86_400_000
+const HOUR = 3_600_000
+
+const market = (changes: Partial<Contract> = {}) =>
+  ({
+    id: 'm1',
+    slug: 'will-it-rain',
+    creatorUsername: 'alice',
+    creatorName: 'Alice',
+    question: 'Will it rain?',
+    outcomeType: 'BINARY',
+    mechanism: 'cpmm-1',
+    prob: 0.6,
+    p: 0.5,
+    pool: { YES: 100, NO: 100 },
+    visibility: 'public',
+    closeTime: Date.now() + 3 * DAY + HOUR,
+    uniqueBettorCount: 2,
+    isResolved: false,
+    ...changes,
+  }) as Contract
+
+const details = (changes: Partial<MarketRowDetails> = {}): MarketRowDetails => ({
+  id: 'm1',
+  comments: 0,
+  seen: true,
+  bettors: [],
+  ...changes,
+})
+
+// As the server renders it: dates as of now, in UTC.
+const render = (row: ReactNode) =>
+  renderToStaticMarkup(
+    <DateContext.Provider
+      value={{ timeZone: 'UTC', renderedAt: Date.now(), chosen: true, chooseTimezone: () => {} }}
+    >
+      {row}
+    </DateContext.Provider>
+  )
+
+const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ')
+
+test('an open row gives the deadline, latest bettors, comments and the Position in words', () => {
+  const html = render(
+    <MarketCard
+      market={market()}
+      holding
+      details={details({
+        seen: false,
+        comments: 1,
+        bettors: [
+          { name: 'Bob', side: 'YES' },
+          { name: 'Cy', side: 'NO' },
+        ],
+        position: { value: 36, profit: 6, outcome: 'YES' },
+      })}
+    />
+  )
+  assert.match(html, /data-new-to-you/)
+  assert.match(text(html), /New to you: Will it rain\?/)
+  assert.match(text(html), /Closes in 3 days/)
+  assert.match(text(html), /Latest: Bob \(Yes\), Cy \(No\)\. 2 traders/)
+  assert.match(text(html), /1 comment/)
+  assert.match(text(html), /You hold Ṁ36 YES · \+Ṁ6/)
+  assert.match(html, /ring-teal-600/)
+  assert.match(html, /ring-scarlet-600/)
+  assert.equal(html.match(/<a /g)?.length, 1)
+})
+
+test('a market the Member has opened, or one closed, has no dot', () => {
+  const seen = render(<MarketCard market={market()} holding={false} details={details()} />)
+  assert.doesNotMatch(seen, /data-new-to-you/)
+  const closed = render(
+    <MarketCard
+      market={market({ closeTime: Date.now() - DAY })}
+      holding={false}
+      details={details({ seen: false })}
+    />
+  )
+  assert.doesNotMatch(closed, /data-new-to-you/)
+  assert.match(text(closed), /Closed /)
+})
+
+test('a resolved row gives the outcome, the Member’s result and the biggest winner', () => {
+  const html = render(
+    <MarketCard
+      market={market({
+        isResolved: true,
+        resolution: 'YES',
+        resolutionTime: Date.now() - DAY - HOUR,
+      })}
+      holding
+      details={details({
+        position: { value: 150, profit: 50, outcome: 'YES' },
+        winner: { name: 'Bob', profit: 80 },
+      })}
+    />
+  )
+  assert.match(text(html), /Resolved 1 day ago/)
+  assert.match(text(html), /Your result \+Ṁ50/)
+  assert.match(text(html), /Biggest winner.*Bob \+Ṁ80/)
+  assert.match(text(html), /YES/)
+})
+
+test('without its details yet, a held row still says so', () => {
+  const html = render(<MarketCard market={market()} holding />)
+  assert.match(text(html), /You hold shares/)
+  assert.doesNotMatch(html, /data-new-to-you/)
+})
+
+test('the card has three looks: compact, with position and resolved', () => {
+  const open = market()
+  const resolved = market({ isResolved: true, resolution: 'NO' })
+  assert.equal(marketCardVariant(open, details(), false), 'compact')
+  assert.equal(
+    marketCardVariant(open, details({ position: { value: 5, profit: 1, outcome: 'YES' } }), false),
+    'position'
+  )
+  assert.equal(marketCardVariant(open, undefined, true), 'position')
+  assert.equal(marketCardVariant(resolved, details(), true), 'resolved')
+  assert.match(render(<MarketCard market={resolved} holding={false} />), /data-variant="resolved"/)
+})
+
+test('the question is the one link, stretched over the card, with buttons beside it', () => {
+  const html = render(
+    <MarketCard
+      market={market()}
+      holding={false}
+      details={details()}
+      actions={<button type="button">Bet</button>}
+    />
+  )
+  const link = html.match(/<a [^>]*>.*?<\/a>/)?.[0] ?? ''
+  assert.match(link, /href="\/alice\/will-it-rain"/)
+  assert.match(link, /after:absolute after:inset-0/)
+  assert.equal(text(link), 'Will it rain?')
+  // The button is outside the link, above its stretched area.
+  assert.doesNotMatch(link, /<button/)
+  assert.match(html, /<\/a>.*class="relative z-10[^"]*"><button type="button">Bet<\/button>/)
+})
+
+test('picking a market, the question is a toggle button instead of a link', () => {
+  const html = render(<MarketCard market={market()} holding={false} onSelect={() => {}} selected />)
+  assert.doesNotMatch(html, /<a /)
+  assert.match(html, /<button type="button" aria-pressed="true"/)
+  assert.match(html, /bg-primary-100/)
+})
+
+test('a resolved NO shows its outcome in the No colour, at the weight of Yes', () => {
+  const no = render(
+    <MarketCard market={market({ isResolved: true, resolution: 'NO' })} holding={false} />
+  )
+  const yes = render(
+    <MarketCard market={market({ isResolved: true, resolution: 'YES' })} holding={false} />
+  )
+  assert.match(no, /text-scarlet-700">NO</)
+  assert.match(yes, /text-teal-700">YES</)
+  assert.equal(
+    no.match(/font-\w+[^"]*text-scarlet-700/)?.[0].match(/font-\w+/)?.[0],
+    yes.match(/font-\w+[^"]*text-teal-700/)?.[0].match(/font-\w+/)?.[0]
+  )
+})
+
+test('the compact result line names the Member’s result and the biggest winner', () => {
+  const html = render(
+    <MarketResult
+      market={market({ isResolved: true, resolution: 'CANCEL' })}
+      details={details({
+        position: { value: 0, profit: 0 },
+        winner: { name: 'Bob', profit: 12 },
+      })}
+    />
+  )
+  assert.match(text(html), /Your bets were refunded/)
+  assert.match(text(html), /Biggest winner.*Bob \+Ṁ12/)
+  assert.equal(render(<MarketResult market={market()} details={details()} />), '')
+})

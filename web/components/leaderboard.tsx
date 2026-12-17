@@ -40,17 +40,10 @@ export function Leaderboard<T extends LeaderboardEntry>(props: {
           <Table className="[&>tbody_tr:nth-child(odd)]:bg-canvas-50 [&>tbody_tr:hover]:bg-canvas-100 [&>tbody_tr]:transition-colors">
             <thead>
               <tr className="border-ink-200 border-b">
-                <th className="text-ink-500 w-12 py-3 text-left text-xs font-medium uppercase tracking-wide">
-                  #
-                </th>
-                <th className="text-ink-500 py-3 text-left text-xs font-medium uppercase tracking-wide">
-                  Trader
-                </th>
+                <th className="text-ink-600 w-12 py-3 text-left text-sm font-medium">#</th>
+                <th className="text-ink-600 py-3 text-left text-sm font-medium">Trader</th>
                 {columns.map((column, index) => (
-                  <th
-                    key={index}
-                    className="text-ink-500 py-3 text-right text-xs font-medium uppercase tracking-wide"
-                  >
+                  <th key={index} className="text-ink-600 py-3 text-right text-sm font-medium">
                     {column.header}
                   </th>
                 ))}
@@ -103,17 +96,10 @@ export function LoadingLeaderboard(props: {
         <Table className="[&>tbody_tr:nth-child(odd)]:bg-canvas-50">
           <thead>
             <tr className="border-ink-200 border-b">
-              <th className="text-ink-500 w-12 py-3 text-left text-xs font-medium uppercase tracking-wide">
-                #
-              </th>
-              <th className="text-ink-500 py-3 text-left text-xs font-medium uppercase tracking-wide">
-                Trader
-              </th>
+              <th className="text-ink-600 w-12 py-3 text-left text-sm font-medium">#</th>
+              <th className="text-ink-600 py-3 text-left text-sm font-medium">Trader</th>
               {columns.map((column, index) => (
-                <th
-                  key={index}
-                  className="text-ink-500 py-3 text-right text-xs font-medium uppercase tracking-wide"
-                >
+                <th key={index} className="text-ink-600 py-3 text-right text-sm font-medium">
                   {column.header}
                 </th>
               ))}

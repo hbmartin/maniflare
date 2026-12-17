@@ -1,4 +1,4 @@
-import { ArrowSmDownIcon, ArrowSmUpIcon, XIcon } from '@heroicons/react/outline'
+import { ArrowSmallDownIcon, ArrowSmallUpIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import Link from 'next/link'
 
@@ -14,20 +14,21 @@ import { buttonClass } from 'web/components/buttons/button'
 import { TopicPillSelector } from 'web/components/topics/topic-selector'
 import { NoTopicsYet, useClubHasTopics } from 'web/components/topics/no-topics'
 import { Avatar } from 'web/components/widgets/avatar'
+import { ChoicesToggleGroup } from 'web/components/widgets/choices-toggle-group'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useShowInvites } from 'web/hooks/use-show-invites'
 import { useTopicFromRouter } from 'web/hooks/use-topic-from-router'
 import { useUser } from 'web/hooks/use-user'
 import { useMemberTimezone } from 'web/lib/member-timezone'
 
-const KINDS: { value: ClubLeaderboardKind; label: string }[] = [
-  { value: 'profit', label: 'Betting profit' },
-  { value: 'total-gain', label: 'Total gain' },
-]
-const PERIODS: { value: ClubLeaderboardPeriod; label: string }[] = [
-  { value: 'all-time', label: 'All time' },
-  { value: 'month', label: 'This month' },
-]
+const KINDS: Record<string, ClubLeaderboardKind> = {
+  'Betting profit': 'profit',
+  'Total gain': 'total-gain',
+}
+const PERIODS: Record<string, ClubLeaderboardPeriod> = {
+  'All time': 'all-time',
+  'This month': 'month',
+}
 
 /**
  * Every Member, ranked live. `initial` is the default view (Betting profit,
@@ -84,12 +85,17 @@ export function ClubLeaderboardView(props: { initial: ClubLeaderboard }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Segmented label="Rank by" options={KINDS} value={kind} onChange={setKind} />
-        <Segmented
-          label="Period"
-          options={PERIODS}
-          value={period}
-          onChange={setPeriod}
+        <ChoicesToggleGroup
+          ariaLabel="Rank by"
+          choicesMap={KINDS}
+          currentChoice={kind}
+          setChoice={(next) => setKind(next as ClubLeaderboardKind)}
+        />
+        <ChoicesToggleGroup
+          ariaLabel="Period"
+          choicesMap={PERIODS}
+          currentChoice={period}
+          setChoice={(next) => setPeriod(next as ClubLeaderboardPeriod)}
           disabled={!!topic}
         />
         {hasTopics === false && !topic ? (
@@ -107,7 +113,7 @@ export function ClubLeaderboardView(props: { initial: ClubLeaderboard }) {
                 onClick={() => setTopicSlug(null)}
                 className="text-ink-500 hover:text-ink-800 rounded-full p-2"
               >
-                <XIcon className="h-4 w-4" />
+                <XMarkIcon className="h-4 w-4" />
               </button>
             )}
           </span>
@@ -132,48 +138,6 @@ export function ClubLeaderboardView(props: { initial: ClubLeaderboard }) {
       ) : (
         <LeaderboardSkeleton />
       )}
-    </div>
-  )
-}
-
-function Segmented<T extends string>(props: {
-  label: string
-  options: { value: T; label: string }[]
-  value: T
-  onChange: (value: T) => void
-  disabled?: boolean
-}) {
-  const { label, options, value, onChange, disabled } = props
-  return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      aria-disabled={disabled || undefined}
-      className={clsx(
-        'bg-canvas-50 border-ink-200 inline-flex rounded-full border p-0.5',
-        disabled && 'opacity-60'
-      )}
-    >
-      {options.map((o) => {
-        const on = o.value === value
-        return (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            disabled={disabled}
-            onClick={() => onChange(o.value)}
-            className={clsx(
-              'min-h-9 whitespace-nowrap rounded-full px-3 text-sm font-semibold transition-colors',
-              on ? 'bg-canvas-0 text-ink-1000 shadow-sm' : 'text-ink-600 hover:text-ink-900',
-              disabled && 'cursor-not-allowed'
-            )}
-          >
-            {o.label}
-          </button>
-        )
-      })}
     </div>
   )
 }
@@ -209,9 +173,9 @@ function RankMove(props: { change: number | null }) {
       )}
     >
       {up ? (
-        <ArrowSmUpIcon className="h-4 w-4" aria-hidden />
+        <ArrowSmallUpIcon className="h-4 w-4" aria-hidden />
       ) : (
-        <ArrowSmDownIcon className="h-4 w-4" aria-hidden />
+        <ArrowSmallDownIcon className="h-4 w-4" aria-hidden />
       )}
       <span className="sr-only">{up ? 'up' : 'down'} </span>
       {places}
@@ -240,7 +204,13 @@ function LeaderboardTable(props: { entries: ClubLeaderboardEntry[]; highlightUse
           <span className="text-ink-600 w-8 shrink-0 text-sm font-semibold tabular-nums">
             {e.rank}
           </span>
-          <Avatar username={e.username} avatarUrl={e.avatarUrl} size="sm" noLink />
+          <Avatar
+            username={e.username}
+            userId={e.userId}
+            avatarUrl={e.avatarUrl}
+            size="sm"
+            noLink
+          />
           <span className="flex min-w-0 flex-1 flex-col">
             <Link
               href={`/${e.username}`}

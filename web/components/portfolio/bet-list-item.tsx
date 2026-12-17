@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from '@heroicons/react/outline'
+import { ChevronDownIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
@@ -153,7 +153,7 @@ function Chance({ chance, move }: { chance: number | null; move: number }) {
       {formatChance(chance)}
       <span className="sr-only"> chance</span>
       {move !== 0 && (
-        <span className={clsx('ml-1.5', move > 0 ? 'text-teal-700' : 'text-scarlet-700')}>
+        <span className={clsx('ml-1.5', move > 0 ? 'text-teal-700' : 'text-ink-700')}>
           {move > 0 ? '+' : MINUS}
           {Math.abs(move)} pts<span className="sr-only"> over the last</span> 24h
         </span>
@@ -231,7 +231,7 @@ function Value({ name, amount, signed }: { name: string; amount: number; signed?
       <dd
         className={clsx(
           'font-bold tabular-nums leading-tight sm:text-lg',
-          sign > 0 ? 'text-teal-700' : sign < 0 ? 'text-scarlet-700' : 'text-ink-900'
+          sign > 0 ? 'text-teal-700' : sign < 0 ? 'text-ink-700' : 'text-ink-900'
         )}
       >
         {signed ? formatMoneyChange(amount) : formatMoney(amount)}
@@ -367,12 +367,7 @@ function OrderDetails({ order, onCancelled }: { order: Order; onCancelled: (id: 
             >
               Keep limit order
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              className="text-scarlet-700 min-h-11"
-              onClick={cancel}
-            >
+            <button type="button" disabled={busy} className="text-error min-h-11" onClick={cancel}>
               {busy ? 'Cancelling…' : 'Confirm cancellation'}
             </button>
           </>
@@ -387,7 +382,7 @@ function OrderDetails({ order, onCancelled }: { order: Order; onCancelled: (id: 
         )}
       </div>
       {failed && (
-        <p className="text-scarlet-700" role="alert">
+        <p className="text-error" role="alert">
           Couldn’t cancel the limit order. Refresh to check its status, then try again.
         </p>
       )}

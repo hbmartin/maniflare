@@ -1,4 +1,4 @@
-import { CheckCircleIcon, XCircleIcon } from '@heroicons/react/solid'
+import { CheckCircleIcon, XCircleIcon } from '@heroicons/react/20/solid'
 import { Contract } from 'common/contract'
 import { Group } from 'common/group'
 import toast from 'react-hot-toast'
@@ -85,7 +85,7 @@ export const AddContractToGroupButton = (props: { groupSlug: string }) => {
   return (
     <>
       {addPermission !== 'none' && (
-        <Button color={modAction ? 'purple' : undefined} onClick={() => setOpen(true)}>
+        <Button onClick={() => setOpen(true)}>
           {modAction && <ModActionBadge className="mr-1" />}
           Add a market
         </Button>

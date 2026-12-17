@@ -2,7 +2,6 @@
 import { useState, useMemo, useEffect } from 'react'
 import clsx from 'clsx'
 import { groupBy, isNumber, maxBy, sortBy, uniqBy } from 'lodash'
-import { BiCaretDown, BiCaretUp } from 'react-icons/bi'
 import { contractPath, isMultiCpmm, MarketContract } from 'common/contract'
 import { LimitBet } from 'common/bet'
 import { formatPercent } from 'common/util/format'
@@ -31,11 +30,11 @@ import {
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 
 import { Row } from '../layout/row'
-import { PencilIcon } from '@heroicons/react/solid'
+import { ChevronDownIcon, ChevronUpIcon, PencilIcon } from '@heroicons/react/20/solid'
 import { useLiveContract } from 'web/hooks/use-contract'
 import { useNowAtDeadlines } from 'web/hooks/use-now-at-deadlines'
 import { linkClass } from '../widgets/site-link'
-import { DocumentDuplicateIcon } from '@heroicons/react/outline'
+import { DocumentDuplicateIcon } from '@heroicons/react/24/outline'
 
 type LimitOrderSort = 'createTime' | 'expiryTime' | 'updateTime' | 'remainingAmount' | 'priceDiff'
 
@@ -295,7 +294,11 @@ export function LimitOrdersTable(props: {
         >
           Created
           {sort.field === 'createTime' &&
-            (sort.direction === 'asc' ? <BiCaretUp /> : <BiCaretDown />)}
+            (sort.direction === 'asc' ? (
+              <ChevronUpIcon className="h-4 w-4" aria-hidden />
+            ) : (
+              <ChevronDownIcon className="h-4 w-4" aria-hidden />
+            ))}
         </button>
         <button
           type="button"
@@ -304,7 +307,11 @@ export function LimitOrdersTable(props: {
         >
           Expires
           {sort.field === 'expiryTime' &&
-            (sort.direction === 'asc' ? <BiCaretUp /> : <BiCaretDown />)}
+            (sort.direction === 'asc' ? (
+              <ChevronUpIcon className="h-4 w-4" aria-hidden />
+            ) : (
+              <ChevronDownIcon className="h-4 w-4" aria-hidden />
+            ))}
         </button>
         <button
           type="button"
@@ -313,7 +320,11 @@ export function LimitOrdersTable(props: {
         >
           Fill
           {sort.field === 'updateTime' &&
-            (sort.direction === 'asc' ? <BiCaretUp /> : <BiCaretDown />)}
+            (sort.direction === 'asc' ? (
+              <ChevronUpIcon className="h-4 w-4" aria-hidden />
+            ) : (
+              <ChevronDownIcon className="h-4 w-4" aria-hidden />
+            ))}
         </button>
         <button
           type="button"
@@ -322,7 +333,11 @@ export function LimitOrdersTable(props: {
         >
           Remaining
           {sort.field === 'remainingAmount' &&
-            (sort.direction === 'asc' ? <BiCaretUp /> : <BiCaretDown />)}
+            (sort.direction === 'asc' ? (
+              <ChevronUpIcon className="h-4 w-4" aria-hidden />
+            ) : (
+              <ChevronDownIcon className="h-4 w-4" aria-hidden />
+            ))}
         </button>
         <button
           type="button"
@@ -331,7 +346,11 @@ export function LimitOrdersTable(props: {
         >
           Chance ∆
           {sort.field === 'priceDiff' &&
-            (sort.direction === 'asc' ? <BiCaretUp /> : <BiCaretDown />)}
+            (sort.direction === 'asc' ? (
+              <ChevronUpIcon className="h-4 w-4" aria-hidden />
+            ) : (
+              <ChevronDownIcon className="h-4 w-4" aria-hidden />
+            ))}
         </button>
         <div className="col-span-3 flex justify-end sm:col-span-2"></div>
       </div>

@@ -8,11 +8,12 @@ import { ManageUser } from 'web/components/admin/manage-user'
 import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
+import { SectionHeading } from 'web/components/layout/section-heading'
 import { Row } from 'web/components/layout/row'
-import { NoSEO } from 'web/components/NoSEO'
+import { SEO } from 'web/components/SEO'
 import { Avatar } from 'web/components/widgets/avatar'
 import { Input } from 'web/components/widgets/input'
-import { Title } from 'web/components/widgets/title'
 import { ModActionTag } from 'web/components/moderation/mod-action'
 import { useAdmin } from 'web/hooks/use-admin'
 import { api } from 'web/lib/api/api'
@@ -124,17 +125,21 @@ export default function AdminUserInfoPage() {
 
   return (
     <Page trackPageView={'admin user info page'}>
-      <NoSEO />
-      <div className="mx-8">
-        <Title>
-          Member details
-          <ModActionTag admin className="ml-2 align-middle" />
-        </Title>
+      <SEO
+        title="Member details and status"
+        description="Find a member and see their status, roles and email."
+        url="/admin/user-info"
+      />
+      <div className="px-4 pb-10 lg:px-8">
+        <PageHeader
+          title="Member details and status"
+          tip={<ModActionTag admin className="ml-2" />}
+        />
 
         <Col className="gap-6">
           {/* User Search Section */}
           <div>
-            <h2 className="mb-4 text-lg font-semibold">Find a member</h2>
+            <SectionHeading className="mb-4">Find a member</SectionHeading>
             <p className="text-ink-600 mb-4 text-sm">
               Search by username, member ID or email address. Deleted members still appear in the
               results.
@@ -160,24 +165,30 @@ export default function AdminUserInfoPage() {
                       className="hover:bg-canvas-50 flex w-full items-center gap-3 p-3 text-left"
                       onClick={() => selectUser(user)}
                     >
-                      <Avatar username={user.username} avatarUrl={user.avatarUrl} size="sm" />
+                      <Avatar
+                        username={user.username}
+                        name={user.name}
+                        userId={user.id}
+                        avatarUrl={user.avatarUrl}
+                        size="sm"
+                      />
                       <div className="min-w-0 flex-1">
                         <div className="font-medium">
                           @{user.username}
                           {(user as any).userDeleted && (
-                            <span className="ml-2 text-xs text-red-600">[DELETED]</span>
+                            <span className="ml-2 text-sm text-red-700">Deleted</span>
                           )}
                           {(user as any).isBannedFromPosting && (
                             <span
-                              className="ml-2 text-xs text-orange-600"
+                              className="ml-2 text-sm text-red-700"
                               title={(user as any).banReason ?? 'No reason provided'}
                             >
-                              [BANNED]
+                              Banned
                             </span>
                           )}
                         </div>
                         {user.matchedEmail && (
-                          <div className="text-ink-500 truncate text-xs">
+                          <div className="text-ink-600 truncate text-sm">
                             {user.matchedOnOldEmail ? 'old_email: ' : 'email: '}
                             {user.matchedEmail}
                           </div>
@@ -193,19 +204,21 @@ export default function AdminUserInfoPage() {
           {/* Selected User Info */}
           {selectedUser && (
             <div className="border-ink-200 rounded-lg border p-6">
-              <h2 className="mb-4 text-lg font-semibold">Selected member</h2>
+              <SectionHeading className="mb-4">Selected member</SectionHeading>
               <Row className="mb-4 items-center gap-4">
                 <Avatar
                   username={selectedUser.username}
+                  name={selectedUser.name}
+                  userId={selectedUser.id}
                   avatarUrl={selectedUser.avatarUrl}
                   size="lg"
                 />
                 <div>
                   <div className="font-medium">@{selectedUser.username}</div>
-                  <div className="text-ink-500 text-sm">ID: {selectedUser.id}</div>
+                  <div className="text-ink-600 text-sm">ID: {selectedUser.id}</div>
                   <Link
                     href={`/admin/analytics?user=${encodeURIComponent(selectedUser.id)}`}
-                    className="text-primary-700 text-sm hover:underline"
+                    className="text-primary-700 inline-flex min-h-11 items-center text-sm hover:underline"
                   >
                     Activity in Analytics
                   </Link>
@@ -219,8 +232,8 @@ export default function AdminUserInfoPage() {
                   <div>
                     <span className="text-ink-600 text-sm">Deleted: </span>
                     <span
-                      className={`font-medium ${
-                        selectedUser.userDeleted ? 'text-red-600' : 'text-green-600'
+                      className={`font-semibold ${
+                        selectedUser.userDeleted ? 'text-red-700' : 'text-ink-1000'
                       }`}
                     >
                       {selectedUser.userDeleted ? 'Yes' : 'No'}
@@ -229,8 +242,8 @@ export default function AdminUserInfoPage() {
                   <div>
                     <span className="text-ink-600 text-sm">Banned from posting: </span>
                     <span
-                      className={`font-medium ${
-                        selectedUser.isBannedFromPosting ? 'text-red-600' : 'text-green-600'
+                      className={`font-semibold ${
+                        selectedUser.isBannedFromPosting ? 'text-red-700' : 'text-ink-1000'
                       }`}
                     >
                       {selectedUser.isBannedFromPosting ? 'Yes' : 'No'}
@@ -258,8 +271,8 @@ export default function AdminUserInfoPage() {
                     <div>
                       <span className="text-ink-600 text-sm">Profile email: </span>
                       <span
-                        className={`font-mono text-sm ${
-                          userInfo.email ? 'text-green-600' : 'text-red-600'
+                        className={`text-sm font-semibold ${
+                          userInfo.email ? 'text-ink-1000' : 'text-red-700'
                         }`}
                       >
                         {userInfo.email || 'None'}
@@ -267,17 +280,13 @@ export default function AdminUserInfoPage() {
                     </div>
                     <div>
                       <span className="text-ink-600 text-sm">Saved old_e_mail: </span>
-                      <span
-                        className={`font-mono text-sm ${
-                          userInfo.oldEmail ? 'text-green-600' : 'text-orange-600'
-                        }`}
-                      >
+                      <span className="text-ink-1000 text-sm font-semibold">
                         {userInfo.oldEmail || 'None'}
                       </span>
                     </div>
                     <div>
                       <span className="text-ink-600 text-sm">Sign-in email: </span>
-                      <span className="font-mono text-sm text-blue-600">
+                      <span className="text-ink-1000 text-sm font-semibold">
                         {userInfo.signInEmail || 'Not available'}
                       </span>
                     </div>
@@ -286,7 +295,7 @@ export default function AdminUserInfoPage() {
               </div>
 
               <Row className="gap-3">
-                <Button type="button" color="gray" onClick={() => setSelectedUser(null)}>
+                <Button type="button" color="gray-outline" onClick={() => setSelectedUser(null)}>
                   Cancel
                 </Button>
               </Row>

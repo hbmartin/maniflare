@@ -1,4 +1,4 @@
-import { XCircleIcon } from '@heroicons/react/solid'
+import { XCircleIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { Contract } from 'common/contract'
 import { formatPercent, formatWithToken } from 'common/util/format'

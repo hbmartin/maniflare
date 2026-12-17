@@ -1,5 +1,5 @@
 import { Dialog } from '@headlessui/react'
-import { XIcon } from '@heroicons/react/outline'
+import { XMarkIcon } from '@heroicons/react/24/outline'
 import { ComponentPropsWithoutRef, useState } from 'react'
 
 type ExpandableImageProps = ComponentPropsWithoutRef<'img'> & {
@@ -54,7 +54,7 @@ export function ExpandableImage(props: ExpandableImageProps) {
               referrerPolicy={referrerPolicy}
               className="h-full w-full object-contain"
             />
-            <XIcon className="absolute right-3 top-3 h-8 w-8 rounded-full bg-black/60 p-1.5 text-white" />
+            <XMarkIcon className="absolute right-3 top-3 h-8 w-8 rounded-full bg-black/60 p-1.5 text-white" />
           </button>
         </Dialog>
       )}

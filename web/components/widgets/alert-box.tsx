@@ -1,4 +1,4 @@
-import { ExclamationIcon } from '@heroicons/react/solid'
+import { ExclamationTriangleIcon } from '@heroicons/react/20/solid'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 import clsx from 'clsx'
@@ -9,7 +9,7 @@ export function AlertBox(props: { title: string; className?: string; children?: 
   return (
     <Col className={clsx('border-warning bg-warning/10 w-full rounded-md border p-4', className)}>
       <Row className="shrink-0">
-        <ExclamationIcon className="fill-warning h-5 w-5" aria-hidden />
+        <ExclamationTriangleIcon className="fill-warning h-5 w-5" aria-hidden />
 
         <div className="ml-3">
           <h3 className="text-ink-800 text-sm font-medium">{title}</h3>

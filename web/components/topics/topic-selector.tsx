@@ -6,7 +6,7 @@ import {
   ComboboxOptions,
   Label,
 } from '@headlessui/react'
-import { PlusCircleIcon, SearchIcon, ChevronDownIcon } from '@heroicons/react/outline'
+import { PlusCircleIcon, MagnifyingGlassIcon, ChevronDownIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import { Group, LiteGroup, MAX_GROUPS_PER_MARKET } from 'common/group'
 import { useEffect, useRef, useState } from 'react'
@@ -93,7 +93,7 @@ export function TopicSelector(props: {
           </Label>
         )}
         <div className="relative w-full">
-          <SearchIcon
+          <MagnifyingGlassIcon
             className={clsx(
               'absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2',
               atMax ? 'text-ink-300' : 'text-ink-400'
@@ -186,7 +186,7 @@ export function TopicSelector(props: {
                   )}
                 >
                   <Row className="items-center gap-2">
-                    <PlusCircleIcon className="h-4 w-4 text-teal-500" />
+                    <PlusCircleIcon className="h-4 w-4 text-teal-700" />
                     <span className="text-sm">Create a new topic</span>
                   </Row>
                 </ComboboxOption>
@@ -273,7 +273,7 @@ export function TopicPillSelector(props: {
             <div className="flex">
               <input
                 type="text"
-                className="bg-ink-200 dark:bg-ink-300 focus:ring-primary-500 mx-1 mb-1 w-full rounded-md border-none px-3 py-0.5 text-xs"
+                className="bg-ink-200 dark:bg-ink-300 focus:ring-primary-500 mx-1 mb-1 w-full rounded-md border-none px-3 py-0.5 text-sm"
                 placeholder="search"
                 // eslint-disable-next-line jsx-a11y/no-autofocus -- the field just opened
                 autoFocus

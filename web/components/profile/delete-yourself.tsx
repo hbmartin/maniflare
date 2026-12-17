@@ -1,4 +1,4 @@
-import { TrashIcon } from '@heroicons/react/solid'
+import { TrashIcon } from '@heroicons/react/20/solid'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { ConfirmationButton } from '../buttons/confirmation-button'
@@ -28,7 +28,7 @@ export function DeleteYourselfButton(props: { username: string }) {
       }}
       submitBtn={{
         label: 'Deactivate',
-        color: deleteAccountConfirmation == 'deactivate me' ? 'red' : 'gray',
+        color: deleteAccountConfirmation == 'deactivate me' ? 'red' : 'gray-outline',
       }}
       onSubmitWithSuccess={async () => {
         if (deleteAccountConfirmation == 'deactivate me') {

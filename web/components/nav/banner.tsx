@@ -1,4 +1,4 @@
-import { XIcon } from '@heroicons/react/outline'
+import { XMarkIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import Link from 'next/link'
 
@@ -41,7 +41,7 @@ function Banner(props: {
             setShowBanner(false)
           }}
         >
-          <XIcon className={clsx(dismissIconClassName, 'h-5 w-5')} />
+          <XMarkIcon className={clsx(dismissIconClassName, 'h-5 w-5')} />
         </IconButton>
       )}
     </Row>

@@ -5,6 +5,8 @@ import { SEO } from 'web/components/SEO'
 import { Button } from 'web/components/buttons/button'
 import { ExplainerPanel } from 'web/components/explainer-panel'
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
+import { SectionHeading } from 'web/components/layout/section-heading'
 import { InfoTip } from 'web/components/widgets/info-tip'
 import { initialScenario, simulateBet } from 'web/lib/bet-simulator'
 
@@ -18,9 +20,9 @@ export default function HowItWorksPage() {
         description="How markets, chances and mana work, with a bet simulator to practice on."
         url="/how-it-works"
       />
-      <div className="mx-auto w-full max-w-2xl px-3 pt-5 sm:px-0">
-        <h1 className="text-ink-1000 text-3xl font-bold tracking-tight">How it works</h1>
-        <ExplainerPanel className="mt-4 max-w-none" />
+      <div className="w-full max-w-2xl px-4 lg:px-8">
+        <PageHeader title="How it works" />
+        <ExplainerPanel className="mt-1 max-w-none" />
       </div>
       <BetSimulator />
     </Page>
@@ -55,7 +57,7 @@ function BetSimulator() {
           value={fields[name]}
           aria-invalid={error}
           aria-describedby={error ? 'scenario-error' : undefined}
-          className="border-ink-400 bg-canvas-0 text-ink-900 focus:border-primary-500 focus:ring-primary-500 min-h-12 w-full min-w-0 rounded-xl border px-3 text-base tabular-nums focus:ring-2 aria-invalid:border-scarlet-600"
+          className="border-ink-400 bg-canvas-0 text-ink-900 focus:border-primary-500 focus:ring-primary-500 min-h-12 w-full min-w-0 rounded-xl border px-3 text-base tabular-nums focus:ring-2 aria-invalid:border-error"
           onBlur={() => setEditing(undefined)}
           onChange={(event) => {
             setEditing(name)
@@ -71,11 +73,9 @@ function BetSimulator() {
     <section
       id="simulator"
       aria-labelledby="simulator-title"
-      className="mx-auto w-full max-w-2xl scroll-mt-16 px-3 py-5 sm:px-0"
+      className="w-full max-w-2xl scroll-mt-[calc(var(--sticky-top)+1rem)] px-4 py-5 lg:px-8"
     >
-      <h2 id="simulator-title" className="text-ink-1000 text-2xl font-bold tracking-tight">
-        Bet simulator
-      </h2>
+      <SectionHeading id="simulator-title">Bet simulator</SectionHeading>
       <p className="text-ink-700 mt-1">Try a bet and see how the chances change. No mana moves.</p>
       <form
         className="border-ink-200 bg-canvas-0 mt-5 flex min-w-0 flex-col gap-5 rounded-2xl border p-4 sm:p-6"
@@ -162,7 +162,7 @@ function BetSimulator() {
         ) : (
           <section className="bg-primary-50 text-ink-900 min-w-0 rounded-xl p-4 wrap-anywhere">
             <div className="flex items-center gap-1">
-              <h2 className="font-semibold">Chance of Yes</h2>
+              <h3 className="font-semibold">Chance of Yes</h3>
               <InfoTip title="Market impact">
                 A Yes bet increases this chance. A No bet lowers it. More liquidity makes each bet
                 move the chance less.
@@ -182,11 +182,13 @@ function BetSimulator() {
               <dl className="grid grid-cols-2 gap-3">
                 <div>
                   <dt>{side} shares</dt>
-                  <dd className="text-lg font-bold">{result.shares.toFixed(2)}</dd>
+                  <dd className="text-lg font-bold tabular-nums">{result.shares.toFixed(1)}</dd>
                 </div>
                 <div>
                   <dt>Profit if correct</dt>
-                  <dd className="text-lg font-bold">{formatMoneyPrecise(result.profit)}</dd>
+                  <dd className="text-lg font-bold tabular-nums">
+                    {formatMoneyPrecise(result.profit)}
+                  </dd>
                 </div>
               </dl>
             ) : (

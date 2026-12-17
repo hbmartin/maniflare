@@ -2,7 +2,7 @@ import { Contract, CreateableOutcomeType } from 'common/contract'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { IconButton } from 'web/components/buttons/button'
-import { XIcon } from '@heroicons/react/outline'
+import { XMarkIcon } from '@heroicons/react/24/outline'
 import { ContractMention } from 'web/components/contract/contract-mention'
 import Link from 'next/link'
 import { linkClass } from 'web/components/widgets/site-link'
@@ -40,7 +40,7 @@ export const SimilarContractsSection = (props: {
             )
           }}
         >
-          <XIcon className="text-ink-500 h-4 w-4" />
+          <XMarkIcon className="text-ink-500 h-4 w-4" />
         </IconButton>
       </Row>
       {similarContracts.slice(0, DUPES_TO_SHOW).map((contract) => (

@@ -12,11 +12,7 @@ export default function GridCards(attrs: GridCardsProps) {
 
   return (
     <div className=" not-prose font-normal">
-      {loaded ? (
-        <ContractsGrid contracts={contracts} breakpointColumns={{ default: 2, 650: 1 }} />
-      ) : (
-        <LoadingIndicator />
-      )}
+      {loaded ? <ContractsGrid contracts={contracts} /> : <LoadingIndicator />}
     </div>
   )
 }

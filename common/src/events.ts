@@ -1,14 +1,3 @@
-export type ContractCardView = {
-  slug: string
-  contractId: string
-  creatorId: string
-  isPromoted?: boolean
-  feedId?: number
-  // Following attributes added by saveUserEvent
-  name: 'view market card'
-  timestamp: number
-}
-
 export type CommentView = {
   contractId: string
   commentId: string

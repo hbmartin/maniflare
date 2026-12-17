@@ -1,4 +1,4 @@
-import { HeartIcon } from '@heroicons/react/outline'
+import { HeartIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import { DisplayUser } from 'common/api/user-types'
 import { Reaction, ReactionContentTypes, ReactionType } from 'common/reaction'
@@ -140,7 +140,7 @@ export const ReactButton = memo(function ReactButton(props: {
     () => {
       if (!disabled) {
         if (isMe && reactionType === 'like') {
-          toast("Of course you'd like yourself", { icon: '🙄' })
+          toast(`You can’t like your own ${contentType === 'contract' ? 'market' : contentType}`)
         } else {
           handleReacted(!reacted)
         }
@@ -177,6 +177,7 @@ export const ReactButton = memo(function ReactButton(props: {
         {size == '2xs' ? (
           <button
             disabled={disabled}
+            aria-pressed={reacted}
             className={clsx('disabled:cursor-not-allowed', 'disabled:text-ink-500', className)}
             {...likeLongPress}
           >
@@ -185,7 +186,7 @@ export const ReactButton = memo(function ReactButton(props: {
                 <HeartIcon
                   className={clsx(
                     'stroke-ink-500 h-4 w-4',
-                    reacted && 'fill-scarlet-200 stroke-scarlet-300 dark:stroke-scarlet-600'
+                    reacted && 'fill-primary-500 stroke-primary-600'
                   )}
                 />
               </div>
@@ -199,6 +200,7 @@ export const ReactButton = memo(function ReactButton(props: {
           <Button
             color={color}
             disabled={disabled}
+            aria-pressed={reacted}
             size={size}
             className={clsx(
               'text-ink-500 disabled:cursor-not-allowed',
@@ -213,12 +215,14 @@ export const ReactButton = memo(function ReactButton(props: {
                   className={clsx(
                     'h-6 w-6',
                     heartClassName,
-                    reacted && 'fill-scarlet-200 stroke-scarlet-300 dark:stroke-scarlet-600'
+                    reacted && 'fill-primary-500 stroke-primary-600'
                   )}
                 />
               </div>
               {totalReactions > 0 && (
-                <div className="my-auto h-5  text-sm disabled:opacity-50">{totalReactions}</div>
+                <div className="my-auto h-5 text-sm tabular-nums disabled:opacity-50">
+                  {totalReactions}
+                </div>
               )}
               {children}
             </Row>

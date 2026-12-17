@@ -1,4 +1,4 @@
-import { Sparkle } from 'lucide-react'
+import { SparklesIcon } from '@heroicons/react/24/outline'
 import { useEffect, useState } from 'react'
 
 import { SignInButtonParticles } from './sign-in-button-particles'
@@ -34,10 +34,10 @@ export function SignInSubmitButton(props: {
           <span className={styles.submitSpinner} aria-hidden="true" />
         ) : (
           <span className={styles.sparkles} aria-hidden="true">
-            <Sparkle />
-            <Sparkle />
-            <Sparkle />
-            <Sparkle />
+            <SparklesIcon />
+            <SparklesIcon />
+            <SparklesIcon />
+            <SparklesIcon />
           </span>
         )}
         <span>{children}</span>

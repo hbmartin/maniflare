@@ -75,7 +75,7 @@ export function ContractLeaderboard(props: {
 
   return top && top.length > 0 ? (
     <Leaderboard
-      title="🏅 Top members"
+      title="Top members"
       entries={top || []}
       columns={[
         {

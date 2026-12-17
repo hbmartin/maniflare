@@ -69,7 +69,7 @@ export function MarkSelfAsBotButton(props: { user: User }) {
 
   return (
     <>
-      <Button color="yellow" size="xs" onClick={() => setShowModal(true)}>
+      <Button color="gray-outline" size="xs" onClick={() => setShowModal(true)}>
         Mark me as a bot
       </Button>
       <Modal open={showModal} setOpen={setShowModal} size="md">
@@ -94,7 +94,7 @@ export function MarkSelfAsBotButton(props: { user: User }) {
             </p>
           </div>
           <Row className="mt-2 justify-end gap-3">
-            <Button color="gray" onClick={() => setShowModal(false)}>
+            <Button color="gray-outline" onClick={() => setShowModal(false)}>
               Cancel
             </Button>
             <Button

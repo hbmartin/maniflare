@@ -922,4 +922,109 @@ describe('markets', () => {
       })
     })
   })
+
+  describe('the market page', () => {
+    let carol: Member
+    let dave: Member
+    let pageMulti: CPMMMultiContract
+
+    beforeAll(async () => {
+      carol = await member('carol', { startingMana: 1000 })
+      dave = await member('dave', { startingMana: 1000 })
+      const resolved = (resolution: string) => ({
+        createdTime: now - 4 * DAY_MS,
+        resolution,
+        resolutionTime: now - HOUR_MS,
+        isResolved: true,
+      })
+
+      // Resolved YES. Dave bet first, but his first bet was NO; Carol's
+      // first was YES, through the API.
+      await market('page-yes', { data: resolved('YES') })
+      await bet(dave, 'page-yes', { outcome: 'NO', probBefore: 0.4, createdTime: now - 3 * DAY_MS })
+      await bet(dave, 'page-yes', { probBefore: 0.3, createdTime: now - 3 * DAY_MS + HOUR_MS })
+      await bet(carol, 'page-yes', {
+        probBefore: 0.35,
+        createdTime: now - 2 * DAY_MS,
+        isApi: true,
+      } as Partial<Bet>)
+      await metric(carol, 'page-yes', { profit: 60 })
+      await metric(dave, 'page-yes', { profit: 30 })
+
+      // Open: no results yet, and no API bets.
+      await market('page-open', { data: { createdTime: now - 2 * DAY_MS } })
+      await bet(carol, 'page-open', { createdTime: now - DAY_MS })
+      await metric(carol, 'page-open', { profit: 10 })
+
+      // Multiple choice, resolved to Blue. Dave's redemption on Blue came
+      // first, but only Carol bought it.
+      pageMulti = (await market('page-multi', {
+        outcomeType: 'MULTIPLE_CHOICE',
+        answers: ['Red', 'Blue'],
+        addAnswersMode: 'DISABLED',
+        shouldAnswersSumToOne: true,
+        cpmmMulti2Enabled: false,
+        data: { createdTime: now - 4 * DAY_MS },
+      })) as CPMMMultiContract
+      const [red, blue] = pageMulti.answers
+      await env.DB.prepare(
+        `update contracts set data = json_set(data, '$.resolution', ?, '$.resolutionTime', ?,
+          '$.isResolved', json('true')) where id = 'page-multi'`
+      )
+        .bind(blue.id, now - HOUR_MS)
+        .run()
+      await bet(dave, 'page-multi', {
+        answerId: blue.id,
+        isRedemption: true,
+        probBefore: 0.2,
+        createdTime: now - 3 * DAY_MS,
+      })
+      await bet(dave, 'page-multi', {
+        answerId: red.id,
+        probBefore: 0.5,
+        createdTime: now - 3 * DAY_MS + HOUR_MS,
+      })
+      await bet(carol, 'page-multi', {
+        answerId: blue.id,
+        probBefore: 0.45,
+        createdTime: now - 2 * DAY_MS,
+      })
+    })
+
+    it('names the first caller and biggest winner of a resolved Market', async () => {
+      const details = await json(await apiCall(bob, 'market/:id/page-details', { id: 'page-yes' }))
+      expect(details).toMatchObject({
+        hasApiBets: true,
+        firstCaller: {
+          id: carol.id,
+          username: carol.username,
+          outcome: 'YES',
+          prob: 0.35,
+          time: now - 2 * DAY_MS,
+        },
+        biggestWinner: { id: carol.id, username: carol.username, profit: 60 },
+      })
+      expect(details.firstCaller.answerId).toBeUndefined()
+    })
+
+    it('waits for the resolution, and offers to hide API bets only when there are some', async () => {
+      expect(
+        await json(await apiCall(bob, 'market/:id/page-details', { id: 'page-open' }))
+      ).toEqual({ hasApiBets: false })
+    })
+
+    it('calls a multiple-choice Market for the first YES on its winning answer', async () => {
+      const details = await json(
+        await apiCall(bob, 'market/:id/page-details', { id: 'page-multi' })
+      )
+      expect(details.firstCaller).toMatchObject({
+        id: carol.id,
+        outcome: 'YES',
+        answerId: pageMulti.answers[1].id,
+        prob: 0.45,
+      })
+      expect(details.biggestWinner).toBeUndefined()
+      await json(await apiCall(bob, 'market/:id/page-details', { id: 'nope' }), 404)
+    })
+  })
 })

@@ -1,5 +1,5 @@
-import { StarIcon as StarOutline } from '@heroicons/react/outline'
-import { StarIcon } from '@heroicons/react/solid'
+import { StarIcon as StarOutline } from '@heroicons/react/24/outline'
+import { StarIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { range } from 'lodash'
 import { useState } from 'react'

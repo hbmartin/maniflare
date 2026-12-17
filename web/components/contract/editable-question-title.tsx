@@ -1,4 +1,4 @@
-import { CheckIcon, XIcon } from '@heroicons/react/solid'
+import { CheckIcon, XMarkIcon } from '@heroicons/react/20/solid'
 import { Contract, MAX_QUESTION_LENGTH } from 'common/contract'
 import { ReactNode, useState } from 'react'
 import { updateMarket } from 'web/lib/api/api'
@@ -58,10 +58,10 @@ function QuestionEditor(props: {
         }}
       />
       <IconButton aria-label="Save question" onClick={() => onSave(text)} size="xs">
-        <CheckIcon className="h-4 w-4 text-teal-600" />
+        <CheckIcon className="text-primary-700 h-4 w-4" aria-hidden />
       </IconButton>
       <IconButton aria-label="Cancel editing question" onClick={() => setEditing(false)} size="xs">
-        <XIcon className="text-scarlet-400 h-4 w-4" />
+        <XMarkIcon className="text-ink-600 h-4 w-4" aria-hidden />
       </IconButton>
     </div>
   )

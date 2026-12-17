@@ -1,6 +1,6 @@
 import { Group, TOPIC_IDS_YOU_CANT_FOLLOW } from 'common/group'
-import { BookmarkIcon, PlusCircleIcon } from '@heroicons/react/outline'
-import { BookmarkIcon as FilledBookmark } from '@heroicons/react/solid'
+import { BookmarkIcon, PlusCircleIcon } from '@heroicons/react/24/outline'
+import { BookmarkIcon as FilledBookmark } from '@heroicons/react/20/solid'
 import { CopyLinkOrShareButton } from 'web/components/buttons/copy-link-button'
 import { Button } from 'web/components/buttons/button'
 import { AddContractToGroupModal } from 'web/components/topics/add-contract-to-group-modal'
@@ -43,7 +43,7 @@ export const QuestionsTopicTitle = forwardRef(
 
           {!TOPIC_IDS_YOU_CANT_FOLLOW.includes(topic.id) && (
             <Button
-              color={isFollowing ? 'indigo' : 'indigo-outline'}
+              color={isFollowing ? 'gray-outline' : 'indigo'}
               className="gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium shadow-xs"
               loading={loading}
               disabled={loading || !user || isFollowing === undefined}

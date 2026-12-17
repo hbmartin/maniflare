@@ -368,7 +368,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   const memberLink = await nextInvitationLink(MEMBER, previousInvitations)
   const beforeResend = invitationsSentTo(MEMBER)
   const memberInvitation = invitationRow(operator, MEMBER)
-  await memberInvitation.getByRole('button', { name: 'Re-send', exact: true }).click()
+  await memberInvitation.getByRole('button', { name: `Re-send ${MEMBER}`, exact: true }).click()
   await expect(
     memberInvitation.getByText('Invitation email written to Workers Logs.')
   ).toBeVisible()
@@ -756,8 +756,8 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   })
 
   await test.step('updates an open binary Holders tab after a sale and buy', async () => {
-    await operator.getByRole('tab', { name: /Holders?$/ }).click()
-    await expect(operator.getByRole('tab', { name: '1 Holder', exact: true })).toBeVisible()
+    await operator.getByRole('tab', { name: /^Holders/ }).click()
+    await expect(operator.getByRole('tab', { name: 'Holders 1', exact: true })).toBeVisible()
     const sold = await member.request.post(`/api/v0/market/${created.body.id}/sell`, {
       data: { outcome: 'YES' },
     })
@@ -767,7 +767,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       data: { contractId: created.body.id, outcome: 'YES', amount: 20 },
     })
     expect(bought.ok(), await bought.text()).toBe(true)
-    await expect(operator.getByRole('tab', { name: '1 Holder', exact: true })).toBeVisible()
+    await expect(operator.getByRole('tab', { name: 'Holders 1', exact: true })).toBeVisible()
   })
 
   const spoiler = operator.getByRole('button', { name: 'Show spoiler' })
@@ -808,14 +808,14 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     const firstBet = await operator.request.post('/api/v0/bet', trade)
     expect(firstBet.ok(), await firstBet.text()).toBe(true)
     await operator.goto(new URL(market.url, 'http://x').pathname)
-    await operator.getByRole('tab', { name: /Holders?$/ }).click()
-    await expect(operator.getByRole('tab', { name: '1 Holder', exact: true })).toBeVisible()
-    const holders = operator.getByRole('tabpanel', { name: /Holder/ })
+    await operator.getByRole('tab', { name: /^Holders/ }).click()
+    await expect(operator.getByRole('tab', { name: 'Holders 1', exact: true })).toBeVisible()
+    const holders = operator.getByRole('tabpanel', { name: /^Holders/ })
     await expect(holders.getByRole('button', { name: 'Blue (1)' })).toBeVisible()
 
     const secondBet = await member.request.post('/api/v0/bet', trade)
     expect(secondBet.ok(), await secondBet.text()).toBe(true)
-    await expect(operator.getByRole('tab', { name: '2 Holders', exact: true })).toBeVisible()
+    await expect(operator.getByRole('tab', { name: 'Holders 2', exact: true })).toBeVisible()
     await expect(holders.getByRole('button', { name: 'Blue (2)' })).toBeVisible()
   })
 
@@ -1153,7 +1153,7 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     await fillUntilEnabled(user, 'Email', nomineeEmail, 'Nominate')
     await updatePolicy(admin, 'users')
     await user.getByRole('button', { name: 'Nominate', exact: true }).click()
-    await expect(user.getByRole('status').getByText(/Invitation permissions changed/)).toBeVisible()
+    await expect(user.getByRole('alert').getByText(/Invitation permissions changed/)).toBeVisible()
     await expect(user.getByRole('button', { name: 'Invite', exact: true })).toBeEnabled()
     await expect(user.getByLabel('Email')).toHaveValue(nomineeEmail)
     const mine = await user.request.get('/api/my-invitations')
@@ -1231,8 +1231,9 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     })
     expect(response.ok(), await response.text()).toBe(true)
     await user.reload()
-    const resend = user.getByRole('button', { name: 'Re-send', exact: true })
-    const revoke = user.getByRole('button', { name: 'Revoke', exact: true })
+    // Each row's buttons name the invitation's email after the visible word.
+    const resend = user.getByRole('button', { name: 'Re-send policy-resend@e2e.test', exact: true })
+    const revoke = user.getByRole('button', { name: 'Revoke policy-resend@e2e.test', exact: true })
     await expect(resend).toBeEnabled()
     await expectInvitesInMenu(user, true)
 

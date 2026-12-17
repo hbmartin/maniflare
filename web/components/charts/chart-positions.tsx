@@ -1,17 +1,15 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
-import { FaArrowTrendDown, FaArrowTrendUp } from 'react-icons/fa6'
+import { ArrowTrendingDownIcon, ArrowTrendingUpIcon } from '@heroicons/react/24/outline'
 
-import { dateTimeFormat } from 'common/util/intl'
 import { useEvent } from 'client-common/hooks/use-event'
 import { Answer } from 'common/answer'
 import { ChartPosition } from 'common/chart-position'
-import { formatWithToken } from 'common/util/format'
+import { formatMoney } from 'common/util/format'
 import { ControlledCarousel, useCarousel } from 'web/components/widgets/carousel'
-import { useIsClient } from 'web/hooks/use-is-client'
+import { DateTime } from 'web/components/widgets/date-time'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
-import { Tooltip } from '../widgets/tooltip'
 
 export const ChartPositionsCarousel = (props: {
   positions: ChartPosition[]
@@ -65,7 +63,6 @@ const ChartPositionCard = (props: {
   const isTrendUp = (isBuy && outcome === 'YES') || (!isBuy && outcome === 'NO')
 
   const ref = useRef<HTMLDivElement>(null)
-  const isClient = useIsClient()
 
   const scrollIntoView = useEvent(() => {
     const card = ref.current
@@ -97,7 +94,7 @@ const ChartPositionCard = (props: {
     <Col
       className={clsx(
         'w-[175px] cursor-pointer rounded-md border-2 p-2 transition-colors',
-        hovered ? 'border-indigo-600' : 'dark:border-ink-500 border-ink-200'
+        hovered ? 'border-primary-600' : 'dark:border-ink-500 border-ink-200'
       )}
       ref={ref}
       onMouseOver={() => setHoveredPosition?.(position)}
@@ -105,45 +102,25 @@ const ChartPositionCard = (props: {
     >
       <Row className={'items-center gap-2'}>
         {isTrendUp ? (
-          <FaArrowTrendUp className={'h-4 w-4 shrink-0 text-green-500'} />
+          <ArrowTrendingUpIcon className="text-ink-600 h-4 w-4 shrink-0" aria-hidden />
         ) : (
-          <FaArrowTrendDown className={'h-4 w-4 shrink-0 text-red-500'} />
+          <ArrowTrendingDownIcon className="text-ink-600 h-4 w-4 shrink-0" aria-hidden />
         )}
         <span className={'whitespace-nowrap text-sm font-semibold'}>
-          {isBuy ? 'Bought' : 'Sold'}{' '}
-          {formatWithToken({
-            amount: Math.abs(amount),
-            token: 'M$',
-          })}{' '}
-          <span className={outcome === 'YES' ? 'text-green-500' : 'text-red-500'}>
+          {isBuy ? 'Bought' : 'Sold'} {formatMoney(Math.abs(amount))}{' '}
+          <span className={outcome === 'YES' ? 'text-teal-700' : 'text-scarlet-700'}>
             {outcome === 'YES' ? 'Yes' : 'No'}
           </span>
         </span>
       </Row>
       {answer && (
-        <span className={'mt-1 truncate text-xs'} style={{ color: position.color }}>
+        <span className={'mt-1 truncate text-sm'} style={{ color: position.color }}>
           {answer.text}
         </span>
       )}
-      <Tooltip
-        className="w-fit"
-        text={dateTimeFormat('en-US', {
-          year: 'numeric',
-          month: 'short',
-          day: 'numeric',
-          hour: 'numeric',
-          minute: '2-digit',
-          second: '2-digit',
-        }).format(new Date(createdTime))}
-      >
-        <span className={'text-ink-500 mt-1 text-xs'}>
-          {isClient &&
-            dateTimeFormat('en-US', {
-              month: 'short',
-              day: 'numeric',
-            }).format(new Date(createdTime))}
-        </span>
-      </Tooltip>
+      <span className="text-ink-600 mt-1 w-fit text-xs">
+        <DateTime time={createdTime} format="date" />
+      </span>
     </Col>
   )
 }

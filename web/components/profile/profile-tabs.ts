@@ -40,6 +40,22 @@ export function profileTabTarget(
   return { keep: true }
 }
 
+/**
+ * Where an old Receive mana QR code leads, /<username>?tab=payments&a=10:
+ * whoever scans it sends that Member mana, so Send mana opens filled in.
+ */
+export function sendManaPath(
+  username: string,
+  query: Record<string, string | string[] | undefined>
+) {
+  const params = new URLSearchParams({ to: username })
+  for (const key of ['a', 'msg']) {
+    const value = query[key]
+    if (typeof value === 'string') params.set(key, value)
+  }
+  return '/send-mana?' + params.toString()
+}
+
 /** Whether a ?tab= value needs the viewer to know where it leads. */
 export const isMovedProfileTab = (value: string | undefined) =>
   !!value && value.trim().toLowerCase() in MOVED

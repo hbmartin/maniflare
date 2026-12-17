@@ -1,4 +1,4 @@
-import { LinkIcon } from '@heroicons/react/outline'
+import { LinkIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import { Contract, isMultiCpmm } from 'common/contract'
 import { getShareUrl } from 'common/util/share'

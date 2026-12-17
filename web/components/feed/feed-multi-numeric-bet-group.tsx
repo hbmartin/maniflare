@@ -1,3 +1,4 @@
+import { ApiMark } from 'web/components/widgets/api-mark'
 import clsx from 'clsx'
 import { Bet } from 'common/bet'
 import { CPMMNumericContract } from 'common/contract'
@@ -8,7 +9,6 @@ import { Row } from 'web/components/layout/row'
 import { RelativeTimestamp } from 'web/components/relative-timestamp'
 import { UserHovercard } from 'web/components/user/user-hovercard'
 import { Avatar, AvatarSizeType } from 'web/components/widgets/avatar'
-import { InfoTooltip } from 'web/components/widgets/info-tooltip'
 import { UserLink } from 'web/components/widgets/user-link'
 import { useDisplayUserById } from 'web/hooks/use-users'
 import { MoneyDisplay } from '../bet/money-display'
@@ -29,7 +29,13 @@ export const MultiNumericBetGroup = memo(function FeedBet(props: {
       <Row className={'justify-between'}>
         <Row className={clsx(className, 'items-center gap-2')}>
           <UserHovercard userId={userId}>
-            <Avatar size={avatarSize} avatarUrl={first?.avatarUrl} username={first?.username} />
+            <Avatar
+              size={avatarSize}
+              avatarUrl={first?.avatarUrl}
+              username={first?.username}
+              name={first?.name}
+              userId={first?.id}
+            />
           </UserHovercard>
           <BetGroupStatusText bets={bets} contract={contract} className="flex-1" />
         </Row>
@@ -70,7 +76,7 @@ function BetGroupStatusText(props: {
           ? `at ${expectedValueBefore}`
           : `from ${expectedValueBefore} to ${expectedValueAfter}`}
       </>
-      {isApi && <InfoTooltip text="Placed via the API">🤖</InfoTooltip>}
+      {isApi && <ApiMark />}
       <RelativeTimestamp time={bet.createdTime} />
     </div>
   )

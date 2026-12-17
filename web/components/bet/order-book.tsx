@@ -1,4 +1,4 @@
-import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/outline'
+import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/24/outline'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import clsx from 'clsx'
 import { Answer } from 'common/answer'
@@ -152,7 +152,7 @@ export function OrderTable(props: {
               <div className="px-4 pb-2">
                 <Table>
                   <thead>
-                    <tr className="text-ink-500 text-xs uppercase tracking-wide">
+                    <tr className="text-ink-500 text-sm">
                       {!isYou && <th className="pb-2 font-medium"></th>}
                       <th className="pb-2 font-medium">Outcome</th>
                       <th className="pb-2 font-medium">{isPseudoNumeric ? 'Value' : 'Chance'}</th>
@@ -194,7 +194,7 @@ export function OrderTable(props: {
   return (
     <Table>
       <thead>
-        <tr className="text-ink-500 text-xs uppercase tracking-wide">
+        <tr className="text-ink-500 text-sm">
           {!isYou && <th className="pb-2 font-medium"></th>}
           <th className="pb-2 font-medium">Outcome</th>
           <th className="pb-2 font-medium">{isPseudoNumeric ? 'Value' : 'Chance'}</th>
@@ -444,9 +444,7 @@ export function OrderBookPanel(props: {
       {/* Depth Chart */}
       {!isPseudoNumeric && yesBets.length >= 2 && noBets.length >= 2 && (
         <div className="border-ink-200 border-t px-5 py-4">
-          <h3 className="text-ink-600 mb-3 text-center text-xs font-medium uppercase tracking-wide">
-            Market depth
-          </h3>
+          <h3 className="text-ink-600 mb-3 text-center text-sm font-medium">Market depth</h3>
           <SizedContainer className="h-[140px] w-full sm:h-[180px]">
             {(w, h) => (
               <DepthChart
@@ -490,7 +488,7 @@ function OrderBookSide(props: {
   const isBinaryMC = isBinaryMulti(contract)
   const groupedBets = groupBy(limitBets, (b) => b.limitProb)
 
-  const sideColor = side === 'YES' ? 'text-teal-600' : 'text-scarlet-600'
+  const sideColor = side === 'YES' ? 'text-teal-700' : 'text-scarlet-700'
   const sideBgHover = side === 'YES' ? 'hover:bg-teal-500/10' : 'hover:bg-scarlet-500/10'
 
   return (

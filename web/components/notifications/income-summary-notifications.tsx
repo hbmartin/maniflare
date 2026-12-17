@@ -1,3 +1,12 @@
+import {
+  BanknotesIcon,
+  BuildingLibraryIcon,
+  ClockIcon,
+  GiftIcon,
+  MapIcon,
+  PauseCircleIcon,
+  TrophyIcon,
+} from '@heroicons/react/20/solid'
 import dynamic from 'next/dynamic'
 import {
   getSourceUrl,
@@ -17,6 +26,8 @@ import {
   AvatarNotificationIcon,
   NotificationFrame,
   NotificationIcon,
+  NotificationIconGlyph,
+  NotificationSymbol,
   NotificationUserLink,
   PrimaryNotificationLink,
   QuestionOrGroupLink,
@@ -66,7 +77,13 @@ export function UniqueBettorBonusIncomeNotification(props: {
       notification={notification}
       highlighted={highlighted}
       isChildOfGroup={true}
-      icon={<MultipleAvatarIcons notification={notification} symbol={'🎁'} setOpen={setOpen} />}
+      icon={
+        <MultipleAvatarIcons
+          notification={notification}
+          symbol={<NotificationSymbol icon={GiftIcon} />}
+          setOpen={setOpen}
+        />
+      }
       link={getSourceUrl(notification)}
     >
       <span className="line-clamp-3">
@@ -163,12 +180,7 @@ export function QuestIncomeNotification(props: {
       notification={notification}
       highlighted={highlighted}
       isChildOfGroup={true}
-      icon={
-        <NotificationIcon
-          symbol={'🧭'}
-          symbolBackgroundClass={'bg-linear-to-br from-primary-500 to-primary-300'}
-        />
-      }
+      icon={<NotificationIcon symbol={<NotificationIconGlyph icon={MapIcon} />} />}
       onClick={() => setOpen(true)}
     >
       <span className="line-clamp-3">
@@ -195,18 +207,13 @@ export function BettingStreakExpiringNotification(props: {
       notification={notification}
       highlighted={highlighted}
       isChildOfGroup={true}
-      icon={
-        <NotificationIcon
-          symbol={'⏰'}
-          symbolBackgroundClass={'bg-linear-to-br from-yellow-600 to-orange-300'}
-        />
-      }
+      icon={<NotificationIcon symbol={<NotificationIconGlyph icon={ClockIcon} />} />}
       onClick={() => setOpen(true)}
       subtitle={'Place a bet in the next 3 hours to keep it.'}
     >
       <span className="line-clamp-3">
-        Don't let your <span>🔥 {streakInDays} day</span>{' '}
-        <PrimaryNotificationLink text="prediction streak" /> expire.
+        Don't let your {streakInDays}-day <PrimaryNotificationLink text="prediction streak" />{' '}
+        expire.
       </span>
       <BettingStreakModal isOpen={open} setOpen={setOpen} currentUser={user} />
     </NotificationFrame>
@@ -228,12 +235,7 @@ export function BettingStreakFreezeUsedNotification(props: {
       notification={notification}
       highlighted={highlighted}
       isChildOfGroup={true}
-      icon={
-        <NotificationIcon
-          symbol={'🧊'}
-          symbolBackgroundClass={'bg-linear-to-br from-blue-400 to-cyan-300'}
-        />
-      }
+      icon={<NotificationIcon symbol={<NotificationIconGlyph icon={PauseCircleIcon} />} />}
       onClick={() => setOpen(true)}
       subtitle={
         freezesRemaining > 0
@@ -244,8 +246,8 @@ export function BettingStreakFreezeUsedNotification(props: {
       }
     >
       <span className="line-clamp-3">
-        A <PrimaryNotificationLink text="streak freeze" /> was used to save your{' '}
-        <span>🔥 {streak} day</span> prediction streak.
+        A <PrimaryNotificationLink text="streak freeze" /> was used to save your {streak}-day
+        prediction streak.
       </span>
       <BettingStreakModal isOpen={open} setOpen={setOpen} currentUser={user} />
     </NotificationFrame>
@@ -264,12 +266,7 @@ export function LoanIncomeNotification(props: {
       notification={notification}
       highlighted={highlighted}
       isChildOfGroup={true}
-      icon={
-        <NotificationIcon
-          symbol={'🏦'}
-          symbolBackgroundClass={'bg-linear-to-br from-green-600 to-green-300'}
-        />
-      }
+      icon={<NotificationIcon symbol={<NotificationIconGlyph icon={BuildingLibraryIcon} />} />}
       onClick={() => setOpen(true)}
     >
       <span>
@@ -293,7 +290,12 @@ export function ManaPaymentReceivedNotification(props: {
     <NotificationFrame
       notification={notification}
       highlighted={highlighted}
-      icon={<AvatarNotificationIcon notification={notification} symbol={'💸'} />}
+      icon={
+        <AvatarNotificationIcon
+          notification={notification}
+          symbol={<NotificationSymbol icon={BanknotesIcon} />}
+        />
+      }
       subtitle={<Linkify text={data?.message ?? ''} />}
       link={`/${sourceUserUsername}`}
     >
@@ -319,7 +321,6 @@ export function LeagueChangedNotification(props: {
   const { notification, isChildOfGroup, highlighted } = props
   const { data } = notification
   const { previousLeague, newLeague, bonusAmount, missedPrizeReason } = data as LeagueChangeData
-  const newlyAdded = previousLeague === undefined
   const promoted = previousLeague && previousLeague.division < newLeague.division
   const demoted = previousLeague && previousLeague.division > newLeague.division
   return (
@@ -327,12 +328,7 @@ export function LeagueChangedNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      icon={
-        <NotificationIcon
-          symbol={newlyAdded ? '🏆' : promoted ? '🥇' : '🥈'}
-          symbolBackgroundClass={'bg-linear-to-br from-primary-600 to-primary-300'}
-        />
-      }
+      icon={<NotificationIcon symbol={<NotificationIconGlyph icon={TrophyIcon} />} />}
       subtitle={
         bonusAmount > 0 ? (
           <span>
@@ -376,7 +372,7 @@ function IncomeNotificationLabel(props: { notification: Notification; className?
   const { sourceText } = notification
   return sourceText ? (
     <TokenNumber
-      className={clsx('text-teal-600', className)}
+      className={clsx('text-teal-700', className)}
       amount={parseFloat(sourceText)}
       isInline
     />
@@ -431,12 +427,14 @@ function MultiUserNotificationModal(props: {
             {relatedNotifications?.map((notif) => (
               <Row key={notif.sourceUserUsername + 'list'} className="w-full items-center gap-1">
                 {notif.sourceText && (
-                  <span className="min-w-14 text-teal-500">
+                  <span className="min-w-14 text-teal-700">
                     +{formatMoney(parseInt(notif.sourceText))}
                   </span>
                 )}
                 <Avatar
                   username={notif.sourceUserUsername}
+                  name={notif.sourceUserName}
+                  userId={notif.sourceUserId}
                   avatarUrl={notif.sourceUserAvatarUrl}
                   size={'sm'}
                 />

@@ -1,7 +1,7 @@
 import { useGroupsWhereUserHasRole, useTopicsWithContract } from 'web/hooks/use-groups'
 import { useState } from 'react'
 import { useUser } from 'web/hooks/use-user'
-import { PencilIcon, PlusIcon } from '@heroicons/react/solid'
+import { PencilIcon, PlusIcon } from '@heroicons/react/20/solid'
 import { Modal } from 'web/components/layout/modal'
 import { Col } from 'web/components/layout/col'
 import { ContractTopicsList } from 'web/components/topics/contract-topics-list'
@@ -42,7 +42,7 @@ export function MarketTopics(props: TopicRowProps) {
 
   return (
     <>
-      <div className="group mt-1 flex flex-wrap gap-x-1 gap-y-1 text-xs font-medium sm:text-sm">
+      <div className="group mt-1 flex flex-wrap gap-x-1 gap-y-1 text-sm font-medium">
         {topics.map((t) => (
           <TopicTag
             key={t.id}
@@ -65,7 +65,7 @@ export function MarketTopics(props: TopicRowProps) {
               setOpen(true)
             }}
             className={clsx(
-              'hover:bg-ink-400/20 flex items-center rounded-md text-xs sm:text-sm',
+              'hover:bg-ink-400/20 flex items-center rounded-md text-sm',
               modAction ? MOD_ACTION_TEXT_CLASS : 'text-ink-500',
               topics.length ? 'px-1' : 'px-2'
             )}

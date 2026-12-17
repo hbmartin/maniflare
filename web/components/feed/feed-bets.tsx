@@ -1,3 +1,4 @@
+import { ApiMark } from 'web/components/widgets/api-mark'
 import clsx from 'clsx'
 import { DisplayUser } from 'common/api/user-types'
 import { Bet, fill } from 'common/bet'
@@ -12,7 +13,11 @@ import { floatingEqual } from 'common/util/math'
 import dayjs from 'dayjs'
 import { sumBy, uniq } from 'lodash'
 import { memo, useEffect, useState } from 'react'
-import { LuLineChart, LuReply, LuShare2 } from 'react-icons/lu'
+import {
+  ArrowUturnLeftIcon,
+  PresentationChartLineIcon,
+  ShareIcon,
+} from '@heroicons/react/24/outline'
 import { Col } from 'web/components/layout/col'
 import { Modal, MODAL_CLASS } from 'web/components/layout/modal'
 import { Row } from 'web/components/layout/row'
@@ -32,7 +37,6 @@ import { MoneyDisplay } from '../bet/money-display'
 import { ShareBetModal } from '../contract/market-dialogs'
 import { getPseudonym } from 'web/components/charts/contract/answer-colors'
 import { UserHovercard } from '../user/user-hovercard'
-import { InfoTooltip } from '../widgets/info-tooltip'
 
 const MAX_FILLS_TO_SHOW = 10
 
@@ -318,11 +322,7 @@ function BetDetailsText(props: { bet: Bet; contract: Contract }) {
           <span className="text-ink-900 font-semibold">{toProb}</span>
         </>
       )}
-      {isApi && (
-        <InfoTooltip text="Placed via the API" className="ml-1">
-          🤖
-        </InfoTooltip>
-      )}
+      {isApi && <ApiMark className="ml-1" />}
     </span>
   )
 }
@@ -355,6 +355,8 @@ export const FeedBet = memo(function FeedBet(props: {
                 size={avatarSize ?? 'sm'}
                 avatarUrl={user?.avatarUrl}
                 username={user?.username}
+                name={user?.name}
+                userId={user?.id}
                 className="mt-0.5 shrink-0"
               />
             </UserHovercard>
@@ -409,6 +411,8 @@ export const FeedBetWithGraphAction = memo(function FeedBetWithGraphAction(props
                 size={avatarSize ?? 'sm'}
                 avatarUrl={user?.avatarUrl}
                 username={user?.username}
+                name={user?.name}
+                userId={user?.id}
                 className="mt-0.5 shrink-0"
               />
             </UserHovercard>
@@ -465,6 +469,8 @@ export const FeedReplyBet = memo(function FeedReplyBet(props: {
               size={avatarSize}
               avatarUrl={users[0]?.avatarUrl}
               username={users[0]?.username}
+              name={users[0]?.name}
+              userId={users[0]?.id}
             />
           </UserHovercard>
         ) : (
@@ -664,7 +670,7 @@ function BetStatusText(props: {
           {fromProb === toProb ? `at ${fromProb}` : `from ${fromProb} to ${toProb}`}
         </>
       )}{' '}
-      {isApi && <InfoTooltip text="Placed via the API">🤖</InfoTooltip>}
+      {isApi && <ApiMark />}
       {!inTimeline && <RelativeTimestamp time={createdTime} />}
     </div>
   )
@@ -679,16 +685,18 @@ function BetActions(props: { onReply?: (bet: Bet) => void; bet: Bet; contract: M
     <Row className="shrink-0 items-center gap-0.5 sm:gap-1">
       <Tooltip text="Share" placement="top">
         <button
-          className="text-ink-400 hover:text-ink-600 hover:bg-ink-100 rounded-md p-1.5 transition-colors"
+          aria-label="Share"
+          className="text-ink-600 hover:text-ink-900 hover:bg-ink-100 flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 transition-colors sm:min-h-0 sm:min-w-0"
           onClick={() => setIsSharing(true)}
         >
-          <LuShare2 className="h-4 w-4" />
+          <ShareIcon className="h-4 w-4" aria-hidden />
         </button>
       </Tooltip>
       {onReply && (
         <Tooltip text={`Reply to this ${TRADE_TERM}`} placement="top">
           <button
-            className="text-ink-400 hover:text-ink-600 hover:bg-ink-100 rounded-md p-1.5 transition-colors"
+            aria-label={`Reply to this ${TRADE_TERM}`}
+            className="text-ink-600 hover:text-ink-900 hover:bg-ink-100 flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 transition-colors sm:min-h-0 sm:min-w-0"
             onClick={() => {
               onReply(bet)
               track(`reply to ${TRADE_TERM}`, {
@@ -697,7 +705,7 @@ function BetActions(props: { onReply?: (bet: Bet) => void; bet: Bet; contract: M
               })
             }}
           >
-            <LuReply className="h-4 w-4" />
+            <ArrowUturnLeftIcon className="h-4 w-4" />
           </button>
         </Tooltip>
       )}
@@ -770,25 +778,28 @@ function BetActionsWithGraph(props: {
     <Row className="shrink-0 items-center gap-0.5 sm:gap-1">
       <Tooltip text="Graph bets" placement="top">
         <button
-          className="text-ink-400 hover:text-primary-600 hover:bg-primary-100 disabled:text-ink-300 rounded-md p-1.5 transition-colors disabled:cursor-not-allowed"
+          aria-label="Graph bets"
+          className="text-ink-600 hover:text-primary-700 hover:bg-primary-100 disabled:text-ink-300 flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 transition-colors disabled:cursor-not-allowed sm:min-h-0 sm:min-w-0"
           onClick={handleGraphTrades}
           disabled={!bettor}
         >
-          <LuLineChart className="h-4 w-4" />
+          <PresentationChartLineIcon className="h-4 w-4" />
         </button>
       </Tooltip>
       <Tooltip text="Share" placement="top">
         <button
-          className="text-ink-400 hover:text-ink-600 hover:bg-ink-100 rounded-md p-1.5 transition-colors"
+          aria-label="Share"
+          className="text-ink-600 hover:text-ink-900 hover:bg-ink-100 flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 transition-colors sm:min-h-0 sm:min-w-0"
           onClick={() => setIsSharing(true)}
         >
-          <LuShare2 className="h-4 w-4" />
+          <ShareIcon className="h-4 w-4" aria-hidden />
         </button>
       </Tooltip>
       {onReply && (
         <Tooltip text={`Reply to this ${TRADE_TERM}`} placement="top">
           <button
-            className="text-ink-400 hover:text-ink-600 hover:bg-ink-100 rounded-md p-1.5 transition-colors"
+            aria-label={`Reply to this ${TRADE_TERM}`}
+            className="text-ink-600 hover:text-ink-900 hover:bg-ink-100 flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 transition-colors sm:min-h-0 sm:min-w-0"
             onClick={() => {
               onReply(bet)
               track(`reply to ${TRADE_TERM}`, {
@@ -797,7 +808,7 @@ function BetActionsWithGraph(props: {
               })
             }}
           >
-            <LuReply className="h-4 w-4" />
+            <ArrowUturnLeftIcon className="h-4 w-4" />
           </button>
         </Tooltip>
       )}

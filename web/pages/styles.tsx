@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Button } from 'web/components/buttons/button'
 import { CopyLinkOrShareButton, CopyLinkRow } from 'web/components/buttons/copy-link-button'
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
+import { SectionHeading } from 'web/components/layout/section-heading'
 import { type Rating, StarRating } from 'web/components/reviews/stars'
 import { ColorSection } from 'web/components/styles/colors'
 import { AlertBox } from 'web/components/widgets/alert-box'
@@ -14,14 +16,15 @@ import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { Select } from 'web/components/widgets/select'
 import ShortToggle from 'web/components/widgets/short-toggle'
 import { RangeSlider, Slider } from 'web/components/widgets/slider'
-import { Subtitle } from 'web/components/widgets/subtitle'
-import { Title } from 'web/components/widgets/title'
+import { emailError, TextField } from 'web/components/widgets/text-field'
+import { SEO } from 'web/components/SEO'
 
 export default function StylePage() {
   return (
-    <Page trackPageView={'styles page'} className="gap-2">
+    <Page trackPageView={'styles page'} className="gap-2 px-4 pb-10 lg:px-8">
+      <SEO title="Design system" description="The components pages are built from." url="/styles" />
       <div>
-        <Title>Design System</Title>
+        <PageHeader title="Design system" />
         <ol className="text-ink-900 list-inside list-decimal">
           <li>keep line lengths between 45 and 75 ch</li>
           <li>use classNames. say no to "just one more prop bro"</li>
@@ -29,17 +32,18 @@ export default function StylePage() {
         </ol>
       </div>
       <ColorSection />
-      <Subtitle>Buttons</Subtitle>
+      <SectionHeading className="mt-6">Buttons</SectionHeading>
       <ButtonSection />
-      <Subtitle>Toggles</Subtitle>
+      <SectionHeading className="mt-6">Toggles</SectionHeading>
       <ToggleSection />
-      <Subtitle>Loading</Subtitle>
+      <SectionHeading className="mt-6">Loading</SectionHeading>
       <div className="flex flex-wrap gap-2">
         <LoadingIndicator size="sm" />
         <LoadingIndicator size="md" />
         <LoadingIndicator />
       </div>
-      <Subtitle>Inputs</Subtitle>
+      <SectionHeading className="mt-6">Inputs</SectionHeading>
+      <TextFieldExample />
       <div className="flex flex-wrap gap-2">
         <Input placeholder="Input" />
         <Input disabled placeholder="Input disabled=true" />
@@ -49,7 +53,7 @@ export default function StylePage() {
       <ExpandingInput className="w-full" placeholder="ExpandingInput (try typing a lot)" />
       <EditorExample />
       <SliderExample />
-      <Subtitle>Copy Link</Subtitle>
+      <SectionHeading className="mt-6">Copy link</SectionHeading>
       <CopyLinkOrShareButton
         url="www.example.com"
         eventTrackingName={'copy styles link'}
@@ -57,11 +61,43 @@ export default function StylePage() {
       />
       <div />
       <CopyLinkRow url="www.example.com" eventTrackingName={'copy styles link'} />
-      <Subtitle>Other random stuff</Subtitle>
+      <SectionHeading className="mt-6">Other random stuff</SectionHeading>
       <Rating />
-      <AlertBox title="Alert box">this is a warning message!</AlertBox>
+      <AlertBox title="Alert box">This is a warning.</AlertBox>
       <AlertBox title="Alert box with no text" />
     </Page>
+  )
+}
+
+function TextFieldExample() {
+  const [email, setEmail] = useState('')
+  const [submitted, setSubmitted] = useState(false)
+  const [sent, setSent] = useState(false)
+  return (
+    <form
+      noValidate
+      className="max-w-md"
+      onSubmit={(e) => {
+        e.preventDefault()
+        setSubmitted(true)
+        setSent(!emailError(email))
+      }}
+    >
+      <TextField
+        label="Email"
+        type="email"
+        value={email}
+        onChange={(value) => {
+          setEmail(value)
+          setSent(false)
+        }}
+        helper={sent ? 'Sent.' : 'The error waits until you leave the field or press Send.'}
+        error={emailError(email)}
+        submitted={submitted}
+        success={sent}
+        action={{ label: 'Send' }}
+      />
+    </form>
   )
 }
 
@@ -73,49 +109,22 @@ function ButtonSection() {
     <>
       <div className="flex flex-wrap gap-2">
         <Button disabled={disabled} loading={loading}>
-          indigo
-        </Button>
-        <Button disabled={disabled} loading={loading} color="indigo-outline">
-          indigo-outline
-        </Button>
-        <Button disabled={disabled} loading={loading} color="gradient">
-          gradient
-        </Button>
-        <Button disabled={disabled} loading={loading} color="gradient-pink">
-          gradient-pink
-        </Button>
-        <Button disabled={disabled} loading={loading} color="gold">
-          gold
-        </Button>
-        <Button disabled={disabled} loading={loading} color="blue">
-          blue
-        </Button>
-        <Button disabled={disabled} loading={loading} color="gray">
-          gray
+          Primary (indigo)
         </Button>
         <Button disabled={disabled} loading={loading} color="gray-outline">
-          gray-outline
+          Secondary (gray-outline)
         </Button>
         <Button disabled={disabled} loading={loading} color="gray-white">
-          gray-white
-        </Button>
-        <Button disabled={disabled} loading={loading} color="green">
-          green
-        </Button>
-        <Button disabled={disabled} loading={loading} color="green-outline">
-          green-outline
-        </Button>
-        <Button disabled={disabled} loading={loading} color="yellow">
-          yellow
-        </Button>
-        <Button disabled={disabled} loading={loading} color="yellow-outline">
-          yellow-outline
+          Ghost (gray-white)
         </Button>
         <Button disabled={disabled} loading={loading} color="red">
-          red
+          Danger (red)
         </Button>
-        <Button disabled={disabled} loading={loading} color="red-outline">
-          red-outline
+        <Button disabled={disabled} loading={loading} color="green">
+          Bet YES (green)
+        </Button>
+        <Button disabled={disabled} loading={loading} color="red">
+          Bet NO (red)
         </Button>
       </div>
 

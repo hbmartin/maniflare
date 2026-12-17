@@ -40,7 +40,7 @@ export function DescriptionEditor({
     <>
       <TextEditor editor={editor} />
       <Row className="mt-2 justify-end gap-2">
-        <Button color="gray" disabled={saving} onClick={onClose}>
+        <Button color="gray-outline" disabled={saving} onClick={onClose}>
           Cancel
         </Button>
         <Button onClick={save} loading={saving} disabled={!editor || saving}>

@@ -161,7 +161,7 @@ export function ContextualEditorPanel(props: {
               }
             />
             {errors.maxSelections && (
-              <p id="votes-error" className="text-scarlet-600 text-sm font-semibold">
+              <p id="votes-error" className="text-error text-sm font-semibold">
                 {errors.maxSelections}
               </p>
             )}
@@ -219,7 +219,7 @@ export function ContextualEditorPanel(props: {
         )}
       </div>
       {errors.range && (
-        <p id="range-error" className="text-scarlet-600 text-sm font-semibold">
+        <p id="range-error" className="text-error text-sm font-semibold">
           {errors.range}
         </p>
       )}

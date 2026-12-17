@@ -1,11 +1,11 @@
-import { ReplyIcon } from '@heroicons/react/solid'
+import { ArrowUturnLeftIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
 import { TRADE_TERM } from 'common/envs/constants'
 import { commentExcerpt } from 'web/components/comments/comment-excerpt'
 import { useState } from 'react'
-import { FaArrowTrendDown, FaArrowTrendUp } from 'react-icons/fa6'
+import { ArrowTrendingDownIcon, ArrowTrendingUpIcon } from '@heroicons/react/20/solid'
 import { isBlocked, usePrivateUser, useUser } from 'web/hooks/use-user'
 import { track } from 'web/lib/service/analytics'
 import { BuyPanel } from '../bet/bet-panel'
@@ -81,11 +81,11 @@ export function CommentActions(props: {
           <Tooltip text={`Reply with a ${TRADE_TERM}`} placement="bottom">
             <Row className="gap-1">
               {diff > 0 ? (
-                <FaArrowTrendUp className={'h-5 w-5 text-teal-500'} />
+                <ArrowTrendingUpIcon className={'h-5 w-5 text-teal-700'} />
               ) : diff < 0 ? (
-                <FaArrowTrendDown className={'text-scarlet-500 h-5 w-5'} />
+                <ArrowTrendingDownIcon className={'text-ink-600 h-5 w-5'} />
               ) : (
-                <FaArrowTrendUp className={'h-5 w-5'} />
+                <ArrowTrendingUpIcon className={'h-5 w-5'} />
               )}
               {diff != 0 && <span className="text-ink-600">{Math.round(Math.abs(diff))}</span>}
             </Row>
@@ -104,7 +104,7 @@ export function CommentActions(props: {
           className={'text-ink-500 min-w-[60px]'}
         >
           <Tooltip text="Reply with a comment" placement="bottom">
-            <ReplyIcon className="h-5 w-5 " />
+            <ArrowUturnLeftIcon className="h-5 w-5 " />
           </Tooltip>
         </IconButton>
       )}

@@ -6,7 +6,7 @@ import { UserLink } from 'web/components/widgets/user-link'
 import Curve from 'web/lib/icons/comment-curve.svg'
 import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 import { useDisplayUserByIdOrAnswer } from 'web/hooks/use-users'
-import { XCircleIcon } from '@heroicons/react/solid'
+import { XCircleIcon } from '@heroicons/react/20/solid'
 import { RelativeTimestamp } from 'web/components/relative-timestamp'
 import { UserHovercard } from '../user/user-hovercard'
 

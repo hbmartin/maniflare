@@ -28,16 +28,13 @@ export function RouteHealthTable(props: { routes: RouteHealth[]; noun: string })
         <tbody>
           {routes.map((route) => (
             <tr key={route.name}>
-              <td className="max-w-xs truncate font-mono text-xs" title={route.name}>
+              <td className="max-w-xs truncate font-mono text-sm" title={route.name}>
                 {route.name}
               </td>
               <td className="text-right">{formatCount(route.requests)}</td>
               <td className="text-right">{formatShare(route.clientErrors, route.requests)}</td>
               <td
-                className={clsx(
-                  'text-right',
-                  route.serverErrors > 0 && 'text-scarlet-600 font-semibold'
-                )}
+                className={clsx('text-right', route.serverErrors > 0 && 'text-error font-semibold')}
               >
                 {formatShare(route.serverErrors, route.requests)}
               </td>

@@ -1,5 +1,5 @@
 import { Menu, MenuItem, MenuItems, Transition } from '@headlessui/react'
-import { ChevronDownIcon, PencilIcon, XIcon } from '@heroicons/react/solid'
+import { ChevronDownIcon, PencilIcon, XMarkIcon } from '@heroicons/react/20/solid'
 import { useOrderUpdates } from 'client-common/hooks/use-bets'
 import { useEvent } from 'client-common/hooks/use-event'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
@@ -33,9 +33,10 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
   totalBets: number
   setReplyToBet?: (bet: Bet) => void
   setGraphUser?: (user: DisplayUser | undefined) => void
-  setHideGraph?: (hide: boolean) => void
+  // Whether any Bet came through the API: the filter is offered only then.
+  hasApiBets?: boolean
 }) {
-  const { contract, setReplyToBet, totalBets, setGraphUser, setHideGraph } = props
+  const { contract, setReplyToBet, totalBets, setGraphUser, hasApiBets } = props
   const { outcomeType } = contract
   const [olderBets, setOlderBets] = useState<Bet[]>([])
   const [finishedLoadingMatchingBets, setFinishedLoadingMatchingBets] = useState(false)
@@ -231,7 +232,7 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
       <Row className="bg-canvas-50 mb-3 flex-wrap items-center gap-3 rounded-lg px-3 py-2 sm:gap-4 sm:px-4">
         {/* Minimum bet amount filter */}
         <Row className="items-center gap-1.5">
-          <span className="text-ink-500 text-xs font-medium uppercase tracking-wide">Amount</span>
+          <span className="text-ink-600 text-sm">Amount</span>
           <DropdownMenu
             items={generateFilterDropdownItems(
               minAmountOptions.map((option, i) => ({
@@ -267,7 +268,7 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
 
         {/* User filter */}
         <Row className="items-center gap-1.5">
-          <span className="text-ink-500 text-xs font-medium uppercase tracking-wide">Member</span>
+          <span className="text-ink-600 text-sm">Member</span>
           {selectedUser ? (
             <Row className="bg-primary-100 dark:bg-primary-900/30 border-primary-200 dark:border-primary-700/50 items-center gap-1.5 rounded-full border py-0.5 pl-1 pr-2">
               <Avatar
@@ -288,9 +289,10 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
                     contractName: contract.question,
                   })
                 }}
-                className="text-ink-500 hover:text-ink-700 hover:bg-primary-200 dark:hover:bg-primary-800/50 -mr-1 rounded-full p-0.5 transition-colors"
+                aria-label="Clear member filter"
+                className="text-ink-500 hover:text-ink-700 hover:bg-primary-200 dark:hover:bg-primary-800/50 -my-2 -mr-1 grid min-h-11 min-w-11 place-items-center rounded-full transition-colors sm:min-h-0 sm:min-w-0 sm:p-0.5"
               >
-                <XIcon className="h-3.5 w-3.5" />
+                <XMarkIcon className="h-3.5 w-3.5" aria-hidden />
               </button>
             </Row>
           ) : isEditingUserFilter ? (
@@ -299,7 +301,8 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
                 <Input
                   ref={userSearchInputRef}
                   type="text"
-                  placeholder="Search members..."
+                  placeholder="Search members"
+                  aria-label="Search members"
                   className="h-7 w-32 text-sm sm:w-40"
                   value={userSearchTerm}
                   onChange={(e) => setUserSearchTerm(e.target.value)}
@@ -341,9 +344,10 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
                     setUserSearchTerm('')
                     setIsEditingUserFilter(false)
                   }}
-                  className="text-ink-400 hover:text-ink-600 hover:bg-ink-200 rounded-full p-1 transition-colors"
+                  aria-label="Close member search"
+                  className="text-ink-500 hover:text-ink-700 hover:bg-ink-200 rounded-full p-1 transition-colors"
                 >
-                  <XIcon className="h-4 w-4" />
+                  <XMarkIcon className="h-4 w-4" aria-hidden />
                 </button>
               </Row>
               <Menu as="div" className="relative z-20">
@@ -394,35 +398,39 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
           ) : (
             <button
               onClick={() => setIsEditingUserFilter(true)}
-              className="text-ink-900 hover:bg-ink-100 flex items-center gap-1 rounded-md px-2 py-0.5 text-sm font-medium transition-colors"
+              aria-label="All members: filter by member"
+              className="text-ink-900 hover:bg-ink-100 flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-medium transition-colors sm:min-h-0 sm:py-0.5"
             >
               <span>All</span>
-              <PencilIcon className="text-ink-400 h-3 w-3" />
+              <PencilIcon className="text-ink-500 h-3 w-3" aria-hidden />
             </button>
           )}
         </Row>
 
-        <div className="bg-ink-300 hidden h-4 w-px sm:block" />
-
-        {/* API trades filter */}
-        <Row className="items-center gap-2">
-          <span className="text-ink-500 text-xs font-medium uppercase tracking-wide">
-            Hide API bets
-          </span>
-          <ShortToggle
-            on={hideApiTrades}
-            setOn={(enabled) => {
-              setHideApiTrades(enabled)
-              setOlderBets([])
-              track('toggle-hide-api-trades-filter', {
-                contractSlug: contract.slug,
-                contractName: contract.question,
-                hideApiTrades: enabled,
-              })
-            }}
-            size="sm"
-          />
-        </Row>
+        {hasApiBets && (
+          <>
+            <div className="bg-ink-300 hidden h-4 w-px sm:block" />
+            <Row className="items-center gap-2">
+              <span aria-hidden className="text-ink-600 text-sm">
+                Hide API bets
+              </span>
+              <ShortToggle
+                on={hideApiTrades}
+                ariaLabel="Hide API bets"
+                setOn={(enabled) => {
+                  setHideApiTrades(enabled)
+                  setOlderBets([])
+                  track('toggle-hide-api-trades-filter', {
+                    contractSlug: contract.slug,
+                    contractName: contract.question,
+                    hideApiTrades: enabled,
+                  })
+                }}
+                size="sm"
+              />
+            </Row>
+          </>
+        )}
       </Row>
 
       <Col className="mb-4 gap-2">
@@ -440,7 +448,6 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
                 contract={contract as MarketContract}
                 bet={item.bet}
                 setGraphUser={setGraphUser}
-                setHideGraph={setHideGraph}
               />
             ) : (
               <FeedBet
@@ -459,7 +466,7 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
           ) : (
             <div
               key={item.id}
-              className="rounded-lg border border-purple-200 bg-linear-to-r from-pink-100 via-purple-100 to-indigo-100 px-3 py-2.5 dark:border-purple-800/50 dark:from-pink-900/30 dark:via-purple-900/30 dark:to-indigo-900/30 sm:px-4 sm:py-3"
+              className="border-ink-200 bg-canvas-50 rounded-lg border px-3 py-2.5 sm:px-4 sm:py-3"
             >
               <FeedLiquidity liquidity={item.lp} />
             </div>

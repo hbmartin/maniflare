@@ -27,20 +27,14 @@ export function TokenNumber(props: {
   return (
     <Row
       className={clsx(
-        'coin-offset items-center whitespace-nowrap',
-        isInline && 'relative ml-[1.1em] inline-flex',
+        'items-center whitespace-nowrap tabular-nums',
+        isInline && 'inline-flex',
         className
       )}
       style={style}
     >
       {amount !== undefined && !hideAmount && getMoneyNumber(amount) < 0 && MINUS}
-      <ManaCoin
-        className={clsx(
-          isInline &&
-            'absolute -left-(--coin-offset) top-(--coin-top-offset) min-h-[1em] min-w-[1em]',
-          coinClassName
-        )}
-      />
+      <ManaCoin className={coinClassName} />
 
       {hideAmount ? (
         ''

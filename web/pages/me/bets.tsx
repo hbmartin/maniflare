@@ -1,4 +1,4 @@
-import { RefreshIcon, SearchIcon } from '@heroicons/react/outline'
+import { ArrowPathIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import { sortBy } from 'lodash'
 import dynamic from 'next/dynamic'
@@ -12,6 +12,7 @@ import { APIError } from 'common/api/utils'
 import type { User } from 'common/user'
 import type { ApiCaller } from 'common/util/api'
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
 import { NavIcon } from 'web/components/nav/nav-icons'
 import { BetListItem } from 'web/components/portfolio/bet-list-item'
 import { MoneySummary } from 'web/components/portfolio/money-summary'
@@ -75,13 +76,13 @@ type PageProps = {
 export default function MyBetsPage(props: PageProps | { failed: true }) {
   const router = useRouter()
   return (
-    <Page trackPageView="my bets" className="px-4 pb-10 pt-4 sm:px-6 lg:pt-8" hideFooter>
+    <Page trackPageView="my bets" width="wide" className="px-4 pb-10 lg:px-8" hideFooter>
       <SEO
         title="My bets"
         description="Your net worth, bets, limit orders, markets and history."
         shouldIgnore
       />
-      <h1 className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">My bets</h1>
+      <PageHeader title="My bets" sticky />
       {'failed' in props ? (
         <div className="my-6 text-center" role="alert">
           Couldn’t load your bets.{' '}
@@ -173,7 +174,7 @@ function BetDashboard({ auth, view, snapshot }: PageProps) {
         ))}
       </nav>
       {failed && (
-        <div role="alert" className="text-scarlet-700 py-2">
+        <div role="alert" className="text-error py-2">
           We couldn’t refresh your bets. Your last update is still shown.{' '}
           <button type="button" onClick={refresh} className="min-h-11 underline">
             Try again
@@ -250,7 +251,7 @@ function BetList(props: {
       {rows.length > 0 && (
         <div className="mt-4 flex flex-wrap gap-2">
           <label className="bg-canvas-50 border-ink-200 focus-within:ring-primary-500 flex min-h-11 min-w-0 flex-[2_1_12rem] items-center gap-2 rounded-xl border px-3 focus-within:ring-2">
-            <SearchIcon className="text-ink-600 h-5 w-5 shrink-0" aria-hidden />
+            <MagnifyingGlassIcon className="text-ink-600 h-5 w-5 shrink-0" aria-hidden />
             <input
               type="search"
               aria-label="Search my bets"
@@ -301,7 +302,7 @@ function BetList(props: {
           aria-label="Refresh my bets"
           className="hover:bg-ink-50 grid h-11 w-11 place-items-center rounded-full"
         >
-          <RefreshIcon
+          <ArrowPathIcon
             className={clsx('h-5 w-5', busy && 'motion-safe:animate-spin')}
             aria-hidden
           />

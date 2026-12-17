@@ -1,4 +1,4 @@
-import { SparklesIcon } from '@heroicons/react/solid'
+import { SparklesIcon } from '@heroicons/react/20/solid'
 import { animated } from '@react-spring/web'
 import clsx from 'clsx'
 import { Answer } from 'common/answer'
@@ -21,6 +21,7 @@ import { MoneyDisplay } from '../bet/money-display'
 import { SellSharesModal } from '../bet/sell-row'
 import { TradeDialog } from '../bet/trade-ticket'
 import { Button } from '../buttons/button'
+import { NO_OUTLINE, YES_OUTLINE } from '../bet/outcome-outline'
 import { Col } from '../layout/col'
 
 import { Row } from '../layout/row'
@@ -84,8 +85,8 @@ export const AnswerBar = (props: {
         {!!resolvedProb && !hideBar && (
           <div
             className={clsx(
-              'absolute top-0 h-full rounded-sm ring-1 ring-purple-500 sm:ring-2',
-              resolvedProb > prob ? 'bg-purple-100 dark:bg-purple-900' : ''
+              'ring-primary-600 absolute top-0 h-full rounded-sm ring-1 sm:ring-2',
+              resolvedProb > prob ? 'bg-primary-100' : ''
             )}
             style={{
               width: `${resolvedProb * 100}%`,
@@ -222,13 +223,13 @@ const YesNoBetButtons = (props: {
 
       <Button
         size={props.large ? 'sm' : '2xs'}
-        color={props.large ? 'none' : 'green-outline'}
+        color="none"
         aria-label={`Bet Yes on ${answer.text}`}
         aria-haspopup="dialog"
         className={
           props.large
-            ? 'min-h-11 min-w-11 rounded-xl! px-2! sm:min-w-16 bg-teal-50 text-teal-800 hover:bg-teal-100'
-            : clsx('px-2.5!', fillColor ?? 'bg-canvas-50')
+            ? 'min-h-11 min-w-11 rounded-xl! px-2! sm:min-w-16 bg-teal-50 text-teal-700 hover:bg-teal-100'
+            : clsx(YES_OUTLINE, 'px-2.5!', fillColor ?? 'bg-canvas-50')
         }
         onClick={(e) => {
           e.stopPropagation()
@@ -240,13 +241,13 @@ const YesNoBetButtons = (props: {
       </Button>
       <Button
         size={props.large ? 'sm' : '2xs'}
-        color={props.large ? 'none' : 'red-outline'}
+        color="none"
         aria-label={`Bet No on ${answer.text}`}
         aria-haspopup="dialog"
         className={
           props.large
-            ? 'min-h-11 min-w-11 rounded-xl! px-2! sm:min-w-16 bg-scarlet-50 text-scarlet-800 hover:bg-scarlet-100'
-            : clsx('px-2.5!', fillColor ?? 'bg-canvas-50')
+            ? 'min-h-11 min-w-11 rounded-xl! px-2! sm:min-w-16 bg-scarlet-50 text-scarlet-700 hover:bg-scarlet-100'
+            : clsx(NO_OUTLINE, 'px-2.5!', fillColor ?? 'bg-canvas-50')
         }
         onClick={(e) => {
           e.stopPropagation()
@@ -414,7 +415,7 @@ export const OpenProb = (props: {
       </span>
       {isNew && !noNewIcon && (
         <Tooltip text={'Recently submitted'}>
-          <SparklesIcon className="h-4 w-4 text-green-500" />
+          <SparklesIcon className="text-primary-600 h-4 w-4" aria-label="Recently submitted" />
         </Tooltip>
       )}
     </Row>
@@ -425,7 +426,7 @@ export const ClosedProb = (props: { prob: number; resolvedProb?: number; classNa
   return (
     <>
       {!!resolveProb && (
-        <span className={clsx('dark:text-ink-900 text-lg text-purple-500', className)}>
+        <span className={clsx('text-primary-700 text-lg tabular-nums', className)}>
           {Math.round(resolveProb * 100)}%
         </span>
       )}

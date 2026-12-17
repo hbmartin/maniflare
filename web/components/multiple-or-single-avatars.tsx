@@ -61,7 +61,7 @@ export const MultipleOrSingleAvatars = (props: {
       )),
       total && total > maxToShow && (
         <div
-          className="bg-primary-400 text-ink-0 flex aspect-square flex-none items-center justify-center rounded-full text-center text-xs outline-solid outline-1 outline-white"
+          className="bg-ink-200 text-ink-700 outline-canvas-0 flex aspect-square flex-none items-center justify-center rounded-full text-center text-xs font-medium tabular-nums outline-solid outline-1"
           style={{
             width: `${sizeInPx}px`,
             marginLeft: `${-startLeft + maxToShow * spacing}rem`,

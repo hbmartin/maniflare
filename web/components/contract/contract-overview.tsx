@@ -1,4 +1,5 @@
 import clsx from 'clsx'
+import dynamic from 'next/dynamic'
 import { ReactNode, memo, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useEvent } from 'client-common/hooks/use-event'
@@ -9,7 +10,6 @@ import { Bet } from 'common/bet'
 import { getAutoBountyPayoutPerHour } from 'common/bounty'
 import { getDisplayProbability } from 'common/calculate'
 import { HistoryPoint, MultiPoints } from 'common/chart'
-import { ChartPosition } from 'common/chart-position'
 import {
   BinaryContract,
   BinaryOrPseudoNumericContract,
@@ -22,7 +22,6 @@ import {
   PseudoNumericContract,
   StonkContract,
   dayProbChange,
-  getMainBinaryMCAnswer,
   isBinaryMulti,
   isMultiCpmm,
   tradingAllowed,
@@ -31,15 +30,12 @@ import { getDefaultGraphedAnswerIds } from 'common/multi-chart'
 import { Period, periodDurations } from 'common/period'
 import { NEW_GRAPH_COLOR } from 'common/src/number'
 import { type ChartAnnotation } from 'common/chart-annotation'
-import { filterDefined } from 'common/util/array'
 import { formatMoney, formatPercent } from 'common/util/format'
 import { searchInAny } from 'common/util/search-text'
 import { isEqual } from 'lodash'
-import { FaChartArea } from 'react-icons/fa'
+import { ChartBarIcon } from '@heroicons/react/24/outline'
 import { BinaryMultiAnswersPanel } from 'web/components/answers/binary-multi-answers-panel'
 import { NumberDistributionChart, NumericBetPanel } from 'web/components/answers/numeric-bet-panel'
-import { NumberContractChart } from 'web/components/charts/contract/number'
-import { UserPositionSearchButton } from 'web/components/charts/user-position-search-button'
 import {
   BinaryResolutionOrChance,
   MultiDateResolutionOrExpectation,
@@ -50,10 +46,9 @@ import {
 } from 'web/components/contract/contract-price'
 import { SizedContainer } from 'web/components/sized-container'
 import { useAnnotateChartTools } from 'web/hooks/use-chart-annotations'
-import { useChartPositions } from 'web/hooks/use-chart-positions'
 
 import { useUser } from 'web/hooks/use-user'
-import { ValueStore, createValueStore, useValueStore } from 'web/hooks/use-value-store'
+import { createValueStore } from 'web/hooks/use-value-store'
 import {
   AnswersResolvePanel,
   IndependentAnswersResolvePanel,
@@ -64,18 +59,9 @@ import { BuyPanel } from '../bet/bet-panel'
 import { NextMarketPrompt } from '../bet/next-market-prompt'
 
 import { ChartAnnotations, EditChartAnnotationsButton } from '../charts/chart-annotations'
-import { ChartPositionsCarousel } from '../charts/chart-positions'
-import { MultiBinaryChart, SizedBinaryChart } from '../charts/contract/binary'
+import { getEndDate, useZoom } from '../charts/chart-zoom'
+import { BinaryMarketChart, ChoiceMarketChart } from '../charts/contract/market-chart'
 import { InfoTip } from '../widgets/info-tip'
-import { ProbabilityHistory } from '../charts/contract/probability-history'
-import { getAnswerColor } from '../charts/contract/answer-colors'
-import { ChoiceContractChart } from '../charts/contract/choice'
-import { MultiDateContractChart } from '../charts/contract/multi-date'
-import { MultiNumericContractChart } from '../charts/contract/multi-numeric'
-import { PseudoNumericContractChart } from '../charts/contract/pseudo-numeric'
-import { StonkContractChart } from '../charts/contract/stonk'
-import { useDataZoomFetcher, useMultiChoiceDataZoomFetcher } from '../charts/contract/zoom-utils'
-import { getEndDate, useZoom } from '../charts/helpers'
 import { TimeRangePicker } from '../charts/time-range-picker'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
@@ -83,9 +69,31 @@ import { CancelLabel } from '../outcome-label'
 import { PollPanel } from '../poll/poll-panel'
 import { AlertBox } from '../widgets/alert-box'
 import { GradientContainer } from '../widgets/gradient-container'
-import { LoadingIndicator } from '../widgets/loading-indicator'
 import { BetDialog } from '../bet/bet-dialog'
 import { isAdminOrMod } from 'common/user'
+
+// The other kinds of market draw their charts with d3, which comes in its own
+// chunk once one of them is shown rather than with every market page.
+const NumberContractChart = dynamic(
+  () => import('../charts/contract/number').then((m) => m.NumberContractChart),
+  { ssr: false }
+)
+const MultiDateContractChart = dynamic(
+  () => import('../charts/contract/multi-date').then((m) => m.MultiDateContractChart),
+  { ssr: false }
+)
+const MultiNumericContractChart = dynamic(
+  () => import('../charts/contract/multi-numeric').then((m) => m.MultiNumericContractChart),
+  { ssr: false }
+)
+const PseudoNumericContractChart = dynamic(
+  () => import('../charts/contract/pseudo-numeric').then((m) => m.PseudoNumericContractChart),
+  { ssr: false }
+)
+const StonkContractChart = dynamic(
+  () => import('../charts/contract/stonk').then((m) => m.StonkContractChart),
+  { ssr: false }
+)
 
 export const ContractOverview = memo(
   (props: {
@@ -110,11 +118,15 @@ export const ContractOverview = memo(
     setShowUnresolver: (show: boolean) => void
     onAnswerCommentClick: (answer: Answer) => void
     chartAnnotations: ChartAnnotation[]
-    showChartTools: boolean
-    setShowChartTools: (show: boolean) => void
     userHasBet: boolean
     graphUser?: DisplayUser
     setGraphUser?: (user: DisplayUser | undefined) => void
+    // The Member's Position card. A yes/no or multiple-choice market places
+    // it after its bet buttons on phones and under its chart on wider screens.
+    positionCard?: ReactNode
+    // A resolved yes/no or multiple-choice market's results card, around the
+    // chart it is given, in place of its bet buttons.
+    renderResults?: (chart: ReactNode) => ReactNode
   }) => {
     const {
       betPoints,
@@ -126,17 +138,17 @@ export const ContractOverview = memo(
       setShowUnresolver,
       onAnswerCommentClick,
       chartAnnotations,
-      showChartTools,
-      setShowChartTools,
       graphUser,
       setGraphUser,
+      positionCard,
+      renderResults,
     } = props
 
     const history = {
       totalBets: props.totalBets,
-      showChartTools,
-      setShowChartTools,
       userHasBet: props.userHasBet,
+      positionCard,
+      renderResults,
     }
     switch (contract.outcomeType) {
       case 'BINARY':
@@ -149,16 +161,18 @@ export const ContractOverview = memo(
             chartAnnotations={chartAnnotations}
             graphUser={graphUser}
             setGraphUser={setGraphUser}
-            zoomY
           />
         )
       case 'PSEUDO_NUMERIC':
         return (
-          <PseudoNumericOverview
-            contract={contract}
-            betPoints={betPoints as any}
-            resolutionRating={resolutionRating}
-          />
+          <>
+            <PseudoNumericOverview
+              contract={contract}
+              betPoints={betPoints as any}
+              resolutionRating={resolutionRating}
+            />
+            {positionCard}
+          </>
         )
 
       case 'QUADRATIC_FUNDING':
@@ -169,12 +183,15 @@ export const ContractOverview = memo(
             <BinaryChoiceOverview
               {...history}
               contract={contract as CPMMMultiContract}
-              points={betPoints as any}
+              points={betPoints as MultiPoints}
+              serverLastBetTime={props.serverLastBetTime}
+              serverPointAnswerIds={props.serverPointAnswerIds ?? NO_ANSWER_IDS}
+              latestPageBetTime={props.latestPageBetTime}
+              hasLiveContract={props.hasLiveContract ?? true}
               showResolver={showResolver}
               setShowResolver={setShowResolver}
               resolutionRating={resolutionRating}
               chartAnnotations={chartAnnotations}
-              zoomY
             />
           )
         }
@@ -196,49 +213,62 @@ export const ContractOverview = memo(
             chartAnnotations={chartAnnotations}
             graphUser={graphUser}
             setGraphUser={setGraphUser}
-            zoomY
           />
         )
       case 'MULTI_NUMERIC':
         return (
-          <MultiNumericOverview
-            contract={contract}
-            points={betPoints as MultiPoints}
-            showResolver={showResolver}
-            showUnresolver={showUnresolver}
-            setShowResolver={setShowResolver}
-            setShowUnresolver={setShowUnresolver}
-            resolutionRating={resolutionRating}
-            onAnswerCommentClick={onAnswerCommentClick}
-          />
+          <>
+            <MultiNumericOverview
+              contract={contract}
+              points={betPoints as MultiPoints}
+              showResolver={showResolver}
+              showUnresolver={showUnresolver}
+              setShowResolver={setShowResolver}
+              setShowUnresolver={setShowUnresolver}
+              resolutionRating={resolutionRating}
+              onAnswerCommentClick={onAnswerCommentClick}
+            />
+            {positionCard}
+          </>
         )
       case 'DATE':
         return (
-          <MultiDateOverview
-            contract={contract}
-            points={betPoints as MultiPoints}
-            showResolver={showResolver}
-            showUnresolver={showUnresolver}
-            setShowResolver={setShowResolver}
-            setShowUnresolver={setShowUnresolver}
-            resolutionRating={resolutionRating}
-            onAnswerCommentClick={onAnswerCommentClick}
-          />
+          <>
+            <MultiDateOverview
+              contract={contract}
+              points={betPoints as MultiPoints}
+              showResolver={showResolver}
+              showUnresolver={showUnresolver}
+              setShowResolver={setShowResolver}
+              setShowUnresolver={setShowUnresolver}
+              resolutionRating={resolutionRating}
+              onAnswerCommentClick={onAnswerCommentClick}
+            />
+            {positionCard}
+          </>
         )
       case 'NUMBER':
         return (
-          <NumberOverview
-            contract={contract}
-            points={betPoints as MultiPoints}
-            showResolver={showResolver}
-            setShowResolver={setShowResolver}
-            resolutionRating={resolutionRating}
-            onAnswerCommentClick={onAnswerCommentClick}
-            chartAnnotations={chartAnnotations}
-          />
+          <>
+            <NumberOverview
+              contract={contract}
+              points={betPoints as MultiPoints}
+              showResolver={showResolver}
+              setShowResolver={setShowResolver}
+              resolutionRating={resolutionRating}
+              onAnswerCommentClick={onAnswerCommentClick}
+              chartAnnotations={chartAnnotations}
+            />
+            {positionCard}
+          </>
         )
       case 'STONK':
-        return <StonkOverview contract={contract} betPoints={betPoints as any} />
+        return (
+          <>
+            <StonkOverview contract={contract} betPoints={betPoints as any} />
+            {positionCard}
+          </>
+        )
       case 'BOUNTIED_QUESTION':
         return <BountyPanel contract={contract} />
       case 'POLL':
@@ -251,35 +281,16 @@ export const ContractOverview = memo(
 
 type HistoryControls = {
   totalBets: number
-  showChartTools: boolean
-  setShowChartTools: (show: boolean) => void
   userHasBet: boolean
+  positionCard?: ReactNode
+  renderResults?: (chart: ReactNode) => ReactNode
 }
 
-function HistoryHeading(props: HistoryControls & { multi?: boolean }) {
-  const { showChartTools, setShowChartTools, multi } = props
-  return (
-    <Row className="border-ink-200 mt-1 flex-wrap items-center justify-between gap-x-2 border-t pt-2">
-      <Row className="items-center gap-1">
-        <h2 className="text-ink-900 text-base font-semibold">Chance over time</h2>
-        <InfoTip title="Reading the chart">
-          {multi
-            ? 'Each line tracks an answer’s chance over time. Select an answer above to isolate it, or pick several to compare them.'
-            : 'Read from left to right. Higher means more likely. A single dot marks the only recorded chance. Busy periods may be averaged together.'}
-        </InfoTip>
-      </Row>
-      {!multi && (
-        <button
-          type="button"
-          aria-expanded={showChartTools}
-          onClick={() => setShowChartTools(!showChartTools)}
-          className="text-primary-700 hover:bg-primary-50 min-h-11 rounded-lg px-2 text-sm font-semibold motion-safe:transition-colors"
-        >
-          {showChartTools ? 'Back to overview' : 'Explore chart'}
-        </button>
-      )}
-    </Row>
-  )
+// The Position card's place: straight after the bet buttons on phones, and
+// after the chart (the last of the overview) on wider screens.
+function PositionSlot(props: { children: ReactNode }) {
+  if (!props.children) return null
+  return <div className="min-w-0 sm:order-last">{props.children}</div>
 }
 
 type BinaryOverviewProps = HistoryControls & {
@@ -287,7 +298,6 @@ type BinaryOverviewProps = HistoryControls & {
   betPoints: HistoryPoint<Partial<Bet>>[]
   resolutionRating?: ReactNode
   chartAnnotations: ChartAnnotation[]
-  zoomY?: boolean
   graphUser?: DisplayUser
   setGraphUser?: (user: DisplayUser | undefined) => void
 }
@@ -300,6 +310,23 @@ function BinaryOverview(props: BinaryOverviewProps) {
     tradingAllowed(contract) &&
     !(contract.creatorBannedFromBetting && contract.creatorId === user?.id)
   const change = dayProbChange(contract)
+  const chart = (
+    <BinaryMarketChart
+      contract={contract}
+      points={props.betPoints}
+      chartAnnotations={props.chartAnnotations}
+      graphUser={props.graphUser}
+      setGraphUser={props.setGraphUser}
+      userHasBet={props.userHasBet}
+    />
+  )
+  if (contract.isResolved && props.renderResults)
+    return (
+      <>
+        {props.renderResults(chart)}
+        {resolutionRating}
+      </>
+    )
   return (
     <>
       <div className="grid min-w-0 items-center gap-3 pt-1 sm:grid-cols-2 sm:gap-6">
@@ -361,98 +388,8 @@ function BinaryOverview(props: BinaryOverviewProps) {
         )}
       </div>
       <NextMarketPrompt contract={contract} placement="panel" />
-      <HistoryHeading {...props} />
-      {props.showChartTools ? (
-        <BinaryHistory {...props} />
-      ) : (
-        <ProbabilityHistory
-          name="Yes"
-          points={props.betPoints}
-          totalBets={totalBets}
-          isResolved={contract.isResolved}
-        />
-      )}
-    </>
-  )
-}
-
-function BinaryHistory(props: BinaryOverviewProps) {
-  const { contract, zoomY, graphUser, setGraphUser } = props
-
-  const [showZoomer, setShowZoomer] = useState(false)
-  const { currentTimePeriod, setTimePeriod, maxRange, zoomParams } = useTimePicker(contract, () =>
-    setShowZoomer(true)
-  )
-
-  const { points, loading } = useDataZoomFetcher({
-    contract,
-    viewXScale: zoomParams?.viewXScale,
-    points: props.betPoints,
-  })
-
-  const {
-    pointerMode,
-    setPointerMode,
-    hoveredAnnotation,
-    setHoveredAnnotation,
-    chartAnnotations,
-    enableAdd,
-    addIsModAction,
-  } = useAnnotateChartTools(contract, props.chartAnnotations)
-
-  const currentUser = useUser()
-  const {
-    chartPositions,
-    setHoveredChartPosition,
-    hoveredChartPosition,
-    displayUser,
-    setDisplayUser,
-  } = useChartPositions(contract, graphUser, setGraphUser)
-
-  return (
-    <>
-      <Row className="mb-2 flex-wrap items-center justify-end gap-1">
-        {loading && <LoadingIndicator spinnerColor="border-ink-400" size="sm" />}
-        <UserPositionSearchButton
-          userHasBet={props.userHasBet}
-          currentUser={currentUser}
-          displayUser={displayUser}
-          contract={contract}
-          setDisplayUser={setDisplayUser}
-        />
-        {enableAdd && (
-          <EditChartAnnotationsButton
-            pointerMode={pointerMode}
-            setPointerMode={setPointerMode}
-            modAction={addIsModAction}
-          />
-        )}
-        <TimeRangePicker
-          currentTimePeriod={currentTimePeriod}
-          setCurrentTimePeriod={setTimePeriod}
-          maxRange={maxRange}
-          color="indigo"
-          availableOnly
-        />
-      </Row>
-
-      <SizedBinaryChart
-        showZoomer={showZoomer}
-        className="h-[200px]! sm:h-[260px]!"
-        noWatermark
-        showAnnotations={true}
-        zoomParams={zoomParams}
-        betPoints={points}
-        contract={contract}
-        hoveredAnnotation={hoveredAnnotation}
-        setHoveredAnnotation={setHoveredAnnotation}
-        pointerMode={pointerMode}
-        chartAnnotations={chartAnnotations}
-        chartPositions={chartPositions}
-        hoveredChartPosition={hoveredChartPosition}
-        setHoveredChartPosition={setHoveredChartPosition}
-        zoomY={zoomY}
-      />
+      <PositionSlot>{props.positionCard}</PositionSlot>
+      {chart}
     </>
   )
 }
@@ -484,7 +421,6 @@ const ChoiceOverview = (
     setShowUnresolver: (show: boolean) => void
     onAnswerCommentClick: (answer: Answer) => void
     chartAnnotations: ChartAnnotation[]
-    zoomY?: boolean
     graphUser?: DisplayUser
     setGraphUser?: (user: DisplayUser | undefined) => void
   }
@@ -497,17 +433,12 @@ const ChoiceOverview = (
     setShowResolver,
     setShowUnresolver,
     onAnswerCommentClick,
-    zoomY,
     graphUser,
     setGraphUser,
   } = props
 
   const currentUser = useUser()
   const currentUserId = currentUser?.id
-  const [showZoomer, setShowZoomer] = useState(false)
-  const { currentTimePeriod, setTimePeriod, maxRange, zoomParams } = useTimePicker(contract, () =>
-    setShowZoomer(true)
-  )
 
   // The answer the pointer is on. It is kept outside React state so that
   // moving the pointer over the answer list re-renders the chart and nothing
@@ -575,27 +506,6 @@ const ChoiceOverview = (
       setShowSetDefaultSort(true)
   }, [sort, contract.sort])
 
-  const {
-    pointerMode,
-    setPointerMode,
-    hoveredAnnotation,
-    setHoveredAnnotation,
-    chartAnnotations,
-    enableAdd,
-    addIsModAction,
-  } = useAnnotateChartTools(contract, props.chartAnnotations)
-  const {
-    chartPositions,
-    setHoveredChartPosition,
-    hoveredChartPosition,
-    displayUser,
-    setDisplayUser,
-  } = useChartPositions(contract, graphUser, setGraphUser)
-  const contractPositionAnswerIds = chartPositions.map((cp) => cp.answerId)
-  useEffect(() => {
-    setSelectedAnswerIds(filterDefined(contractPositionAnswerIds))
-  }, [JSON.stringify(contractPositionAnswerIds)])
-
   // The same function from render to render, so the answer list can skip
   // renders that change nothing it shows.
   const onAnswerClick = useEvent((answer: Answer) => {
@@ -603,20 +513,25 @@ const ChoiceOverview = (
       answers.includes(answer.id) ? answers.filter((a) => a !== answer.id) : [...answers, answer.id]
     )
   })
-  const { points, loading } = useMultiChoiceDataZoomFetcher({
-    contract,
-    viewXScale: zoomParams?.viewXScale,
-    points: props.points,
-    createdTime: contract.createdTime,
-    serverLastBetTime: props.serverLastBetTime,
-    serverPointAnswerIds: props.serverPointAnswerIds,
-    latestPageBetTime: props.latestPageBetTime,
-    hasLiveContract: props.hasLiveContract,
-    isShown: true,
-    isZoomed: currentTimePeriod !== 'allTime',
-    graphedAnswerIds,
-    previewStore: hoverStore,
-  })
+  const chart = (
+    <ChoiceMarketChart
+      contract={contract}
+      points={props.points}
+      serverLastBetTime={props.serverLastBetTime}
+      serverPointAnswerIds={props.serverPointAnswerIds}
+      latestPageBetTime={props.latestPageBetTime}
+      hasLiveContract={props.hasLiveContract}
+      graphedAnswerIds={graphedAnswerIds}
+      selectedAnswerIds={selectedAnswerIds}
+      hoverStore={hoverStore}
+      onPositionAnswerIds={setSelectedAnswerIds}
+      chartAnnotations={props.chartAnnotations}
+      graphUser={graphUser}
+      setGraphUser={setGraphUser}
+      userHasBet={props.userHasBet}
+    />
+  )
+  const results = contract.isResolved ? props.renderResults?.(chart) : undefined
   return (
     <>
       {!shouldAnswersSumToOne && isMultiCpmm(contract) && showUnresolver ? (
@@ -639,6 +554,7 @@ const ChoiceOverview = (
           />
         </GradientContainer>
       ) : null}
+      {results}
       {!showResolver && !showUnresolver && (
         <>
           {resolutionRating}
@@ -656,178 +572,19 @@ const ChoiceOverview = (
           />
         </>
       )}
-      {contract.resolution === 'CANCEL' ? (
-        <div className="flex items-end gap-2 text-2xl sm:text-3xl">
-          <span className="text-base">Resolved</span>
-          <CancelLabel />
-        </div>
-      ) : null}
-      <HistoryHeading {...props} multi />
-      <Row className="relative mb-2 flex-wrap items-center justify-end gap-1">
-        {loading && <LoadingIndicator spinnerColor="border-ink-400" size="sm" />}
-        <UserPositionSearchButton
-          userHasBet={props.userHasBet}
-          currentUser={currentUser}
-          displayUser={displayUser}
-          contract={contract}
-          setDisplayUser={setDisplayUser}
-        />
-        {enableAdd && (
-          <EditChartAnnotationsButton
-            pointerMode={pointerMode}
-            setPointerMode={setPointerMode}
-            modAction={addIsModAction}
-          />
-        )}
-        <TimeRangePicker
-          currentTimePeriod={currentTimePeriod}
-          setCurrentTimePeriod={setTimePeriod}
-          maxRange={maxRange}
-          color="indigo"
-          availableOnly
-        />
-      </Row>
-      {isMultiCpmm(contract) && (
-        <ChoiceChart
-          hoverStore={hoverStore}
-          contract={contract}
-          points={points}
-          graphedAnswerIds={graphedAnswerIds}
-          selectedAnswerIds={selectedAnswerIds}
-          showZoomer={showZoomer}
-          zoomParams={zoomParams}
-          pointerMode={pointerMode}
-          setHoveredAnnotation={setHoveredAnnotation}
-          hoveredAnnotation={hoveredAnnotation}
-          chartAnnotations={chartAnnotations}
-          chartPositions={chartPositions}
-          hoveredChartPosition={hoveredChartPosition}
-          setHoveredChartPosition={setHoveredChartPosition}
-          zoomY={zoomY}
-        />
+      <PositionSlot>{props.positionCard}</PositionSlot>
+      {!results && (
+        <>
+          {contract.resolution === 'CANCEL' ? (
+            <div className="flex items-end gap-2 text-2xl sm:text-3xl">
+              <span className="text-base">Resolved</span>
+              <CancelLabel />
+            </div>
+          ) : null}
+          {chart}
+        </>
       )}
-      {chartAnnotations?.length ? (
-        <ChartAnnotations
-          annotations={chartAnnotations}
-          hoveredAnnotation={hoveredAnnotation}
-          setHoveredAnnotation={setHoveredAnnotation}
-        />
-      ) : null}
-      {chartPositions?.length > 0 && selectedAnswerIds.length > 0 ? (
-        <ChartPositionsCarousel
-          positions={chartPositions.filter(
-            (cp) => cp.answerId && selectedAnswerIds.includes(cp.answerId)
-          )}
-          hoveredPosition={hoveredChartPosition}
-          setHoveredPosition={setHoveredChartPosition}
-          answers={contract.answers}
-        />
-      ) : null}
     </>
-  )
-}
-// The chart of a multiple choice market, in a component of its own so that it
-// alone re-renders as the pointer moves over the answer list.
-const ChoiceChart = (
-  props: Omit<
-    Parameters<typeof ChoiceContractChart>[0],
-    | 'width'
-    | 'height'
-    | 'multiPoints'
-    | 'highlightAnswerId'
-    | 'selectedAnswerIds'
-    | 'chartPositions'
-  > & {
-    hoverStore: ValueStore<string | undefined>
-    points: MultiPoints
-    // The answers to draw, and the ones the user picked (none: the defaults).
-    graphedAnswerIds: string[]
-    selectedAnswerIds: string[]
-    chartPositions: ChartPosition[]
-  }
-) => {
-  const {
-    hoverStore,
-    points,
-    graphedAnswerIds,
-    selectedAnswerIds,
-    chartPositions,
-    showZoomer,
-    ...chartProps
-  } = props
-  const hoverAnswerId = useValueStore(hoverStore)
-  const shownPositions = useMemo(
-    () =>
-      chartPositions?.filter((cp) =>
-        hoverAnswerId
-          ? cp.answerId === hoverAnswerId
-          : selectedAnswerIds.length === 0 ||
-            (cp.answerId && selectedAnswerIds.includes(cp.answerId))
-      ),
-    [chartPositions, hoverAnswerId, selectedAnswerIds]
-  )
-
-  const shownIds =
-    hoverAnswerId && !graphedAnswerIds.includes(hoverAnswerId)
-      ? [...graphedAnswerIds, hoverAnswerId]
-      : graphedAnswerIds
-
-  return (
-    <figure className="min-w-0">
-      <figcaption className="text-ink-700 mb-4 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-        <span className="sr-only">Recorded probabilities by answer</span>
-        {shownIds.map((id) => {
-          const answer = chartProps.contract.answers.find((a) => a.id === id)
-          if (!answer) return null
-          const line = points[id]
-          const first = line?.[0]
-          const last = line?.at(-1)
-          return (
-            <span key={id} className="inline-flex min-w-0 items-center gap-1.5">
-              <span
-                aria-hidden
-                className="h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{ backgroundColor: getAnswerColor(answer) }}
-              />
-              <span className="max-w-40 truncate font-semibold" title={answer.text}>
-                {answer.text}
-              </span>
-              {first && last && (
-                <span className="whitespace-nowrap tabular-nums">
-                  {first !== last && (
-                    <>
-                      {formatPercent(first.y)} <span aria-hidden>→</span>
-                      <span className="sr-only">to</span>{' '}
-                    </>
-                  )}
-                  {formatPercent(last.y)}
-                </span>
-              )}
-            </span>
-          )
-        })}
-      </figcaption>
-      <SizedContainer
-        className={clsx(
-          // mt-2 keeps the top axis label clear of the controls above.
-          'mt-2 h-[200px] w-full pb-4 pr-10 sm:h-[260px]',
-          showZoomer && 'mb-12'
-        )}
-      >
-        {(w, h) => (
-          <ChoiceContractChart
-            {...chartProps}
-            showZoomer={showZoomer}
-            width={w}
-            height={h}
-            multiPoints={points}
-            highlightAnswerId={hoverAnswerId}
-            selectedAnswerIds={graphedAnswerIds}
-            chartPositions={shownPositions}
-          />
-        )}
-      </SizedContainer>
-    </figure>
   )
 }
 
@@ -877,7 +634,7 @@ const NumberOverview = (props: {
             onClick={() => setShowDistribution(true)}
           >
             <div className={clsx('rounded-md px-1 py-1.5', showDistribution && 'bg-primary-100')}>
-              <FaChartArea className={clsx('h-4 w-4', showDistribution && 'text-ink-800')} />
+              <ChartBarIcon className={clsx('h-4 w-4', showDistribution && 'text-ink-800')} />
             </div>
           </button>
           <TimeRangePicker
@@ -1128,35 +885,38 @@ const MultiDateOverview = (props: {
 const BinaryChoiceOverview = (
   props: HistoryControls & {
     points: MultiPoints
+    // What the page knows of the points: see ChoiceOverview.
+    serverLastBetTime: number | undefined
+    serverPointAnswerIds: string[]
+    latestPageBetTime: number | undefined
+    hasLiveContract: boolean
     contract: CPMMMultiContract
     showResolver: boolean
     resolutionRating?: ReactNode
     setShowResolver: (show: boolean) => void
     chartAnnotations: ChartAnnotation[]
-    zoomY?: boolean
   }
 ) => {
-  const { points, contract, showResolver, resolutionRating, setShowResolver, zoomY } = props
-
-  const [showZoomer, setShowZoomer] = useState(false)
-  const { currentTimePeriod, setTimePeriod, maxRange, zoomParams } = useTimePicker(contract, () =>
-    setShowZoomer(true)
+  const { contract, showResolver, resolutionRating, setShowResolver } = props
+  // Both answers, each with its line.
+  const graphedAnswerIds = useMemo(() => contract.answers.map((a) => a.id), [contract.answers])
+  const chart = (
+    <ChoiceMarketChart
+      contract={contract}
+      points={props.points}
+      serverLastBetTime={props.serverLastBetTime}
+      serverPointAnswerIds={props.serverPointAnswerIds}
+      latestPageBetTime={props.latestPageBetTime}
+      hasLiveContract={props.hasLiveContract}
+      graphedAnswerIds={graphedAnswerIds}
+      chartAnnotations={props.chartAnnotations}
+      userHasBet={props.userHasBet}
+    />
   )
-
-  const {
-    pointerMode,
-    setPointerMode,
-    hoveredAnnotation,
-    setHoveredAnnotation,
-    chartAnnotations,
-    enableAdd,
-    addIsModAction,
-  } = useAnnotateChartTools(contract, props.chartAnnotations)
-
-  const mainAnswer = getMainBinaryMCAnswer(contract)!
-  const betPoints = mainAnswer ? props.points[mainAnswer.id] : []
+  const results = contract.isResolved ? props.renderResults?.(chart) : undefined
   return (
     <>
+      {results}
       {showResolver ? (
         <GradientContainer>
           <AnswersResolvePanel contract={contract} onClose={() => setShowResolver(false)} />
@@ -1167,62 +927,16 @@ const BinaryChoiceOverview = (
           <BinaryMultiAnswersPanel contract={contract} />
         </>
       )}
-      {contract.resolution === 'CANCEL' ? (
-        <div className="flex items-end gap-2 text-2xl sm:text-3xl">
-          <span className="text-base">Resolved</span>
-          <CancelLabel />
-        </div>
-      ) : null}
-      <HistoryHeading {...props} />
-      {!props.showChartTools ? (
-        <ProbabilityHistory
-          name={mainAnswer.text}
-          points={betPoints ?? []}
-          totalBets={props.totalBets}
-          isResolved={contract.isResolved}
-        />
-      ) : (
+      <PositionSlot>{props.positionCard}</PositionSlot>
+      {!results && (
         <>
-          <Row className="mb-2 flex-wrap items-center justify-end gap-1">
-            {enableAdd && (
-              <EditChartAnnotationsButton
-                pointerMode={pointerMode}
-                setPointerMode={setPointerMode}
-                modAction={addIsModAction}
-              />
-            )}
-            <TimeRangePicker
-              currentTimePeriod={currentTimePeriod}
-              setCurrentTimePeriod={setTimePeriod}
-              maxRange={maxRange}
-              color="indigo"
-              availableOnly
-            />
-          </Row>
-          {!!Object.keys(points).length && isMultiCpmm(contract) && (
-            <SizedContainer
-              className={clsx('h-[200px] w-full pb-4 pr-10 sm:h-[260px]', showZoomer && 'mb-12')}
-            >
-              {(w, h) => (
-                <MultiBinaryChart
-                  showZoomer={showZoomer}
-                  zoomParams={zoomParams}
-                  width={w}
-                  height={h}
-                  betPoints={betPoints}
-                  contract={contract}
-                  zoomY={zoomY}
-                />
-              )}
-            </SizedContainer>
-          )}
-          {chartAnnotations?.length ? (
-            <ChartAnnotations
-              annotations={chartAnnotations}
-              hoveredAnnotation={hoveredAnnotation}
-              setHoveredAnnotation={setHoveredAnnotation}
-            />
+          {contract.resolution === 'CANCEL' ? (
+            <div className="flex items-end gap-2 text-2xl sm:text-3xl">
+              <span className="text-base">Resolved</span>
+              <CancelLabel />
+            </div>
           ) : null}
+          {chart}
         </>
       )}
     </>

@@ -2,7 +2,6 @@ import { useEvent } from 'client-common/hooks/use-event'
 import clsx from 'clsx'
 import { ValueKind } from 'common/chart'
 import { ChartPosition } from 'common/chart-position'
-import { Contract } from 'common/contract'
 import { ENV_CONFIG } from 'common/envs/constants'
 import { ChartAnnotation } from 'common/chart-annotation'
 import { buildArray } from 'common/util/array'
@@ -10,10 +9,10 @@ import { formatDate } from 'common/util/dates'
 import { dateTimeFormat } from 'common/util/intl'
 import { DAY_MS } from 'common/util/time'
 import { Axis, axisBottom } from 'd3-axis'
-import { ScaleTime, scaleTime } from 'd3-scale'
+import { ScaleTime } from 'd3-scale'
 import { pointer, select } from 'd3-selection'
 import { CurveFactory, area, line } from 'd3-shape'
-import { ZoomBehavior, zoom, zoomIdentity } from 'd3-zoom'
+import { zoom, zoomIdentity } from 'd3-zoom'
 import dayjs from 'dayjs'
 import { clamp, sortBy, uniqBy } from 'lodash'
 import React, {
@@ -27,8 +26,8 @@ import React, {
   useState,
 } from 'react'
 import { useMeasureSize } from 'web/hooks/use-measure-size'
+import type { ZoomParams } from './chart-zoom'
 import { ManaSvg } from './mana-svg'
-import { useInstance } from 'web/lib/instance'
 
 // min number of pixels to mouse drag over to trigger zoom
 const ZOOM_DRAG_THRESHOLD = 16
@@ -305,9 +304,7 @@ export const SVGChart = <X, TT extends { x: number; y: number }>(props: {
   chartPositions?: ChartPosition[]
   hideXAxis?: boolean
   yKind?: ValueKind
-  noWatermark?: boolean
 }) => {
-  const { name } = useInstance()
   const {
     children,
     w,
@@ -333,7 +330,6 @@ export const SVGChart = <X, TT extends { x: number; y: number }>(props: {
     yKind,
     chartPositions,
     hoveredChartPosition,
-    noWatermark,
   } = props
 
   const showAnnotations = xScale && yAtTime && y0 !== undefined
@@ -494,30 +490,6 @@ export const SVGChart = <X, TT extends { x: number; y: number }>(props: {
                 ))}
           </g>
         </g>
-        {!noWatermark && (
-          <g className="opacity-50" transform={`translate(10, ${h - 20})`}>
-            <path
-              d="M5.24854 17.0952L18.7175 6.80301L14.3444 20M5.24854 17.0952L9.79649 18.5476M5.24854 17.0952L4.27398 6.52755M14.3444 20L9.79649 18.5476M14.3444 20L22 12.638L16.3935 13.8147M9.79649 18.5476L12.3953 15.0668M4.27398 6.52755L10.0714 13.389M4.27398 6.52755L2 9.0818L4.47389 8.85643M12.9451 11.1603L10.971 5L8.65369 11.6611"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth=".8"
-              fill="none"
-              className="text-ink-800 dark:text-white"
-              transform="translate(0, -11) scale(0.9)"
-            />
-            <text
-              x="24"
-              y="4"
-              className="text-ink-800 text-xs dark:text-white"
-              stroke="none"
-              fill="currentColor"
-              fontWeight={100}
-            >
-              {name.toUpperCase()}
-            </text>
-          </g>
-        )}
       </svg>
     </div>
   )
@@ -573,28 +545,6 @@ const TooltipContainer = (props: {
       {children}
     </div>
   )
-}
-
-export const getEndDate = (contract: Contract) => {
-  const { closeTime, resolutionTime } = contract
-  const isClosed = !!closeTime && Date.now() > closeTime
-  const endDate = resolutionTime ?? (isClosed ? closeTime : null)
-  return endDate ?? null
-}
-
-export const getRightmostVisibleDate = (
-  contractEnd: number | null | undefined,
-  lastActivity: number | null | undefined,
-  now: number
-) => {
-  if (contractEnd != null) {
-    return contractEnd
-  } else if (lastActivity != null) {
-    // client-DB clock divergence may cause last activity to be later than now
-    return Math.max(lastActivity, now)
-  } else {
-    return now
-  }
 }
 
 // Numeric analogue of binary.tsx's getVisibleYRange. Returns the full contract
@@ -703,75 +653,6 @@ export const formatDateInRange = (
   }
 }
 
-// ZOOM!
-
-export type ZoomParams = {
-  svgRef: React.MutableRefObject<SVGSVGElement | null>
-  rescale: (scale: ScaleTime<number, number> | null, syncZoomer?: boolean) => void
-  rescaleBetween: (start: number | Date, end: number | Date) => void
-  // full region
-  xScale: ScaleTime<number, number>
-  // visible region
-  viewXScale: ScaleTime<number, number>
-  // initializers
-  setXScale: (xScale: ScaleTime<number, number>) => void
-  setZoomer: (zoomer: ZoomBehavior<SVGSVGElement, unknown>) => void
-}
-
-export const useZoom = (
-  onRescale?: (xScale: ScaleTime<number, number> | null) => void
-): ZoomParams => {
-  const svgRef = useRef<SVGSVGElement>(null)
-  const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | undefined>(undefined)
-  const xScaleRef = useRef<ScaleTime<number, number>>(scaleTime())
-
-  const [viewXScale, setViewXScale] = useState<ScaleTime<number, number>>(scaleTime())
-
-  const rescale = useEvent((scale: ScaleTime<number, number> | null, syncZoomer = true) => {
-    onRescale?.(scale)
-    const xScale = xScaleRef.current
-    const newXScale = scale ?? xScale
-    setViewXScale(() => newXScale)
-
-    // keep zoomer in sync
-    if (!xScale || !newXScale || !svgRef.current || !syncZoomer) return
-
-    const [min, max] = xScale.domain()
-    const [low, high] = newXScale.domain()
-
-    const scaleFactor = (max.valueOf() - min.valueOf()) / (high.valueOf() - low.valueOf())
-
-    const translation = newXScale(min) - newXScale(low)
-
-    select(svgRef.current).call(
-      zoomRef.current?.transform as any,
-      zoomIdentity.translate(translation, 0).scale(scaleFactor)
-    )
-  })
-
-  const rescaleBetween = useEvent((start: number | Date, end: number | Date) => {
-    const xScale = xScaleRef.current
-    if (xScale) rescale(xScale.copy().domain([start, end]))
-  })
-
-  const xScale = xScaleRef.current
-
-  return {
-    svgRef,
-    rescale,
-    rescaleBetween,
-    setZoomer: (z) => {
-      zoomRef.current = z
-    },
-    setXScale: (scale) => {
-      xScaleRef.current = scale
-      setViewXScale(() => scale)
-    },
-    xScale: xScale ?? scaleTime(),
-    viewXScale: viewXScale ?? xScale ?? scaleTime(),
-  }
-}
-
 function useInitZoomBehavior(props: {
   zoomParams?: ZoomParams
   w: number
@@ -787,8 +668,9 @@ function useInitZoomBehavior(props: {
 
   useEffect(() => {
     if (!zoomParams) return
-    const { setZoomer, rescale, xScale, svgRef } = zoomParams
-    if (!svgRef.current) return
+    const { setZoomSync, rescale, xScale, svgRef } = zoomParams
+    const svg = svgRef.current
+    if (!svg) return
 
     const zoomer = zoom<SVGSVGElement, unknown>()
       .scaleExtent([1, Infinity])
@@ -815,8 +697,10 @@ function useInitZoomBehavior(props: {
         return !ev.button
       })
 
-    setZoomer(zoomer)
-    const svgSelection = select(svgRef.current)
+    setZoomSync((translateX, k) =>
+      select(svg).call(zoomer.transform, zoomIdentity.translate(translateX, 0).scale(k))
+    )
+    const svgSelection = select(svg)
 
     if (pointerMode === 'zoom') {
       svgSelection

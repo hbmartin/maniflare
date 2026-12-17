@@ -1,4 +1,4 @@
-import { BookmarkIcon } from '@heroicons/react/outline'
+import { BookmarkIcon } from '@heroicons/react/24/outline'
 import { User } from 'common/user'
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -8,7 +8,7 @@ import { Contract } from 'common/contract'
 import { celebrate } from 'web/lib/celebrate'
 import { track } from 'web/lib/service/analytics'
 import { api } from 'web/lib/api/api'
-import { BookmarkIcon as FilledBookmarkIcon } from '@heroicons/react/solid'
+import { BookmarkIcon as FilledBookmarkIcon } from '@heroicons/react/20/solid'
 import { useRequestGeneration } from 'client-common/hooks/use-request-generation'
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 
@@ -78,7 +78,7 @@ export const FollowMarketButton = (props: {
     <>
       <Button
         size="xs"
-        color={following ? 'indigo-white' : 'gray-outline'}
+        color={following ? 'gray-white' : 'gray-outline'}
         className="min-h-11 min-w-24 gap-1 sm:min-w-28 motion-safe:transition-transform motion-safe:enabled:hover:-translate-y-0.5 motion-safe:enabled:active:scale-[.98]"
         aria-label={
           failed ? 'Retry follow status' : following ? 'Unfollow market' : 'Follow market'

@@ -1,4 +1,6 @@
 import { orderBy } from 'lodash'
+import Link from 'next/link'
+import type { ReactNode } from 'react'
 
 import {
   invitationStatus,
@@ -9,7 +11,7 @@ import {
 import { formatDeadline } from 'common/util/dates'
 import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
-import { Row } from 'web/components/layout/row'
+import { useDisplayUserById } from 'web/hooks/use-users'
 import { api } from 'web/lib/api/api'
 import { useMemberTimezone } from 'web/lib/member-timezone'
 import { deliveryMessage, retryAtFrom } from './delivery-message'
@@ -42,10 +44,15 @@ export function MyInvitations(props: {
     'desc'
   )
 
-  if (!items.length) return <p className="text-ink-500 py-4">You haven't invited anyone yet.</p>
+  if (!items.length)
+    return (
+      <p className="text-ink-600 py-4">
+        You haven’t invited anyone yet. Invitations you send show here, with who has joined.
+      </p>
+    )
 
   return (
-    <Col className="divide-ink-200 divide-y">
+    <ul className="divide-ink-200 divide-y">
       {items.map((item) =>
         item.kind === 'invitation' ? (
           <MyInvitationRow
@@ -62,7 +69,7 @@ export function MyInvitations(props: {
           />
         )
       )}
-    </Col>
+    </ul>
   )
 }
 
@@ -88,19 +95,28 @@ function MyInvitationRow(props: {
   return (
     <ItemRow
       email={invitation.email}
-      detail={status === 'accepted' ? 'joined' : status}
+      detail={status === 'accepted' ? <Joined userId={invitation.acceptedUserId} /> : status}
       message={message}
     >
       {status === 'pending' && (
         <>
           {canResend && (
-            <Button size="xs" color="gray-outline" disabled={busy} onClick={resend}>
+            <Button
+              size="sm"
+              color="gray-outline"
+              className="min-h-11 lg:min-h-0"
+              aria-label={`Re-send ${invitation.email}`}
+              disabled={busy}
+              onClick={resend}
+            >
               Re-send
             </Button>
           )}
           <Button
-            size="xs"
-            color="red-outline"
+            size="sm"
+            color="gray-outline"
+            className="min-h-11 lg:min-h-0"
+            aria-label={`Revoke ${invitation.email}`}
             disabled={busy}
             onClick={() =>
               act(async () => {
@@ -128,8 +144,10 @@ function MyNominationRow(props: { nomination: InvitationNomination; onChange: ()
     >
       {status === 'pending' && (
         <Button
-          size="xs"
+          size="sm"
           color="gray-outline"
+          className="min-h-11 lg:min-h-0"
+          aria-label={`Withdraw ${nomination.email}`}
           disabled={busy}
           onClick={() =>
             act(async () => {
@@ -146,23 +164,37 @@ function MyNominationRow(props: { nomination: InvitationNomination; onChange: ()
 
 function ItemRow(props: {
   email: string
-  detail: string
+  detail: ReactNode
   message?: string
-  children?: React.ReactNode
+  children?: ReactNode
 }) {
   const { email, detail, message, children } = props
   return (
-    <Row className="items-center gap-3 py-3">
-      <Col className="grow">
-        <span className="text-ink-900">{email}</span>
-        <span className="text-ink-500 text-xs">{detail}</span>
+    <li className="flex flex-wrap items-center gap-3 py-3">
+      <Col className="min-w-0 grow">
+        <span className="text-ink-900 wrap-anywhere">{email}</span>
+        <span className="text-ink-600 text-sm">{detail}</span>
         {message && (
-          <span role="status" className="text-ink-600 text-xs">
+          <span role="status" className="text-ink-600 text-sm">
             {message}
           </span>
         )}
       </Col>
       {children}
-    </Row>
+    </li>
+  )
+}
+
+/** "joined as Ann", linking to the profile of the Member the invitation became. */
+export function Joined(props: { userId: string | null }) {
+  const user = useDisplayUserById(props.userId ?? undefined)
+  if (!user) return <>joined</>
+  return (
+    <>
+      joined as{' '}
+      <Link href={'/' + user.username} className="text-primary-700 font-semibold hover:underline">
+        {user.name}
+      </Link>
+    </>
   )
 }

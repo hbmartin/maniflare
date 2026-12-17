@@ -4,8 +4,13 @@ import { Col } from '../layout/col'
 import { getLabelFromValue } from './search-dropdown-helpers'
 
 import { ReactNode, useState } from 'react'
-import { FaSortAmountDownAlt } from 'react-icons/fa'
-import { FaDroplet, FaFileContract, FaFilter, FaSliders } from 'react-icons/fa6'
+import {
+  AdjustmentsHorizontalIcon,
+  BarsArrowDownIcon,
+  DocumentTextIcon,
+  FunnelIcon,
+} from '@heroicons/react/20/solid'
+import { DropletIcon } from 'web/components/icons/droplet-icon'
 import { IconButton } from 'web/components/buttons/button'
 import { Carousel } from 'web/components/widgets/carousel'
 
@@ -292,7 +297,7 @@ export function ContractFilters(props: {
           </FilterPill>
         ))}
         <IconButton size="2xs" aria-label="Open filters" onClick={() => setOpenFilterModal(true)}>
-          <FaSliders className="h-4 w-4" />
+          <AdjustmentsHorizontalIcon className="h-4 w-4" aria-hidden />
         </IconButton>
       </Carousel>
       {extraFilterPills && (
@@ -351,7 +356,7 @@ function FilterModal(props: {
         {!hideFilter && (
           <Col role="group" aria-labelledby="filter-section-filters" className="gap-2">
             <Row id="filter-section-filters" className="items-center gap-1 font-semibold">
-              <FaFilter className="h-4 w-4" />
+              <FunnelIcon className="h-4 w-4" aria-hidden />
               Filters
             </Row>
             <Row className="flex-wrap gap-1">
@@ -376,7 +381,7 @@ function FilterModal(props: {
         )}
         <Col role="group" aria-labelledby="filter-section-liquidity" className="gap-2">
           <Row id="filter-section-liquidity" className="items-center gap-1 font-semibold">
-            <FaDroplet className="h-4 w-4" />
+            <DropletIcon className="h-4 w-4" level="full" aria-hidden />
             Liquidity filters
           </Row>
           <Row className="flex-wrap gap-1">
@@ -395,7 +400,7 @@ function FilterModal(props: {
         </Col>
         <Col role="group" aria-labelledby="filter-section-sorts" className="gap-2">
           <Row id="filter-section-sorts" className="items-center gap-1 font-semibold">
-            <FaSortAmountDownAlt className="h-4 w-4" />
+            <BarsArrowDownIcon className="h-4 w-4" aria-hidden />
             Sorts
           </Row>
           <Row className="flex-wrap gap-1">
@@ -418,7 +423,7 @@ function FilterModal(props: {
         </Col>
         <Col role="group" aria-labelledby="filter-section-market-type" className="gap-2">
           <Row id="filter-section-market-type" className="items-center gap-1 font-semibold">
-            <FaFileContract className="h-4 w-4" />
+            <DocumentTextIcon className="h-4 w-4" aria-hidden />
             Market type
           </Row>
           <Row className="flex-wrap gap-1">

@@ -68,6 +68,7 @@ import {
   searchProps,
 } from './market-search-types'
 import type { MarketRowData, MarketRowDetails } from './market-row'
+import type { MarketPageDetails } from './market-page'
 import type { HomeSummary, NeedsYou } from '../home'
 import {
   FullMarket,
@@ -2443,6 +2444,14 @@ export const API = (_apiTypeCheck = {
       loss: number
       answers: { [answerId: string]: PositionCounts }
     },
+    props: z.object({ id: z.string() }).strict(),
+  },
+  // What the market page shows beyond the Market: whether it has API bets,
+  // and once resolved, its first caller and biggest winner.
+  'market/:id/page-details': {
+    method: 'GET',
+    visibility: 'undocumented',
+    returns: {} as MarketPageDetails,
     props: z.object({ id: z.string() }).strict(),
   },
   'market/:id/profit-rank': {

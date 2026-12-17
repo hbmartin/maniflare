@@ -1,8 +1,8 @@
 import clsx from 'clsx'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import { PlusCircleIcon, SearchIcon, TagIcon } from '@heroicons/react/outline'
-import { XIcon } from '@heroicons/react/solid'
+import { PlusCircleIcon, MagnifyingGlassIcon, TagIcon } from '@heroicons/react/24/outline'
+import { XMarkIcon } from '@heroicons/react/20/solid'
 
 import { Group, LiteGroup, Topic, MAX_GROUPS_PER_MARKET } from 'common/group'
 import { Col } from 'web/components/layout/col'
@@ -69,6 +69,7 @@ export function ContractTopicsList(props: {
             >
               {canEditTopic(t.id) && (
                 <button
+                  aria-label={'Remove ' + t.name}
                   className={clsx(
                     'hover:bg-ink-200 ml-0.5 rounded-full p-0.5 transition-colors',
                     modAction ? MOD_ACTION_TEXT_CLASS : 'text-ink-400 hover:text-ink-700'
@@ -81,7 +82,7 @@ export function ContractTopicsList(props: {
                     })
                   }}
                 >
-                  <XIcon className="h-3.5 w-3.5" />
+                  <XMarkIcon className="h-3.5 w-3.5" />
                 </button>
               )}
             </TopicTag>
@@ -92,7 +93,7 @@ export function ContractTopicsList(props: {
       {canEdit && (
         <Col className="gap-2">
           <div className="relative">
-            <SearchIcon
+            <MagnifyingGlassIcon
               className={clsx(
                 'absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2',
                 atMax ? 'text-ink-300' : 'text-ink-400'
@@ -153,7 +154,7 @@ export function ContractTopicsList(props: {
                 className="text-ink-700 hover:bg-primary-50 flex shrink-0 items-center gap-2 px-4 py-2.5 transition-colors"
                 onClick={() => setIsCreatingTopic(true)}
               >
-                <PlusCircleIcon className="h-4 w-4 text-teal-500" />
+                <PlusCircleIcon className="h-4 w-4 text-teal-700" />
                 <span className="text-sm">Create a new topic</span>
               </button>
             )}

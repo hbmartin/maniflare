@@ -20,7 +20,7 @@ export function HomeQuestions(props: { children: ReactNode; hasServerResults?: b
 
   if (isAuthorized && (privateUser || props.hasServerResults)) return <>{props.children}</>
   return (
-    <p role="status" className="text-ink-500 p-3">
+    <p role="status" className="text-ink-600 p-3">
       Loading markets…
     </p>
   )

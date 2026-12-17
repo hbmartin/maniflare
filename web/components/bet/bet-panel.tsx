@@ -1,4 +1,10 @@
-import { ChevronDownIcon, LockClosedIcon, LockOpenIcon, XIcon } from '@heroicons/react/outline'
+import {
+  ArrowUpOnSquareIcon,
+  ChevronDownIcon,
+  LockClosedIcon,
+  LockOpenIcon,
+  XMarkIcon,
+} from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import { capitalize, uniq } from 'lodash'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -36,7 +42,6 @@ import {
 } from 'common/util/format'
 import { floatingEqual } from 'common/util/math'
 import { removeUndefinedProps } from 'common/util/object'
-import { LuShare } from 'react-icons/lu'
 import { useFocus } from 'web/hooks/use-focus'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
@@ -444,7 +449,7 @@ export const BuyPanelBody = (
         if (!isIOS() && !isAndroid()) form?.querySelector('input')?.focus({ preventScroll: true })
       })
     }
-    toast('Expiration set to immediate', { icon: '⏱️' })
+    toast('Expiration set to immediate')
   })
 
   useEffect(() => {
@@ -742,7 +747,7 @@ export const BuyPanelBody = (
           className="-mr-2"
           aria-label="Close betting panel"
         >
-          <XIcon className="h-5 w-5" />
+          <XMarkIcon className="h-5 w-5" />
         </Button>
       )}
     </Row>
@@ -1124,7 +1129,7 @@ export const BuyPanelBody = (
             <Row className="items-center gap-2">
               <div className="flex h-6 w-6 items-center justify-center rounded-full bg-teal-500/10">
                 <svg
-                  className="h-3.5 w-3.5 text-teal-600"
+                  className="h-3.5 w-3.5 text-teal-700"
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
@@ -1141,7 +1146,7 @@ export const BuyPanelBody = (
               className="text-primary-600 hover:text-primary-700 flex items-center gap-1.5 text-sm font-medium transition-colors"
               onClick={() => setIsSharing(true)}
             >
-              <LuShare className="h-4 w-4" aria-hidden />
+              <ArrowUpOnSquareIcon className="h-4 w-4" aria-hidden />
               Share
             </button>
           </Row>

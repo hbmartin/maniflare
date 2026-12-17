@@ -1,4 +1,4 @@
-import { CheckIcon, XIcon } from '@heroicons/react/solid'
+import { CheckIcon, XMarkIcon } from '@heroicons/react/20/solid'
 import { useState } from 'react'
 import { IconButton } from '../buttons/button'
 import { ExpandingInput } from '../widgets/expanding-input'
@@ -42,14 +42,14 @@ export const EditableTopicName = (props: {
         }}
       />
       <IconButton aria-label="Save topic name" onClick={() => onSave(text)} size="xs">
-        <CheckIcon className="h-4 w-4 text-teal-600" />
+        <CheckIcon className="h-4 w-4 text-teal-700" />
       </IconButton>
       <IconButton
         aria-label="Cancel editing topic name"
         onClick={() => onFinishEditing(false)}
         size="xs"
       >
-        <XIcon className="text-scarlet-600 h-4 w-4" />
+        <XMarkIcon className="text-ink-600 h-4 w-4" />
       </IconButton>
     </Row>
   ) : (

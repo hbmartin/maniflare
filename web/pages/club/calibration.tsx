@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { axisBottom, axisRight } from 'd3-axis'
 import { scaleLinear } from 'd3-scale'
+import { ChevronDownIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { ClubPage } from 'web/components/club/club-page'
 import { SVGChart, formatPct } from 'web/components/charts/helpers'
@@ -9,6 +10,7 @@ import { InfoTip } from 'web/components/widgets/info-tip'
 import Link from 'next/link'
 import { SizedContainer } from 'web/components/sized-container'
 import { Row } from 'web/components/layout/row'
+import { SectionHeading } from 'web/components/layout/section-heading'
 import { withServerApi } from 'web/lib/api/server-api'
 import { useInstance } from 'web/lib/instance'
 
@@ -42,7 +44,7 @@ export default function ClubCalibrationPage(props: {
     <ClubPage tab="calibration" description={`How well ${name}'s chances match what happened.`}>
       <section className="flex flex-col gap-2">
         <div className="flex items-center gap-1">
-          <h2 className="text-ink-1000 text-xl font-semibold">Club calibration</h2>
+          <SectionHeading>Club calibration</SectionHeading>
           <InfoTip title="Calibration">
             If 10 events each had a 70% chance, you’d expect about 7 to happen. Calibration compares
             those chances with what actually happened across many markets.
@@ -90,13 +92,11 @@ function CalibrationCard(props: {
   return (
     <div className="border-ink-200 dark:border-ink-300 bg-canvas-0 hover:shadow-ink-900/5 relative overflow-hidden rounded-2xl border shadow-xs transition-shadow duration-300 hover:shadow-lg">
       {/* Card Header */}
-      <div className="border-ink-100 dark:border-ink-200 from-canvas-0 via-canvas-0 to-primary-50/30 dark:to-primary-900/10 border-b bg-linear-to-r px-6 py-5">
+      <div className="border-ink-100 dark:border-ink-200 border-b px-6 py-5">
         <Row className="flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-ink-900 text-xl font-semibold tracking-tight">
-              Overall calibration
-            </h2>
-            <p className="text-ink-500 mt-0.5 text-sm">
+            <h3 className="text-ink-1000 text-lg font-bold">Overall calibration</h3>
+            <p className="text-ink-600 mt-0.5 text-sm">
               Predicted vs actual outcomes across all markets
             </p>
           </div>
@@ -109,19 +109,17 @@ function CalibrationCard(props: {
         {/* Explanation */}
         <div className="text-ink-600 mb-6 text-sm leading-relaxed">
           <p>
-            This chart shows whether events happened as often as we predicted. The closer the blue
-            dots are to the diagonal line, the better our calibration. A dot at 70% on the x-axis
-            should appear at 70% on the y-axis if exactly 70% of those markets resolved yes.
+            This chart shows whether events happened as often as we predicted. The closer the dots
+            are to the diagonal line, the better our calibration. A dot at 70% on the x-axis should
+            appear at 70% on the y-axis if exactly 70% of those markets resolved yes.
           </p>
         </div>
 
         {/* Chart Container */}
-        <div className="border-ink-100 dark:border-ink-200 from-canvas-50/50 to-canvas-0 relative rounded-xl border bg-linear-to-br p-4 sm:p-6">
+        <div className="border-ink-100 dark:border-ink-200 bg-canvas-0 relative rounded-xl border p-4 sm:p-6">
           {/* Y-axis label */}
           <div className="absolute -left-2 top-1/2 -translate-y-1/2 -rotate-90">
-            <span className="text-ink-500 whitespace-nowrap text-xs font-medium uppercase tracking-wider">
-              Resolved yes
-            </span>
+            <span className="text-ink-600 whitespace-nowrap text-sm font-medium">Resolved yes</span>
           </div>
 
           {/* Chart */}
@@ -133,35 +131,26 @@ function CalibrationCard(props: {
 
           {/* X-axis label */}
           <div className="mt-4 text-center">
-            <span className="text-ink-500 text-xs font-medium uppercase tracking-wider">
-              Market chance
-            </span>
+            <span className="text-ink-600 text-sm font-medium">Market chance</span>
           </div>
         </div>
 
         {/* Methodology Section */}
         <div className="mt-6">
           <button
+            type="button"
+            aria-expanded={isMethodologyOpen}
             onClick={() => setIsMethodologyOpen(!isMethodologyOpen)}
-            className="bg-canvas-50 hover:bg-ink-100 group flex w-full items-center justify-between rounded-lg px-4 py-3 text-left transition-colors"
+            className="bg-canvas-50 hover:bg-ink-100 group flex min-h-11 w-full items-center justify-between rounded-lg px-4 py-3 text-left transition-colors"
           >
-            <span className="text-ink-700 text-sm font-medium">Methodology</span>
-            <svg
+            <span className="text-ink-700 text-sm font-semibold">Methodology</span>
+            <ChevronDownIcon
+              aria-hidden
               className={clsx(
-                'text-ink-400 h-5 w-5 transition-transform duration-200',
+                'text-ink-500 h-5 w-5 motion-safe:transition-transform motion-safe:duration-200',
                 isMethodologyOpen && 'rotate-180'
               )}
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M19 9l-7 7-7-7"
-              />
-            </svg>
+            />
           </button>
 
           <div
@@ -192,8 +181,8 @@ function CalibrationCard(props: {
                   We repeat this at each chance interval to plot the calibration curve.
                 </MethodologyStep>
               </ol>
-              <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 dark:border-amber-800/50 dark:bg-amber-900/20">
-                <p className="text-xs leading-relaxed text-amber-800 dark:text-amber-200">
+              <div className="border-ink-200 bg-canvas-0 mt-4 rounded-md border p-3">
+                <p className="text-ink-700 text-sm leading-relaxed">
                   <span className="font-semibold">Note:</span> This methodology uses bet-weighted
                   rather than time-weighted calibration. Market calibration may be better than
                   reflected here, as large miscalibrated bets are usually corrected immediately.
@@ -210,7 +199,7 @@ function CalibrationCard(props: {
 function MethodologyStep(props: { number: number; children: React.ReactNode }) {
   return (
     <li className="flex gap-3">
-      <span className="bg-primary-100 text-primary-700 dark:bg-primary-900/50 dark:text-primary-300 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
+      <span className="bg-primary-100 text-primary-700 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sm font-semibold tabular-nums">
         {props.number}
       </span>
       <span className="pt-0.5">{props.children}</span>
@@ -271,7 +260,7 @@ function CalibrationChart(props: {
       }
       Tooltip={({ point }) => (
         <div className="text-ink-900 text-sm">
-          <div className="text-ink-500 mb-1 text-xs uppercase tracking-wide">Calibration point</div>
+          <div className="text-ink-600 mb-1 text-sm">Calibration point</div>
           <div className="font-semibold">Predicted: {formatPct(point.x)}</div>
           <div className="font-semibold">Actual: {formatPct(point.y)}</div>
         </div>

@@ -20,7 +20,11 @@ export function MultiUserReactionModal(props: {
         {similarNotifications.map((notif) => (
           <Row key={notif.sourceUserUsername + 'list'} className="w-full items-center gap-2">
             <UserHovercard userId={notif.userId}>
-              <Avatar username={notif.sourceUserUsername} avatarUrl={notif.sourceUserAvatarUrl} />
+              <Avatar
+                username={notif.sourceUserUsername}
+                name={notif.sourceUserName}
+                avatarUrl={notif.sourceUserAvatarUrl}
+              />
             </UserHovercard>
             <NotificationUserLink name={notif.sourceUserName} username={notif.sourceUserUsername} />
           </Row>

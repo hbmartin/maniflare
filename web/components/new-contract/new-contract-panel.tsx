@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from '@heroicons/react/solid'
+import { ChevronDownIcon } from '@heroicons/react/20/solid'
 import dayjs from 'dayjs'
 import { isEqual } from 'lodash'
 import Router from 'next/router'
@@ -13,6 +13,7 @@ import { MarketDraft } from 'common/drafts'
 import { FREE_MARKET_USER_ID, getAnte } from 'common/economy'
 import { User } from 'common/user'
 import { formatMoney } from 'common/util/format'
+import { PAGE_TITLE_CLASS } from 'web/components/layout/page-header'
 import { useTextEditor } from 'web/components/widgets/editor'
 import { useListGroupsBySlug } from 'web/hooks/use-groups'
 import {
@@ -624,11 +625,9 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
   const errorCount = Object.keys(fieldErrors).length
 
   return (
-    <div className="text-ink-900 mx-auto w-full max-w-3xl px-4 pb-8">
-      <header className="flex items-center justify-between gap-2 pb-4 pt-4 lg:pt-6">
-        <h1 className="text-ink-1000 text-[28px] font-bold leading-tight tracking-tight sm:text-[36px]">
-          Create market
-        </h1>
+    <div className="text-ink-900 w-full px-4 pb-8 lg:px-8">
+      <header className="flex items-center justify-between gap-2 pb-3 pt-4 lg:pt-8">
+        <h1 className={PAGE_TITLE_CLASS}>Create</h1>
         <button
           className="text-primary-700 hover:bg-primary-50 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 font-semibold"
           type="button"
@@ -737,7 +736,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
           />
         </fieldset>
         {errorCount > 0 && (
-          <p className="text-scarlet-600 font-semibold" role="alert">
+          <p className="text-error font-semibold" role="alert">
             {errorCount === 1
               ? 'Check the highlighted field before publishing.'
               : 'Check ' + errorCount + ' fields before publishing.'}

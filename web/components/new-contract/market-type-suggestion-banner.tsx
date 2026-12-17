@@ -1,4 +1,4 @@
-import { XIcon } from '@heroicons/react/solid'
+import { XMarkIcon } from '@heroicons/react/20/solid'
 import { CreateableOutcomeType } from 'common/contract'
 import { useState } from 'react'
 import { Row } from '../layout/row'
@@ -85,7 +85,7 @@ export function MarketTypeSuggestionBanner(props: {
             )}
           </p>
           {suggestedTypeInfo && !suggestion.removeOtherAnswer && (
-            <p className="text-ink-600 text-xs italic">{suggestedTypeInfo.example}</p>
+            <p className="text-ink-600 text-sm italic">{suggestedTypeInfo.example}</p>
           )}
         </div>
         <button
@@ -94,7 +94,7 @@ export function MarketTypeSuggestionBanner(props: {
           className="hover:bg-ink-100 -mr-1 -mt-1 rounded-sm p-1 transition-colors"
           aria-label="Dismiss suggestion"
         >
-          <XIcon className="h-4 w-4" />
+          <XMarkIcon className="h-4 w-4" />
         </button>
       </Row>
     </div>

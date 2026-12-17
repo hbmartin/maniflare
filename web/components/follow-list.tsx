@@ -39,7 +39,12 @@ function UserFollowItem(props: { userId: string; hideFollowButton?: boolean; cla
     <Row className={clsx('items-center justify-between gap-2 p-2', className)}>
       <UserHovercard userId={userId}>
         <Row className="items-center gap-2">
-          <Avatar username={user?.username} avatarUrl={user?.avatarUrl} />
+          <Avatar
+            username={user?.username}
+            name={user?.name}
+            userId={user?.id}
+            avatarUrl={user?.avatarUrl}
+          />
           {user && <UserLink user={user} />}
         </Row>
       </UserHovercard>

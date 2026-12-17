@@ -1,11 +1,10 @@
-import { ChevronDownIcon, XCircleIcon } from '@heroicons/react/solid'
+import { ChevronDownIcon, MagnifyingGlassIcon, XCircleIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { MultiSort } from 'common/answer'
 import { MultiContract, SORTS } from 'common/contract'
 import { getAnswerCostFromLiquidity } from 'common/tier'
 import { InfoTip } from 'web/components/widgets/info-tip'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { FaSearch } from 'react-icons/fa'
 import toast from 'react-hot-toast'
 import { api } from 'web/lib/api/api'
 import { withTracking } from 'web/lib/service/analytics'
@@ -164,7 +163,10 @@ export function SearchCreateAnswerPanel(props: {
                 }
               }}
             />
-            <FaSearch className="text-ink-400 dark:text-ink-500 absolute left-2 top-2 h-4 w-4" />
+            <MagnifyingGlassIcon
+              className="text-ink-500 absolute left-2 top-2 h-4 w-4"
+              aria-hidden
+            />
             {(text || canAddAnswer) && (
               <Row ref={buttonsRef} className="absolute right-1 top-0.5 h-7 items-center gap-1.5">
                 {text && (
@@ -182,7 +184,7 @@ export function SearchCreateAnswerPanel(props: {
                   <Button
                     className="rounded-full! px-3!"
                     size="2xs"
-                    color={text ? 'indigo' : 'indigo-outline'}
+                    color={text ? 'indigo' : 'gray-outline'}
                     loading={isSubmitting}
                     onClick={withTracking(handleAddAnswerClick, 'submit answer')}
                   >
@@ -212,7 +214,7 @@ export function SearchCreateAnswerPanel(props: {
       {showDefaultSort && (
         <Row
           className={clsx(
-            'grow items-center justify-end gap-0.5 text-xs font-semibold',
+            'grow items-center justify-end gap-0.5 text-sm font-semibold',
             defaultSortModAction ? MOD_ACTION_TEXT_CLASS : 'text-primary-700'
           )}
         >

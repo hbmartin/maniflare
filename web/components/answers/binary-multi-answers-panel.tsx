@@ -1,4 +1,4 @@
-import { PencilIcon } from '@heroicons/react/solid'
+import { PencilIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { Answer } from 'common/answer'
 import { CPMMMultiContract, getMainBinaryMCAnswer, tradingAllowed } from 'common/contract'
@@ -91,7 +91,7 @@ const BetButton = (props: {
 
   if (isCreatorBanned) {
     return (
-      <div className="flex flex-1 items-center justify-center rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+      <div className="flex flex-1 items-center justify-center rounded-md border border-amber-200 bg-amber-50 p-2 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
         <span className="font-medium">Betting disabled</span>
       </div>
     )
@@ -129,13 +129,7 @@ const BetButton = (props: {
           />
         </button>
       )}
-      <EditAnswerModal
-        open={editing}
-        setOpen={setEditing}
-        contract={contract}
-        answer={answer}
-        color={color ?? getAnswerColor(answer)}
-      />
+      <EditAnswerModal open={editing} setOpen={setEditing} contract={contract} answer={answer} />
     </div>
   )
 }
@@ -151,7 +145,6 @@ function BinaryMultiChoiceBetPanel(props: {
   const location = useAnswerBetTrackingLocation()
 
   const [editing, setEditing] = useState(false)
-  const color = getAnswerColor(answer)
   const user = useUser()
   const canEdit = canEditAnswer(answer, contract, user)
   const isModEdit = isModAnswerEdit(answer, contract, user)
@@ -209,7 +202,6 @@ function BinaryMultiChoiceBetPanel(props: {
                 setOpen={setEditing}
                 contract={contract}
                 answer={answer}
-                color={color}
               />
             </>
           )}

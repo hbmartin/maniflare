@@ -16,8 +16,6 @@ import {
 import { useUser } from 'web/hooks/use-user'
 import { track } from 'web/lib/service/analytics'
 import { PollPanel } from '../poll/poll-panel'
-import { TRADE_TERM } from 'common/envs/constants'
-import { capitalize } from 'lodash'
 import { BinaryOutcomes } from '../bet/bet-panel'
 
 export function Action(props: { contract: Contract }) {
@@ -39,11 +37,12 @@ const VoteButton = (props: { contract: Contract }) => {
     return (
       <>
         <Button
-          size="2xs"
+          size="sm"
           color="gray-outline"
-          onClick={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
+          className="min-h-11 lg:min-h-0"
+          aria-label={`Vote on ${props.contract.question}`}
+          aria-haspopup="dialog"
+          onClick={() => {
             if (!user) {
               goToSignIn()
               return
@@ -83,13 +82,12 @@ function BetButton(props: {
     return (
       <>
         <Button
-          size="2xs"
-          color={'indigo-outline'}
-          aria-label={`${capitalize(TRADE_TERM)} on ${questionTitle ?? contract.question}`}
+          size="sm"
+          color="gray-outline"
+          className="min-h-11 lg:min-h-0"
+          aria-label={`Bet on ${questionTitle ?? contract.question}`}
           aria-haspopup="dialog"
-          onClick={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
+          onClick={() => {
             track('bet intent', {
               location: 'contract table',
               token: contract.token,
@@ -108,7 +106,7 @@ function BetButton(props: {
             }
           }}
         >
-          {capitalize(TRADE_TERM)}
+          Bet
         </Button>
         {openMC && (
           <MultiBetDialog
@@ -151,13 +149,12 @@ function ResolveButton(props: { contract: Contract }) {
     return (
       <>
         <Button
-          size="2xs"
-          color={isClosed ? 'red' : 'gray-outline'}
-          onClick={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
-            setOpen(true)
-          }}
+          size="sm"
+          color="indigo"
+          className="min-h-11 lg:min-h-0"
+          aria-label={`Resolve ${contract.question}`}
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
         >
           Resolve
         </Button>

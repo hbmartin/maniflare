@@ -1,7 +1,13 @@
-import { AdjustmentsIcon, ChevronDownIcon, SearchIcon, XIcon } from '@heroicons/react/outline'
+import {
+  AdjustmentsVerticalIcon,
+  ChevronDownIcon,
+  MagnifyingGlassIcon,
+  XMarkIcon,
+} from '@heroicons/react/24/outline'
 import clsx from 'clsx'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
+import { PageHeader } from 'web/components/layout/page-header'
 import { InfoTip } from 'web/components/widgets/info-tip'
 import { liquidityTiers } from 'common/tier'
 import { formatMoney } from 'common/util/format'
@@ -26,18 +32,19 @@ type Reset = { reset?: () => void }
 /** The page's heading, with what a chance means beside it on Markets. */
 export function MarketsHeading({ title, directory }: { title: string; directory: boolean }) {
   return (
-    <div className="flex items-center gap-1 px-4 pt-1 sm:px-0 lg:pt-8">
-      <h1 className="text-ink-1000 text-[28px] font-bold leading-tight tracking-tight sm:text-[36px]">
-        {title}
-      </h1>
-      {!directory && (
-        <InfoTip title="Reading a chance">
-          A 70% chance means you’d expect Yes about 7 times out of 10 in similar situations. Bets
-          can move that estimate. A rise from 70% to 75% is 5 percentage points. For markets with
-          several answers, the bars show the two leaders.
-        </InfoTip>
-      )}
-    </div>
+    <PageHeader
+      title={title}
+      className="px-4 pb-0 sm:px-0"
+      tip={
+        !directory && (
+          <InfoTip title="Reading a chance">
+            A 70% chance means you’d expect Yes about 7 times out of 10 in similar situations. Bets
+            can move that estimate. A rise from 70% to 75% is 5 percentage points. For markets with
+            several answers, the bars show the two leaders.
+          </InfoTip>
+        )
+      }
+    />
   )
 }
 
@@ -90,7 +97,7 @@ export function MarketControls({
         )}
         <div className="flex w-full min-w-0 items-center gap-2 sm:flex-1">
           <label className="bg-canvas-50 border-ink-200 focus-within:ring-primary-500 flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border px-3 focus-within:ring-2">
-            <SearchIcon aria-hidden className="text-ink-600 h-5 w-5 shrink-0" />
+            <MagnifyingGlassIcon aria-hidden className="text-ink-600 h-5 w-5 shrink-0" />
             <input
               ref={search}
               type="search"
@@ -116,7 +123,7 @@ export function MarketControls({
                   : 'text-ink-800 border-ink-200 hover:bg-ink-100'
               )}
             >
-              <AdjustmentsIcon aria-hidden className="h-5 w-5" />
+              <AdjustmentsVerticalIcon aria-hidden className="h-5 w-5" />
               <span className="hidden sm:inline">Filters</span>
             </button>
           )}
@@ -155,7 +162,7 @@ export function MarketControls({
                 search.current?.focus()
               }}
             >
-              {topic} <XIcon aria-hidden className="h-4 w-4" />
+              {topic} <XMarkIcon aria-hidden className="h-4 w-4" />
             </button>
           )}
           {!!applied.length && (
@@ -218,6 +225,15 @@ function Filters({
     onClose()
   }
   const [draft, setDraft] = useState(params)
+  // The sheet scrolls itself; the page behind it stays where it is.
+  useEffect(() => {
+    const html = document.documentElement
+    const previous = html.style.overflow
+    html.style.overflow = 'hidden'
+    return () => {
+      html.style.overflow = previous
+    }
+  }, [])
   const { data } = useAPIGetter('search-groups', { type: 'lite', limit: 150, term: '' })
   const groups = data?.lite ?? []
   return (
@@ -250,10 +266,10 @@ function Filters({
             aria-label="Close filters"
             className="hover:bg-ink-100 grid h-11 w-11 place-items-center rounded-full"
           >
-            <XIcon aria-hidden className="h-5 w-5" />
+            <XMarkIcon aria-hidden className="h-5 w-5" />
           </button>
         </div>
-        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 py-4">
+        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <Select
               label="Status"
@@ -314,7 +330,7 @@ function Filters({
             Clear filters
           </button>
           <button
-            className="bg-primary-500 hover:bg-primary-600 min-h-11 rounded-xl px-5 font-semibold text-white"
+            className="bg-primary-500 hover:bg-primary-solid-hover min-h-11 rounded-xl px-5 font-semibold text-white"
             type="submit"
           >
             Apply filters

@@ -48,7 +48,7 @@ export const EmojiList = forwardRef((props: SuggestionProps<EmojiData>, ref) => 
           <button
             className={clsx(
               'flex h-8 w-full cursor-pointer select-none items-center gap-2 truncate px-4',
-              selectedIndex === i ? 'text-ink-0 bg-primary-500' : 'text-ink-900'
+              selectedIndex === i ? 'bg-primary-500 text-white' : 'text-ink-900'
             )}
             key={item.codePoint}
             onClick={() => selectItem(i)}

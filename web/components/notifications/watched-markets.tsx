@@ -12,7 +12,6 @@ import { usePagination } from 'web/hooks/use-pagination'
 import { api } from 'web/lib/api/api'
 import { withTracking } from 'web/lib/service/analytics'
 import { Button } from '../buttons/button'
-import { probColumn, traderColumn } from '../contract/contract-table-col-formats'
 import { ContractsTable } from '../contract/contracts-table'
 import { Input } from '../widgets/input'
 import { LoadingIndicator } from '../widgets/loading-indicator'
@@ -118,31 +117,20 @@ function WatchedContractsTable(props: {
       {pagination.items.length > 0 && (
         <ContractsTable
           contracts={pagination.items}
-          columns={[
-            traderColumn,
-            probColumn,
-            {
-              header: 'Unwatch',
-              content: (props: { contract: Contract }) => {
-                const { contract } = props
-                return (
-                  <Button
-                    size="2xs"
-                    color="gray-outline"
-                    onClick={async (e) => {
-                      e.stopPropagation()
-                      e.preventDefault()
-                      await unfollowMarket(contract.id, contract.slug)
-                      onUnwatch()
-                    }}
-                  >
-                    Unwatch
-                  </Button>
-                )
-              },
-              width: 'w-16',
-            },
-          ]}
+          actions={(contract) => (
+            <Button
+              size="sm"
+              color="gray-outline"
+              className="min-h-11 lg:min-h-0"
+              aria-label={`Unfollow ${contract.question}`}
+              onClick={async () => {
+                await unfollowMarket(contract.id, contract.slug)
+                onUnwatch()
+              }}
+            >
+              Unfollow
+            </Button>
+          )}
         />
       )}
       {!noResults && pagination.items.length === 0 && <LoadingIndicator />}

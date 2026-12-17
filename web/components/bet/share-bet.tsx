@@ -4,7 +4,7 @@ import { Row } from '../layout/row'
 import { Col } from '../layout/col'
 import toast from 'react-hot-toast'
 import { LogoIcon } from '../icons/logo-icon'
-import { DuplicateIcon } from '@heroicons/react/solid'
+import { Square2StackIcon } from '@heroicons/react/20/solid'
 import { useRef } from 'react'
 import { toPng } from 'html-to-image'
 import { TokenNumber } from '../widgets/token-number'
@@ -50,7 +50,7 @@ const ShareBetCard = (props: ShareBetCardProps) => {
   const displayOrderAmount = orderAmount ? Math.abs(orderAmount) : undefined
 
   return (
-    <div className="w-full min-w-full max-w-xl overflow-hidden rounded-lg bg-linear-to-br from-indigo-600 via-indigo-600 to-purple-500">
+    <div className="w-full min-w-full max-w-xl overflow-hidden bg-primary-700 rounded-lg">
       <div className="flex items-center justify-center pb-4 pt-5">
         <div className="flex items-center gap-2">
           <LogoIcon className="-mt-2 h-14 w-14 text-white" />
@@ -114,7 +114,7 @@ const ShareBetCard = (props: ShareBetCardProps) => {
           <Row className="justify-between gap-2">
             <Row className="gap-2">
               {won !== undefined && !won ? (
-                <TokenNumber className="text-2xl font-bold text-red-500" amount={profit} />
+                <TokenNumber className="text-2xl font-bold text-gray-900" amount={profit} />
               ) : (
                 <TokenNumber
                   className="text-2xl font-bold text-gray-900"
@@ -124,7 +124,9 @@ const ShareBetCard = (props: ShareBetCardProps) => {
               <div
                 className={clsx(
                   'rounded-md px-4 py-2 font-bold',
-                  outcome === 'YES' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                  outcome === 'YES'
+                    ? 'bg-teal-100 text-teal-700'
+                    : 'bg-scarlet-100 text-scarlet-700'
                 )}
               >
                 {outcome}
@@ -132,7 +134,7 @@ const ShareBetCard = (props: ShareBetCardProps) => {
             </Row>
             {(won === undefined || won) && (
               <TokenNumber
-                className={clsx('text-2xl font-bold', won ? 'text-teal-500' : 'text-primary-500')}
+                className={clsx('text-2xl font-bold', won ? 'text-teal-700' : 'text-primary-700')}
                 amount={Math.abs(winAmount)}
               />
             )}
@@ -297,9 +299,9 @@ export const ShareBetModal = (
             Close
           </Button>
           <Row className="items-center justify-end gap-2">
-            <Button color="gradient" onClick={handleCopy}>
+            <Button color="indigo" onClick={handleCopy}>
               <Row className="items-center gap-1.5">
-                <DuplicateIcon className="h-5 w-5" aria-hidden />
+                <Square2StackIcon className="h-5 w-5" aria-hidden />
                 Copy image
               </Row>
             </Button>

@@ -1,4 +1,4 @@
-import { XIcon } from '@heroicons/react/solid'
+import { XMarkIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { MANA_MIN_BET } from 'common/economy'
 import { ENV_CONFIG } from 'common/envs/constants'
@@ -122,7 +122,7 @@ export function AmountInput(
                 className="text-ink-400 hover:text-ink-500 active:text-ink-500 absolute right-4 top-1/2 -translate-y-1/2"
                 onClick={() => onChangeAmount(undefined)}
               >
-                <XIcon className="h-4 w-4" />
+                <XMarkIcon className="h-4 w-4" />
               </button>
             )}
       </Row>
@@ -280,7 +280,7 @@ export function BuyAmountInput(props: {
           />
         )}
         {error ? (
-          <div className="text-scarlet-500 mt-2 flex-wrap text-sm" role="alert">
+          <div className="text-error mt-2 flex-wrap text-sm" role="alert">
             {error === 'Insufficient balance' ? 'Your balance is too low.' : error}
           </div>
         ) : (

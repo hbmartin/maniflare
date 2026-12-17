@@ -1,61 +1,35 @@
 import { Answer } from 'common/answer'
 import { Contract, getMainBinaryMCAnswer, isBinaryMulti } from 'common/contract'
 
-const CHOICE_ANSWER_COLORS = [
-  '#356BC5', // cobalt
-  '#B86115', // amber
-  '#C34174', // berry
-  '#078477', // teal
-  '#8654D0', // violet
-  '#F23542', // blood red
-  '#FF8C00', // orange
-  '#44BB99', // forest
-  '#FFD700', // gold
-  '#77AADD', // navy
-  '#F76B40', // orange-red
-  '#C195F0', // Grimace shake purple
-  '#0C7AE1', // octarine??
-  '#E3E369', // yellow
-  '#3F9FFF',
-  '#2ECC71',
-  '#F1C40F', // dehydrated yellow
-  '#E04AC0',
-  '#CCB374', // drab tan
-  '#96E047',
-  '#FFA500',
-  '#F0C0DE',
-  '#FF69B4',
-  '#F9C74F',
-  '#F93028',
-  '#F49F1C',
-  '#DEADFE',
-  '#EFD1CC',
-  '#5EE7B7',
-  '#F96969',
-  '#A3DE83',
-  '#FFD166',
-  '#BAEBE4',
-  '#FF85A1',
-  '#45EDEA',
-  '#FFBF69',
-  '#AED0D6',
-  '#FFA69E',
-  '#DBD56E',
+// One palette for every answer's dot, bar and line, in this order. Each colour
+// reaches 3:1 on both canvases of both themes, so one hex serves light and
+// dark, and neighbours stay apart under deuteranopia and protanopia
+// (answer-colors.test.ts checks both). No purple, and no red: red means an
+// error, and rose means No.
+const ANSWER_COLORS = [
+  '#2074b0', // blue
+  '#e65e29', // orange
+  '#00968f', // teal
+  '#a75c1f', // brown
+  '#5784f2', // cornflower
+  '#859026', // olive
+  '#e0438f', // pink
+  '#208040', // green
 ]
 
-const CHOICE_OTHER_COLOR = '#C2C3DB'
+// Answers past the eighth, and Other, are grey.
+const ANSWER_GREY = '#7b8494'
 
-export const nthColor = (index: number) => CHOICE_ANSWER_COLORS[index % CHOICE_ANSWER_COLORS.length]
+export const nthColor = (index: number) => ANSWER_COLORS[index] ?? ANSWER_GREY
 
+/**
+ * An answer's colour comes from its place in the palette. A colour a creator
+ * stored on the answer (answer.color) is not used: it may be unreadable on one
+ * of the themes or collide with a neighbour for colour-blind Members.
+ */
 export function getAnswerColor(answer: Answer | undefined) {
-  if (!answer) return CHOICE_OTHER_COLOR
-
-  const index = answer.index
-
-  if (answer.text === 'Democratic Party') return '#adc4e3'
-  if (answer.text === 'Republican Party') return '#ecbab5'
-
-  return answer.isOther ? CHOICE_OTHER_COLOR : (answer.color ?? nthColor(index))
+  if (!answer || answer.isOther) return ANSWER_GREY
+  return nthColor(answer.index)
 }
 
 export const getPseudonym = (contract: Contract) => {

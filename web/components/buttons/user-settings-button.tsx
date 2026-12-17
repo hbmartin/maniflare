@@ -1,4 +1,4 @@
-import { DotsHorizontalIcon } from '@heroicons/react/outline'
+import { EllipsisHorizontalIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import { dateTimeFormat } from 'common/util/intl'
 import { User, UserBan } from 'common/user'
@@ -71,22 +71,22 @@ export function UserSettingButton(props: { user: User }) {
         aria-label={'More for ' + name}
         onClick={() => setIsModalOpen(true)}
       >
-        <DotsHorizontalIcon className={clsx('h-5 w-5 shrink-0')} aria-hidden="true" />
+        <EllipsisHorizontalIcon className={clsx('h-5 w-5 shrink-0')} aria-hidden="true" />
       </Button>
       <Modal open={isModalOpen} setOpen={setIsModalOpen} size="md">
         <Col className="bg-canvas-0 max-h-[85vh] overflow-hidden rounded-xl shadow-xl">
           {/* Header */}
-          <div className="from-primary-600 to-primary-500 bg-linear-to-r px-6 py-5">
+          <div className="bg-canvas-50 border-ink-200 border-b px-6 py-5">
             <Row className="items-center justify-between gap-4">
               <div>
-                <h2 className="text-xl font-semibold text-white">{name}</h2>
-                <p className="text-sm text-white/70">Joined {createdTime}</p>
+                <h2 className="text-ink-1000 text-xl font-semibold">{name}</h2>
+                <p className="text-ink-600 text-sm">Joined {createdTime}</p>
               </div>
               {(isAdmin || isTrusted) && (
                 <Row className="flex-wrap gap-2">
                   {isAdmin && (
                     <Button
-                      color="purple"
+                      color="gray-outline"
                       size="xs"
                       onClick={() => router.push(`/admin/user-info?userId=${userId}`)}
                     >
@@ -95,12 +95,12 @@ export function UserSettingButton(props: { user: User }) {
                     </Button>
                   )}
                   <SuperBanControl userId={userId} />
-                  <Button color="purple" size="xs" onClick={() => setShowBanModal(true)}>
+                  <Button color="gray-outline" size="xs" onClick={() => setShowBanModal(true)}>
                     <ModActionBadge className="mr-1" />
                     Manage bans
                   </Button>
                   <Button
-                    color="purple"
+                    color="gray-outline"
                     size="xs"
                     disabled={togglingBot}
                     onClick={async () => {

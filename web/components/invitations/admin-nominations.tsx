@@ -22,7 +22,7 @@ export function AdminNominations(props: {
     [(n) => (n.decidedTime ? 1 : 0), 'createdTime'],
     ['asc', 'desc']
   )
-  if (!sorted.length) return <p className="text-ink-500 py-4">No nominations yet.</p>
+  if (!sorted.length) return <p className="text-ink-600 py-4">No nominations yet.</p>
   return (
     <Col className="divide-ink-200 divide-y">
       {sorted.map((nomination) => (
@@ -46,14 +46,14 @@ function NominationRow(props: { nomination: InvitationNomination; onChange: () =
     })
 
   return (
-    <Row className="items-center gap-3 py-3">
-      <Col className="grow">
-        <span className="text-ink-900">{nomination.email}</span>
-        <span className="text-ink-500 text-xs">
+    <Row className="flex-wrap items-center gap-3 py-3">
+      <Col className="min-w-0 grow">
+        <span className="text-ink-900 wrap-anywhere">{nomination.email}</span>
+        <span className="text-ink-600 text-sm">
           {status} · <MadeBy userId={nomination.nominatedById} verb="nominated" />
         </span>
         {message && (
-          <span role="status" className="text-ink-600 text-xs">
+          <span role="status" className="text-ink-600 text-sm">
             {message}
           </span>
         )}
@@ -61,14 +61,23 @@ function NominationRow(props: { nomination: InvitationNomination; onChange: () =
       {status === 'pending' && (
         <>
           <Button
-            size="xs"
-            color="green-outline"
+            size="sm"
+            color="indigo"
+            className="min-h-11 lg:min-h-0"
+            aria-label={`Approve ${nomination.email}`}
             disabled={busy}
             onClick={() => decide('approved')}
           >
             Approve
           </Button>
-          <Button size="xs" color="red-outline" disabled={busy} onClick={() => decide('declined')}>
+          <Button
+            size="sm"
+            color="gray-outline"
+            className="min-h-11 lg:min-h-0"
+            aria-label={`Decline ${nomination.email}`}
+            disabled={busy}
+            onClick={() => decide('declined')}
+          >
             Decline
           </Button>
         </>

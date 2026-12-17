@@ -1,24 +1,28 @@
 import { RadioGroup } from '@headlessui/react'
 import clsx from 'clsx'
 
-const colorClasses = {
-  'indigo-dark':
-    'text-ink-500 hover:bg-primary-100 hover:text-ink-700 aria-checked:bg-primary-500 aria-checked:text-white',
-  indigo: 'text-ink-500 hover:bg-ink-50 aria-checked:bg-primary-100 aria-checked:text-primary-900',
-  green: 'text-ink-500 hover:bg-ink-50 aria-checked:bg-teal-500 aria-checked:text-ink-0',
-  red: 'text-ink-500 hover:bg-ink-50 aria-checked:bg-scarlet-500 aria-checked:text-ink-0',
-  gray: 'text-ink-900 aria-checked:shadow-sm bg-canvas-50 hover:bg-canvas-50 aria-checked:bg-canvas-0',
-  'light-gray':
-    'text-ink-900 aria-checked:shadow-sm bg-canvas-50 hover:bg-canvas-50 aria-checked:bg-canvas-0',
-  light:
-    'text-ink-900 aria-checked:shadow-sm bg-transparent hover:bg-canvas-50/70 aria-checked:bg-canvas-0 ',
-  'light-green':
-    'text-ink-900 aria-checked:shadow-sm bg-transparent hover:bg-canvas-50/70 aria-checked:bg-teal-500/20 ',
-  'light-red':
-    'text-ink-900 aria-checked:shadow-sm bg-transparent hover:bg-canvas-50/70 aria-checked:bg-scarlet-500/20 ',
+// The one segmented control: a grey track, and the choice made raised on it.
+// Colours only tint the choice made: teal for a YES choice, rose for a NO.
+const raised = 'aria-checked:bg-canvas-0 dark:aria-checked:bg-ink-200 aria-checked:shadow-sm'
+const selectedClasses = {
+  neutral: clsx(raised, 'aria-checked:text-ink-1000'),
+  yes: clsx(raised, 'aria-checked:text-teal-700'),
+  no: clsx(raised, 'aria-checked:text-scarlet-700'),
 }
 
-export type ChoiceToggleColor = keyof typeof colorClasses
+const colorTints = {
+  'indigo-dark': 'neutral',
+  indigo: 'neutral',
+  gray: 'neutral',
+  'light-gray': 'neutral',
+  light: 'neutral',
+  green: 'yes',
+  'light-green': 'yes',
+  red: 'no',
+  'light-red': 'no',
+} as const
+
+export type ChoiceToggleColor = keyof typeof colorTints
 
 export function ChoicesToggleGroup(props: {
   currentChoice: number | string | boolean | undefined
@@ -48,22 +52,11 @@ export function ChoicesToggleGroup(props: {
     ariaLabel,
   } = props
 
-  const isModernStyle =
-    color === 'gray' ||
-    color === 'light' ||
-    color === 'light-green' ||
-    color === 'light-red' ||
-    color === 'light-gray'
-
   return (
     <RadioGroup
       className={clsx(
+        'bg-ink-100 inline-flex flex-row gap-0.5 rounded-lg p-0.5 text-sm',
         className,
-        color === 'gray'
-          ? 'bg-canvas-50 inline-flex flex-row rounded-lg p-1 text-sm'
-          : color.startsWith('light')
-            ? 'inline-flex flex-row rounded-lg bg-transparent p-1 text-sm'
-            : 'border-ink-300 text-ink-400 bg-canvas-0 inline-flex flex-row gap-2 rounded-md border p-1 text-sm shadow-xs',
         disabled && 'cursor-not-allowed! opacity-50'
       )}
       value={currentChoice}
@@ -84,11 +77,12 @@ export function ChoicesToggleGroup(props: {
           className={({ disabled }) =>
             clsx(
               disabled
-                ? 'text-ink-300 cursor-not-allowed'
-                : 'cursor-pointer ' + colorClasses[color],
-              isModernStyle
-                ? 'ring-primary-500 my-0.5 flex items-center rounded-md px-4 py-2 outline-hidden transition-all focus-visible:ring-2'
-                : 'ring-primary-500 flex items-center rounded-md p-2 outline-hidden transition-all focus-visible:ring-2 sm:px-3',
+                ? 'text-ink-400 cursor-not-allowed'
+                : clsx(
+                    'text-ink-700 hover:text-ink-1000 cursor-pointer',
+                    selectedClasses[colorTints[color]]
+                  ),
+              'ring-primary-500 flex min-h-11 items-center justify-center rounded-md px-3 py-1.5 font-medium tabular-nums outline-hidden transition-colors focus-visible:ring-2 sm:min-h-9',
               toggleClassName
             )
           }

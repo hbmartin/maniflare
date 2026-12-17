@@ -147,14 +147,15 @@ test('Markets separates deadlines and personal follows and opens one link per ro
     await page.evaluate(() => document.fonts.ready)
     const bar = page.getByRole('navigation', { name: 'Bottom navigation' })
     // Home's sections scroll away above the list: four rows fit between the
-    // sticky controls and the bottom navigation.
+    // sticky phone header and controls, and the bottom navigation.
     const controls = page
       .getByRole('searchbox', { name: 'Search markets' })
       .locator('xpath=ancestor::fieldset')
+    const header = (await page.getByRole('banner').boundingBox())!
     const firstRow = (await rows.nth(0).boundingBox())!
     const fourth = (await rows.nth(3).boundingBox())!
     expect(
-      (await controls.boundingBox())!.height + fourth.y + fourth.height - firstRow.y
+      header.height + (await controls.boundingBox())!.height + fourth.y + fourth.height - firstRow.y
     ).toBeLessThanOrEqual((await bar.boundingBox())!.y)
 
     const closing = page.getByRole('button', { name: 'Closing soon', exact: true })
@@ -219,14 +220,16 @@ test('Markets separates deadlines and personal follows and opens one link per ro
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.getByRole('button', { name: 'Open', exact: true }).click()
     await expect(page.locator('html')).toHaveClass(/\bdark\b/)
-    await row(latest).getByText('65%', { exact: true }).click()
+    // A tap on the chance lands on the card's link, which covers the card.
+    const chance = (await row(latest).getByText('65%', { exact: true }).boundingBox())!
+    await page.mouse.click(chance.x + chance.width / 2, chance.y + chance.height / 2)
     await expect(page).toHaveURL(latest.path)
     await expect(page.getByRole('heading', { level: 1, name: latest.question })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'How this resolves' })).toBeVisible()
     await expect(page.getByText(rule)).toBeVisible()
     const history = page.getByRole('img', { name: /^Yes · / })
     await expect(history).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Explore chart' })).toBeVisible()
+    await expect(page.getByRole('radio', { name: 'All', exact: true })).toBeChecked()
     // Market tools load on demand and should still work on the first visit.
     await page
       .getByRole('main')

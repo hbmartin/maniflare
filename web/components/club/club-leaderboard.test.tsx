@@ -100,10 +100,10 @@ test('shows the Member their rank, and an Invite button when they can invite', (
 test('ranks a topic all time only', () => {
   state.topic = { id: 't1', slug: 'rain', name: 'Rain' }
   const host = render()
-  const month = [...host.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
+  const month = [...host.querySelectorAll('[role="radio"]')].find(
     (b) => b.textContent === 'This month'
   )!
-  assert.equal(month.disabled, true)
+  assert.equal(month.getAttribute('aria-disabled'), 'true')
   assert.deepEqual(state.requests.at(-1), { kind: 'profit', period: 'all-time', topicId: 't1' })
   assert.match(host.textContent ?? '', /on Rain markets\./)
 })
@@ -119,9 +119,7 @@ test('offers a disabled "No topics yet" when the Club has none', () => {
 test('loads the other views', () => {
   const host = render()
   const radio = (name: string) =>
-    [...host.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
-      (b) => b.textContent === name
-    )!
+    [...host.querySelectorAll<HTMLElement>('[role="radio"]')].find((b) => b.textContent === name)!
   act(() => radio('Total gain').click())
   act(() => radio('This month').click())
   assert.deepEqual(state.requests.at(-1), {

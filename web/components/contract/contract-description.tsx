@@ -1,4 +1,10 @@
+import clsx from 'clsx'
+import { JSONContent } from '@tiptap/react'
+import { useId, useRef, useState } from 'react'
+
+import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
 import { type Contract } from 'common/contract'
+import { Content } from 'web/components/widgets/read-content'
 import { InfoTip } from 'web/components/widgets/info-tip'
 import { DescriptionEditor } from './market-editors'
 import { useAdminOrMod } from 'web/hooks/use-admin'
@@ -6,7 +12,6 @@ import { useUser } from 'web/hooks/use-user'
 import { JSONEmpty } from 'web/lib/util/rich-text'
 import { Button } from '../buttons/button'
 import { Row } from '../layout/row'
-import { CollapsibleContent } from '../widgets/collapsible-content'
 import { CreatorBannedFromBettingInfo } from './creator-banned-from-betting-info'
 
 // The market's rules. The Manage bar opens the editor; a creator with no
@@ -47,7 +52,12 @@ export function ContractDescription(props: {
           <p className="text-ink-700">
             No rules yet. Say what counts as each outcome, so members know what they’re betting on.
           </p>
-          <Button size="xs" color="indigo-outline" onClick={() => setEditing(true)}>
+          <Button
+            size="sm"
+            color="gray-outline"
+            className="min-h-11"
+            onClick={() => setEditing(true)}
+          >
             Add rules
           </Button>
         </Row>
@@ -64,18 +74,81 @@ export function ContractDescription(props: {
           )}
         </p>
       ) : (
-        <CollapsibleContent
-          key={contract.id}
-          mediaSize="md"
-          content={description}
-          defaultCollapse
-          showMorePlacement="bottom"
-          fadeClassName="from-primary-50 via-primary-50"
-        />
+        <RulesText key={contract.id} content={description} />
       )}
       {creatorBannedFromBetting && (
         <CreatorBannedFromBettingInfo contract={contract} creatorId={creatorId} />
       )}
     </section>
+  )
+}
+
+/**
+ * The rules, cut to two lines on phones and to a short block on wider
+ * screens, with More to read the rest. More shows only when there is more.
+ */
+function RulesText(props: { content: JSONContent | string }) {
+  const { content } = props
+  const id = useId()
+  const [expanded, setExpanded] = useState(false)
+  const [overflows, setOverflows] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const text = useRef<HTMLDivElement>(null)
+
+  // The text grows after mount (the renderer and images load lazily), so
+  // whether it overflows is measured again whenever it changes size.
+  useSafeLayoutEffect(() => {
+    const outer = box.current
+    const inner = text.current
+    if (!outer || !inner) return
+    const measure = () => setOverflows(inner.offsetHeight > outer.clientHeight + 1)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(inner)
+    observer.observe(outer)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <div className="relative">
+      <div
+        id={id}
+        ref={box}
+        className={clsx(
+          'text-md leading-relaxed',
+          !expanded && 'max-h-[2lh] overflow-hidden sm:max-h-[180px]'
+        )}
+      >
+        <div ref={text}>
+          <Content size="md" content={content} />
+        </div>
+      </div>
+      {(overflows || expanded) && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={id}
+          className={clsx(
+            'text-primary-700 text-md font-semibold leading-relaxed hover:underline',
+            expanded
+              ? 'min-h-11'
+              : // Over the end of the last line shown: More is only known once
+                // the page has measured the rules, so it takes no room and
+                // nothing moves when it appears. Its target is 44px tall.
+                'bg-primary-50 absolute bottom-0 right-0 pl-1 before:absolute before:inset-x-0 before:-inset-y-[9px]'
+          )}
+          onClick={() => setExpanded((open) => !open)}
+        >
+          {expanded ? (
+            'Less'
+          ) : (
+            <>
+              <span aria-hidden>… </span>More
+            </>
+          )}
+        </button>
+      )}
+    </div>
   )
 }

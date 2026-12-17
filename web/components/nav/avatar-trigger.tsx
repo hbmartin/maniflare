@@ -1,4 +1,4 @@
-import { SelectorIcon } from '@heroicons/react/solid'
+import { ChevronUpDownIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 
 import type { User } from 'common/user'
@@ -19,6 +19,7 @@ export function AvatarTrigger(props: { user: User; layout: AvatarMenuLayout }) {
     <span className={clsx('flex', iconStyles.profileAvatar)}>
       <MemberAvatar
         name={user.name}
+        id={user.id}
         url={user.avatarUrl}
         className={layout === 'sidebar' ? 'h-9 w-9 text-sm' : 'h-8 w-8 text-sm'}
       />
@@ -41,7 +42,7 @@ export function AvatarTrigger(props: { user: User; layout: AvatarMenuLayout }) {
           {formatMoney(user.balance)}
         </span>
       </span>
-      <SelectorIcon className="text-ink-500 h-5 w-5 shrink-0" aria-hidden />
+      <ChevronUpDownIcon className="text-ink-500 h-5 w-5 shrink-0" aria-hidden />
     </>
   )
 }

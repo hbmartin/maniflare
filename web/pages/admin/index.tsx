@@ -1,14 +1,15 @@
-import { ExternalLinkIcon } from '@heroicons/react/solid'
+import { ArrowTopRightOnSquareIcon } from '@heroicons/react/20/solid'
 import Link from 'next/link'
 import { useState } from 'react'
 
 import type { APIResponse } from 'common/api/schema'
 import { Button } from 'web/components/buttons/button'
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
+import { SectionHeading } from 'web/components/layout/section-heading'
 import { Row } from 'web/components/layout/row'
-import { NoSEO } from 'web/components/NoSEO'
+import { SEO } from 'web/components/SEO'
 import ShortToggle from 'web/components/widgets/short-toggle'
-import { Title } from 'web/components/widgets/title'
 import { ModActionTag } from 'web/components/moderation/mod-action'
 import { useAdmin } from 'web/hooks/use-admin'
 import { api } from 'web/lib/api/api'
@@ -29,13 +30,10 @@ export default function AdminPage({ initial }: { initial: Status | null }) {
   if (!isAdmin) return null
   return (
     <Page trackPageView="admin page">
-      <NoSEO />
-      <div className="px-4 pt-4 sm:px-8">
-        <Title>
-          Admin
-          <ModActionTag admin className="ml-2 align-middle" />
-        </Title>
-        <h2 className="mb-3 text-xl font-bold">Members</h2>
+      <SEO title="Admin" description="Run the club: members, mana and operations." url="/admin" />
+      <div className="px-4 pb-10 lg:px-8">
+        <PageHeader title="Admin" tip={<ModActionTag admin className="ml-2" />} />
+        <SectionHeading className="mb-3 mt-2">Members</SectionHeading>
         <LabCard
           title="Invitations"
           description="Invite members, resend or revoke invitations"
@@ -43,7 +41,7 @@ export default function AdminPage({ initial }: { initial: Status | null }) {
         />
         <LabCard title="Member details and status" href="/admin/user-info" />
         <LabCard title="Edit a profile" href="/admin/update-user" />
-        <h2 className="mb-3 text-xl font-bold">Mana and operations</h2>
+        <SectionHeading className="mb-3 mt-6">Mana and operations</SectionHeading>
         <SystemControls initial={initial} />
         <LabCard title="Transactions" href="/admin/txns" />
         <LabCard
@@ -63,7 +61,7 @@ export default function AdminPage({ initial }: { initial: Status | null }) {
           href="/admin/analytics"
         />
         <RefreshClients />
-        <h2 className="mb-3 text-xl font-bold">Development</h2>
+        <SectionHeading className="mb-3 mt-6">Development</SectionHeading>
         <LabCard title="Design system" href="/styles" />
       </div>
     </Page>
@@ -150,7 +148,7 @@ function RefreshClients() {
   }
   return (
     <div className="mb-6">
-      <Button onClick={refresh} color="gray" disabled={state === 'pending'}>
+      <Button onClick={refresh} color="gray-outline" disabled={state === 'pending'}>
         Refresh all clients
       </Button>
       <p role="status" className="text-ink-700 mt-2 text-sm">
@@ -176,7 +174,9 @@ const LabCard = (props: { title: string; description?: string; href: string }) =
       <Card className="hover:text-primary-800 hover:bg-primary-100 flex flex-col gap-2 px-4 py-3">
         <div className="flex items-center justify-between">
           <Row className="items-center gap-2 text-lg font-semibold">{title}</Row>
-          {external && <ExternalLinkIcon className="ml-auto inline-block h-4 w-4" />}
+          {external && (
+            <ArrowTopRightOnSquareIcon aria-hidden className="ml-auto inline-block h-4 w-4" />
+          )}
         </div>
         {description && <p className="text-ink-600">{description}</p>}
       </Card>

@@ -29,9 +29,10 @@ import { getAnswerProbability, getProbability } from 'common/calculate'
 import { formatPercent } from 'common/util/format'
 import { showsSideProbability, versusSideProb } from 'common/versus'
 import { ReactNode, useState } from 'react'
-import { ArrowLeftIcon } from '@heroicons/react/solid'
+import { ArrowLeftIcon } from '@heroicons/react/20/solid'
 import { keyBy, maxBy, sortBy } from 'lodash'
 import { Button } from 'web/components/buttons/button'
+import { NO_OUTLINE, YES_OUTLINE } from './outcome-outline'
 import { Input } from 'web/components/widgets/input'
 import { AnswerBar } from 'web/components/answers/answer-components'
 import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
@@ -332,7 +333,8 @@ function MultiChoiceTradeDialog(props: {
                       <span className="font-semibold tabular-nums">{formatPercent(prob)}</span>
                       <Button
                         size="2xs"
-                        color="green-outline"
+                        color="none"
+                        className={YES_OUTLINE}
                         aria-label={`Bet Yes on ${a.text}`}
                         onClick={() => setSelected({ answerId: a.id, outcome: 'YES' })}
                       >
@@ -340,7 +342,8 @@ function MultiChoiceTradeDialog(props: {
                       </Button>
                       <Button
                         size="2xs"
-                        color="red-outline"
+                        color="none"
+                        className={NO_OUTLINE}
                         aria-label={`Bet No on ${a.text}`}
                         onClick={() => setSelected({ answerId: a.id, outcome: 'NO' })}
                       >

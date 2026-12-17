@@ -6,10 +6,9 @@ import clsx from 'clsx'
 import { Button, ColorType, IconButton, SizeType } from 'web/components/buttons/button'
 import toast from 'react-hot-toast'
 import LinkIcon from 'web/lib/icons/link-icon.svg'
-import { CheckIcon, ClipboardCopyIcon, DuplicateIcon } from '@heroicons/react/outline'
+import { CheckIcon, ClipboardDocumentIcon, Square2StackIcon } from '@heroicons/react/24/outline'
 import { useBrowserOS } from 'web/hooks/use-browser-os'
-import { ShareIcon } from '@heroicons/react/outline'
-import { LuShare } from 'react-icons/lu'
+import { ArrowUpOnSquareIcon, ShareIcon } from '@heroicons/react/24/outline'
 
 export function CopyLinkOrShareButton(props: {
   url: string
@@ -58,7 +57,7 @@ export function CopyLinkOrShareButton(props: {
         color={color ?? 'gray-white'}
       >
         {os === 'ios' ? (
-          <LuShare className={clsx('h-[1.4rem] w-[1.1rem]')} strokeWidth={'2.5'} />
+          <ArrowUpOnSquareIcon className="h-5 w-5" aria-hidden />
         ) : os === 'android' ? (
           <ShareIcon strokeWidth={'2.5'} className={clsx('h-[1.4rem]')} />
         ) : (
@@ -121,7 +120,11 @@ export const CopyLinkRow = (props: {
     >
       <div className={'select-all truncate'}>{displayUrl}</div>
       <div className={linkButtonClassName}>
-        {!iconPressed ? <DuplicateIcon className="h-5 w-5" /> : <CheckIcon className="h-5 w-5" />}
+        {!iconPressed ? (
+          <Square2StackIcon className="h-5 w-5" />
+        ) : (
+          <CheckIcon className="h-5 w-5" />
+        )}
       </div>
     </button>
   )
@@ -149,7 +152,7 @@ export function SimpleCopyTextButton(props: {
       disabled={!text}
     >
       <Tooltip text={tooltip ?? 'Copy link'} noTap placement="bottom">
-        <ClipboardCopyIcon className={'h-5'} aria-hidden="true" />
+        <ClipboardDocumentIcon className={'h-5'} aria-hidden="true" />
       </Tooltip>
     </IconButton>
   )

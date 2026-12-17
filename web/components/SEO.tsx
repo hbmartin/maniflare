@@ -22,7 +22,7 @@ export function SEO(props: {
 
   return (
     <Head>
-      <title>{`${title} | ${name}`}</title>
+      <title>{`${title} · ${name}`}</title>
 
       <meta property="og:title" name="twitter:title" content={title} key="title" />
       <meta name="description" content={description} key="description1" />

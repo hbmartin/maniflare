@@ -16,7 +16,7 @@ import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { ChartAnnotation, formatChartAnnotationDate } from 'common/chart-annotation'
 import { ContractComment } from 'common/comment'
 import { commentExcerpt } from 'web/components/comments/comment-excerpt'
-import { FaArrowTrendDown, FaArrowTrendUp } from 'react-icons/fa6'
+import { ArrowTrendingDownIcon, ArrowTrendingUpIcon } from '@heroicons/react/20/solid'
 import { formatPercent } from 'common/util/format'
 import { AmountInput } from 'web/components/widgets/amount-input'
 import { UserHovercard } from './user/user-hovercard'
@@ -157,7 +157,13 @@ export const ReadChartAnnotationModal = (props: {
           <Row className={' justify-between'}>
             <Row className={'items-center gap-2'}>
               <UserHovercard userId={user_id as string}>
-                <Avatar username={author?.username} avatarUrl={author?.avatarUrl} size={'md'} />
+                <Avatar
+                  username={author?.username}
+                  name={author?.name}
+                  userId={author?.id}
+                  avatarUrl={author?.avatarUrl}
+                  size={'md'}
+                />
               </UserHovercard>
               <Col>
                 <UserHovercard userId={user_id as string}>
@@ -180,9 +186,9 @@ export const ReadChartAnnotationModal = (props: {
                 )}
               >
                 {prob_change > 0 ? (
-                  <FaArrowTrendUp className={'h-3.5 w-3.5'} />
+                  <ArrowTrendingUpIcon className={'h-3.5 w-3.5'} />
                 ) : (
-                  <FaArrowTrendDown className={'h-3.5 w-3.5'} />
+                  <ArrowTrendingDownIcon className={'h-3.5 w-3.5'} />
                 )}
                 {prob_change > 0 ? '+' : ''}
                 {formatPercent(prob_change)}
@@ -190,7 +196,7 @@ export const ReadChartAnnotationModal = (props: {
             )}
             {user?.id === chartAnnotation.creator_id && (
               <Button
-                color={'red-outline'}
+                color={'gray-outline'}
                 size={'xs'}
                 loading={loading}
                 disabled={loading}

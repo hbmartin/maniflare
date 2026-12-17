@@ -1,3 +1,4 @@
+import { CheckIcon, XMarkIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { ELASTICITY_BET_AMOUNT } from 'common/calculate-metrics'
 import { Contract, contractPool, isMultiCpmm } from 'common/contract'
@@ -298,7 +299,7 @@ const Stats = (props: {
           </tr>
         )}
         {addAnswersPossible && (isCreator || isAdmin || isMod) && (
-          <tr className={clsx(modOverridesCreator && 'bg-purple-500/30')}>
+          <tr className={clsx(modOverridesCreator && 'bg-canvas-50')}>
             <td className={clsx(modOverridesCreator && MOD_ACTION_TEXT_CLASS)}>
               {modOverridesCreator && <ModActionBadge className="mr-1 inline align-middle" />}
               Creator only{' '}
@@ -323,9 +324,9 @@ const Stats = (props: {
         )}
 
         {!hideAdvanced && (
-          <tr className={clsx(modOverridesCreator && 'bg-purple-500/30')}>
+          <tr className={clsx(modOverridesCreator && 'bg-canvas-50')}>
             <td className={clsx(modOverridesCreator && MOD_ACTION_TEXT_CLASS)}>
-              {modOverridesCreator && <ModActionBadge className="mr-1 inline align-middle" />}🔎
+              {modOverridesCreator && <ModActionBadge className="mr-1 inline align-middle" />}
               Listed{' '}
               <InfoTooltip
                 text={
@@ -350,10 +351,10 @@ const Stats = (props: {
         )}
 
         {!hideAdvanced && isBettingContract && (
-          <tr className={clsx(isMod && 'bg-purple-500/30')}>
+          <tr className={clsx(isMod && 'bg-canvas-50')}>
             <td className={clsx(isMod && MOD_ACTION_TEXT_CLASS)}>
-              {isMod && <ModActionBadge className="mr-1 inline align-middle" />}🏆 Ranked{' '}
-              <InfoTooltip text={'Betting profit on this market counts toward leagues'} />
+              {isMod && <ModActionBadge className="mr-1 inline align-middle" />}
+              Ranked <InfoTooltip text={'Betting profit on this market counts toward leagues'} />
             </td>
             <td>
               <CheckOrSwitch
@@ -380,9 +381,9 @@ const Stats = (props: {
         )}
 
         {!hideAdvanced && isBettingContract && (
-          <tr className={clsx(modOverridesCreator && 'bg-purple-500/30')}>
+          <tr className={clsx(modOverridesCreator && 'bg-canvas-50')}>
             <td className={clsx(modOverridesCreator && MOD_ACTION_TEXT_CLASS)}>
-              {modOverridesCreator && <ModActionBadge className="mr-1 inline align-middle" />}🚫
+              {modOverridesCreator && <ModActionBadge className="mr-1 inline align-middle" />}
               Disable creator betting{' '}
               <InfoTooltip
                 text={
@@ -421,9 +422,9 @@ const Stats = (props: {
         )}
 
         {!hideAdvanced && contract.outcomeType === 'DATE' && (
-          <tr className={clsx(modOverridesCreator && 'bg-purple-500/30')}>
+          <tr className={clsx(modOverridesCreator && 'bg-canvas-50')}>
             <td className={clsx(modOverridesCreator && MOD_ACTION_TEXT_CLASS)}>
-              {modOverridesCreator && <ModActionBadge className="mr-1 inline align-middle" />}🕒
+              {modOverridesCreator && <ModActionBadge className="mr-1 inline align-middle" />}
               Clock mode{' '}
               <InfoTooltip text={'Display date as a clock instead of the default view'} />
             </td>
@@ -448,14 +449,14 @@ const Stats = (props: {
             {(isAdmin || isMod) && (
               <AdminHomePageScoreAdjustmentRows contract={contract} canEdit={isAdmin || isMod} />
             )}
-            <tr className="bg-purple-500/30">
+            <tr className="bg-canvas-50">
               <td className={MOD_ACTION_TEXT_CLASS}>
                 <ModActionBadge className="mr-1 inline align-middle" />
                 ID
               </td>
               <td>{id}</td>
             </tr>
-            <tr className="bg-purple-500/30">
+            <tr className="bg-canvas-50">
               <td className={MOD_ACTION_TEXT_CLASS}>
                 <ModActionBadge className="mr-1 inline align-middle" />
                 SQL query
@@ -553,21 +554,21 @@ function AdminHomePageScoreAdjustmentRows(props: { contract: Contract; canEdit: 
 
   return (
     <>
-      <tr className="bg-purple-500/30">
+      <tr className="bg-canvas-50">
         <td className={MOD_ACTION_TEXT_CLASS}>
           <ModActionBadge className="mr-1 inline align-middle" />
           Importance score
         </td>
         <td>{contract.importanceScore.toFixed(3)}</td>
       </tr>
-      <tr className="bg-purple-500/30">
+      <tr className="bg-canvas-50">
         <td className={MOD_ACTION_TEXT_CLASS}>
           <ModActionBadge className="mr-1 inline align-middle" />
           Freshness score
         </td>
         <td>{contract.freshnessScore.toFixed(3)}</td>
       </tr>
-      <tr className="bg-purple-500/30">
+      <tr className="bg-canvas-50">
         <td colSpan={2} className="whitespace-normal">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             <div className={MOD_ACTION_TEXT_CLASS}>
@@ -604,7 +605,7 @@ function AdminHomePageScoreAdjustmentRows(props: { contract: Contract; canEdit: 
           </div>
         </td>
       </tr>
-      <tr className="bg-purple-500/30 align-top">
+      <tr className="bg-canvas-50 align-top">
         <td colSpan={2} className="whitespace-normal">
           <div className="flex max-w-full flex-col gap-3">
             <div className={clsx('text-sm font-medium', MOD_ACTION_TEXT_CLASS)}>
@@ -643,7 +644,7 @@ function AdminHomePageScoreAdjustmentRows(props: { contract: Contract; canEdit: 
                 type="button"
                 disabled={isSaving || !canEdit}
                 onClick={saveAdjustment}
-                className="bg-primary-600 hover:bg-primary-700 disabled:bg-ink-300 w-full rounded-md px-3 py-2 text-sm font-medium text-white sm:w-auto"
+                className="bg-primary-500 hover:bg-primary-solid-hover disabled:bg-ink-300 w-full rounded-md px-3 py-2 text-sm font-medium text-white sm:w-auto"
               >
                 Save
               </button>
@@ -676,9 +677,9 @@ const CheckOrSwitch = (props: {
   return canToggle ? (
     <ShortToggle className="align-middle" disabled={disabled} on={on} setOn={setOn} />
   ) : on ? (
-    <>✅</>
+    <CheckIcon className="h-5 w-5 text-teal-700" aria-label="On" />
   ) : (
-    <>❌</>
+    <XMarkIcon className="text-ink-600 h-5 w-5" aria-label="Off" />
   )
 }
 
@@ -723,7 +724,7 @@ export function ContractInfoDialog(props: {
             will be cancelled and you will not be able to buy or sell any shares.
           </p>
           <Row className="justify-end gap-2">
-            <Button color="gray" onClick={() => setShowCreatorBanConfirm(false)}>
+            <Button color="gray-outline" onClick={() => setShowCreatorBanConfirm(false)}>
               Cancel
             </Button>
             <Button

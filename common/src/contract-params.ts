@@ -1,14 +1,22 @@
 import { Bet } from 'common/bet'
 import { getInitialAnswerProbability } from 'common/calculate'
-import { binAvg, maxMinBin, pointsToBase64, serializeMultiPoints } from 'common/chart'
+import {
+  maxMinBin,
+  MAX_PAGE_CHART_POINTS,
+  pointsToBase64,
+  serializeMultiPoints,
+  thinLines,
+  thinToLimit,
+} from 'common/chart'
 import { Contract, ContractParams, isMultiCpmm, MultiContract } from 'common/contract'
 import { ContractComment } from 'common/comment'
 
 import { removeUndefinedProps } from 'common/util/object'
 import { groupBy, mapValues, omit, orderBy, sortBy } from 'lodash'
-import { ANSWERS_TO_HIDE_GRAPH, getDefaultSort, getSortedAnswers, sortAnswers } from './answer'
+import { sortAnswers } from './answer'
 import { getBetPointsAndLatestBetTime, getTotalBetCount } from './bets'
 import { MarketContract } from './contract'
+import { getChartAnswerIds } from './multi-chart'
 import { type ApiCaller } from './util/api'
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -83,7 +91,7 @@ export async function getContractParams(
           })
         )
       : ([] as Bet[]),
-    hasMechanism && !shouldHideGraph(contract)
+    hasMechanism
       ? getBetPointsAndLatestBetTime(
           contract as MarketContract,
           {
@@ -116,10 +124,16 @@ export async function getContractParams(
 
   // TODO: getMultiBetPoints breaks NUMBER market time series charts and I think MULTI_NUMERIC as well when they get enough bets
   const allBetPoints = betPoints.points
-  const multiPoints = isMulti ? getMultiBetPoints(allBetPoints, contract) : {}
+  // A multiple choice chart comes with the lines it draws first, and a yes/no
+  // one with its line: at most MAX_PAGE_CHART_POINTS points either way.
+  const multiPoints = !isMulti
+    ? {}
+    : contract.outcomeType === 'MULTIPLE_CHOICE'
+      ? getPageChartLines(allBetPoints, contract)
+      : getMultiBetPoints(allBetPoints, contract)
   const multiPointsString = mapValues(multiPoints, (v) => pointsToBase64(v))
 
-  const points = isMulti ? [] : binAvg(allBetPoints)
+  const points = isMulti ? [] : thinToLimit(allBetPoints, MAX_PAGE_CHART_POINTS)
   const pointsString = pointsToBase64(points.map((p) => [p.x, p.y] as const))
 
   // Counted before the truncation below. The page loads the rest with the live
@@ -189,6 +203,21 @@ async function getTopContractMetrics(api: ApiCaller, contractId: string, limit: 
     bottom: limit,
   })
   return orderBy(metrics, (m) => m.profit, 'desc').slice(0, limit)
+}
+
+// The lines a multiple choice chart draws when the page opens (see
+// getChartAnswerIds), thinned to MAX_PAGE_CHART_POINTS points in all. The
+// chart fetches any other answer's line when it is wanted.
+export const getPageChartLines = (
+  betPoints: { x: number; y: number; answerId: string | undefined }[],
+  contract: MultiContract
+) => {
+  const rawPointsByAns = groupBy(betPoints, 'answerId')
+  const lines: { [answerId: string]: { x: number; y: number }[] } = {}
+  for (const id of getChartAnswerIds(contract)) {
+    lines[id] = sortBy(rawPointsByAns[id] ?? [], 'x').map(({ x, y }) => ({ x, y }))
+  }
+  return serializeMultiPoints(thinLines(lines, MAX_PAGE_CHART_POINTS))
 }
 
 export const getMultiBetPoints = (
@@ -269,19 +298,4 @@ export const getAnswerProbAtEveryBetTime = (
   }
 
   return pointsByAns
-}
-
-const shouldHideGraph = (contract: Contract) => {
-  if (!isMultiCpmm(contract)) return false
-  if (
-    contract.outcomeType == 'NUMBER' ||
-    contract.outcomeType == 'MULTI_NUMERIC' ||
-    contract.outcomeType == 'DATE'
-  )
-    return false
-  const defaultSort = getDefaultSort(contract)
-  const sortedAnswers = sortAnswers(contract, contract.answers, defaultSort)
-  const initialAnswers = getSortedAnswers(contract, sortedAnswers, defaultSort)
-
-  return initialAnswers.length > ANSWERS_TO_HIDE_GRAPH
 }

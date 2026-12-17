@@ -1,4 +1,4 @@
-import { ArrowRightIcon, CheckIcon, StarIcon } from '@heroicons/react/solid'
+import { ArrowRightIcon, CheckIcon, StarIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { celebrate } from 'web/lib/celebrate'
 import { PollContract, PollType, PollVoterVisibility, contractPath } from 'common/contract'
@@ -247,7 +247,7 @@ export function PollPanel(props: {
                 {!hasVoted && votingOpen && pollType !== 'single' && (
                   <Button
                     size="2xs"
-                    color={isSelected ? 'indigo' : 'indigo-outline'}
+                    color={isSelected ? 'indigo' : 'gray-outline'}
                     className="ring-1!"
                     onClick={(e) => {
                       e.preventDefault()
@@ -380,7 +380,13 @@ function SeeVotesModalContent(props: {
             return (
               <UserHovercard userId={voter.id} key={voter.id}>
                 <Row className="w-full items-center gap-2">
-                  <Avatar username={voter.username} avatarUrl={voter.avatarUrl} size={'sm'} />
+                  <Avatar
+                    username={voter.username}
+                    name={voter.name}
+                    userId={voter.id}
+                    avatarUrl={voter.avatarUrl}
+                    size={'sm'}
+                  />
                   <UserLink user={voter} />
                 </Row>
               </UserHovercard>
@@ -402,7 +408,7 @@ function VoteButton(props: { loading: boolean; onClick: () => void; disabled: bo
       }}
       size="2xs"
       loading={loading}
-      color="indigo-outline"
+      color="gray-outline"
       className="ring-1!"
       disabled={disabled}
     >

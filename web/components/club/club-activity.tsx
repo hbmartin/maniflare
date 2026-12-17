@@ -6,10 +6,13 @@ import { contractPath, type Contract, type MarketContract } from 'common/contrac
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 import { useEvent } from 'client-common/hooks/use-event'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
+import type { MarketRowDetails } from 'common/api/market-row'
 import type { CommentWithTotalReplies } from 'common/comment'
 import { ContractMention } from 'web/components/contract/contract-mention'
 import { ContractStatusLabel } from 'web/components/contract/contract-status-label'
 import { FeedBet } from 'web/components/feed/feed-bets'
+import { MarketResult } from 'web/components/markets/market-card'
+import { useMarketCardDetails } from 'web/components/markets/use-market-card-details'
 import { MultiOutcomeLabel } from 'web/components/outcome-label'
 import { RelativeTimestamp } from 'web/components/relative-timestamp'
 import { Avatar } from 'web/components/widgets/avatar'
@@ -109,7 +112,7 @@ function FilterPill(props: { on: boolean; onClick: () => void; children: React.R
       className={clsx(
         'min-h-9 rounded-full border px-3 text-sm font-semibold transition-colors',
         on
-          ? 'border-primary-600 bg-primary-600 text-white'
+          ? 'border-primary-500 bg-primary-500 text-white'
           : 'border-ink-300 text-ink-700 hover:bg-canvas-50 bg-canvas-0'
       )}
     >
@@ -163,6 +166,11 @@ function ActivityResults(props: {
   const items = page ? activityItems(page) : []
   const known = page ? contractsById(page) : {}
   const groups = groupByMarket(items, known)
+  // A result shows the Member's result and the biggest winner, as the
+  // resolved market card does (decision Q41).
+  const results = useMarketCardDetails(
+    groups.filter((g) => g.items.some((i) => i.kind === 'result')).map((g) => g.contract.id)
+  )
 
   useApiSubscription({
     topics: ACTIVITY_TOPICS,
@@ -189,12 +197,15 @@ function ActivityResults(props: {
 
   return (
     <div ref={top} className="flex scroll-mt-4 flex-col gap-3">
-      <div aria-live="polite" className="sticky top-2 z-10 flex justify-center empty:hidden">
+      <div
+        aria-live="polite"
+        className="sticky top-[calc(var(--sticky-top,0px)+0.5rem)] z-10 flex justify-center empty:hidden"
+      >
         {pending.length > 0 && (
           <button
             type="button"
             onClick={showNew}
-            className="bg-primary-600 hover:bg-primary-700 min-h-10 rounded-full px-4 text-sm font-semibold text-white shadow-md"
+            className="bg-primary-500 hover:bg-primary-solid-hover min-h-11 rounded-full px-4 text-sm font-semibold text-white shadow-md"
           >
             {pending.length} new
           </button>
@@ -216,6 +227,7 @@ function ActivityResults(props: {
               contract={contract}
               items={items}
               answerTexts={page?.answerTexts ?? NO_TEXTS}
+              details={results.get(contract.id)}
             />
           ))}
         </ul>
@@ -299,8 +311,9 @@ const MarketActivity = memo(function MarketActivity(props: {
   contract: Contract
   items: ActivityItem[]
   answerTexts: Record<string, string>
+  details: MarketRowDetails | undefined
 }) {
-  const { contract, items, answerTexts } = props
+  const { contract, items, answerTexts, details } = props
   return (
     <li className="bg-canvas-0 border-ink-200 flex flex-col gap-2 rounded-xl border p-3 sm:px-4">
       <ContractMention contract={contract} trackingLocation="club activity" />
@@ -320,7 +333,7 @@ const MarketActivity = memo(function MarketActivity(props: {
             ) : item.kind === 'market' ? (
               <MarketCreatedLine contract={contract} />
             ) : (
-              <ResultLine contract={contract} answerTexts={answerTexts} />
+              <ResultLine contract={contract} answerTexts={answerTexts} details={details} />
             )}
           </li>
         ))}
@@ -334,7 +347,13 @@ function CommentLine(props: { contract: Contract; comment: CommentWithTotalRepli
   return (
     <div className="flex flex-col gap-1 py-1">
       <div className="text-ink-600 flex flex-wrap items-center gap-x-2 text-sm">
-        <Avatar size="xs" username={comment.userUsername} avatarUrl={comment.userAvatarUrl} />
+        <Avatar
+          size="xs"
+          username={comment.userUsername}
+          name={comment.userName}
+          userId={comment.userId}
+          avatarUrl={comment.userAvatarUrl}
+        />
         <UserLink
           user={{ id: comment.userId, name: comment.userName, username: comment.userUsername }}
           className="text-ink-900 font-semibold"
@@ -353,7 +372,13 @@ function MarketCreatedLine(props: { contract: Contract }) {
   const { contract } = props
   return (
     <div className="text-ink-600 flex flex-wrap items-center gap-x-2 py-1 text-sm">
-      <Avatar size="xs" username={contract.creatorUsername} avatarUrl={contract.creatorAvatarUrl} />
+      <Avatar
+        size="xs"
+        username={contract.creatorUsername}
+        name={contract.creatorName}
+        userId={contract.creatorId}
+        avatarUrl={contract.creatorAvatarUrl}
+      />
       <UserLink
         user={{
           id: contract.creatorId,
@@ -368,25 +393,32 @@ function MarketCreatedLine(props: { contract: Contract }) {
   )
 }
 
-function ResultLine(props: { contract: Contract; answerTexts: Record<string, string> }) {
-  const { contract, answerTexts } = props
+function ResultLine(props: {
+  contract: Contract
+  answerTexts: Record<string, string>
+  details: MarketRowDetails | undefined
+}) {
+  const { contract, answerTexts, details } = props
   const { resolution, resolutionTime } = contract
   if (!resolution) return null
   return (
-    <div className="text-ink-600 flex flex-wrap items-center gap-x-1 py-1 text-sm">
-      <span className="text-ink-900 font-semibold">Resolved</span>
-      <span className="font-semibold">
-        {contract.mechanism === 'cpmm-multi-1' ? (
-          <MultiOutcomeLabel
-            answerText={answerTexts[resolution] ?? ''}
-            resolution={resolution}
-            truncate="short"
-          />
-        ) : (
-          <ContractStatusLabel contract={contract} />
-        )}
-      </span>
-      {resolutionTime && <RelativeTimestamp time={resolutionTime} />}
+    <div className="py-1">
+      <div className="text-ink-600 flex flex-wrap items-center gap-x-1 text-sm">
+        <span className="text-ink-900 font-semibold">Resolved</span>
+        <span className="font-semibold">
+          {contract.mechanism === 'cpmm-multi-1' ? (
+            <MultiOutcomeLabel
+              answerText={answerTexts[resolution] ?? ''}
+              resolution={resolution}
+              truncate="short"
+            />
+          ) : (
+            <ContractStatusLabel contract={contract} />
+          )}
+        </span>
+        {resolutionTime && <RelativeTimestamp time={resolutionTime} />}
+      </div>
+      <MarketResult market={contract} details={details} className="mt-1" />
     </div>
   )
 }

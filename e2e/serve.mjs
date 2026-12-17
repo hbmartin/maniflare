@@ -75,8 +75,28 @@ const vars = {
     'me-performance@e2e.test',
     'ui-club@e2e.test',
     'ui-club-author@e2e.test',
+    // Stage 4, design system (e2e/ui-design.spec.ts).
+    'ui-design-admin@e2e.test',
+    'ui-design-bettor@e2e.test',
+    'ui-design-newcomer@e2e.test',
+    // Stage 4: the market page (e2e/ui-market.spec.ts).
+    'ui-market-author@e2e.test',
+    'ui-market-bettor@e2e.test',
+    'ui-market-resolver@e2e.test',
+    'ui-market-caller@e2e.test',
+    'ui-market-latecomer@e2e.test',
     'ui-club-redirects@e2e.test',
     'deactivated@e2e.test',
+    // Stage 4, layout (e2e/ui-layout.spec.ts). ui-layout-invitee joins on an
+    // Invitation instead.
+    'ui-layout-phone@e2e.test',
+    'ui-layout-titles@e2e.test',
+    'ui-layout-card@e2e.test',
+    'ui-layout-send@e2e.test',
+    'ui-layout-invite@e2e.test',
+    // Stage 4: the market chart (e2e/ui-chart.spec.ts).
+    'ui-chart@e2e.test',
+    'ui-chart-choice@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
   ANALYTICS_SQL_DISABLED: 'true',

@@ -88,7 +88,7 @@ export function ManageUser(props: {
         ) : (
           <>
             <span className="text-sm text-green-600">Active</span>
-            <Button size="xs" color="red-outline" disabled={busy} onClick={deactivate}>
+            <Button size="xs" color="red" disabled={busy} onClick={deactivate}>
               Deactivate
             </Button>
           </>

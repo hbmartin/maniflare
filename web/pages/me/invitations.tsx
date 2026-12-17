@@ -10,8 +10,8 @@ import { MyInvitations } from 'web/components/invitations/my-invitations'
 import { Col } from 'web/components/layout/col'
 import { Page } from 'web/components/layout/page'
 import { PageHeader } from 'web/components/layout/page-header'
-import { NoSEO } from 'web/components/NoSEO'
-import { Subtitle } from 'web/components/widgets/subtitle'
+import { SectionHeading } from 'web/components/layout/section-heading'
+import { SEO } from 'web/components/SEO'
 import { api } from 'web/lib/api/api'
 import { withServerApi } from 'web/lib/api/server-api'
 
@@ -66,9 +66,13 @@ export default function MyInvitationsPage(props: { user: User; mine: Mine }) {
   const mode = inviteModeFor(user.role, mine.settings.policy)
   return (
     <Page trackPageView={'invite page'}>
-      <NoSEO />
-      <div className="mx-auto w-full max-w-3xl px-4">
-        <PageHeader>Invitations</PageHeader>
+      <SEO
+        title="Invite"
+        description="Invite someone you know to the club, and see who has joined."
+        url="/me/invitations"
+      />
+      <div className="px-4 pb-10 lg:px-8">
+        <PageHeader title="Invite" />
         <Col className="gap-6">
           {mode ? (
             <InviteForm
@@ -87,20 +91,20 @@ export default function MyInvitationsPage(props: { user: User; mine: Mine }) {
           {loadError && (
             <p role="status" className="text-ink-600">
               Could not refresh invitations.{' '}
-              <button type="button" className="underline" onClick={refresh}>
+              <button type="button" className="min-h-11 underline" onClick={refresh}>
                 Try again
               </button>
             </p>
           )}
-          <Col>
-            <Subtitle>Your invitations</Subtitle>
+          <section aria-labelledby="your-invitations">
+            <SectionHeading id="your-invitations">Your invitations</SectionHeading>
             <MyInvitations
               invitations={mine.invitations}
               nominations={mine.nominations}
               canResend={mode != null}
               onChange={refresh}
             />
-          </Col>
+          </section>
         </Col>
       </div>
     </Page>

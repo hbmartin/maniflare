@@ -58,7 +58,7 @@ export function CostSection(props: {
       </div>
       <p id="cost-summary" className="text-ink-700 text-sm">
         {balance < cost ? (
-          <span className="text-scarlet-600 font-semibold">
+          <span className="text-error font-semibold">
             You have {formatMoney(balance)} and need {formatMoney(cost - balance)} more to publish.
           </span>
         ) : (

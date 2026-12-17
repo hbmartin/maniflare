@@ -4,8 +4,12 @@ import { BountiedQuestionContract } from 'common/contract'
 import { User } from 'common/user'
 import { formatMoney } from 'common/util/format'
 import { useState } from 'react'
-import { FaXmark } from 'react-icons/fa6'
-import { TbMoneybag } from 'react-icons/tb'
+import {
+  BanknotesIcon,
+  QuestionMarkCircleIcon,
+  TrophyIcon,
+  XMarkIcon,
+} from '@heroicons/react/24/outline'
 import { api, cancelBounty } from 'web/lib/api/api'
 import { Button } from '../buttons/button'
 import { ConfirmationButton } from '../buttons/confirmation-button'
@@ -33,7 +37,9 @@ export function BountyLeft(props: { bountyLeft: number; totalBounty: number; inE
     return (
       <Col className="text-ink-500">
         <Row className="items-center gap-2 font-normal">
-          <span className="text-lg font-semibold text-teal-600">{formatMoney(bountyLeft)}</span>
+          <span className="text-ink-900 text-lg font-semibold tabular-nums">
+            {formatMoney(bountyLeft)}
+          </span>
           <span> / {totalBounty}</span>{' '}
         </Row>
         <div className="text-sm">bounty left</div>
@@ -42,7 +48,7 @@ export function BountyLeft(props: { bountyLeft: number; totalBounty: number; inE
   }
   return (
     <span>
-      <span className="font-semibold text-teal-600">{formatMoney(bountyLeft)}</span>
+      <span className="text-ink-900 font-semibold tabular-nums">{formatMoney(bountyLeft)}</span>
       <span className="text-ink-500 text-xs"> / {totalBounty} bounty left</span>{' '}
       <InfoTooltip
         text={`The bounty that the creator has left to pay out.`}
@@ -95,7 +101,7 @@ export function AwardBountyButton(props: {
   return (
     <>
       <Button
-        className={clsx('py-1 text-xs', buttonClassName)}
+        className={clsx('min-h-11 text-sm', buttonClassName)}
         color={'gray-outline'}
         size="xs"
         disabled={disabled}
@@ -108,7 +114,7 @@ export function AwardBountyButton(props: {
       </Button>
       <Modal open={open} setOpen={setOpen}>
         <Col className={MODAL_CLASS}>
-          <div className="text-[150px]">🏅</div>
+          <TrophyIcon className="text-ink-700 h-24 w-24" aria-hidden />
           <span>
             Award <b>{comment.userName}</b> a bounty
           </span>
@@ -162,10 +168,10 @@ export function AddBountyButton(props: {
     <>
       <Button
         className={clsx(buttonClassName, 'group gap-1')}
-        color={'green-outline'}
+        color={'gray-outline'}
         onClick={() => setOpen(true)}
       >
-        <TbMoneybag className="h-5 w-5 fill-teal-300 stroke-teal-600 group-hover:fill-none group-hover:stroke-current" />
+        <BanknotesIcon className="h-5 w-5 text-teal-700 group-hover:text-current" aria-hidden />
         Add bounty
       </Button>
       <Modal open={open} setOpen={setOpen}>
@@ -215,11 +221,11 @@ export function CancelBountyButton(props: {
         size: 'sm',
         color: 'gray-outline',
         disabled: isSubmitting || disabled,
-        icon: <FaXmark className="mr-1 h-5 w-5" />,
+        icon: <XMarkIcon className="mr-1 h-5 w-5" />,
       }}
       cancelBtn={{
         label: 'Cancel',
-        color: 'gray',
+        color: 'gray-outline',
         disabled: isSubmitting,
       }}
       submitBtn={{
@@ -230,7 +236,7 @@ export function CancelBountyButton(props: {
       onSubmit={onCancel}
     >
       <Row className="items-center gap-2 text-xl">
-        <div className="text-3xl">🤔</div>
+        <QuestionMarkCircleIcon className="text-ink-700 h-8 w-8" aria-hidden />
         Are you sure?
       </Row>
 

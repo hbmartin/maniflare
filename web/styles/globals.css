@@ -69,6 +69,39 @@
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;
+    /* Native controls (range, progress, a checkbox the forms plugin leaves
+       alone) take the instance's accent. */
+    accent-color: rgb(var(--color-primary-500));
+  }
+  /* The forms plugin fills checked boxes and radios with their text colour,
+     and rings focused fields in its own blue. Both follow the accent instead.
+     Same specificity as the plugin's rules, which come earlier. */
+  [type='checkbox'],
+  [type='radio'] {
+    color: rgb(var(--color-primary-500));
+  }
+  :is(
+    [type='text'],
+    [type='email'],
+    [type='url'],
+    [type='password'],
+    [type='number'],
+    [type='date'],
+    [type='datetime-local'],
+    [type='month'],
+    [type='search'],
+    [type='tel'],
+    [type='time'],
+    [type='week'],
+    [multiple],
+    textarea,
+    select
+  ):focus {
+    --tw-ring-color: rgb(var(--color-primary-500));
+    border-color: rgb(var(--color-primary-500));
+  }
+  :is([type='checkbox'], [type='radio']):focus {
+    --tw-ring-color: rgb(var(--color-primary-500));
   }
   :where(
     a,
@@ -150,17 +183,30 @@
     --color-primary-solid-via: 37 92 221;
     --color-primary-solid-to: 20 107 211;
 
-    --color-no-50: 255 243 241;
-    --color-no-100: 255 235 231;
-    --color-no-200: 255 208 194;
-    --color-no-300: 255 164 151;
-    --color-no-400: 255 124 102;
-    --color-no-500: 247 88 54;
-    --color-no-600: 239 48 19;
-    --color-no-700: 209 30 12;
-    --color-no-800: 166 27 10;
-    --color-no-900: 132 29 13;
-    --color-no-950: 73 15 6;
+    /* The Bet YES and Bet NO fills behind white text: teal-700 and rose-700
+       in both themes, so like the solid primary they stay out of .dark. */
+    --color-yes-solid: 15 118 110;
+    --color-yes-solid-hover: 17 94 89;
+    --color-no-solid: 190 18 60;
+    --color-no-solid-hover: 159 18 57;
+
+    /* Errors and danger, and nothing else: red-700, and red-400 in dark
+       mode. No is rose, so an error never reads as a No. */
+    --color-error: 185 28 28;
+
+    /* No is Tailwind's rose, Yes its teal: the -700 shades are the text
+       colours, equal in weight. */
+    --color-no-50: 255 241 242;
+    --color-no-100: 255 228 230;
+    --color-no-200: 254 205 211;
+    --color-no-300: 253 164 175;
+    --color-no-400: 251 113 133;
+    --color-no-500: 244 63 94;
+    --color-no-600: 225 29 72;
+    --color-no-700: 190 18 60;
+    --color-no-800: 159 18 57;
+    --color-no-900: 136 19 55;
+    --color-no-950: 76 5 25;
 
     --color-yes-50: 240 253 250;
     --color-yes-100: 204 251 241;
@@ -175,6 +221,7 @@
     --color-yes-950: 4 47 46;
   }
   .dark {
+    --color-error: 248 113 113;
     --sports-team-a-vibrant: #25c4e8;
     --sports-team-b-vibrant: #e85a8a;
     --sports-draw: #7a8a9e;
@@ -212,17 +259,17 @@
     --color-primary-100: 27 60 105;
     --color-primary-50: 20 47 83;
 
-    --color-no-950: 255 243 241;
-    --color-no-900: 255 235 231;
-    --color-no-800: 255 208 194;
-    --color-no-700: 255 164 151;
-    --color-no-600: 255 124 102;
-    --color-no-500: 247 88 54;
-    --color-no-400: 239 48 19;
-    --color-no-300: 209 30 12;
-    --color-no-200: 166 27 10;
-    --color-no-100: 132 29 13;
-    --color-no-50: 73 15 6;
+    --color-no-950: 255 241 242;
+    --color-no-900: 255 228 230;
+    --color-no-800: 254 205 211;
+    --color-no-700: 253 164 175;
+    --color-no-600: 251 113 133;
+    --color-no-500: 244 63 94;
+    --color-no-400: 225 29 72;
+    --color-no-300: 190 18 60;
+    --color-no-200: 159 18 57;
+    --color-no-100: 136 19 55;
+    --color-no-50: 76 5 25;
 
     --color-yes-950: 240 253 250;
     --color-yes-900: 204 251 241;
@@ -314,47 +361,6 @@ text {
   font-family: icomoon, var(--font-main), emoji, sans-serif;
 }
 
-.coin-offset {
-  --coin-offset: calc(1.1em);
-  --coin-top-offset: calc(0.25em);
-}
-
-.text-xs .coin-offset {
-  --coin-top-offset: calc(0.2em);
-}
-
-.text-sm .coin-offset {
-  --coin-top-offset: calc(0.17em);
-}
-
-.text-lg .coin-offset {
-  --coin-top-offset: calc(0.3em);
-}
-
-.text-xl .coin-offset {
-  --coin-top-offset: calc(0.2em);
-}
-
-.text-2xl .coin-offset {
-  --coin-top-offset: calc(0.15em);
-}
-
-.text-3xl .coin-offset {
-  --coin-top-offset: calc(0.1em);
-}
-
-.text-4xl .coin-offset {
-  --coin-top-offset: calc(0.05em);
-}
-
-.text-5xl .coin-offset {
-  --coin-top-offset: calc(0em);
-}
-
-.text-6xl .coin-offset {
-  --coin-top-offset: calc(0em);
-}
-
 /* Touch animation: shrink then grow back */
 @keyframes bounce-press {
   0% {
@@ -376,31 +382,6 @@ text {
 .touch-scale-down {
   transform: scale(0.95);
   transition: transform 0.1s ease-in-out;
-}
-
-/* Page container needs to be scrollable when body is fixed */
-@media (width < 1024px) {
-  .page-scroll-container {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    min-height: auto !important; /* Override min-height when fixed */
-    overflow-x: hidden;
-  }
-
-  .page-scroll-container[data-page-bottom-navigation] {
-    bottom: var(--bottom-nav-height);
-    padding-bottom: 0;
-  }
-
-  /* Ensure bottom nav stays on top */
-  nav.fixed.bottom-0 {
-    z-index: 50;
-  }
 }
 
 /* Keep the link still while its data responds to hover, focus and live odds. */

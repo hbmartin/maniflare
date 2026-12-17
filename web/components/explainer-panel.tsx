@@ -1,10 +1,9 @@
-import { ChevronDoubleDownIcon } from '@heroicons/react/solid'
+import { ChevronDoubleDownIcon } from '@heroicons/react/20/solid'
+import { PresentationChartLineIcon, ScaleIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import { TRADE_TERM, TRADING_TERM } from 'common/envs/constants'
 import Link from 'next/link'
 import React from 'react'
-import { GoGraph } from 'react-icons/go'
-import { TbTargetArrow } from 'react-icons/tb'
 import { track } from 'web/lib/service/analytics'
 import { useInstance } from 'web/lib/instance'
 import { Col } from './layout/col'
@@ -63,7 +62,7 @@ const WhatIsManifold = ({ onClick }: { onClick: (sectionTitle: string) => void }
     <ExpandSection
       title={
         <>
-          <GoGraph className="mr-2  " /> What is {name}?
+          <PresentationChartLineIcon className="mr-2 h-4 w-4" aria-hidden /> What is {name}?
         </>
       }
       onClick={() => onClick('What is this?')}
@@ -80,7 +79,7 @@ const Accuracy = ({ onClick }: { onClick: (sectionTitle: string) => void }) => (
   <ExpandSection
     title={
       <>
-        <TbTargetArrow className="mr-2" /> Are the predictions well calibrated?
+        <ScaleIcon className="mr-2 h-4 w-4" aria-hidden /> Are the predictions well calibrated?
       </>
     }
     onClick={() => onClick('Are our forecasts accurate?')}
@@ -101,7 +100,7 @@ const PlayMoney = ({ onClick }: { onClick: (sectionTitle: string) => void }) => 
     <ExpandSection
       title={
         <>
-          <ManaCoin className="mr-2! h-4 w-4 grayscale" />
+          <ManaCoin className="mr-2 w-4 text-center" />
           Why use play money?
         </>
       }

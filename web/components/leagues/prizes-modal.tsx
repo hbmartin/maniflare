@@ -10,15 +10,6 @@ import { DIVISION_STYLES } from './division-badge'
 
 export function PrizesModal(props: { open: boolean; setOpen: (open: boolean) => void }) {
   const { open, setOpen } = props
-  const divisionIcons: { [key: number]: string } = {
-    0: '🤖',
-    1: '🥉',
-    2: '🥈',
-    3: '🥇',
-    4: '💿',
-    5: '💎',
-    6: '🎖️',
-  }
   const divisions = sortBy(Object.entries(DIVISION_NAMES), ([division]) => +division)
 
   return (
@@ -45,14 +36,14 @@ export function PrizesModal(props: { open: boolean; setOpen: (open: boolean) => 
                 <Row className="items-center gap-2">
                   <div
                     className={clsx(
-                      'flex h-6 w-6 items-center justify-center rounded-sm text-xs font-semibold',
+                      'flex h-6 w-6 items-center justify-center rounded-sm text-sm font-semibold tabular-nums',
                       style.bg,
                       style.border,
                       style.text,
                       'border'
                     )}
                   >
-                    {divisionIcons[div] ?? div}
+                    {div}
                   </div>
                   <span className="text-ink-900 font-medium">
                     {divisionName}
@@ -100,7 +91,7 @@ function PrizeCard(props: { rank: number; prize: number; isTopThree: boolean }) 
       )}
     >
       <span
-        className={clsx('text-xs font-medium', isTopThree ? 'text-primary-700' : 'text-ink-500')}
+        className={clsx('text-sm font-medium', isTopThree ? 'text-primary-700' : 'text-ink-500')}
       >
         {getRankLabel()}
       </span>

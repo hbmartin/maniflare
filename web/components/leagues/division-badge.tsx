@@ -44,10 +44,10 @@ export const DIVISION_STYLES: {
   },
   5: {
     // Diamond
-    bg: 'bg-violet-50 dark:bg-violet-950/30',
-    border: 'border-violet-200 dark:border-violet-800',
-    text: 'text-violet-700 dark:text-violet-400',
-    accent: 'bg-violet-500',
+    bg: 'bg-blue-50 dark:bg-blue-950/30',
+    border: 'border-blue-200 dark:border-blue-800',
+    text: 'text-blue-700 dark:text-blue-400',
+    accent: 'bg-blue-500',
   },
   6: {
     // Masters
@@ -83,7 +83,7 @@ export function getRankZoneStyles(
   if (cappedDemotion > 0 && rank > totalUsers - cappedDemotion) {
     return {
       zone: 'demote',
-      classes: 'bg-scarlet-50/40 dark:bg-scarlet-1000/40',
+      classes: 'bg-ink-100/60',
     }
   }
   return {

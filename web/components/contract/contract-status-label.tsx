@@ -1,4 +1,4 @@
-import { EyeOffIcon } from '@heroicons/react/solid'
+import { ArrowDownIcon, ArrowUpIcon, EyeSlashIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { getDisplayProbability } from 'common/calculate'
 import { Contract, dayProbChange } from 'common/contract'
@@ -7,7 +7,6 @@ import { getFormattedExpectedValue } from 'common/multi-numeric'
 import { getFormattedMappedValue, getMappedValue } from 'common/pseudo-numeric'
 import { getFormattedNumberExpectedValue } from 'common/src/number'
 import { formatMoney, formatPercentShort } from 'common/util/format'
-import { FaArrowDown, FaArrowUp } from 'react-icons/fa6'
 import { ContractMinibar } from 'web/components/charts/minibar'
 import { Row } from 'web/components/layout/row'
 import { BinaryContractOutcomeLabel } from 'web/components/outcome-label'
@@ -44,14 +43,14 @@ export function ContractStatusLabel(props: {
                 className={clsx(
                   ' mx-1 mb-0.5 inline-flex items-center rounded-full px-1 align-middle text-xs',
                   contract.probChanges.day > 0
-                    ? 'bg-teal-600/10 text-teal-600'
-                    : 'text-scarlet-500 bg-scarlet-500/10'
+                    ? 'bg-teal-700/10 text-teal-700'
+                    : 'text-scarlet-700 bg-scarlet-700/10'
                 )}
               >
                 {contract.probChanges.day > 0 ? (
-                  <FaArrowUp className="mr-0.5 h-2.5 w-2.5" />
+                  <ArrowUpIcon className="mr-0.5 h-3 w-3" aria-hidden />
                 ) : (
-                  <FaArrowDown className="mr-0.5 h-2.5 w-2.5" />
+                  <ArrowDownIcon className="mr-0.5 h-3 w-3" aria-hidden />
                 )}
                 {dayProbChange(contract)}
               </Row>
@@ -108,7 +107,7 @@ export function ContractStatusLabel(props: {
     case 'BOUNTIED_QUESTION': {
       return (
         <span
-          className={clsx(className, contract.bountyLeft == 0 ? 'text-ink-300' : 'text-teal-600')}
+          className={clsx(className, contract.bountyLeft == 0 ? 'text-ink-500' : 'text-ink-900')}
         >
           {formatMoney(contract.bountyLeft ?? 0)}
           {chanceLabel && (
@@ -126,7 +125,7 @@ export function ContractStatusLabel(props: {
       )
     }
     case 'POLL': {
-      return <span className="text-fuchsia-500/70">POLL</span>
+      return <span className="text-ink-600">Poll</span>
     }
     default:
       return <span>-</span>
@@ -144,7 +143,7 @@ export function VisibilityIcon(props: {
   if (contract.visibility === 'unlisted')
     return (
       <Tooltip text="Not publicly discoverable & not eligible for leagues">
-        <EyeOffIcon className={iconClassName} />
+        <EyeSlashIcon className={iconClassName} />
       </Tooltip>
     )
 

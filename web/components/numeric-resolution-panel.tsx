@@ -10,10 +10,6 @@ import { AmountInput } from './widgets/amount-input'
 import { ResolutionExplainer, ResolveHeader } from './resolution-panel'
 import { useUser } from 'web/hooks/use-user'
 
-function getNumericResolveButtonColor(outcomeMode: 'NUMBER' | 'CANCEL' | undefined) {
-  return outcomeMode === 'CANCEL' ? 'yellow' : 'indigo'
-}
-
 function getNumericResolveButtonLabel(
   outcomeMode: 'NUMBER' | 'CANCEL' | undefined,
   value: number | undefined
@@ -122,7 +118,7 @@ export function NumericResolutionPanel(props: {
 
         {inModal ? (
           <Button
-            color={getNumericResolveButtonColor(outcomeMode)}
+            color="indigo"
             disabled={buttonDisabled || isSubmitting}
             loading={isSubmitting}
             onClick={resolve}
@@ -134,14 +130,18 @@ export function NumericResolutionPanel(props: {
             size="xl"
             onResolve={resolve}
             isSubmitting={isSubmitting}
-            color={getNumericResolveButtonColor(outcomeMode)}
+            color="indigo"
             label={getNumericResolveButtonLabel(outcomeMode, value)}
             marketTitle={question}
             disabled={buttonDisabled}
           />
         )}
       </div>
-      {!!error && <div className="text-scarlet-500">{error}</div>}
+      {!!error && (
+        <div className="text-error" role="alert">
+          {error}
+        </div>
+      )}
 
       <Spacer h={4} />
       <ResolutionExplainer pseudoNumeric />

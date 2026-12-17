@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { InformationCircleIcon } from '@heroicons/react/solid'
+import { InformationCircleIcon } from '@heroicons/react/20/solid'
 
 import { Linkify } from './linkify'
 import { ReactNode } from 'react'

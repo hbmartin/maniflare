@@ -141,6 +141,8 @@ export const FeedComment = memo(function FeedComment(props: {
           <UserHovercard userId={userId} className="z-10 self-start">
             <Avatar
               username={userUsername}
+              name={comment.userName}
+              userId={userId}
               size={isParent ? 'sm' : '2xs'}
               avatarUrl={userAvatarUrl}
             />
@@ -173,7 +175,7 @@ export const FeedComment = memo(function FeedComment(props: {
               : isPinned
                 ? 'bg-canvas-50 border-primary-300 border-2'
                 : comment.isModComment
-                  ? 'bg-canvas-50 border border-purple-300 dark:border-purple-700'
+                  ? 'bg-canvas-50 border-ink-300 border'
                   : 'bg-canvas-50'
           )}
         >
@@ -306,7 +308,7 @@ export const ParentFeedComment = memo(function ParentFeedComment(props: {
     >
       {isPinned && (
         <Link
-          className="self-center text-xs text-gray-400 hover:text-indigo-400 hover:underline"
+          className="text-ink-600 hover:text-primary-700 self-center text-sm hover:underline"
           href={`#${comment.id}`}
         >
           View original context

@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from '@heroicons/react/solid'
+import { ChevronDownIcon } from '@heroicons/react/20/solid'
 import { useContractBets } from 'client-common/hooks/use-bets'
 import { useSubscribeNewComments } from 'client-common/hooks/use-comments'
 import { useEvent } from 'client-common/hooks/use-event'
@@ -18,6 +18,7 @@ import { ContractCommentInput } from './market-editors'
 import { FeedCommentThread } from 'web/components/comments/comment-thread'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
+import { Button } from 'web/components/buttons/button'
 import generateFilterDropdownItems from 'web/components/search/search-dropdown-helpers'
 import DropdownMenu from 'web/components/widgets/dropdown-menu'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
@@ -285,13 +286,14 @@ export const CommentsTabContent = memo(function CommentsTabContent(props: {
         replyTo={replyTo}
         clearReply={clearReply}
         commenterUserIds={commenterUserIds}
+        empty={totalComments === 0 && allComments.length === 0}
       />
 
       {allComments.length > 0 && (
         <Row className="justify-end">
           <Tooltip text={sortTooltip}>
             <Row className="items-center gap-1">
-              <span className="text-ink-400 text-sm">Sort by:</span>
+              <span className="text-ink-600 text-sm">Sort by</span>
               <DropdownMenu
                 items={generateFilterDropdownItems(
                   sorts.map((s, i) => ({
@@ -301,7 +303,6 @@ export const CommentsTabContent = memo(function CommentsTabContent(props: {
                   (value: string) => {
                     const i = parseInt(value)
                     setSortIndex(i)
-                    console.log(i)
                     refreezeIds()
                     track('change-comments-sort', {
                       contractSlug: staticContract.slug,
@@ -396,8 +397,10 @@ function DiscussionComposer(props: {
   replyTo?: Answer | Bet
   clearReply?: () => void
   commenterUserIds: string[]
+  // No comments yet: the composer prompts for the first.
+  empty: boolean
 }) {
-  const { contract, resolved, replyTo, clearReply, commenterUserIds } = props
+  const { contract, resolved, replyTo, clearReply, commenterUserIds, empty } = props
   const user = useUser()
   const privateUser = usePrivateUser()
   const [active, setActive] = useState(false)
@@ -428,6 +431,20 @@ function DiscussionComposer(props: {
         commenterUserIds={commenterUserIds}
       />
     )
+  if (empty)
+    return (
+      <div className="border-ink-300 my-2 flex flex-col items-center gap-1 rounded-xl border border-dashed px-4 py-6 text-center">
+        <p className="text-ink-900 font-semibold">No comments yet</p>
+        <p className="text-ink-600 text-sm">
+          {resolved
+            ? 'Say what you made of the result.'
+            : 'Say why you bet the way you did, or ask the creator about the rules.'}
+        </p>
+        <Button color="indigo" size="sm" className="mt-2 min-h-11" onClick={() => setActive(true)}>
+          Write the first comment
+        </Button>
+      </div>
+    )
   return (
     <button
       type="button"
@@ -437,6 +454,7 @@ function DiscussionComposer(props: {
       {user && (
         <MemberAvatar
           name={user.name || user.username}
+          id={user.id}
           url={user.avatarUrl}
           className="h-7 w-7 text-sm"
         />

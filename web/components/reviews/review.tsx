@@ -33,7 +33,13 @@ export const Review = (props: {
       <Row className="mb-1 mt-1 flex w-full items-center justify-between">
         <UserHovercard userId={user.id}>
           <Row className="gap-2">
-            <Avatar username={user.username} avatarUrl={user.avatarUrl} size="xs" />
+            <Avatar
+              username={user.username}
+              name={user.name}
+              userId={user.id}
+              avatarUrl={user.avatarUrl}
+              size="xs"
+            />
             <UserLink user={user} />
           </Row>
         </UserHovercard>

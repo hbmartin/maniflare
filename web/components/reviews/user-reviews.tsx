@@ -7,7 +7,7 @@ import { Review } from './review'
 import { Col } from '../layout/col'
 import { useState } from 'react'
 import { Row } from '../layout/row'
-import { StarIcon } from '@heroicons/react/solid'
+import { StarIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { InfoTooltip } from '../widgets/info-tooltip'
 

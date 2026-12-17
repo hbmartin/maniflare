@@ -4,13 +4,10 @@ import { scaleLinear, scaleTime } from 'd3-scale'
 import { MultiNumericContract } from 'common/contract'
 import { NUMERIC_GRAPH_COLOR } from 'common/numeric-constants'
 import { ValueKind } from 'common/chart'
-import {
-  getEndDate,
-  getRightmostVisibleDate,
-  getVisibleNumericYRange,
-  ZoomParams,
-} from '../helpers'
-import { SingleValueHistoryChart } from '../generic-charts'
+import { getVisibleNumericYRange } from '../helpers'
+import { getEndDate, getRightmostVisibleDate } from '../chart-zoom'
+import type { ZoomParams } from '../chart-zoom'
+import { SingleValueHistoryChart } from '../svg-charts'
 import { SingleContractChartTooltip } from './single-value'
 
 import { MultiPoints } from 'common/chart'
@@ -88,20 +85,9 @@ export const MultiNumericContractChart = (props: {
   zoomParams?: ZoomParams
   showZoomer?: boolean
   zoomY?: boolean
-  noWatermark?: boolean
   yKind?: ValueKind
 }) => {
-  const {
-    contract,
-    width,
-    multiPoints,
-    height,
-    zoomParams,
-    showZoomer,
-    zoomY,
-    noWatermark,
-    yKind,
-  } = props
+  const { contract, width, multiPoints, height, zoomParams, showZoomer, zoomY, yKind } = props
   const start = contract.createdTime
   const end = getEndDate(contract)
   const endP = getExpectedValue(contract)
@@ -152,7 +138,6 @@ export const MultiNumericContractChart = (props: {
         />
       )}
       color={NUMERIC_GRAPH_COLOR}
-      noWatermark={noWatermark}
       yKind={yKind}
     />
   )

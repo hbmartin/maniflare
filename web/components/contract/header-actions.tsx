@@ -1,14 +1,17 @@
 import { MenuSeparator } from '@headlessui/react'
-import { InformationCircleIcon } from '@heroicons/react/solid'
+import {
+  DocumentDuplicateIcon,
+  EyeIcon,
+  InformationCircleIcon,
+  NoSymbolIcon,
+} from '@heroicons/react/20/solid'
 import { Contract, contractUrl, isMultiCpmm } from 'common/contract'
 import { getShareUrl } from 'common/util/share'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
-import { CgBlock, CgUnblock } from 'react-icons/cg'
-import { FaDroplet } from 'react-icons/fa6'
-import { IoDuplicate } from 'react-icons/io5'
 import { CopyLinkOrShareButton } from 'web/components/buttons/copy-link-button'
-import { usePrivateUser, useUser } from 'web/hooks/use-user'
+import { LiquidityIcon } from 'web/components/icons/liquidity-icon'
+import { isBlocked as isUserBlocked, usePrivateUser, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 import { trackCallback, withTracking } from 'web/lib/service/analytics'
 import TipJar from 'web/public/custom-components/tipJar'
@@ -18,6 +21,7 @@ import { Row } from '../layout/row'
 import DropdownMenu from '../widgets/dropdown-menu'
 import { getLinkTarget } from '../widgets/linkify'
 import { AddLiquidityModal, ContractInfoDialog, PaymentsModal } from './market-dialogs'
+import { ReactButton } from './react-button'
 
 export function HeaderActions(props: {
   contract: Contract
@@ -68,7 +72,7 @@ export function HeaderActions(props: {
             onClick: () => {
               setLiquidityOpen(true)
             },
-            icon: <FaDroplet className="h-5 w-5" />,
+            icon: <LiquidityIcon className="h-5 w-5" />,
           },
         ]
       : []),
@@ -84,7 +88,7 @@ export function HeaderActions(props: {
               href: duplicateHref,
               target: getLinkTarget(duplicateHref, true),
             },
-            icon: <IoDuplicate className="h-5 w-5" />,
+            icon: <DocumentDuplicateIcon className="h-5 w-5" />,
           },
         ]
       : []),
@@ -108,10 +112,11 @@ export function HeaderActions(props: {
             onClick: isBlocked
               ? withTracking(onUnblock, 'unblock')
               : withTracking(onBlock, 'block'),
-            icon: isBlocked ? <CgUnblock className="h-5 w-5" /> : <CgBlock className="h-5 w-5" />,
-            className: isBlocked
-              ? ''
-              : 'text-orange-600 dark:text-orange-400 data-focus:text-orange-700! dark:data-focus:text-orange-300! data-focus:bg-orange-100! dark:data-focus:bg-ink-100!',
+            icon: isBlocked ? (
+              <EyeIcon className="h-5 w-5" />
+            ) : (
+              <NoSymbolIcon className="h-5 w-5" />
+            ),
           },
         ]
       : []),
@@ -120,9 +125,25 @@ export function HeaderActions(props: {
   return (
     <Row className="shrink-0 items-center gap-0.5 sm:gap-1">
       <FollowMarketButton key={user?.id} contract={contract} user={user} />
+      {/* The heart: a reaction, with its count. Liking notifies the creator. */}
+      {!isUserBlocked(privateUser, contract.creatorId) && (
+        <ReactButton
+          user={user}
+          size="xs"
+          className="min-h-11 min-w-11"
+          heartClassName="h-5! w-5!"
+          contentId={contract.id}
+          contentType="contract"
+          contentCreatorId={contract.creatorId}
+          contentText={contract.question}
+          trackingLocation="contract page"
+        >
+          <span className="sr-only">Like this market</span>
+        </ReactButton>
+      )}
       <CopyLinkOrShareButton
         url={getShareUrl(contract, user?.username)}
-        tooltip="Copy market share link"
+        tooltip="Copy market link"
         className="text-ink-600 hover:text-primary-700 min-h-11 min-w-11"
         size="xs"
         eventTrackingName="copy market link"

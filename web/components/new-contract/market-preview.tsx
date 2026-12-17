@@ -1,4 +1,4 @@
-import { CalendarIcon, PlusIcon, XIcon } from '@heroicons/react/outline'
+import { CalendarIcon, PlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import type { Editor } from '@tiptap/react'
 import { useEffect, useState } from 'react'
 
@@ -84,7 +84,7 @@ export function QuestionField(props: {
         // eslint-disable-next-line jsx-a11y/no-autofocus
         autoFocus
       />
-      <p id="question-error" className="text-scarlet-600 text-sm font-semibold" aria-live="polite">
+      <p id="question-error" className="text-error text-sm font-semibold" aria-live="polite">
         {invalid}
       </p>
       <p id="question-hint" className="text-ink-700 text-sm">
@@ -114,7 +114,7 @@ export function QuestionField(props: {
             className="rounded-sm p-1"
             aria-label="Dismiss date suggestion"
           >
-            <XIcon className="h-5 w-5" />
+            <XMarkIcon className="h-5 w-5" />
           </button>
         </div>
       )}
@@ -176,7 +176,7 @@ export function MarketRules(props: {
           onClick={onOpenCloseDateModal}
           aria-describedby={errors.closeDate ? 'deadline-error' : undefined}
           data-invalid={!!errors.closeDate}
-          className="bg-canvas-0 text-ink-900 border-ink-300 hover:border-primary-400 data-[invalid=true]:border-scarlet-500 flex min-h-12 w-full flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-left"
+          className="bg-canvas-0 text-ink-900 border-ink-300 hover:border-primary-400 data-[invalid=true]:border-error flex min-h-12 w-full flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-left"
         >
           <CalendarIcon className="text-primary-600 h-5 w-5" />
           <span className="sr-only">Close date </span>
@@ -189,7 +189,7 @@ export function MarketRules(props: {
           </p>
         )}
         {errors.closeDate && (
-          <p id="deadline-error" className="text-scarlet-600 mt-1 text-sm font-semibold">
+          <p id="deadline-error" className="text-error mt-1 text-sm font-semibold">
             {errors.closeDate}
           </p>
         )}
@@ -212,7 +212,7 @@ export function MarketRules(props: {
           </div>
         )}
         {errors.description && (
-          <p id="description-error" className="text-scarlet-600 text-sm font-semibold">
+          <p id="description-error" className="text-error text-sm font-semibold">
             {errors.description}
           </p>
         )}

@@ -5,6 +5,7 @@ import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-i
 import type { APIResponse } from 'common/api/schema'
 import { contractPath } from 'common/contract'
 import { formatMoney } from 'common/util/format'
+import { SectionHeading } from 'web/components/layout/section-heading'
 import { MemberAvatar } from 'web/components/markets/member-avatar'
 import { TimeText } from 'web/components/widgets/date-text'
 import { usePageShownCount } from 'web/hooks/use-page-visible'
@@ -52,19 +53,21 @@ export function LatestInClub(props: { rendered?: APIResponse<'get-site-activity'
       aria-labelledby="club-latest-title"
       className="bg-canvas-0 border-ink-200 rounded-2xl border px-4 py-3"
     >
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="club-latest-title" className="text-ink-1000 text-lg font-bold">
-          Latest in the club
-        </h2>
-        <Link
-          href="/club"
-          prefetch={false}
-          aria-label="See all club activity"
-          className="text-primary-700 inline-flex min-h-11 items-center text-sm font-semibold"
-        >
-          See all
-        </Link>
-      </div>
+      <SectionHeading
+        id="club-latest-title"
+        end={
+          <Link
+            href="/club"
+            prefetch={false}
+            aria-label="See all club activity"
+            className="text-primary-700 inline-flex min-h-11 items-center text-sm font-semibold"
+          >
+            See all
+          </Link>
+        }
+      >
+        Latest in the club
+      </SectionHeading>
       <ul>
         {items.map((item) => (
           <li key={item.id} className="flex min-h-11 items-start gap-2 py-1.5 text-sm leading-5">
@@ -81,10 +84,10 @@ function Item({ item }: { item: LatestItem }) {
   const bettor = useDisplayUserById(item.kind === 'bet' ? item.bet.userId : undefined)
   const who =
     item.kind === 'bet'
-      ? { name: bettor?.name ?? '', url: bettor?.avatarUrl }
+      ? { id: item.bet.userId, name: bettor?.name ?? '', url: bettor?.avatarUrl }
       : item.kind === 'comment'
-        ? { name: item.comment.userName, url: item.comment.userAvatarUrl }
-        : { name: contract.creatorName, url: contract.creatorAvatarUrl }
+        ? { id: item.comment.userId, name: item.comment.userName, url: item.comment.userAvatarUrl }
+        : { id: contract.creatorId, name: contract.creatorName, url: contract.creatorAvatarUrl }
   const did =
     item.kind === 'comment'
       ? 'commented on'
@@ -95,7 +98,12 @@ function Item({ item }: { item: LatestItem }) {
           : betWords(item.bet.amount, contract.outcomeType === 'BINARY' ? item.bet.outcome : '')
   return (
     <>
-      <MemberAvatar name={who.name || '?'} url={who.url} className="mt-0.5 h-6 w-6 text-xs" />
+      <MemberAvatar
+        name={who.name || '?'}
+        id={who.id}
+        url={who.url}
+        className="mt-0.5 h-6 w-6 text-xs"
+      />
       <p className="text-ink-700 min-w-0 flex-1 wrap-anywhere">
         <span className="text-ink-1000 font-semibold">{who.name}</span> {did}{' '}
         <Link

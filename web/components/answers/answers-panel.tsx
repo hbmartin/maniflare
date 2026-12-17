@@ -1,13 +1,12 @@
 import {
-  ArrowRightIcon,
-  CashIcon,
-  ChatIcon,
+  BanknotesIcon,
+  ChatBubbleOvalLeftEllipsisIcon,
   ChevronDownIcon,
-  DotsVerticalIcon,
+  EllipsisVerticalIcon,
   PencilIcon,
   ScaleIcon,
-} from '@heroicons/react/outline'
-import { UserIcon } from '@heroicons/react/solid'
+} from '@heroicons/react/24/outline'
+import { UserIcon } from '@heroicons/react/20/solid'
 import { useUnfilledBets } from 'client-common/hooks/use-bets'
 import clsx from 'clsx'
 import {
@@ -25,11 +24,9 @@ import { getAnswerProbability } from 'common/calculate'
 // Note: getActiveBans requires UserBan[] from the database, not available on frontend
 // For now we rely on the legacy isBannedFromPosting field for UI checks
 import {
-  CPMMMultiContract,
   Contract,
   MarketContract,
   MultiContract,
-  contractPath,
   convertsToCpmmMulti2,
   isMultiCpmm,
   tradingAllowed,
@@ -44,7 +41,7 @@ import { debounce, groupBy, sumBy } from 'lodash'
 import Link from 'next/link'
 import { memo, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Button, buttonClass } from 'web/components/buttons/button'
+import { Button } from 'web/components/buttons/button'
 import { TradesModal, TradesNumber } from 'web/components/contract/trades-button'
 import { MODAL_CLASS, Modal, SCROLLABLE_MODAL_CLASS } from 'web/components/layout/modal'
 import { Row } from 'web/components/layout/row'
@@ -60,12 +57,10 @@ import { useDisplayUserByIdOrAnswer } from 'web/hooks/use-users'
 import { api, editAnswerCpmm, updateMarket } from 'web/lib/api/api'
 import { OrderBookPanel, YourOrders, getOrderBookButtonLabel } from '../bet/order-book'
 import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
-import { AnswerColorSwatches } from './answer-color-swatches'
 import { AddLiquidityModal } from '../contract/market-dialogs'
 import { Col } from '../layout/col'
 import { RelativeTimestamp } from '../relative-timestamp'
 import { UserHovercard } from '../user/user-hovercard'
-import { CustomizeableDropdown } from '../widgets/customizeable-dropdown'
 import DropdownMenu from '../widgets/dropdown-menu'
 import { InfoTooltip } from '../widgets/info-tooltip'
 import { Tooltip } from '../widgets/tooltip'
@@ -252,7 +247,10 @@ export const AnswersPanel = memo(function AnswersPanel(props: {
           canAddAnswer={canAddAnswer}
           text={query}
           setText={setQuery}
-          className={clsx('bg-canvas-0 sticky z-10', floatingSearchClassName ?? 'top-14')}
+          className={clsx(
+            'bg-canvas-0 sticky z-10',
+            floatingSearchClassName ?? 'top-[calc(var(--sticky-top,0px)+3.5rem)]'
+          )}
           sort={sort}
           setSort={setSort}
           showDefaultSort={showSetDefaultSort && contract.sort !== sort}
@@ -373,40 +371,12 @@ export const EditAnswerModal = (props: {
   setOpen: (show: boolean) => void
   contract: Contract
   answer: Answer
-  color: string
 }) => {
-  const { answer, color, contract, open, setOpen } = props
+  const { answer, contract, open, setOpen } = props
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const [text, setText] = useState(answer.text)
-  const [customHex, setCustomHex] = useState(color)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => setCustomHex(color), [color])
-
-  const saveColor = async (rawColor: string, close?: () => void) => {
-    const normalizedColor = rawColor.trim().startsWith('#')
-      ? rawColor.trim()
-      : `#${rawColor.trim()}`
-
-    if (!/^#[0-9a-fA-F]{6}$/.test(normalizedColor)) {
-      setError('Enter a valid 6-digit hex color, like #11b981.')
-      return
-    }
-
-    try {
-      await editAnswerCpmm({
-        answerId: answer.id,
-        contractId: contract.id,
-        color: normalizedColor,
-      })
-      setError(null)
-      close?.()
-    } catch (error) {
-      console.error(error)
-      setError('Error saving color')
-    }
-  }
 
   const editAnswer = async () => {
     if (isSubmitting) return
@@ -440,106 +410,10 @@ export const EditAnswerModal = (props: {
             Save
           </Button>
         </Row>
-        <span className={'font-semibold'}>Color</span>
-        <CustomizeableDropdown
-          menuWidth="200px"
-          buttonClass={clsx(buttonClass('sm', 'gray-outline'), 'h-full')}
-          buttonContent={() => (
-            <div className="h-5 w-5 rounded-full" style={{ background: color }} />
-          )}
-          dropdownMenuContent={(close) => (
-            <Col className="gap-2 p-2">
-              <AnswerColorSwatches
-                selected={color}
-                onSelect={(swatch) => saveColor(swatch, close)}
-              />
-              <Row className="border-ink-200 items-center gap-2 border-t pt-2">
-                <Input
-                  value={customHex}
-                  onChange={(e) => setCustomHex(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      saveColor(customHex, close)
-                    }
-                  }}
-                  placeholder="#RRGGBB"
-                  className="h-8! px-2! font-mono text-xs"
-                  maxLength={7}
-                />
-                <Button size="2xs" color="gray-outline" onClick={() => saveColor(customHex, close)}>
-                  Apply
-                </Button>
-              </Row>
-            </Col>
-          )}
-        />
 
-        {error ? <span className="text-red-500">{error}</span> : null}
+        {error ? <span className="text-error">{error}</span> : null}
       </Col>
     </Modal>
-  )
-}
-
-// just the bars
-export function SimpleAnswerBars(props: {
-  contract: CPMMMultiContract
-  maxAnswers?: number
-  barColor?: string
-  feedReason?: string
-  // Per-answer color overrides by answer id, for pages that color answers by
-  // meaning (e.g. party). Answers not listed keep their usual color.
-  answerColors?: Record<string, string>
-}) {
-  const { contract, maxAnswers = Infinity, barColor, feedReason, answerColors } = props
-
-  const shouldAnswersSumToOne = getShouldAnswersSumToOne(contract)
-  const user = useUser()
-  const answers = contract.answers.map((a) => ({
-    ...a,
-    prob: getAnswerProbability(contract, a.id),
-  }))
-
-  const displayedAnswers = sortAnswers(contract, answers).slice(0, maxAnswers)
-
-  const moreCount = answers.length - displayedAnswers.length
-
-  // Note: Hide answers if there is just one "Other" answer.
-  const showNoAnswers = answers.length === 0 || (shouldAnswersSumToOne && answers.length === 1)
-  const isAdvancedTrader = useIsAdvancedTrader()
-
-  return (
-    <Col className="mx-[2px] gap-2">
-      {showNoAnswers ? (
-        <div className="text-ink-500 pb-4">No answers yet</div>
-      ) : (
-        <>
-          {displayedAnswers.map((answer) => (
-            <AnswerComponent
-              user={user}
-              key={answer.id}
-              answer={answer}
-              contract={contract}
-              color={answerColors?.[answer.id] ?? getAnswerColor(answer)}
-              barColor={barColor}
-              shouldShowLimitOrderChart={isAdvancedTrader}
-              feedReason={feedReason}
-            />
-          ))}
-          {moreCount > 0 && (
-            <Row className="w-full justify-end">
-              <Link
-                className="text-ink-500 hover:text-primary-500 text-sm"
-                href={contractPath(contract)}
-              >
-                See {moreCount} more {moreCount === 1 ? 'answer' : 'answers'}{' '}
-                <ArrowRightIcon className="inline h-4 w-4" />
-              </Link>
-            </Row>
-          )}
-        </>
-      )}
-    </Col>
   )
 }
 
@@ -628,7 +502,7 @@ export function AnswerComponent(props: {
     {
       name: 'author info',
       nonButtonContent: (
-        <div className="text-ink-400 select-none whitespace-pre-wrap px-4 py-1 text-xs">
+        <div className="text-ink-600 select-none whitespace-pre-wrap px-4 py-1 text-sm">
           <span>
             {answerCreatorIsNotContractCreator ? (
               <span>
@@ -660,7 +534,7 @@ export function AnswerComponent(props: {
       },
 
     onCommentClick && {
-      icon: <ChatIcon className=" h-4 w-4" />,
+      icon: <ChatBubbleOvalLeftEllipsisIcon className=" h-4 w-4" />,
       name: 'Comment',
       onClick: onCommentClick,
     },
@@ -682,7 +556,7 @@ export function AnswerComponent(props: {
       onClick: () => setLimitBetModalOpen(true),
     },
     canSubsidizeAnswer && {
-      icon: <CashIcon className="h-4 w-4" />,
+      icon: <BanknotesIcon className="h-4 w-4" />,
       name: 'Add liquidity',
       onClick: () => setAddLiquidityOpen(true),
     }
@@ -711,7 +585,7 @@ export function AnswerComponent(props: {
         buttonClass={
           compare ? 'h-11 w-8 sm:w-11 justify-center rounded-lg hover:bg-canvas-50' : undefined
         }
-        buttonContent={<DotsVerticalIcon className="h-5 w-5" aria-hidden />}
+        buttonContent={<EllipsisVerticalIcon className="h-5 w-5" aria-hidden />}
         items={dropdownItems}
         withinOverflowContainer
       />
@@ -771,7 +645,7 @@ export function AnswerComponent(props: {
       )}
 
       <Col>
-        <Row className={'select-none flex-wrap items-center justify-end gap-2 px-3 py-0.5 text-xs'}>
+        <Row className={'select-none flex-wrap items-center justify-end gap-2 px-3 py-0.5 text-sm'}>
           <Row className="text-ink-500 flex-wrap gap-1.5">
             {user && shouldShowPositions && myMetric && (
               <AnswerPosition
@@ -800,7 +674,6 @@ export function AnswerComponent(props: {
           setOpen={() => setEditingAnswer(undefined)}
           contract={contract}
           answer={editingAnswer}
-          color={color}
         />
       )}
       {tradesModalOpen && (

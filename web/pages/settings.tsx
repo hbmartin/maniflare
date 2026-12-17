@@ -6,11 +6,13 @@ import type { ReactNode } from 'react'
 import type { User } from 'common/user'
 import { Button } from 'web/components/buttons/button'
 import { Page } from 'web/components/layout/page'
-import { NoSEO } from 'web/components/NoSEO'
+import { PageHeader } from 'web/components/layout/page-header'
+import { SectionHeading } from 'web/components/layout/section-heading'
 import { DeleteYourselfButton } from 'web/components/profile/delete-yourself'
 import { EditProfile } from 'web/components/profile/edit-profile'
 import { BetWarningsSetting, MarkSelfAsBotButton } from 'web/components/profile/settings'
 import { inviteEntry } from 'web/components/settings/invite-entry'
+import { SEO } from 'web/components/SEO'
 import { ThemeSelect } from 'web/components/widgets/theme-select'
 import { TimezoneSelect } from 'web/components/widgets/timezone-select'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
@@ -54,11 +56,14 @@ export default function SettingsPage(props: Props) {
   const section = typeof router.query.section === 'string' ? router.query.section : undefined
 
   return (
-    <Page trackPageView="settings page" className="px-4 pb-10 pt-4 sm:px-6 lg:pt-8">
-      <NoSEO />
+    <Page trackPageView="settings page" className="px-4 pb-10 lg:px-8">
+      <SEO
+        title="Settings"
+        description="Your profile, sign-in email, timezone, theme and notifications."
+        url="/settings"
+      />
+      <PageHeader title="Settings" />
       <div className="flex max-w-2xl flex-col gap-8">
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">Settings</h1>
-
         <Section id="profile" title="Profile">
           <EditProfile user={user} />
         </Section>
@@ -155,11 +160,9 @@ function Section(props: { id: string; title: string; children: ReactNode }) {
     <section
       id={id}
       aria-labelledby={id + '-heading'}
-      className="border-ink-200 flex scroll-mt-16 flex-col gap-3 border-t pt-5"
+      className="border-ink-200 flex scroll-mt-[calc(var(--sticky-top)+1rem)] flex-col gap-3 border-t pt-5"
     >
-      <h2 id={id + '-heading'} className="text-ink-1000 text-xl font-bold">
-        {title}
-      </h2>
+      <SectionHeading id={id + '-heading'}>{title}</SectionHeading>
       {children}
     </section>
   )

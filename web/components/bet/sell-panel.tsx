@@ -252,7 +252,7 @@ export function SellPanel(props: {
           </button>
         }
       />
-      <div className="text-error mt-1 h-4 text-xs">{amountError}</div>
+      <div className="text-error mt-1 min-h-5 text-sm">{amountError}</div>
 
       <Col className="mt-2 w-full gap-2.5 text-sm">
         {!isStonk && (
@@ -274,9 +274,7 @@ export function SellPanel(props: {
 
         <Row className="items-center justify-between">
           <span className="text-ink-500">Profit</span>
-          <span
-            className={clsx('tabular-nums', profit >= 0 ? 'text-teal-600' : 'text-scarlet-600')}
-          >
+          <span className={clsx('tabular-nums', profit >= 0 ? 'text-teal-700' : 'text-ink-700')}>
             <MoneyDisplay amount={profit} />
           </span>
         </Row>
@@ -331,7 +329,7 @@ export function SellPanel(props: {
         inModal={true}
       />
 
-      {wasSubmitted && <div className="mt-4 text-sm font-medium text-teal-600">Sale submitted</div>}
+      {wasSubmitted && <div className="mt-4 text-sm text-ink-700 font-medium">Sale submitted</div>}
     </>
   )
 }

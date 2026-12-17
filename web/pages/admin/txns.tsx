@@ -1,15 +1,16 @@
-import { EyeOffIcon } from '@heroicons/react/outline'
+import { EyeSlashIcon } from '@heroicons/react/24/outline'
 import { type Txn } from 'common/txn'
 import { formatMoney } from 'common/util/format'
 import { useState } from 'react'
 import { Button, IconButton } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
 import { Row } from 'web/components/layout/row'
+import { SEO } from 'web/components/SEO'
 import { Avatar } from 'web/components/widgets/avatar'
 import { DateTime } from 'web/components/widgets/date-time'
 import { Table } from 'web/components/widgets/table'
-import { Title } from 'web/components/widgets/title'
 import { UserLink } from 'web/components/widgets/user-link'
 import { useAdmin } from 'web/hooks/use-admin'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
@@ -39,17 +40,24 @@ export default function TxnsPage() {
   if (!isAdmin) return <></>
 
   return (
-    <Page trackPageView={false}>
-      <Col className="gap-4">
-        <Row className="items-start justify-between">
-          <Title>Bank mana transactions</Title>
+    <Page trackPageView={false} width="wide">
+      <SEO
+        title="Transactions"
+        description="Mana the bank paid out, newest first."
+        url="/admin/txns"
+      />
+      <Col className="gap-4 px-4 pb-10 lg:px-8">
+        <PageHeader title="Transactions" className="pb-0">
           <div className="flex gap-1">
-            <Button onClick={() => setPage(page - 1)} disabled={page === 0}>
+            <Button color="gray-outline" onClick={() => setPage(page - 1)} disabled={page === 0}>
               Previous
             </Button>
-            <Button onClick={() => setPage(page + 1)}>Next</Button>
+            <Button color="gray-outline" onClick={() => setPage(page + 1)}>
+              Next
+            </Button>
           </div>
-        </Row>
+        </PageHeader>
+        <p className="text-ink-600 text-sm">Mana the bank paid out, newest first.</p>
         <Row className="gap-2">
           <span>Hidden types:</span>
           <span>{ignoredCategories.join(', ')}</span>
@@ -78,10 +86,12 @@ export default function TxnsPage() {
           </tbody>
         </Table>
         <div className="flex items-end gap-1">
-          <Button onClick={() => setPage(page - 1)} disabled={page === 0}>
+          <Button color="gray-outline" onClick={() => setPage(page - 1)} disabled={page === 0}>
             Previous
           </Button>
-          <Button onClick={() => setPage(page + 1)}>Next</Button>
+          <Button color="gray-outline" onClick={() => setPage(page + 1)}>
+            Next
+          </Button>
         </div>
       </Col>
     </Page>
@@ -104,7 +114,13 @@ const TxnRow = ({
       <td>
         {txn.fromType === 'USER' && a ? (
           <Row className="gap-1">
-            <Avatar username={a.username} avatarUrl={a.avatarUrl} size="xs" />
+            <Avatar
+              username={a.username}
+              name={a.name}
+              userId={a.id}
+              avatarUrl={a.avatarUrl}
+              size="xs"
+            />
             <UserLink user={a} />
           </Row>
         ) : (
@@ -114,19 +130,29 @@ const TxnRow = ({
       <td>
         {txn.toType === 'USER' && b ? (
           <Row className="gap-1">
-            <Avatar username={b.username} avatarUrl={b.avatarUrl} size="xs" />
+            <Avatar
+              username={b.username}
+              name={b.name}
+              userId={b.id}
+              avatarUrl={b.avatarUrl}
+              size="xs"
+            />
             <UserLink user={b} />
           </Row>
         ) : (
           txn.toId
         )}
       </td>
-      <td>{formatMoney(txn.amount)}</td>
+      <td className="tabular-nums">{formatMoney(txn.amount)}</td>
       <td>
         <Row className="items-center gap-2">
           {txn.category}
-          <IconButton size="xs" onClick={() => onHideCategory(txn.category)}>
-            <EyeOffIcon className="h-4 w-4" />
+          <IconButton
+            size="xs"
+            aria-label={'Hide ' + txn.category}
+            onClick={() => onHideCategory(txn.category)}
+          >
+            <EyeSlashIcon className="h-4 w-4" aria-hidden />
           </IconButton>
         </Row>
       </td>

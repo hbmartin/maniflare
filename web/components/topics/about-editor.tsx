@@ -1,4 +1,4 @@
-import { PencilIcon } from '@heroicons/react/solid'
+import { PencilIcon } from '@heroicons/react/20/solid'
 import { JSONContent } from '@tiptap/core'
 import dynamic from 'next/dynamic'
 import { useState } from 'react'
@@ -50,7 +50,7 @@ export const AboutEditor = (props: {
               onClick={() => {
                 setEditing(false)
               }}
-              color="red"
+              color="gray-outline"
             >
               Cancel
             </Button>
@@ -64,11 +64,7 @@ export const AboutEditor = (props: {
             </Button>
           </Row>
         ) : (
-          <Button
-            className="mt-4 gap-1"
-            color={modAction ? 'purple' : undefined}
-            onClick={() => setEditing(true)}
-          >
+          <Button className="mt-4 gap-1" onClick={() => setEditing(true)}>
             {modAction ? <ModActionBadge /> : <PencilIcon className="h-4 w-4" />}
             {isEmpty ? 'Add' : 'Edit'} description
           </Button>

@@ -16,9 +16,8 @@ import { AuthProvider } from 'web/components/auth-context'
 import { GridCardsRenderer } from 'web/components/editor/grid-cards-renderer'
 import { AppNavigation } from 'web/components/nav/app-navigation'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
+import { PlayMoneyNoteSeenContext, playMoneyNoteSeen } from 'web/components/widgets/play-money-note'
 import { useHasLoaded } from 'web/hooks/use-has-loaded'
-import { useIOSBodyFix } from 'web/hooks/use-ios-body-fix'
-import { useMobileScrollRestoration } from 'web/hooks/use-mobile-scroll-restoration'
 import { ThemeProvider } from 'web/hooks/use-theme'
 import { DEFAULT_INSTANCE, InstanceContext, readInstance, type Instance } from 'web/lib/instance'
 import { instanceAccentStyles } from 'web/lib/instance-accent'
@@ -46,6 +45,9 @@ const mainFont = Source_Sans_3({
 type ManifoldPageProps = { auth?: User | null }
 
 type DateProps = { timezone?: SavedTimezone; renderedAt: number }
+// The Members who have seen the note that Ṁ is play money, from the cookie.
+type ShellProps = { playMoneySeen?: string[] }
+const NO_IDS: string[] = []
 
 function MyApp({
   Component,
@@ -54,7 +56,8 @@ function MyApp({
   instance,
   timezone,
   renderedAt,
-}: AppProps<ManifoldPageProps> & { instance: Instance } & DateProps) {
+  playMoneySeen,
+}: AppProps<ManifoldPageProps> & { instance: Instance } & DateProps & ShellProps) {
   // Before any page renders a date: the same for every request, so setting
   // it again is harmless.
   setInstanceTimezoneSource(() => instance.timezone)
@@ -64,8 +67,6 @@ function MyApp({
     [timeZone, chosen, renderedAt, chooseTimezone]
   )
   useHasLoaded()
-  useIOSBodyFix()
-  useMobileScrollRestoration()
 
   const page = <Component {...pageProps} />
   const title = instance.name
@@ -106,17 +107,19 @@ function MyApp({
             Skip to main content
           </a>
           <AppErrorBoundary resetKey={router.asPath}>
-            <GridCardsRenderer.Provider value={GridCards}>
-              {router.pathname === '/sign-in' ? (
-                page
-              ) : (
-                <AuthProvider serverUser={pageProps.auth}>
-                  <NuqsAdapter>
-                    {isAuthPage(router.pathname) ? page : <AppNavigation>{page}</AppNavigation>}
-                  </NuqsAdapter>
-                </AuthProvider>
-              )}
-            </GridCardsRenderer.Provider>
+            <PlayMoneyNoteSeenContext.Provider value={playMoneySeen ?? NO_IDS}>
+              <GridCardsRenderer.Provider value={GridCards}>
+                {router.pathname === '/sign-in' ? (
+                  page
+                ) : (
+                  <AuthProvider serverUser={pageProps.auth}>
+                    <NuqsAdapter>
+                      {isAuthPage(router.pathname) ? page : <AppNavigation>{page}</AppNavigation>}
+                    </NuqsAdapter>
+                  </AuthProvider>
+                )}
+              </GridCardsRenderer.Provider>
+            </PlayMoneyNoteSeenContext.Provider>
           </AppErrorBoundary>
         </ThemeProvider>
 
@@ -139,18 +142,25 @@ let browserInstance: Instance | undefined
 MyApp.getInitialProps = async (context: AppContext) => {
   const props = await App.getInitialProps(context)
   if (typeof window === 'undefined') {
-    const timezone = readTimezoneCookie(context.ctx.req?.headers.cookie)
+    const cookies = context.ctx.req?.headers.cookie
+    const timezone = readTimezoneCookie(cookies)
     return {
       ...props,
       instance: readInstance(),
       renderedAt: Date.now(),
+      playMoneySeen: playMoneyNoteSeen.ids(cookies),
       ...(timezone && { timezone }),
     }
   }
   browserInstance ??=
     (window as { __NEXT_DATA__?: { props?: { instance?: Instance } } }).__NEXT_DATA__?.props
       ?.instance ?? DEFAULT_INSTANCE
-  return { ...props, instance: browserInstance, renderedAt: Date.now() }
+  return {
+    ...props,
+    instance: browserInstance,
+    renderedAt: Date.now(),
+    playMoneySeen: playMoneyNoteSeen.ids(document.cookie),
+  }
 }
 
 export default MyApp

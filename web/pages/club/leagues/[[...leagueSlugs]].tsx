@@ -1,4 +1,4 @@
-import { ClockIcon } from '@heroicons/react/outline'
+import { ClockIcon, TrophyIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import { groupBy, sortBy } from 'lodash'
 import { useRouter } from 'next/router'
@@ -21,11 +21,12 @@ import {
   parseLeaguePath,
 } from 'common/leagues'
 import { toLabel } from 'common/util/adjective-animal'
-import { formatMoney } from 'common/util/format'
+import { formatMoney, formatMoneyChange } from 'common/util/format'
 import { DAY_MS } from 'common/util/time'
 import { ClubPage } from 'web/components/club/club-page'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
+import { SectionHeading } from 'web/components/layout/section-heading'
 import { QueryUncontrolledTabs } from 'web/components/layout/tabs'
 import { CohortTable } from 'web/components/leagues/cohort-table'
 import { LeagueFeed } from 'web/components/leagues/league-feed'
@@ -92,7 +93,7 @@ function Unavailable({ reason }: { reason: 'no-season' | 'invalid' | 'failed' })
     <ClubPage tab="leagues" description="Monthly seasons of the Club's betting.">
       <section className="flex flex-col gap-2">
         <LeagueRules />
-        <h2 className="mt-4 text-xl font-semibold">{message[reason]}</h2>
+        <SectionHeading className="mt-4">{message[reason]}</SectionHeading>
         {reason === 'no-season' && (
           <p className="text-ink-600 mt-1">
             Standings will appear here when a season starts. You can still see the Club’s all-time
@@ -127,7 +128,7 @@ function Unavailable({ reason }: { reason: 'no-season' | 'invalid' | 'failed' })
 function LeagueRules() {
   return (
     <div className="flex flex-col gap-1">
-      <h2 className="text-ink-1000 text-xl font-semibold">Leagues</h2>
+      <SectionHeading>Leagues</SectionHeading>
       <p className="text-ink-700 max-w-2xl">
         Each month is a season. Betting puts you in a division for the season, where you’re ranked
         by the mana your bets earn that month. When the season ends, the top finishers win mana and
@@ -173,15 +174,6 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
     Object.keys(divisionToCohorts).map((division) => +division),
     (division) => division
   ).reverse()
-  const divisionIcons: { [key: number]: string } = {
-    0: '🤖',
-    1: '🥉',
-    2: '🥈',
-    3: '🥇',
-    4: '💿',
-    5: '💎',
-    6: '🎖️',
-  }
   const [prizesModalOpen, setPrizesModalOpen] = useState(false)
   const { query, replace } = useRouter()
   const { leagueSlugs = [] } = query as { leagueSlugs?: string[] }
@@ -239,11 +231,11 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
         {/* Header */}
         <Col className="gap-1">
           <LeagueRules />
-          <p className="text-ink-500 text-sm">
+          <p className="text-ink-600 text-sm">
             Prizes use the last standings published before the season ends.
           </p>
           {seasonInfo?.standingsPublishedAt != null && (
-            <p className="text-ink-500 text-sm">
+            <p className="text-ink-600 text-sm">
               Standings updated <DateTime time={seasonInfo.standingsPublishedAt} />
             </p>
           )}
@@ -262,7 +254,7 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
               }))}
             />
             <Row className="items-center gap-2">
-              <ClockIcon className="text-ink-400 h-4 w-4" />
+              <ClockIcon aria-hidden className="text-ink-500 h-4 w-4" />
               {closingPeriod ? (
                 <span className="text-ink-600 text-sm">
                   Finals — ends{' '}
@@ -293,10 +285,12 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
               )}
             </Row>
             <button
+              type="button"
               onClick={() => setPrizesModalOpen(true)}
-              className="text-ink-500 hover:text-ink-700 text-sm"
+              className="text-primary-700 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold hover:underline"
             >
-              🏆 View prizes
+              <TrophyIcon aria-hidden className="h-4 w-4" />
+              View prizes
             </button>
           </Row>
         </div>
@@ -335,18 +329,19 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
                   return (
                     <button
                       key={div}
+                      type="button"
+                      aria-pressed={isSelected}
                       onClick={() => onSetDivision(div)}
                       className={clsx(
-                        'flex shrink-0 items-center gap-2 border-b-2 px-4 py-2 text-sm font-medium transition-colors',
+                        'flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-4 py-2 text-sm font-semibold transition-colors',
                         isSelected
-                          ? 'border-primary-500 text-primary-600'
-                          : 'text-ink-500 hover:text-ink-700 border-transparent'
+                          ? 'border-primary-500 text-primary-700'
+                          : 'text-ink-600 hover:text-ink-900 border-transparent'
                       )}
                     >
-                      <span>{divisionIcons[div]}</span>
                       <span>{DIVISION_NAMES[div]}</span>
                       {isUserDivision && (
-                        <span className="bg-primary-100 text-primary-700 rounded-sm px-1.5 py-0.5 text-xs font-medium">
+                        <span className="bg-primary-100 text-primary-700 rounded-sm px-1.5 py-0.5 text-xs font-semibold">
                           You
                         </span>
                       )}
@@ -359,14 +354,14 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
             {/* A large division is ranked in parts; choose one. */}
             {(divisionToCohorts[division]?.length ?? 0) > 1 && (
               <Row className="items-center gap-3">
-                <span className="text-ink-500 text-sm">Standings:</span>
+                <span className="text-ink-600 text-sm">Standings</span>
                 <SelectDropdown<string>
                   aria-label={`Choose standings within ${DIVISION_NAMES[division]}`}
                   value={cohort}
                   onChange={onSetCohort}
                   options={(divisionToCohorts[division] ?? []).map((c) => ({
                     value: c,
-                    label: `${c === userCohort ? '★ ' : ''}${toLabel(c)}`,
+                    label: toLabel(c) + (c === userCohort ? ' (yours)' : ''),
                   }))}
                 />
               </Row>
@@ -401,7 +396,7 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
           </div>
         ) : (
           <div className="text-ink-700">
-            <h2 className="text-lg font-semibold">No standings yet</h2>
+            <SectionHeading>No standings yet</SectionHeading>
             <p>Nobody has bet this season yet. The first bet starts the standings.</p>
             <Link
               href="/"
@@ -416,54 +411,6 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
   )
 }
 
-// Division styling for the user card
-const DIVISION_CARD_STYLES: {
-  [key: number]: { border: string; bg: string; text: string; icon: string }
-} = {
-  0: {
-    border: 'border-slate-400 dark:border-slate-800',
-    bg: 'bg-slate-50 dark:bg-slate-800/30',
-    text: 'text-slate-600 dark:text-slate-300',
-    icon: '🤖',
-  },
-  1: {
-    border: 'border-amber-400 dark:border-amber-800',
-    bg: 'bg-amber-50 dark:bg-amber-950/20',
-    text: 'text-amber-600 dark:text-amber-400',
-    icon: '🥉',
-  },
-  2: {
-    border: 'border-slate-400 dark:border-slate-800',
-    bg: 'bg-slate-50 dark:bg-slate-800/30',
-    text: 'text-slate-600 dark:text-slate-300',
-    icon: '🥈',
-  },
-  3: {
-    border: 'border-yellow-500 dark:border-yellow-800',
-    bg: 'bg-yellow-50 dark:bg-yellow-950/20',
-    text: 'text-yellow-600 dark:text-yellow-400',
-    icon: '🥇',
-  },
-  4: {
-    border: 'border-cyan-400 dark:border-cyan-800',
-    bg: 'bg-cyan-50 dark:bg-cyan-950/20',
-    text: 'text-cyan-600 dark:text-cyan-400',
-    icon: '💿',
-  },
-  5: {
-    border: 'border-violet-400 dark:border-violet-800',
-    bg: 'bg-violet-50 dark:bg-violet-950/20',
-    text: 'text-violet-600 dark:text-violet-400',
-    icon: '💎',
-  },
-  6: {
-    border: 'border-rose-400 dark:border-rose-800',
-    bg: 'bg-rose-50 dark:bg-rose-950/20',
-    text: 'text-rose-600 dark:text-rose-400',
-    icon: '🎖️',
-  },
-}
-
 function UserLeagueStatus(props: {
   userRow: league_user_info
   userData: User
@@ -473,28 +420,14 @@ function UserLeagueStatus(props: {
   const { userRow, userData, active, cohortSize } = props
   const { division, cohort, rank, mana_earned } = userRow
   const currentDivision = DIVISION_NAMES[division]
-  const divisionStyle = DIVISION_CARD_STYLES[division] ?? DIVISION_CARD_STYLES[1]
 
   return (
-    <div
-      className={clsx(
-        'rounded-lg border-l-4 p-4',
-        'bg-canvas-0 border border-l-4',
-        divisionStyle.border
-      )}
-    >
+    <div className="bg-canvas-0 border-ink-200 border-l-primary-500 rounded-lg border border-l-4 p-4">
       <Row className="flex-wrap items-center gap-3">
         {/* Division badge */}
-        <div
-          className={clsx(
-            'flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-lg',
-            divisionStyle.bg
-          )}
-        >
-          <span className="text-2xl">{divisionStyle.icon}</span>
-          <span className={clsx('text-xs font-semibold', divisionStyle.text)}>
-            {currentDivision}
-          </span>
+        <div className="bg-primary-50 text-primary-700 flex h-14 min-w-14 shrink-0 flex-col items-center justify-center rounded-lg px-2">
+          <TrophyIcon aria-hidden className="h-6 w-6" />
+          <span className="text-xs font-semibold">{currentDivision}</span>
         </div>
 
         {/* User info */}
@@ -504,36 +437,28 @@ function UserLeagueStatus(props: {
               <Avatar
                 avatarUrl={userData.avatarUrl ?? ''}
                 username={userData.username}
+                name={userData.name}
+                userId={userData.id}
                 size="xs"
                 noLink
               />
               <Link
                 href={`/${userData.username}`}
-                className="text-ink-900 inline-flex min-w-0 items-center gap-1 font-medium hover:underline"
+                className="text-ink-900 inline-flex min-w-0 items-center gap-1 font-semibold hover:underline"
               >
                 {userData.name}
                 <UserBadge isBot={userData.isBot} />
               </Link>
             </Row>
           </UserHovercard>
-          <span className="text-ink-500 text-sm">{toLabel(cohort)}</span>
+          <span className="text-ink-600 text-sm">{toLabel(cohort)}</span>
         </Col>
 
         {/* Rank and earnings */}
         <Col className="items-end">
-          <span className="text-ink-900 text-2xl font-bold">#{rank}</span>
-          <span
-            className={clsx(
-              'text-sm font-medium',
-              mana_earned > 0
-                ? 'text-teal-600'
-                : mana_earned < 0
-                  ? 'text-scarlet-500'
-                  : 'text-ink-500'
-            )}
-          >
-            {mana_earned > 0 ? '+' : ''}
-            {formatMoney(mana_earned)}
+          <span className="text-ink-900 text-2xl font-bold tabular-nums">#{rank}</span>
+          <span className="text-ink-700 text-sm font-semibold tabular-nums">
+            {formatMoneyChange(mana_earned)}
           </span>
         </Col>
       </Row>

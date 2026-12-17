@@ -1,4 +1,4 @@
-import { ArrowUpIcon, PlusIcon, XIcon } from '@heroicons/react/solid'
+import { ArrowUpIcon, PlusIcon, XMarkIcon } from '@heroicons/react/20/solid'
 import { sum } from 'lodash'
 
 import { MAX_ANSWERS, MAX_ANSWER_LENGTH } from 'common/answer'
@@ -12,7 +12,7 @@ import type { ValidationErrors } from 'web/lib/validation/contract-validation'
 import type { FormState } from './contextual-editor-panel'
 
 export const inputStyle =
-  'bg-canvas-0 text-ink-1000 border-ink-300 focus:border-primary-500 focus:ring-primary-500 aria-invalid:border-scarlet-500 w-full rounded-lg border px-3 py-2 text-base min-h-11'
+  'bg-canvas-0 text-ink-1000 border-ink-300 focus:border-primary-500 focus:ring-primary-500 aria-invalid:border-error w-full rounded-lg border px-3 py-2 text-base min-h-11'
 
 export function AnswerFields(props: {
   state: FormState
@@ -127,7 +127,7 @@ export function AnswerFields(props: {
               className="text-ink-600 hover:bg-canvas-50 flex h-11 w-8 shrink-0 items-center justify-center rounded-lg sm:w-11"
               aria-label={'Remove ' + name.toLowerCase() + ' ' + (i + 1)}
             >
-              <XIcon className="h-5 w-5" />
+              <XMarkIcon className="h-5 w-5" />
             </button>
           )}
         </div>
@@ -136,7 +136,7 @@ export function AnswerFields(props: {
         <p className="text-ink-700 text-sm">“Other” covers outcomes added after publishing.</p>
       )}
       {errors.answers && (
-        <p id="answers-error" className="text-scarlet-600 text-sm font-semibold">
+        <p id="answers-error" className="text-error text-sm font-semibold">
           {errors.answers}
         </p>
       )}
@@ -217,7 +217,7 @@ export function AnswerFields(props: {
                 </p>
               )}
               {probabilityError && (
-                <p className="text-scarlet-600 text-sm font-semibold">{probabilityError}</p>
+                <p className="text-error text-sm font-semibold">{probabilityError}</p>
               )}
             </div>
           )}

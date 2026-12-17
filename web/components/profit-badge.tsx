@@ -12,7 +12,7 @@ export function ProfitBadge(props: {
     ? 'bg-ink-100 text-ink-500'
     : profitPercent > 0
       ? 'bg-teal-100 text-teal-700'
-      : 'bg-scarlet-100 text-scarlet-700'
+      : 'bg-ink-100 text-ink-700'
   const rounded = round ? Math.round(profitPercent) : profitPercent.toFixed(1)
   if (rounded == 0) return null
   return (

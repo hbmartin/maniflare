@@ -1,21 +1,18 @@
 import clsx from 'clsx'
 import { Tooltip } from 'web/components/widgets/tooltip'
-import { ShieldCheckIcon } from '@heroicons/react/outline'
-import { DAY_MS } from 'common/util/time'
 import ScalesIcon from 'web/lib/icons/scales-icon.svg'
-import Foldy from 'web/public/logo.svg'
 import { Col } from 'web/components/layout/col'
 import { User, UserBan, type UserRole } from 'common/user'
-import { LuSprout } from 'react-icons/lu'
 import { getActiveBlockingBans, getBanTypeDescription } from 'common/ban-utils'
 
-export const isFresh = (createdTime: number) => createdTime > Date.now() - DAY_MS * 14
-
-function BotBadge() {
+// A role or kind of Member, in a neutral outline: what it means is in its tooltip.
+function OutlineBadge(props: { label: string; tooltip: string }) {
   return (
-    <span className="bg-ink-100 text-ink-800 ml-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium">
-      Bot
-    </span>
+    <Tooltip text={props.tooltip} placement="right">
+      <span className="border-ink-300 text-ink-700 ml-1 whitespace-nowrap rounded-full border px-1.5 py-px text-xs font-medium">
+        {props.label}
+      </span>
+    </Tooltip>
   )
 }
 
@@ -65,71 +62,24 @@ export function RestrictedBadge({ user, bans }: { user: RestrictedBadgeUser; ban
   return null
 }
 
-export function UserBadge(props: {
-  isBot?: boolean
-  role?: UserRole
-  fresh?: boolean
-  marketCreator?: boolean
-}) {
-  const { isBot, role, fresh, marketCreator } = props
+export function UserBadge(props: { isBot?: boolean; role?: UserRole; marketCreator?: boolean }) {
+  const { isBot, role, marketCreator } = props
 
-  const badges = []
-  if (isBot) {
-    badges.push(<BotBadge key="bot" />)
-  }
-  if (role === 'admin') {
-    badges.push(<CoreBadge key="core" />)
-  }
-  if (role === 'mod') {
-    badges.push(<ModBadge key="mod" />)
-  }
-  if (fresh) {
-    badges.push(<FreshBadge key="fresh" />)
-  }
-  if (marketCreator) {
-    badges.push(<MarketCreatorBadge key="creator" />)
-  }
-  return <>{badges}</>
-}
-
-// Show a special checkmark next to Core team members
-function CoreBadge() {
   return (
-    <Tooltip text="Admin" placement="right">
-      <Foldy
-        className="stoke-indigo-700 h-4 w-4 stroke-1 hover:rotate-12 dark:stroke-indigo-300"
-        aria-hidden
-      />
-    </Tooltip>
-  )
-}
-
-// Show a normal checkmark next to our mods
-function ModBadge() {
-  return (
-    <Tooltip text="Mod" placement="right">
-      <ShieldCheckIcon
-        className="h-4 w-4 text-purple-700 dark:text-purple-400"
-        aria-hidden="true"
-      />
-    </Tooltip>
-  )
-}
-
-// Show a fresh badge next to new users
-function FreshBadge() {
-  return (
-    <Tooltip text="I'm new here" placement="right">
-      <LuSprout className="h-4 w-4 text-green-500" aria-hidden="true" />
-    </Tooltip>
-  )
-}
-
-function MarketCreatorBadge() {
-  return (
-    <Tooltip text="Market creator" placement="right">
-      <ScalesIcon className="h-4 w-4 text-amber-400" aria-hidden="true" />
-    </Tooltip>
+    <>
+      {isBot && <OutlineBadge label="Bot" tooltip="Bets by script, through the API" />}
+      {role === 'admin' && (
+        <OutlineBadge label="Admin" tooltip="Runs this Club: invitations, roles and settings" />
+      )}
+      {role === 'mod' && (
+        <OutlineBadge label="Mod" tooltip="Keeps markets and comments in good order" />
+      )}
+      {marketCreator && (
+        <Tooltip text="Created this market" placement="right">
+          <ScalesIcon className="text-ink-500 h-4 w-4" aria-label="Market creator" />
+        </Tooltip>
+      )}
+    </>
   )
 }
 
@@ -148,13 +98,7 @@ export const ProfileUsername = (props: {
     <Col>
       <div className={'inline-flex flex-row items-center gap-1 pt-1'}>
         <span className={clsx('break-anywhere', className)}>@{user.username}</span>
-        {
-          <UserBadge
-            isBot={user.isBot}
-            role={user.role}
-            fresh={user.createdTime ? isFresh(user.createdTime) : false}
-          />
-        }
+        <UserBadge isBot={user.isBot} role={user.role} />
         {user.userDeleted ? (
           <span className="ml-1.5 rounded-full bg-yellow-100 px-2.5 py-0.5 text-center text-xs font-medium text-yellow-800 dark:bg-yellow-700 dark:text-yellow-100">
             Deleted
@@ -164,7 +108,11 @@ export const ProfileUsername = (props: {
         ) : null}
       </div>
       {followsYou && (
-        <span className={'bg-ink-200 w-fit self-center rounded-md p-0.5 px-1 text-xs'}>
+        <span
+          className={
+            'border-ink-300 text-ink-700 w-fit self-center whitespace-nowrap rounded-full border px-1.5 py-px text-xs font-medium'
+          }
+        >
           Follows you
         </span>
       )}
