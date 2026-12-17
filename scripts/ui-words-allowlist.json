@@ -45,10 +45,10 @@
       "profit": "Profit on the creator's own Position (per answer) in this one market, which GLOSSARY.md allows."
     },
     "web/components/contract/editable-question-title.tsx": {
-      "question": "'Save question' edits a market's question text (its title), the field the Manage bar's Edit → Question opens; not a Market."
+      "question": "'Save question' edits a market's question text (its title), the field the Manage menu's Edit question opens; not a Market."
     },
-    "web/components/contract/manage-bar.tsx": {
-      "question": "The Edit menu's Question item opens the market's question text (its title), as 'Save question' does; not a Market."
+    "web/components/contract/manage-menu.tsx": {
+      "question": "The Manage menu's Edit question item opens the market's question text (its title), as 'Save question' does; not a Market."
     },
     "web/components/contract/user-positions-table.tsx": {
       "profit": "Holders sorted by Profit/Loss on their Position in this one market, which GLOSSARY.md allows."
