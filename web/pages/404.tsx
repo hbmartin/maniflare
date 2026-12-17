@@ -4,7 +4,7 @@ import Link from 'next/link'
 
 import { Col } from 'web/components/layout/col'
 import { Page } from 'web/components/layout/page'
-import { Title } from 'web/components/widgets/title'
+import { PageHeader } from 'web/components/layout/page-header'
 import { useInstance } from 'web/lib/instance'
 
 // The Worker serves this page, with status 404, for any URL that finds
@@ -18,8 +18,8 @@ export default function Custom404(props: { customText?: string }) {
       <Head>
         <title>{`Page not found · ${name}`}</title>
       </Head>
-      <Col className="mx-auto w-full max-w-md gap-4 px-4 py-16">
-        <Title className="mb-0!">Page not found</Title>
+      <Col className="w-full max-w-xl gap-4 px-4 pb-16 lg:px-8">
+        <PageHeader title="Page not found" />
         <p className="text-ink-700">
           {customText ??
             (marketShaped
@@ -35,11 +35,11 @@ export default function Custom404(props: { customText?: string }) {
             name="q"
             type="search"
             placeholder="Search markets"
-            className="border-ink-300 bg-canvas-0 focus:border-primary-500 focus:ring-primary-500 min-w-0 flex-1 rounded-md border px-3 py-2"
+            className="border-ink-300 bg-canvas-0 focus:border-primary-500 focus:ring-primary-500 min-h-11 min-w-0 flex-1 rounded-md border px-3 py-2"
           />
           <button
             type="submit"
-            className="bg-primary-600 hover:bg-primary-700 rounded-md px-4 py-2 font-semibold text-white"
+            className="bg-primary-500 hover:bg-primary-solid-hover min-h-11 rounded-md px-4 py-2 font-semibold text-white"
           >
             Search
           </button>

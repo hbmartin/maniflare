@@ -5,12 +5,13 @@ import { toast } from 'react-hot-toast'
 import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
+import { SectionHeading } from 'web/components/layout/section-heading'
 import { Row } from 'web/components/layout/row'
-import { NoSEO } from 'web/components/NoSEO'
+import { SEO } from 'web/components/SEO'
 import { Avatar } from 'web/components/widgets/avatar'
 import { ExpandingInput } from 'web/components/widgets/expanding-input'
 import { Input } from 'web/components/widgets/input'
-import { Title } from 'web/components/widgets/title'
 import { ModActionTag } from 'web/components/moderation/mod-action'
 import { useAdmin } from 'web/hooks/use-admin'
 import { api } from 'web/lib/api/api'
@@ -115,17 +116,18 @@ export default function AdminUpdateUserPage() {
 
   return (
     <Page trackPageView={'admin update user page'}>
-      <NoSEO />
-      <div className="mx-8">
-        <Title>
-          Edit a profile
-          <ModActionTag admin className="ml-2 align-middle" />
-        </Title>
+      <SEO
+        title="Edit a profile"
+        description="Change a member's name, photo, bio and links."
+        url="/admin/update-user"
+      />
+      <div className="px-4 pb-10 lg:px-8">
+        <PageHeader title="Edit a profile" tip={<ModActionTag admin className="ml-2" />} />
 
         <Col className="gap-6">
           {/* User Search Section */}
           <div>
-            <h2 className="mb-4 text-lg font-semibold">Find a member</h2>
+            <SectionHeading className="mb-4">Find a member</SectionHeading>
             <div className="relative">
               <Input
                 type="text"
@@ -161,7 +163,7 @@ export default function AdminUpdateUserPage() {
           {/* Selected User Info */}
           {selectedUser && (
             <div className="border-ink-200 rounded-lg border p-6">
-              <h2 className="mb-4 text-lg font-semibold">Selected member</h2>
+              <SectionHeading className="mb-4">Selected member</SectionHeading>
               <Row className="mb-4 items-center gap-4">
                 <Avatar
                   username={selectedUser.username}
@@ -174,7 +176,7 @@ export default function AdminUpdateUserPage() {
                 />
                 <div>
                   <div className="font-medium">@{selectedUser.username}</div>
-                  <div className="text-ink-500 text-sm">ID: {selectedUser.id}</div>
+                  <div className="text-ink-600 text-sm">ID: {selectedUser.id}</div>
                 </div>
               </Row>
 

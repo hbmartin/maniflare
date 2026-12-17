@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Button } from 'web/components/buttons/button'
 import { CopyLinkOrShareButton, CopyLinkRow } from 'web/components/buttons/copy-link-button'
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
+import { SectionHeading } from 'web/components/layout/section-heading'
 import { type Rating, StarRating } from 'web/components/reviews/stars'
 import { ColorSection } from 'web/components/styles/colors'
 import { AlertBox } from 'web/components/widgets/alert-box'
@@ -14,15 +16,15 @@ import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { Select } from 'web/components/widgets/select'
 import ShortToggle from 'web/components/widgets/short-toggle'
 import { RangeSlider, Slider } from 'web/components/widgets/slider'
-import { Subtitle } from 'web/components/widgets/subtitle'
 import { emailError, TextField } from 'web/components/widgets/text-field'
-import { Title } from 'web/components/widgets/title'
+import { SEO } from 'web/components/SEO'
 
 export default function StylePage() {
   return (
-    <Page trackPageView={'styles page'} className="gap-2">
+    <Page trackPageView={'styles page'} className="gap-2 px-4 pb-10 lg:px-8">
+      <SEO title="Design system" description="The components pages are built from." url="/styles" />
       <div>
-        <Title>Design System</Title>
+        <PageHeader title="Design system" />
         <ol className="text-ink-900 list-inside list-decimal">
           <li>keep line lengths between 45 and 75 ch</li>
           <li>use classNames. say no to "just one more prop bro"</li>
@@ -30,17 +32,17 @@ export default function StylePage() {
         </ol>
       </div>
       <ColorSection />
-      <Subtitle>Buttons</Subtitle>
+      <SectionHeading className="mt-6">Buttons</SectionHeading>
       <ButtonSection />
-      <Subtitle>Toggles</Subtitle>
+      <SectionHeading className="mt-6">Toggles</SectionHeading>
       <ToggleSection />
-      <Subtitle>Loading</Subtitle>
+      <SectionHeading className="mt-6">Loading</SectionHeading>
       <div className="flex flex-wrap gap-2">
         <LoadingIndicator size="sm" />
         <LoadingIndicator size="md" />
         <LoadingIndicator />
       </div>
-      <Subtitle>Inputs</Subtitle>
+      <SectionHeading className="mt-6">Inputs</SectionHeading>
       <TextFieldExample />
       <div className="flex flex-wrap gap-2">
         <Input placeholder="Input" />
@@ -51,7 +53,7 @@ export default function StylePage() {
       <ExpandingInput className="w-full" placeholder="ExpandingInput (try typing a lot)" />
       <EditorExample />
       <SliderExample />
-      <Subtitle>Copy Link</Subtitle>
+      <SectionHeading className="mt-6">Copy link</SectionHeading>
       <CopyLinkOrShareButton
         url="www.example.com"
         eventTrackingName={'copy styles link'}
@@ -59,9 +61,9 @@ export default function StylePage() {
       />
       <div />
       <CopyLinkRow url="www.example.com" eventTrackingName={'copy styles link'} />
-      <Subtitle>Other random stuff</Subtitle>
+      <SectionHeading className="mt-6">Other random stuff</SectionHeading>
       <Rating />
-      <AlertBox title="Alert box">this is a warning message!</AlertBox>
+      <AlertBox title="Alert box">This is a warning.</AlertBox>
       <AlertBox title="Alert box with no text" />
     </Page>
   )

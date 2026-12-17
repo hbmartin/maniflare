@@ -1,6 +1,5 @@
 import { Cog6ToothIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
-import Head from 'next/head'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
@@ -20,6 +19,7 @@ import { FollowList } from 'web/components/follow-list'
 import { Col } from 'web/components/layout/col'
 import { Modal } from 'web/components/layout/modal'
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
 import { Row } from 'web/components/layout/row'
 import { QueryUncontrolledTabs, Tabs } from 'web/components/layout/tabs'
 import { MOD_ACTION_TEXT_CLASS, ModActionTag } from 'web/components/moderation/mod-action'
@@ -36,13 +36,10 @@ import { SEO } from 'web/components/SEO'
 import { UserHandles } from 'web/components/user/user-handles'
 import { Linkify } from 'web/components/widgets/linkify'
 import { linkClass } from 'web/components/widgets/site-link'
-import { Title } from 'web/components/widgets/title'
-import { UserLink } from 'web/components/widgets/user-link'
 import { useAdminOrMod } from 'web/hooks/use-admin'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useFollowers, useFollows } from 'web/hooks/use-follows'
 import { useHeaderIsStuck } from 'web/hooks/use-header-is-stuck'
-import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { useLeagueInfo } from 'web/hooks/use-leagues'
 import { usePrivateUser, useUser, useUserWebsocket } from 'web/hooks/use-user'
 import { useUserBans } from 'web/hooks/use-user-bans'
@@ -113,12 +110,10 @@ export default function UserPage(props: ProfileProps) {
 const DeletedUser = () => {
   return (
     <Page trackPageView={'deleted user profile'}>
-      <Head>
-        <meta name="robots" content="noindex, nofollow" />
-      </Head>
-      <div className="flex h-full flex-col items-center justify-center">
-        <Title>Deactivated member</Title>
-        <p>This member has been deactivated.</p>
+      <SEO title="Deactivated member" description="This member has been deactivated." />
+      <div className="px-4 pb-16 lg:px-8">
+        <PageHeader title="Deactivated member" />
+        <p className="text-ink-700">This member has been deactivated.</p>
       </div>
     </Page>
   )
@@ -127,7 +122,6 @@ const DeletedUser = () => {
 function UserProfile(props: ProfileProps) {
   const { rating, shouldIgnoreUser, reviewCount, averageRating, stats } = props
   const user = useUserWebsocket(props.user.id) ?? props.user
-  const isMobile = useIsMobile()
   const currentUser = useUser()
   const isCurrentUser = user.id === currentUser?.id
   const [followsYou, setFollowsYou] = useState(false)
@@ -172,33 +166,22 @@ function UserProfile(props: ProfileProps) {
       />
 
       <Col className="relative">
-        {isMobile && (
-          <Row className="bg-canvas-0 sticky top-0 z-10 h-12 w-full justify-between gap-1">
-            <BackButton className="px-6" />
-            <div
-              className={clsx(
-                'self-center opacity-0 transition-opacity first:ml-4',
-                headerStuck && 'opacity-100'
-              )}
-              role="button"
-              // Only reachable while shown (it fades in once the header sticks).
-              tabIndex={headerStuck ? 0 : -1}
-              aria-hidden={!headerStuck}
+        {/* The Member's name stays in view once the heading scrolls away. */}
+        <div className="bg-canvas-0/95 sticky top-(--sticky-top) z-20 flex h-12 w-full items-center gap-1 backdrop-blur-sm">
+          <BackButton className="min-h-11 px-4" />
+          {headerStuck && (
+            <button
+              type="button"
+              className="text-ink-1000 min-h-11 min-w-0 truncate font-semibold"
+              aria-label={`${user.name}, back to top`}
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  window.scrollTo({ top: 0, behavior: 'smooth' })
-                }
-              }}
             >
-              <UserLink user={user} noLink />
-            </div>
-            <span />
-          </Row>
-        )}
+              {user.name}
+            </button>
+          )}
+        </div>
 
-        <div ref={titleRef} className="lg:mt-4">
+        <div ref={titleRef}>
           <ProfileHeader
             user={user}
             stats={stats}
@@ -572,18 +555,21 @@ function AchievementBadgeCard(props: {
 
   return (
     <div
-      className="border-ink-200 group relative rounded-xl border p-px transition-shadow hover:shadow-lg"
+      className={clsx(
+        'group relative rounded-xl border transition-shadow hover:shadow-lg',
+        bucket === 'To earn' ? 'border-ink-200' : 'border-primary-300'
+      )}
       aria-label={title}
     >
       {rank != null && rank <= 20000 && (
         <div className="absolute right-0 top-0 z-20">
-          <div className="bg-primary-500 rounded-bl-lg px-2 py-1 text-sm font-semibold tabular-nums text-white shadow-xs">
+          <div className="bg-primary-500 rounded-bl-lg rounded-tr-xl px-2 py-1 text-sm font-semibold tabular-nums text-white">
             #{rank}
           </div>
         </div>
       )}
-      <div className="h-full rounded-xl">
-        <div className="bg-canvas-0 flex h-full flex-col items-center space-y-3 rounded-[11px] px-4 pb-6 pt-6">
+      <div className="h-full">
+        <div className="bg-canvas-0 flex h-full flex-col items-center space-y-3 rounded-xl px-4 pb-6 pt-6">
           <div
             className={clsx(
               ' ring-ink-300/50 flex h-32 w-32 items-center justify-center overflow-hidden rounded-full ring-1',

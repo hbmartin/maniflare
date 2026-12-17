@@ -4,11 +4,11 @@ import { groupBy } from 'lodash'
 import { User } from 'common/user'
 import { Col } from 'web/components/layout/col'
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
+import { SectionHeading } from 'web/components/layout/section-heading'
 import { Row } from 'web/components/layout/row'
 import { CreateLinksButton } from 'web/components/manalinks/create-links-button'
 import { SEO } from 'web/components/SEO'
-import { Subtitle } from 'web/components/widgets/subtitle'
-import { Title } from 'web/components/widgets/title'
 import { withServerApi } from 'web/lib/api/server-api'
 import { linkClaimed, ManalinkCardFromView } from 'web/components/manalink-card'
 import { Pagination } from 'web/components/widgets/pagination'
@@ -48,26 +48,25 @@ export default function ManalinksPage(props: { user: User; userLinks: LinkAndCla
     <Page trackPageView={'manalinks page'}>
       <SEO
         title="Manalinks"
-        description="Send mana to other members with a link"
+        description="Links that pay mana to the member who claims them."
         url="/admin/manalinks"
       />
-      <Col className="mt-6 w-full px-8">
-        <Row className="items-start justify-between">
-          <Title>Manalinks</Title>
+      <Col className="w-full px-4 pb-10 lg:px-8">
+        <PageHeader title="Manalinks">
           <CreateLinksButton
             user={user}
             highlightedSlug={highlightedSlug}
             setHighlightedSlug={setHighlightedSlug}
           />
-        </Row>
+        </PageHeader>
         <p>
           Create links that pay mana to the member who opens one and selects Claim. Share them
           anywhere members will see them.
         </p>
 
-        <Row className="items-baseline justify-between">
-          <Subtitle>Your Manalinks</Subtitle>
-          <Row className="text-ink-500 items-center gap-4 text-sm">
+        <Row className="mb-2 mt-6 flex-wrap items-center justify-between gap-2">
+          <SectionHeading>Your Manalinks</SectionHeading>
+          <Row className="text-ink-600 items-center gap-4 text-sm">
             Include claimed and expired links
             <ShortToggle
               ariaLabel="Include claimed and expired links"
@@ -79,7 +78,7 @@ export default function ManalinksPage(props: { user: User; userLinks: LinkAndCla
         {canSend ? (
           <ManalinksDisplay items={displayedLinks} highlightedSlug={highlightedSlug} />
         ) : (
-          <p className="text-ink-500">{message}</p>
+          <p className="text-ink-600">{message}</p>
         )}
       </Col>
     </Page>
@@ -94,7 +93,7 @@ function ManalinksDisplay(props: { items: LinkAndClaims[]; highlightedSlug: stri
   const displayedItems = items.slice(start, end)
 
   if (items.length === 0) {
-    return <p className="text-ink-500">You don't have any active Manalinks.</p>
+    return <p className="text-ink-600">You don't have any active Manalinks.</p>
   } else {
     return (
       <>

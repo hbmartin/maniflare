@@ -11,33 +11,31 @@ import { ConfettiOnDemand } from '../confetti-on-demand'
 import { Footer } from '../footer'
 import { BanBanner } from '../moderation/ban-banner'
 import { MobileClubHeader } from '../nav/mobile-club-header'
-import { Col } from './col'
+import styles from './page.module.css'
 
+/**
+ * How wide a page's column is (decision Q28): `normal`, about 720 px, for
+ * pages that are read; `wide`, about 960 px, for the market page, the Club
+ * and My bets. Both start at the same left edge, beside the sidebar.
+ */
+type PageWidth = 'normal' | 'wide'
+
+/**
+ * Every page's shell: the phone header, the page's one `<main>`, and the
+ * footer after it. The document itself scrolls, on phones too (decision
+ * Q40), and the header and the bottom navigation stay in view. Something
+ * that sticks to the top of the page sticks at `top-(--sticky-top)`, under
+ * the phone header.
+ */
 export function Page(props: {
   trackPageView: string | false
   trackPageProps?: Record<string, any>
+  width?: PageWidth
   className?: string
   children?: ReactNode
-  renderContent?: (mobileMenu: ReactNode) => ReactNode
-  hideSidebar?: boolean
-  hideBottomBar?: boolean
   hideFooter?: boolean
-  banner?: ReactNode
-  // Desktop only: a column in the right margin, beside the content, that
-  // stays in view while the page scrolls.
-  rightSidebar?: ReactNode
 }) {
-  const {
-    trackPageView,
-    trackPageProps,
-    children,
-    renderContent,
-    className,
-    hideSidebar,
-    hideBottomBar,
-    banner,
-    rightSidebar,
-  } = props
+  const { trackPageView, trackPageProps, width = 'normal', children, className } = props
 
   useTracking(trackPageView ? `view ${trackPageView}` : undefined, trackPageProps)
   const isMobile = useIsMobile()
@@ -59,27 +57,24 @@ export function Page(props: {
     }
   }, [user?.id])
 
-  const [isIOS, setIsIOS] = useState(false)
-  useEffect(() => {
-    // Only use scroll container on iOS
-    const iosCheck = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream
-    setIsIOS(iosCheck)
-  }, [])
-
+  // Phones reach the avatar menu from the header, on every page; a
+  // signed-out visitor's pages bring their own.
+  const header = user !== null
   return (
     <>
       <ConfettiOnDemand />
-      <Col
-        data-page-sidebar={!hideSidebar || undefined}
-        data-page-aside={!!rightSidebar || undefined}
-        data-page-bottom-navigation={!hideBottomBar || undefined}
+      <div
+        data-page-sidebar
+        data-page-bottom-navigation
+        data-page-width={width}
+        data-phone-header={header || undefined}
         className={clsx(
-          !hideBottomBar && 'pb-(--bottom-nav-height) lg:pb-0', // bottom bar padding
-          'text-ink-1000 mx-auto min-h-dvh w-full',
-          rightSidebar
-            ? 'max-w-[1176px] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(260px,29%)]'
-            : 'max-w-[840px]',
-          isMobile && isIOS && 'page-scroll-container' // Add scrollable container only on iOS
+          styles.page,
+          'text-ink-1000 flex min-h-dvh w-full min-w-0 flex-col',
+          // Room for the bottom navigation, so it never covers the end of the page.
+          'pb-(--bottom-nav-height) lg:pb-0',
+          width === 'wide' ? 'max-w-240' : 'max-w-180',
+          'mx-auto lg:mx-0'
         )}
       >
         <Toaster
@@ -92,21 +87,13 @@ export function Page(props: {
             },
           }}
         />
-        {/* Phones reach the avatar menu here, on every page; a signed-out
-            visitor's pages bring their own. */}
-        {!hideSidebar && user !== null && <MobileClubHeader />}
+        {header && <MobileClubHeader />}
         <main id="main-content" className={clsx('flex min-w-0 flex-1 flex-col', className)}>
-          {banner}
           {user && <BanBanner bans={bans} />}
-          {renderContent ? renderContent(null) : children}
+          {children}
         </main>
-        {rightSidebar && (
-          <aside className="sticky top-0 hidden max-h-dvh self-start overflow-y-auto px-4 lg:block">
-            {rightSidebar}
-          </aside>
-        )}
         {!props.hideFooter && <Footer />}
-      </Col>
+      </div>
     </>
   )
 }

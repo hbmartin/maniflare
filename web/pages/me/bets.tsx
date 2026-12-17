@@ -12,6 +12,7 @@ import { APIError } from 'common/api/utils'
 import type { User } from 'common/user'
 import type { ApiCaller } from 'common/util/api'
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
 import { NavIcon } from 'web/components/nav/nav-icons'
 import { BetListItem } from 'web/components/portfolio/bet-list-item'
 import { MoneySummary } from 'web/components/portfolio/money-summary'
@@ -75,13 +76,13 @@ type PageProps = {
 export default function MyBetsPage(props: PageProps | { failed: true }) {
   const router = useRouter()
   return (
-    <Page trackPageView="my bets" className="px-4 pb-10 pt-4 sm:px-6 lg:pt-8" hideFooter>
+    <Page trackPageView="my bets" width="wide" className="px-4 pb-10 lg:px-8" hideFooter>
       <SEO
         title="My bets"
         description="Your net worth, bets, limit orders, markets and history."
         shouldIgnore
       />
-      <h1 className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">My bets</h1>
+      <PageHeader title="My bets" sticky />
       {'failed' in props ? (
         <div className="my-6 text-center" role="alert">
           Couldn’t load your bets.{' '}

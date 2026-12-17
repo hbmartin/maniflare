@@ -1,16 +1,14 @@
 import { Contract } from 'common/contract'
-import { Col } from '../layout/col'
-import { LoadingIndicator } from '../widgets/loading-indicator'
 import { LoadMoreUntilNotVisible } from 'web/components/widgets/visibility-observer'
-import { FeedContractCard } from './feed-contract-card'
+import { LoadingIndicator } from '../widgets/loading-indicator'
+import { ContractsTable } from './contracts-table'
 
+/** Markets embedded in a comment or description: a market card each. */
 export function ContractsGrid(props: {
   contracts: Contract[] | undefined
   loadMore?: () => Promise<boolean>
-  trackingPostfix?: string
-  breakpointColumns?: { [key: string]: number }
 }) {
-  const { contracts, loadMore, trackingPostfix } = props
+  const { contracts, loadMore } = props
   if (contracts === undefined) {
     return <LoadingIndicator />
   }
@@ -20,16 +18,9 @@ export function ContractsGrid(props: {
   }
 
   return (
-    <Col className="gap-2">
-      {contracts.map((contract) => (
-        <FeedContractCard
-          contract={contract}
-          key={contract.id}
-          trackingPostfix={trackingPostfix}
-          size={'sm'}
-        />
-      ))}
+    <div className="border-ink-200 bg-canvas-0 overflow-hidden rounded-2xl border">
+      <ContractsTable contracts={contracts} />
       {loadMore && <LoadMoreUntilNotVisible loadMore={loadMore} />}
-    </Col>
+    </div>
   )
 }

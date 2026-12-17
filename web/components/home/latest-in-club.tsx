@@ -5,6 +5,7 @@ import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-i
 import type { APIResponse } from 'common/api/schema'
 import { contractPath } from 'common/contract'
 import { formatMoney } from 'common/util/format'
+import { SectionHeading } from 'web/components/layout/section-heading'
 import { MemberAvatar } from 'web/components/markets/member-avatar'
 import { TimeText } from 'web/components/widgets/date-text'
 import { usePageShownCount } from 'web/hooks/use-page-visible'
@@ -60,18 +61,20 @@ export function LatestInClub() {
       aria-labelledby="club-latest-title"
       className="bg-canvas-0 border-ink-200 rounded-2xl border px-4 py-3"
     >
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="club-latest-title" className="text-ink-1000 text-lg font-bold">
-          Latest in the club
-        </h2>
-        <Link
-          href="/club"
-          aria-label="See all club activity"
-          className="text-primary-700 inline-flex min-h-11 items-center text-sm font-semibold"
-        >
-          See all
-        </Link>
-      </div>
+      <SectionHeading
+        id="club-latest-title"
+        end={
+          <Link
+            href="/club"
+            aria-label="See all club activity"
+            className="text-primary-700 inline-flex min-h-11 items-center text-sm font-semibold"
+          >
+            See all
+          </Link>
+        }
+      >
+        Latest in the club
+      </SectionHeading>
       <ul>
         {items.map((item) => (
           <li key={item.id} className="flex min-h-11 items-start gap-2 py-1.5 text-sm leading-5">

@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react'
+import { BanknotesIcon, CheckCircleIcon } from '@heroicons/react/24/outline'
 import { User } from 'common/user'
 import { canTakeLoans } from 'common/loans'
 import { LoansModal } from 'web/components/profile/loans-modal'
@@ -10,7 +11,6 @@ import { Button } from 'web/components/buttons/button'
 import clsx from 'clsx'
 import { dailyStatsClass } from 'web/components/home/daily-stat-style'
 import { Row } from 'web/components/layout/row'
-import { GiOpenChest, GiTwoCoins } from 'react-icons/gi'
 import { TRADE_TERM } from 'common/envs/constants'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { DAY_MS } from 'common/util/time'
@@ -67,14 +67,14 @@ export function DailyLoan(props: {
     try {
       const result = await api('claim-free-loan', {})
       if (result.success) {
-        toast.success(`Claimed ${formatMoney(result.amount)} daily free loan`)
+        toast.success(`Claimed a daily loan of ${formatMoney(result.amount)}.`)
         refreshFreeLoan()
         refreshPortfolio?.()
       } else {
         setJustClaimed(false) // Revert if failed
       }
     } catch (error: any) {
-      toast.error(error?.message || 'Failed to claim free loan')
+      toast.error(error?.message || 'Couldn’t claim the daily loan.')
       setJustClaimed(false) // Revert on error
     } finally {
       setIsClaiming(false)
@@ -89,10 +89,10 @@ export function DailyLoan(props: {
     }
 
     if (canClaimFreeLoan && !isClaiming) {
-      // Golden chest - auto claim
+      // A loan is waiting: claim it
       handleClaimFreeLoan()
     } else {
-      // Brown chest - open daily free loan modal
+      // Nothing to claim: show what the daily loan is and why
       setShowFreeLoanModal(true)
     }
   }, [canClaimFreeLoan, isClaiming, handleClaimFreeLoan, userCanTakeLoans])
@@ -115,9 +115,9 @@ export function DailyLoan(props: {
   const isButtonDisabled = hasNoEligiblePositions
 
   const getTooltipText = () => {
-    if (isLoading) return 'Loading...'
+    if (isLoading) return 'Loading…'
     if (canClaimFreeLoan && freeLoanAmount >= 1) {
-      return `Claim ${formatMoney(freeLoanAmount)} daily free loan`
+      return `Claim a daily loan of ${formatMoney(freeLoanAmount)}`
     }
     if (alreadyClaimedToday) {
       return 'Daily loan already claimed'
@@ -139,6 +139,8 @@ export function DailyLoan(props: {
       <>
         <Tooltip text={tooltipText} placement={'bottom'}>
           <button
+            type="button"
+            aria-label={'Loan: ' + getTooltipText()}
             onClick={isButtonDisabled ? undefined : handleChestClick}
             disabled={isClaiming || isButtonDisabled}
             className={clsx(
@@ -153,12 +155,12 @@ export function DailyLoan(props: {
           >
             <Row className={clsx('items-center justify-center whitespace-nowrap px-1')}>
               {isGolden ? (
-                <GiTwoCoins className="h-6 w-6 text-amber-500" />
+                <BanknotesIcon aria-hidden className="text-primary-700 h-6 w-6" />
               ) : (
-                <GiOpenChest className="h-6 w-6 text-amber-700" />
+                <CheckCircleIcon aria-hidden className="text-ink-600 h-6 w-6" />
               )}
             </Row>
-            <div className="text-ink-600 text-xs">Loan</div>
+            <div className="text-ink-700 text-xs">Loan</div>
           </button>
         </Tooltip>
         {showFreeLoanModal && (
@@ -187,7 +189,7 @@ export function DailyLoan(props: {
       >
         <Button
           className={className}
-          color={'indigo-outline'}
+          color={'gray-outline'}
           size={'md'}
           onClick={(e) => {
             e.stopPropagation()

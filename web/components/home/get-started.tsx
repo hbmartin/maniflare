@@ -4,6 +4,7 @@ import Link from 'next/link'
 
 import { QUEST_DETAILS } from 'common/quest'
 import { formatMoney } from 'common/util/format'
+import { SECTION_HEADING_CLASS } from 'web/components/layout/section-heading'
 import type { Step, StepKey } from './get-started-steps'
 
 const STEPS: Record<StepKey, { title: string; hint: string; href?: string }> = {
@@ -32,10 +33,10 @@ export function GetStarted(props: { steps: Step[]; onDismiss: () => void }) {
       className="bg-canvas-0 border-ink-200 rounded-2xl border px-4 py-3"
     >
       <div className="flex items-center gap-3">
-        <h2 id="get-started-title" className="text-ink-1000 text-lg font-bold">
+        <h2 id="get-started-title" className={SECTION_HEADING_CLASS}>
           Get started
         </h2>
-        <span className="text-ink-600 text-sm">
+        <span className="text-ink-600 text-sm tabular-nums">
           {done} of {steps.length} done
         </span>
         <button
@@ -63,7 +64,10 @@ export function GetStarted(props: { steps: Step[]; onDismiss: () => void }) {
               <div className="min-w-0">
                 <p className={clsx('font-semibold', done ? 'text-ink-600' : 'text-ink-1000')}>
                   {href && !done ? (
-                    <Link href={href} className="text-primary-700 hover:underline">
+                    <Link
+                      href={href}
+                      className="text-primary-700 inline-flex min-h-11 items-center hover:underline"
+                    >
                       {title}
                     </Link>
                   ) : (

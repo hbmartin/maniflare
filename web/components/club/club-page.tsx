@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { ReactNode } from 'react'
 
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
 import { SEO } from 'web/components/SEO'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 
@@ -28,17 +29,16 @@ export function ClubPage(props: {
   const { tab, description, url, children } = props
   const current = CLUB_TABS.find((t) => t.tab === tab) ?? CLUB_TABS[0]
   return (
-    <Page trackPageView={`club ${tab}`}>
+    <Page trackPageView={`club ${tab}`} width="wide">
       <SEO
         title={tab === 'activity' ? 'Club' : `${current.label} · Club`}
         description={description}
         url={url ?? current.href}
       />
-      <div className="flex w-full flex-col gap-4 px-4 pb-8 pt-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h1 className="text-ink-1000 text-2xl font-semibold">Club</h1>
+      <div className="flex w-full flex-col gap-4 px-4 pb-8 lg:px-8">
+        <PageHeader title="Club" className="pb-0">
           <ClubLinks />
-        </div>
+        </PageHeader>
         <ClubTabs tab={tab} />
         {children}
       </div>
@@ -70,7 +70,10 @@ function ClubLinks() {
 function ClubTabs(props: { tab: ClubTab }) {
   const { tab } = props
   return (
-    <nav aria-label="Club" className="border-ink-200 -mx-4 overflow-x-auto border-b px-4">
+    <nav
+      aria-label="Club"
+      className="border-ink-200 -mx-4 overflow-x-auto border-b px-4 lg:mx-0 lg:px-0"
+    >
       <ul className="-mb-px flex gap-1">
         {CLUB_TABS.map((t) => {
           const selected = t.tab === tab

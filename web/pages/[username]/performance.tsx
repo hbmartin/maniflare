@@ -1,4 +1,3 @@
-import clsx from 'clsx'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
@@ -6,13 +5,14 @@ import type { ReactNode } from 'react'
 import type { APIResponse } from 'common/api/schema'
 import { CALIBRATION_MIN_MARKETS } from 'common/calibration'
 import type { User } from 'common/user'
-import { formatMoneyChange, formatWithCommas, getMoneyNumber } from 'common/util/format'
+import { formatMoneyChange, formatWithCommas } from 'common/util/format'
 import { CalibrationChart, SAMPLE_CALIBRATION } from 'web/components/calibration/calibration-chart'
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
+import { SectionHeading } from 'web/components/layout/section-heading'
 import { SEO } from 'web/components/SEO'
 import { Avatar } from 'web/components/widgets/avatar'
 import { InfoTip } from 'web/components/widgets/info-tip'
-import { Title } from 'web/components/widgets/title'
 import { withServerApi } from 'web/lib/api/server-api'
 
 // The chart code isn't needed for the first paint; the placeholder keeps its
@@ -41,18 +41,19 @@ export default function PerformancePage(props: Props) {
     <Page
       trackPageView={'user performance page'}
       trackPageProps={{ username: user.username }}
-      className="px-4 pb-10 pt-4 sm:px-6 lg:pt-8"
+      className="px-4 pb-10 lg:px-8"
     >
       <SEO
-        title={`${user.name} · Performance`}
+        title="Performance"
         description="Betting profit and calibration"
         url={`/${user.username}/performance`}
       />
       <div className="flex max-w-3xl flex-col gap-8">
-        <header className="flex flex-col gap-2">
+        <div className="flex flex-col">
+          <PageHeader title="Performance" className="pb-1" />
           <Link
             href={`/${user.username}`}
-            className="text-ink-700 flex w-fit items-center gap-2 font-semibold hover:underline"
+            className="text-ink-700 flex min-h-11 w-fit items-center gap-2 font-semibold hover:underline"
           >
             <Avatar
               username={user.username}
@@ -64,15 +65,10 @@ export default function PerformancePage(props: Props) {
             />
             {user.name}
           </Link>
-          <h1 className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">
-            Performance
-          </h1>
-        </header>
+        </div>
 
         <section aria-labelledby="betting-profit" className="flex flex-col gap-3">
-          <h2 id="betting-profit" className="text-ink-1000 text-xl font-bold">
-            Betting profit
-          </h2>
+          <SectionHeading id="betting-profit">Betting profit</SectionHeading>
           <dl className="grid grid-cols-2 gap-3">
             <Tile name="All time" amount={performanceStats.totalProfit}>
               What {user.name}’s bets have won or lost: net worth minus all mana received any other
@@ -90,17 +86,20 @@ export default function PerformancePage(props: Props) {
         </section>
 
         <section aria-labelledby="calibration" className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="calibration" className="text-ink-1000 text-xl font-bold">
-              Calibration
-            </h2>
-            <Link
-              href="/club/calibration"
-              className="text-primary-700 inline-flex min-h-11 items-center font-semibold hover:underline"
-            >
-              Club calibration
-            </Link>
-          </div>
+          <SectionHeading
+            id="calibration"
+            className="flex-wrap"
+            end={
+              <Link
+                href="/club/calibration"
+                className="text-primary-700 inline-flex min-h-11 items-center font-semibold hover:underline"
+              >
+                Club calibration
+              </Link>
+            }
+          >
+            Calibration
+          </SectionHeading>
           <p className="text-ink-700">
             How closely the chances {user.name} bet toward match what happened: of the outcomes bet
             toward 70%, about 70% should happen. The closer the dots are to the diagonal, the
@@ -122,19 +121,13 @@ export default function PerformancePage(props: Props) {
 
 function Tile(props: { name: string; amount: number; children: ReactNode }) {
   const { name, amount, children } = props
-  const sign = Math.sign(getMoneyNumber(amount))
   return (
     <div className="bg-canvas-50 rounded-xl px-4 py-3">
       <dt className="text-ink-700 flex items-center text-sm font-semibold">
         {name}
         <InfoTip title={'Betting profit, ' + name.toLowerCase()}>{children}</InfoTip>
       </dt>
-      <dd
-        className={clsx(
-          'text-2xl font-bold tabular-nums sm:text-3xl',
-          sign > 0 ? 'text-teal-700' : sign < 0 ? 'text-ink-700' : 'text-ink-1000'
-        )}
-      >
+      <dd className="text-ink-1000 text-2xl font-bold tabular-nums sm:text-3xl">
         {formatMoneyChange(amount)}
       </dd>
     </div>
@@ -173,8 +166,9 @@ function CalibrationEmpty(props: { markets: number; name: string }) {
 function DeletedUser() {
   return (
     <Page trackPageView={'deleted user calibration'}>
-      <div className="flex h-full flex-col items-center justify-center">
-        <Title>Deactivated member</Title>
+      <SEO title="Deactivated member" description="This member has been deactivated." />
+      <div className="flex flex-col px-4 lg:px-8">
+        <PageHeader title="Deactivated member" />
         <p>This member has been deactivated.</p>
       </div>
     </Page>

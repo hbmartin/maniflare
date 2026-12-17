@@ -5,10 +5,10 @@ import type { JobStatus } from 'common/api/admin-types'
 import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
 import { Row } from 'web/components/layout/row'
-import { NoSEO } from 'web/components/NoSEO'
 import { RelativeTimestamp } from 'web/components/relative-timestamp'
-import { Title } from 'web/components/widgets/title'
+import { SEO } from 'web/components/SEO'
 import { useAdmin } from 'web/hooks/use-admin'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useInstance } from 'web/lib/instance'
@@ -31,9 +31,13 @@ export default function JobsPage() {
 
   return (
     <Page trackPageView={'admin jobs page'}>
-      <NoSEO />
-      <Col className="mx-auto w-full max-w-3xl gap-4 px-4">
-        <Title>Scheduled jobs</Title>
+      <SEO
+        title="Scheduled jobs"
+        description="Last runs, failures and manual runs."
+        url="/admin/jobs"
+      />
+      <Col className="w-full gap-4 px-4 pb-10 lg:px-8">
+        <PageHeader title="Scheduled jobs" className="pb-0" />
         <p className="text-ink-600 text-sm">
           Schedules are croner patterns, seconds first. Those that name an hour or a day keep{' '}
           {timezone} time; the others run on a fixed interval.
@@ -78,11 +82,11 @@ function JobRow(props: { job: JobStatus; onRun: () => void }) {
           Run now
         </Button>
       </Row>
-      <Row className="text-ink-500 flex-wrap gap-x-4 text-xs">
+      <Row className="text-ink-600 flex-wrap gap-x-4 text-xs">
         <span>
           <code>{job.schedule}</code> · {job.mode}
         </span>
-        {job.running && <span className="text-primary-600">Running</span>}
+        {job.running && <span className="text-primary-700">Running</span>}
         <span>
           Last started{' '}
           {job.lastStartTime ? <RelativeTimestamp time={job.lastStartTime} /> : 'never'}

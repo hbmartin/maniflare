@@ -17,11 +17,12 @@ import { RouteHealthTable } from 'web/components/admin/analytics/route-health-ta
 import { WebAnalyticsCard } from 'web/components/admin/analytics/web-analytics-card'
 import { Col } from 'web/components/layout/col'
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
+import { SectionHeading } from 'web/components/layout/section-heading'
 import { Row } from 'web/components/layout/row'
-import { NoSEO } from 'web/components/NoSEO'
+import { SEO } from 'web/components/SEO'
 import { ChoicesToggleGroup } from 'web/components/widgets/choices-toggle-group'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
-import { Title } from 'web/components/widgets/title'
 import { Button } from 'web/components/buttons/button'
 import { useAdmin } from 'web/hooks/use-admin'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
@@ -56,18 +57,21 @@ export default function AnalyticsPage() {
   if (!isAdmin) return null
 
   return (
-    <Page trackPageView="admin analytics page">
-      <NoSEO />
-      <Col className="mx-auto w-full max-w-5xl gap-8 px-4 pb-8">
-        <Row className="flex-wrap items-center justify-between gap-4">
-          <Title className="mb-0!">Analytics</Title>
+    <Page trackPageView="admin analytics page" width="wide">
+      <SEO
+        title="Analytics"
+        description="Events, API and page health, jobs, emails and live updates."
+        url="/admin/analytics"
+      />
+      <Col className="w-full gap-8 px-4 pb-8 lg:px-8">
+        <PageHeader title="Analytics" className="pb-0">
           <ChoicesToggleGroup
             currentChoice={period}
             choicesMap={PERIOD_CHOICES}
             setChoice={(choice) => setPeriod(choice as AnalyticsPeriod)}
             ariaLabel="Period"
           />
-        </Row>
+        </PageHeader>
         {userId && <MemberFilter userId={userId} />}
         <ReportPanel
           key={JSON.stringify([period, userId ?? null])}
@@ -134,8 +138,8 @@ function Section(props: { title: string; note?: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
       <div>
-        <h2 className="text-lg font-semibold">{title}</h2>
-        {note && <p className="text-ink-500 text-sm">{note}</p>}
+        <SectionHeading>{title}</SectionHeading>
+        {note && <p className="text-ink-600 text-sm">{note}</p>}
       </div>
       {children}
     </section>
@@ -149,7 +153,10 @@ function MemberFilter(props: { userId: string }) {
       <span>
         Showing one member: <strong>{user ? `@${user.username}` : props.userId}</strong>
       </span>
-      <Link href="/admin/analytics" className="text-primary-700 hover:underline">
+      <Link
+        href="/admin/analytics"
+        className="text-primary-700 inline-flex min-h-11 items-center hover:underline"
+      >
         Show everyone
       </Link>
     </Row>
@@ -163,7 +170,7 @@ function Failed(props: { message: string; retry: () => void }) {
       role="alert"
     >
       <span>The report couldn't be loaded.</span>
-      <span className="text-ink-500">{props.message}</span>
+      <span className="text-ink-600">{props.message}</span>
       <Button size="xs" color="gray-outline" onClick={props.retry}>
         Retry
       </Button>
@@ -186,7 +193,7 @@ function Unavailable(props: {
       ) : (
         <>
           Cloudflare's Analytics SQL API didn't answer the query.
-          {report.message && <span className="text-ink-500 block pt-1">{report.message}</span>}
+          {report.message && <span className="text-ink-600 block pt-1">{report.message}</span>}
           <Button className="mt-2" size="xs" color="gray-outline" onClick={retry}>
             Retry
           </Button>

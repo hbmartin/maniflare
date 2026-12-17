@@ -1,16 +1,10 @@
 import { Answer } from 'common/answer'
 import { FullMarketSearchResult } from 'common/api/market-search-types'
 import { Contract } from 'common/contract'
-import { buildArray } from 'common/util/array'
-import { Key } from 'react'
+import { MarketRow } from 'web/components/markets/market-row'
+import { useMarketCardDetails } from 'web/components/markets/use-market-card-details'
 import type { SearchParams } from 'web/components/search/search-filters'
-import {
-  actionColumn,
-  liquidityColumn,
-  probColumn,
-  traderColumn,
-} from './contract-table-col-formats'
-import { ContractRow } from './contracts-table'
+import { Action } from './contract-table-action'
 
 type CombinedResultsProps = {
   contracts: FullMarketSearchResult[]
@@ -23,6 +17,7 @@ type CombinedResultsProps = {
   hasBets?: boolean
 }
 
+/** Search results, a topic's markets and a profile's Markets: a market card each. */
 export function CombinedResults(props: CombinedResultsProps) {
   const {
     contracts,
@@ -31,32 +26,28 @@ export function CombinedResults(props: CombinedResultsProps) {
     answersByContractId,
     hideAvatars,
     hideActions,
-    hasBets,
   } = props
+  const details = useMarketCardDetails(contracts.map((c) => c.id))
 
   if (!contracts.length) return null
 
-  const contractDisplayColumns = buildArray([
-    traderColumn,
-    liquidityColumn,
-    probColumn,
-    !hideActions && actionColumn,
-  ])
-
   return (
-    <>
+    <ul
+      aria-label="Markets"
+      className="divide-ink-200 border-ink-200 bg-canvas-0 divide-y overflow-hidden border-y sm:rounded-2xl sm:border"
+    >
       {contracts.map((contract) => (
-        <ContractRow
-          key={contract.id as Key}
+        <MarketRow
+          key={contract.id}
           contract={contract}
-          onClick={onContractClick ? () => onContractClick(contract) : undefined}
-          highlighted={highlightContractIds?.includes(contract.id)}
+          details={details.get(contract.id)}
           answers={answersByContractId?.[contract.id]}
-          hideAvatar={hideAvatars}
-          columns={contractDisplayColumns}
-          showPosition={hasBets}
+          hideCreator={hideAvatars}
+          actions={hideActions ? undefined : <Action contract={contract} />}
+          onSelect={onContractClick ? () => onContractClick(contract) : undefined}
+          selected={highlightContractIds?.includes(contract.id)}
         />
       ))}
-    </>
+    </ul>
   )
 }

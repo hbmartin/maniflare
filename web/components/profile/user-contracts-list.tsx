@@ -116,7 +116,7 @@ export function UserContractsList(props: {
         />
       </Row>
 
-      <Col className="bg-canvas-0 sticky -top-px z-20">
+      <Col className="bg-canvas-0 sticky top-[calc(var(--sticky-top,0px)-1px)] z-20">
         <SearchInput
           value={query}
           setValue={setQuery}

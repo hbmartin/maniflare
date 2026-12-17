@@ -12,8 +12,10 @@ import clsx from 'clsx'
 import Link from 'next/link'
 import {
   CheckCircleIcon,
+  CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
+  ClipboardDocumentIcon,
   XCircleIcon,
 } from '@heroicons/react/20/solid'
 
@@ -21,6 +23,8 @@ import { instanceDateString, instanceTimezone } from 'common/instance-timezone'
 import { movePuzzleCard } from 'web/lib/predictle'
 import { InfoTip } from 'web/components/widgets/info-tip'
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
+import { SectionHeading } from 'web/components/layout/section-heading'
 import { SEO } from 'web/components/SEO'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
@@ -68,19 +72,19 @@ const emptyGame: GameState = {
   won: false,
 }
 
-// A guess's result in the game: a tick or a cross. The shared results
-// keep the emoji, which read anywhere they're pasted.
-function FeedbackMark(props: { correct: boolean; className: string }) {
-  const { correct, className } = props
-  return correct ? (
-    <CheckCircleIcon className={clsx('text-teal-700', className)} aria-hidden />
-  ) : (
-    <XCircleIcon className={clsx('text-ink-500', className)} aria-hidden />
-  )
-}
-
+// The shared result is text, Wordle-style, so it keeps the emoji.
 function getFeedbackEmoji(feedback: Feedback): string {
   return feedback === 'correct' ? '✅' : '❌'
+}
+
+/** A guess's result on the page: a check for a right position, a cross for a wrong one. */
+function FeedbackIcon(props: { feedback: Feedback; className?: string }) {
+  const { feedback, className = 'h-4 w-4' } = props
+  return feedback === 'correct' ? (
+    <CheckCircleIcon aria-hidden className={clsx('text-teal-700', className)} />
+  ) : (
+    <XCircleIcon aria-hidden className={clsx('text-ink-500', className)} />
+  )
 }
 
 function PredictleGame(props: {
@@ -441,11 +445,9 @@ function PredictleGame(props: {
 
   return (
     <Col className="w-full max-w-xl gap-6">
-      {/* Header */}
-      <Col className="items-center gap-2 text-center">
-        <img src="/predictle-logo.png" alt="" className="h-14 w-14" />
-        <h1 className="text-ink-1000 text-3xl font-bold">Predictle</h1>
-        <div className="text-ink-700 max-w-sm text-sm">
+      {/* How to play, and progress */}
+      <Col className="gap-2">
+        <div className="text-ink-700 text-sm">
           Sort these markets from <span className="font-semibold">highest</span> to{' '}
           <span className="font-semibold">lowest</span> chance of Yes.
           <InfoTip title="How to play Predictle">
@@ -464,7 +466,7 @@ function PredictleGame(props: {
               <div
                 key={i}
                 className={clsx(
-                  'h-3 w-3 rounded-full motion-safe:transition-all',
+                  'h-3 w-3 rounded-full motion-safe:transition-colors',
                   i <= attemptNumber ? 'bg-primary-500' : 'bg-ink-300'
                 )}
               />
@@ -474,8 +476,9 @@ function PredictleGame(props: {
 
         {/* Score indicator */}
         {attemptNumber > 0 && !gameState.completed && (
-          <div className="rounded-full bg-teal-100 px-4 py-1.5 text-sm font-medium tabular-nums text-teal-700">
-            {correctCount}/{orderedMarkets.length} correct
+          <div className="inline-flex w-fit items-center gap-1 rounded-full bg-teal-50 px-3 py-1 text-sm font-semibold tabular-nums text-teal-700">
+            <CheckIcon aria-hidden className="h-4 w-4" />
+            {correctCount} of {orderedMarkets.length} correct
           </div>
         )}
       </Col>
@@ -495,23 +498,15 @@ function PredictleGame(props: {
               {...provided.droppableProps}
               ref={provided.innerRef}
               className={clsx(
-                'rounded-2xl border-2 p-3 motion-safe:transition-all duration-200',
+                'rounded-2xl border-2 p-3 duration-200 motion-safe:transition-colors',
                 snapshot.isDraggingOver
                   ? 'border-primary-300 bg-primary-50'
                   : 'border-ink-200 bg-canvas-50'
               )}
             >
               <Col className="gap-2">
-                <Row className="items-center justify-center gap-1.5 py-1 text-ink-600 text-sm font-semibold">
-                  <svg
-                    className="h-3.5 w-3.5"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2.5}
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />
-                  </svg>
+                <Row className="text-ink-600 items-center justify-center gap-1.5 py-1 text-sm font-semibold">
+                  <ChevronUpIcon aria-hidden className="h-4 w-4" />
                   <span>Higher chance</span>
                 </Row>
                 {orderedMarkets.map((market, index) => (
@@ -554,16 +549,8 @@ function PredictleGame(props: {
                   </Draggable>
                 ))}
                 {provided.placeholder}
-                <Row className="items-center justify-center gap-1.5 py-1 text-ink-600 text-sm font-semibold">
-                  <svg
-                    className="h-3.5 w-3.5"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2.5}
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                  </svg>
+                <Row className="text-ink-600 items-center justify-center gap-1.5 py-1 text-sm font-semibold">
+                  <ChevronDownIcon aria-hidden className="h-4 w-4" />
                   <span>Lower chance</span>
                 </Row>
               </Col>
@@ -579,22 +566,22 @@ function PredictleGame(props: {
           onClick={handleSubmit}
           disabled={attemptNumber >= GUESS_LIMIT}
           className={clsx(
-            'relative min-h-11 w-full rounded-md py-3 text-lg font-semibold transition-colors',
+            'min-h-12 w-full rounded-xl py-3 text-lg font-semibold text-white motion-safe:transition-colors',
             attemptNumber >= GUESS_LIMIT
-              ? 'bg-ink-200 text-ink-500 cursor-not-allowed'
-              : 'bg-primary-500 hover:bg-primary-solid-hover text-white'
+              ? 'bg-ink-300 cursor-not-allowed'
+              : 'bg-primary-500 hover:bg-primary-solid-hover'
           )}
         >
-          <span className="relative z-10">Submit guess</span>
+          Submit guess
         </button>
       ) : (
         <Col className="gap-3">
           <div
             className={clsx(
-              'rounded-lg border-2 p-6 text-center',
+              'rounded-2xl border p-6 text-center',
               gameState.won
-                ? 'border-teal-600 bg-teal-50 text-teal-800'
-                : 'border-ink-300 bg-canvas-50 text-ink-900'
+                ? 'border-primary-200 bg-primary-50 text-primary-800'
+                : 'border-ink-200 bg-canvas-50 text-ink-800'
             )}
           >
             <div className="text-xl font-bold">
@@ -605,7 +592,7 @@ function PredictleGame(props: {
                 : 'Better luck tomorrow'}
             </div>
             {gameState.won && (
-              <div className="text-ink-700 mt-1 text-sm">
+              <div className="mt-1 text-sm">
                 {percentileData && percentileData.totalUsers > 1
                   ? `You did better than ${percentileData.percentile}% of members today.`
                   : attemptNumber === 1
@@ -625,10 +612,7 @@ function PredictleGame(props: {
       )}
 
       {/* Footer */}
-      <p
-        className="text-ink-600 text-center text-sm"
-        style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
-      >
+      <p className="text-ink-600 text-center text-sm">
         Predictle #{puzzleNumber} · Resets at midnight ({instanceTimezone().replaceAll('_', ' ')})
       </p>
     </Col>
@@ -654,7 +638,7 @@ function MarketCard(props: {
   return (
     <div
       className={clsx(
-        'group relative rounded-xl border-2 px-2 py-2 focus-within:ring-2 focus-within:ring-primary-500 motion-safe:transition-all duration-200',
+        'focus-within:ring-primary-500 group relative rounded-xl border-2 px-2 py-2 duration-200 focus-within:ring-2 motion-safe:transition-colors',
         isDragging
           ? 'border-primary-500 bg-primary-50 shadow-lg'
           : isCorrect
@@ -694,8 +678,8 @@ function MarketCard(props: {
                 slug: market.slug,
               })}
               className={clsx(
-                'text-sm font-semibold transition-colors',
-                isCorrect ? 'text-teal-800 hover:underline' : 'text-ink-900 hover:underline'
+                'hover:text-primary-700 text-sm font-semibold transition-colors',
+                isCorrect ? 'text-teal-800' : 'text-ink-900'
               )}
               onClick={(e) => e.stopPropagation()}
             >
@@ -705,15 +689,15 @@ function MarketCard(props: {
             <span className="text-ink-900 text-sm font-semibold">{market.question}</span>
           )}
           {feedback.length > 0 && (
-            <Row
+            <span
               role="img"
-              className="gap-0.5"
+              className="flex gap-0.5"
               aria-label={feedback.map((result, i) => 'Guess ' + (i + 1) + ' ' + result).join(', ')}
             >
               {feedback.map((result, i) => (
-                <FeedbackMark key={i} correct={result === 'correct'} className="h-4 w-4" />
+                <FeedbackIcon key={i} feedback={result} />
               ))}
-            </Row>
+            </span>
           )}
           {!gameOver && feedback.length > 0 && (
             <span className="text-ink-700 text-sm font-semibold">
@@ -725,7 +709,7 @@ function MarketCard(props: {
               <div className="bg-ink-200 h-1.5 flex-1 overflow-hidden rounded-full">
                 <div
                   className={clsx(
-                    'h-full rounded-full motion-safe:transition-all',
+                    'h-full rounded-full',
                     isCorrect ? 'bg-teal-600' : 'bg-primary-500'
                   )}
                   style={{ width: `${Math.round(market.prob * 100)}%` }}
@@ -733,8 +717,8 @@ function MarketCard(props: {
               </div>
               <span
                 className={clsx(
-                  'whitespace-nowrap text-sm font-semibold tabular-nums',
-                  isCorrect ? 'text-teal-700' : 'text-ink-700'
+                  'whitespace-nowrap text-sm font-bold tabular-nums',
+                  isCorrect ? 'text-teal-700' : 'text-ink-800'
                 )}
               >
                 {Math.round(market.prob * 100)}% chance
@@ -767,7 +751,7 @@ function MarketCard(props: {
             </>
           ) : (
             <span className="px-2" role="img" aria-label={isCorrect ? 'Correct' : 'Incorrect'}>
-              <FeedbackMark correct={isCorrect} className="h-6 w-6" />
+              <FeedbackIcon feedback={isCorrect ? 'correct' : 'incorrect'} className="h-6 w-6" />
             </span>
           )}
         </Col>
@@ -817,14 +801,21 @@ Play at ${url}`
     <button
       type="button"
       onClick={handleShare}
-      className={clsx(
-        'min-h-11 w-full rounded-md py-3 font-semibold ring-1 ring-inset transition-colors',
-        copied
-          ? 'bg-teal-50 text-teal-700 ring-teal-300'
-          : 'bg-canvas-0 text-ink-800 ring-ink-300 hover:bg-ink-100'
-      )}
+      className="border-ink-300 text-ink-800 hover:bg-ink-50 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border font-semibold motion-safe:transition-colors"
     >
-      {copyFailed ? 'Couldn’t copy. Try again' : copied ? 'Copied' : 'Copy results'}
+      {copyFailed ? (
+        'Couldn’t copy. Try again'
+      ) : copied ? (
+        <>
+          <CheckIcon aria-hidden className="h-5 w-5 text-teal-700" />
+          Copied to clipboard
+        </>
+      ) : (
+        <>
+          <ClipboardDocumentIcon aria-hidden className="h-5 w-5" />
+          Copy results
+        </>
+      )}
     </button>
   )
 }
@@ -850,7 +841,8 @@ export default function PredictlePage() {
         url="/predictle"
         image="/predictle-logo.png"
       />
-      <Col className="mx-auto w-full max-w-xl px-3 py-6 sm:px-0">
+      <Col className="w-full max-w-xl px-4 pb-6 lg:px-8">
+        <PageHeader title="Predictle" />
         {error && !loading ? (
           <PuzzleNotice title="Couldn’t load today’s puzzle">
             <p>Check your connection and try again.</p>
@@ -896,8 +888,8 @@ export default function PredictlePage() {
 function PuzzleNotice(props: { title: string; children: React.ReactNode }) {
   return (
     <div className="border-ink-200 bg-canvas-0 text-ink-700 flex flex-col items-center gap-4 rounded-2xl border px-5 py-10 text-center">
-      <img src="/predictle-logo.png" alt="Predictle" width={72} height={72} />
-      <h1 className="text-ink-1000 text-2xl font-bold">{props.title}</h1>
+      <img src="/predictle-logo.png" alt="" width={72} height={72} />
+      <SectionHeading>{props.title}</SectionHeading>
       {props.children}
     </div>
   )

@@ -1,10 +1,10 @@
 import type { PeriodCounts } from 'common/api/admin-types'
-import { formatMoney } from 'common/util/format'
+import { formatMoney, formatWithCommas } from 'common/util/format'
 import { Col } from 'web/components/layout/col'
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
 import { Row } from 'web/components/layout/row'
-import { NoSEO } from 'web/components/NoSEO'
-import { Title } from 'web/components/widgets/title'
+import { SEO } from 'web/components/SEO'
 import { useAdmin } from 'web/hooks/use-admin'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 
@@ -18,21 +18,25 @@ export default function StatsPage() {
 
   return (
     <Page trackPageView={'admin stats page'}>
-      <NoSEO />
-      <Col className="mx-auto w-full max-w-3xl gap-6 px-4">
-        <Title>Stats</Title>
+      <SEO
+        title="Activity statistics"
+        description="Members, invitations, mana and activity by period."
+        url="/admin/stats"
+      />
+      <Col className="w-full gap-6 px-4 pb-10 lg:px-8">
+        <PageHeader title="Activity statistics" className="pb-0" />
         {data && (
           <>
             <Row className="flex-wrap gap-8">
-              <Figure label="Members" value={data.users.toLocaleString()} />
+              <Figure label="Members" value={formatWithCommas(data.users)} />
               <Figure
                 label="Pending invitations"
-                value={data.pendingInvitations.toLocaleString()}
+                value={formatWithCommas(data.pendingInvitations)}
               />
               <Figure label="Mana in balances" value={formatMoney(data.totalBalance)} />
             </Row>
-            <table className="w-full text-left text-sm">
-              <thead className="text-ink-500">
+            <table className="w-full text-left text-sm tabular-nums">
+              <thead className="text-ink-600">
                 <tr>
                   <th className="py-2 font-normal" />
                   <th className="py-2 text-right font-normal">Last day</th>
@@ -59,14 +63,14 @@ export default function StatsPage() {
 function Figure(props: { label: string; value: string }) {
   return (
     <Col>
-      <span className="text-ink-500 text-sm">{props.label}</span>
-      <span className="text-2xl font-semibold">{props.value}</span>
+      <span className="text-ink-600 text-sm">{props.label}</span>
+      <span className="text-2xl font-semibold tabular-nums">{props.value}</span>
     </Col>
   )
 }
 
 function PeriodRow(props: { label: string; counts: PeriodCounts; format?: (n: number) => string }) {
-  const { label, counts, format = (n) => n.toLocaleString() } = props
+  const { label, counts, format = formatWithCommas } = props
   return (
     <tr>
       <td className="py-2">{label}</td>

@@ -1,281 +1,341 @@
-import { Page } from 'web/components/layout/page'
-import { ManaPayTxn } from 'common/txn'
-import { useAllManaPayments } from 'web/hooks/use-mana-payments'
-import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
-import { Col } from 'web/components/layout/col'
-import { Row } from 'web/components/layout/row'
-import { Button } from 'web/components/buttons/button'
-import { useEffect, useId, useState } from 'react'
-import { Modal } from 'web/components/layout/modal'
-import { SelectUsers } from 'web/components/select-users'
-import { DisplayUser } from 'common/api/user-types'
-import { AmountInput } from 'web/components/widgets/amount-input'
-import { api } from 'web/lib/api/api'
-import { useUser } from 'web/hooks/use-user'
-import { instanceUrl } from 'common/instance-origin'
-import { uniq } from 'lodash'
-import { useUsers } from 'web/hooks/use-users'
-import { UserLink } from 'web/components/widgets/user-link'
 import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  PaperAirplaneIcon,
   QrCodeIcon,
   XMarkIcon,
-  ArrowUpIcon,
-  ArrowDownIcon,
-  PaperAirplaneIcon,
 } from '@heroicons/react/24/outline'
-import { User } from 'common/user'
-import { Avatar } from 'web/components/widgets/avatar'
-import { formatMoney, formatWithToken } from 'common/util/format'
-import { Linkify } from 'web/components/widgets/linkify'
-import { ExpandingInput } from 'web/components/widgets/expanding-input'
-import { RelativeTimestamp } from 'web/components/relative-timestamp'
-import { SEO } from 'web/components/SEO'
-import { InfoTip } from 'web/components/widgets/info-tip'
-import { useCanSendMana } from 'web/hooks/use-can-send-mana'
-import { QRCode } from 'web/components/widgets/qr-code'
-import { CopyLinkRow } from 'web/components/buttons/copy-link-button'
-import { useRouter } from 'next/router'
-import { filterDefined } from 'common/util/array'
-import { UserHovercard } from 'web/components/user/user-hovercard'
 import clsx from 'clsx'
-import { ModActionTag } from 'web/components/moderation/mod-action'
+import { sortBy, uniq, uniqBy } from 'lodash'
+import { useRouter } from 'next/router'
+import { useEffect, useId, useState } from 'react'
 
+import { useEvent } from 'client-common/hooks/use-event'
+import { DisplayUser } from 'common/api/user-types'
+import { instanceUrl } from 'common/instance-origin'
+import { ManaPayTxn } from 'common/txn'
+import { User } from 'common/user'
+import { filterDefined } from 'common/util/array'
+import { formatMoney, formatMoneyChange } from 'common/util/format'
+import { Button } from 'web/components/buttons/button'
+import { CopyLinkRow } from 'web/components/buttons/copy-link-button'
+import { Col } from 'web/components/layout/col'
+import { Modal } from 'web/components/layout/modal'
+import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
+import { Row } from 'web/components/layout/row'
+import { SectionHeading } from 'web/components/layout/section-heading'
+import { ModActionTag } from 'web/components/moderation/mod-action'
+import { RelativeTimestamp } from 'web/components/relative-timestamp'
+import { SelectUsers } from 'web/components/select-users'
+import { SEO } from 'web/components/SEO'
+import { UserHovercard } from 'web/components/user/user-hovercard'
+import { AmountInput } from 'web/components/widgets/amount-input'
+import { Avatar } from 'web/components/widgets/avatar'
+import { ExpandingInput } from 'web/components/widgets/expanding-input'
+import { InfoTip } from 'web/components/widgets/info-tip'
+import { Linkify } from 'web/components/widgets/linkify'
+import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
+import { QRCode } from 'web/components/widgets/qr-code'
 import { TokenNumber } from 'web/components/widgets/token-number'
+import { UserLink } from 'web/components/widgets/user-link'
+import { useCanSendMana } from 'web/hooks/use-can-send-mana'
+import { useUser } from 'web/hooks/use-user'
+import { useUsers } from 'web/hooks/use-users'
+import { api } from 'web/lib/api/api'
+
+// Send mana (decision Q38): Send, Receive with a QR code, and the Member's
+// Transfer history, or the whole Club's. A link or QR code opens Send with
+// its recipient, amount and note filled in: /send-mana?to=<username>&a=10.
+
+type Scope = 'yours' | 'club'
 
 export default function SendManaPage() {
-  const { payments, load } = useAllManaPayments()
+  const user = useUser()
   return (
     <Page trackPageView={'managrams page'}>
       <SEO
         title="Send mana"
-        description="Send mana to a member, and see the transfers between members."
+        description="Send mana to another member, and see your transfers."
         url="/send-mana"
       />
-      <Col>
-        <div className="flex items-center gap-1 px-4 py-4">
-          <h1 className="text-3xl font-bold">Send mana</h1>
-          <InfoTip title="Send mana">
-            Mana (Ṁ) is play money you can use to make predictions. The club can see transfers and
-            any notes sent with them.
-          </InfoTip>
-        </div>
-        {payments ? (
-          <PaymentsContent payments={payments} forUser={null} refresh={load} />
-        ) : (
-          <LoadingIndicator />
-        )}
-      </Col>
+      <div className="px-4 pb-10 lg:px-8">
+        <PageHeader
+          title="Send mana"
+          tip={
+            <InfoTip title="Send mana">
+              Mana (Ṁ) is play money you can use to make predictions. The club can see transfers and
+              any notes sent with them.
+            </InfoTip>
+          }
+        />
+        {user ? <SendMana user={user} /> : <LoadingIndicator />}
+      </div>
     </Page>
   )
 }
-const PaymentsContent = (props: {
-  payments: ManaPayTxn[]
-  forUser: DisplayUser | undefined | null
-  refresh: () => void
-}) => {
-  const { payments, forUser, refresh } = props
-  const user = useUser()
-  const users = useUsers(uniq(payments.map((payment) => [payment.fromId, payment.toId]).flat()))
 
-  const [showPayModal, setShowPayModal] = useState(false)
-  const [showQRModal, setShowQRModal] = useState(false)
-
+function SendMana(props: { user: User }) {
+  const { user } = props
   const router = useRouter()
-  const { a, msg } = router.query
-  // ios adds a query param that breaks the message.
-  const defaultMessage = msg && (msg as string).replace(/\?nativePlatform=ios/g, '')
+  const [sending, setSending] = useState(false)
+  const [receiving, setReceiving] = useState(false)
+  const [recipient, setRecipient] = useState<DisplayUser>()
+  const [scope, setScope] = useState<Scope>('yours')
+  const { transfers, reload } = useTransfers(user.id, scope)
 
-  useEffect(() => {
-    if (router.isReady) setShowPayModal(a != undefined)
-  }, [router.isReady])
+  const { to, a, msg } = router.query
+  const linkTo = typeof to === 'string' && to !== user.username ? to : undefined
+  const linkAmount = typeof a === 'string' && Number.isFinite(parseInt(a)) ? parseInt(a) : undefined
+  // iOS adds a query param that breaks the message.
+  const linkMessage = typeof msg === 'string' ? msg.replace(/\?nativePlatform=ios/g, '') : undefined
 
+  // A link or QR code opens Send, with its recipient once they're found.
   useEffect(() => {
-    if (!showPayModal) setTimeout(() => refresh(), 100)
-  }, [showPayModal])
+    if (!router.isReady || (!linkTo && linkAmount === undefined)) return
+    if (!linkTo) {
+      setSending(true)
+      return
+    }
+    let current = true
+    api('user/:username', { username: linkTo })
+      .then(
+        (found) => {
+          if (current)
+            setRecipient({
+              id: found.id,
+              name: found.name,
+              username: found.username,
+              avatarUrl: found.avatarUrl,
+            })
+        },
+        () => {}
+      )
+      .finally(() => {
+        if (current) setSending(true)
+      })
+    return () => {
+      current = false
+    }
+  }, [router.isReady, linkTo, linkAmount])
+
   return (
-    <Col className="w-full">
-      {/* Action Buttons */}
-      <Row className="mb-6 gap-3">
-        <button
-          onClick={() => setShowPayModal(true)}
-          className="bg-primary-500 hover:bg-primary-600 active:bg-primary-700 flex items-center gap-2 rounded-lg px-5 py-2.5 font-medium text-white shadow-xs transition-all hover:shadow-md"
-        >
-          <PaperAirplaneIcon className="h-4 w-4 rotate-45" />
+    <>
+      <div className="flex flex-wrap gap-3">
+        <Button size="lg" className="min-h-11 gap-2" onClick={() => setSending(true)}>
+          <PaperAirplaneIcon className="h-5 w-5" aria-hidden />
           Send
-        </button>
-        <button
-          onClick={() => setShowQRModal(true)}
-          className="border-ink-200 dark:border-ink-300 bg-canvas-0 hover:bg-canvas-50 text-ink-700 flex items-center gap-2 rounded-lg border px-5 py-2.5 font-medium shadow-xs transition-all hover:shadow-md"
+        </Button>
+        <Button
+          size="lg"
+          color="gray-outline"
+          className="min-h-11 gap-2"
+          aria-haspopup="dialog"
+          onClick={() => setReceiving(true)}
         >
-          <QrCodeIcon className="h-4 w-4" />
-          {user && user.id === forUser?.id ? 'Receive' : 'QR code'}
-        </button>
-      </Row>
+          <QrCodeIcon className="h-5 w-5" aria-hidden />
+          Receive
+        </Button>
+      </div>
+      <p className="text-ink-600 mt-2 text-sm">
+        Receive shows a QR code: a member who scans it with their phone can send you mana.
+      </p>
 
-      {/* Payments List */}
-      {payments.length === 0 ? (
-        <EmptyPaymentsState />
-      ) : (
-        <PaymentCards payments={payments} users={filterDefined(users ?? [])} forUser={forUser} />
-      )}
+      <section aria-labelledby="transfer-history" className="mt-8">
+        <SectionHeading
+          id="transfer-history"
+          className="mb-3"
+          end={<ScopeChoice scope={scope} setScope={setScope} />}
+        >
+          Transfer history
+        </SectionHeading>
+        {transfers === undefined ? (
+          <LoadingIndicator />
+        ) : transfers.length === 0 ? (
+          <NoTransfers scope={scope} onSend={() => setSending(true)} />
+        ) : (
+          <TransferList transfers={transfers} me={scope === 'yours' ? user.id : undefined} />
+        )}
+      </section>
 
-      {user && (
-        <>
-          {router.isReady && (
-            <PaymentsModal
-              toUser={forUser ? (forUser.id === user.id ? undefined : forUser) : undefined}
-              fromUser={user}
-              show={showPayModal}
-              setShow={setShowPayModal}
-              defaultMessage={defaultMessage}
-              defaultAmount={typeof a === 'string' ? parseInt(a) : undefined}
-            />
-          )}
-          <QRModal user={forUser ?? user} show={showQRModal} setShow={setShowQRModal} />
-        </>
+      {router.isReady && (
+        <PaymentsModal
+          toUser={recipient}
+          fromUser={user}
+          show={sending}
+          setShow={setSending}
+          defaultMessage={linkMessage}
+          defaultAmount={linkAmount}
+          onSuccess={reload}
+        />
       )}
-    </Col>
+      <QRModal user={user} show={receiving} setShow={setReceiving} />
+    </>
   )
 }
 
-const EmptyPaymentsState = () => (
-  <Col className="border-ink-200 dark:border-ink-300 bg-canvas-50 items-center justify-center rounded-xl border border-dashed py-12">
-    <div className="bg-canvas-100 dark:bg-ink-200 mb-4 rounded-full p-3">
-      <PaperAirplaneIcon className="text-ink-400 h-6 w-6 rotate-45" />
-    </div>
-    <span className="text-ink-700 font-medium">No transfers yet</span>
-    <span className="text-ink-500 mt-1 text-sm">Send mana to another member to get started</span>
-  </Col>
-)
+/** The Member's transfers, sent and received, or the whole Club's; newest first. */
+function useTransfers(userId: string, scope: Scope) {
+  const [transfers, setTransfers] = useState<ManaPayTxn[]>()
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    let current = true
+    setTransfers(undefined)
+    const category = 'MANA_PAYMENT'
+    const reads =
+      scope === 'yours'
+        ? [api('txns', { category, fromId: userId }), api('txns', { category, toId: userId })]
+        : [api('txns', { category })]
+    Promise.all(reads).then(
+      (pages) => {
+        if (!current) return
+        const all = uniqBy(pages.flat() as ManaPayTxn[], 'id')
+        setTransfers(sortBy(all, (txn) => -txn.createdTime))
+      },
+      (error) => {
+        console.error('Could not load transfers', error)
+        if (current) setTransfers([])
+      }
+    )
+    return () => {
+      current = false
+    }
+  }, [userId, scope, attempt])
+  const reload = useEvent(() => setAttempt((n) => n + 1))
+  return { transfers, reload }
+}
 
-const PaymentCards = (props: {
-  payments: ManaPayTxn[]
-  users: DisplayUser[] | undefined
-  forUser: DisplayUser | undefined | null
-}) => {
-  const { payments, users, forUser } = props
-  const hasUserContext = forUser !== null && forUser !== undefined
-
+function ScopeChoice(props: { scope: Scope; setScope: (scope: Scope) => void }) {
+  const { scope, setScope } = props
   return (
-    <Col className="divide-ink-100 dark:divide-ink-300 border-ink-200 dark:border-ink-300 bg-canvas-0 divide-y overflow-hidden rounded-xl border shadow-xs">
-      {payments.map((payment) => {
-        const fromUser = users?.find((u) => u.id === payment.fromId)
-        const toUser = users?.find((u) => u.id === payment.toId)
-        const isSentByUser = payment.fromId === forUser?.id
-        const decreasedBalance = hasUserContext
-          ? (payment.fromId === forUser?.id) !== payment.amount < 0
-          : false
-        const isFine = payment.amount < 0
-
-        return (
-          <PaymentRow
-            key={payment.id}
-            payment={payment}
-            fromUser={fromUser}
-            toUser={toUser}
-            isSentByUser={isSentByUser}
-            decreasedBalance={decreasedBalance}
-            isFine={isFine}
-            hasUserContext={hasUserContext}
-          />
-        )
-      })}
-    </Col>
+    <div role="group" aria-label="Show transfers" className="flex gap-1">
+      {(
+        [
+          ['yours', 'Yours'],
+          ['club', 'Whole club'],
+        ] as const
+      ).map(([value, label]) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={scope === value}
+          onClick={() => setScope(value)}
+          className={clsx(
+            'min-h-11 rounded-full border px-3 text-sm font-semibold transition-colors',
+            scope === value
+              ? 'border-primary-600 bg-primary-600 text-white'
+              : 'border-ink-300 text-ink-700 hover:bg-canvas-50 bg-canvas-0'
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
   )
 }
 
-const PaymentRow = (props: {
-  payment: ManaPayTxn
-  fromUser: DisplayUser | undefined
-  toUser: DisplayUser | undefined
-  isSentByUser: boolean
-  decreasedBalance: boolean
-  isFine: boolean
-  hasUserContext: boolean
-}) => {
-  const { payment, fromUser, toUser, isSentByUser, decreasedBalance, isFine, hasUserContext } =
-    props
+function NoTransfers(props: { scope: Scope; onSend: () => void }) {
+  return (
+    <div className="border-ink-200 bg-canvas-0 flex flex-col items-center gap-2 rounded-2xl border px-5 py-10 text-center">
+      <p className="text-ink-1000 text-lg font-semibold">No transfers yet</p>
+      <p className="text-ink-600">
+        {props.scope === 'yours'
+          ? 'Mana you send to other members, and mana they send you, shows here.'
+          : 'When members send each other mana, it shows here.'}
+      </p>
+      <Button color="gray-outline" className="mt-2 min-h-11" onClick={props.onSend}>
+        Send mana
+      </Button>
+    </div>
+  )
+}
 
-  if (!fromUser || !toUser) {
+/** Transfers, newest first. With `me`, each is signed from the Member's side. */
+function TransferList(props: { transfers: ManaPayTxn[]; me?: string }) {
+  const { transfers, me } = props
+  const users = useUsers(uniq(transfers.flatMap((t) => [t.fromId, t.toId])))
+  const byId = new Map(filterDefined(users ?? []).map((u) => [u.id, u]))
+  return (
+    <ul className="divide-ink-200 border-ink-200 bg-canvas-0 divide-y overflow-hidden rounded-2xl border">
+      {transfers.map((transfer) => (
+        <TransferRow
+          key={transfer.id}
+          transfer={transfer}
+          from={byId.get(transfer.fromId)}
+          to={byId.get(transfer.toId)}
+          me={me}
+        />
+      ))}
+    </ul>
+  )
+}
+
+function TransferRow(props: {
+  transfer: ManaPayTxn
+  from: DisplayUser | undefined
+  to: DisplayUser | undefined
+  me?: string
+}) {
+  const { transfer, from, to, me } = props
+  if (!from || !to) {
     return (
-      <Row className="animate-pulse items-center gap-4 px-4 py-4">
+      <li aria-hidden className="flex animate-pulse items-center gap-4 px-4 py-4">
         <div className="bg-ink-200 h-10 w-10 rounded-full" />
         <div className="flex-1 space-y-2">
           <div className="bg-ink-200 h-4 w-32 rounded-sm" />
           <div className="bg-ink-200 h-3 w-20 rounded-sm" />
         </div>
-      </Row>
+      </li>
     )
   }
-
-  const displayUser = hasUserContext ? (isSentByUser ? toUser : fromUser) : fromUser
-  const amountDisplay = formatWithToken({
-    amount: Math.abs(payment.amount),
-    token: payment.token,
-  })
-
+  const fine = transfer.amount < 0
+  const sent = me !== undefined && transfer.fromId === me
+  // From the Member's side: what it did to their Balance.
+  const change = me === undefined ? undefined : (sent ? -1 : 1) * transfer.amount
+  const other = me === undefined ? from : sent ? to : from
   return (
-    <Row className="hover:bg-canvas-50 group items-start gap-4 px-4 py-4 transition-colors">
-      {/* Direction indicator + Avatar */}
+    <li className="flex items-start gap-4 px-4 py-4">
       <div className="relative shrink-0">
-        <UserHovercard userId={displayUser.id}>
-          <Avatar avatarUrl={displayUser.avatarUrl} username={displayUser.username} size="md" />
+        <UserHovercard userId={other.id}>
+          <Avatar avatarUrl={other.avatarUrl} username={other.username} size="md" />
         </UserHovercard>
-        {/* Direction badge - only show when viewing own profile */}
-        {hasUserContext && (
-          <div
-            className={clsx(
-              'border-canvas-0 absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2',
-              decreasedBalance
-                ? 'bg-scarlet-100 dark:bg-scarlet-600'
-                : 'bg-teal-100 dark:bg-teal-600'
-            )}
+        {change !== undefined && (
+          <span
+            aria-hidden
+            className="border-canvas-0 bg-ink-100 text-ink-700 absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2"
           >
-            {decreasedBalance ? (
-              <ArrowUpIcon className="text-scarlet-600 h-3 w-3 dark:text-white" />
+            {change < 0 ? (
+              <ArrowUpIcon className="h-3 w-3" />
             ) : (
-              <ArrowDownIcon className="h-3 w-3 text-teal-600 dark:text-white" />
+              <ArrowDownIcon className="h-3 w-3" />
             )}
-          </div>
+          </span>
         )}
       </div>
-
-      {/* Content */}
-      <Col className="min-w-0 flex-1 gap-0.5">
-        <Row className="flex-wrap items-center gap-x-1.5 gap-y-0.5">
-          <UserHovercard userId={fromUser.id}>
-            <UserLink user={fromUser} className="font-medium" />
-          </UserHovercard>
-          <span className="text-ink-500 text-sm">{isFine ? 'fined' : 'paid'}</span>
-          <UserHovercard userId={toUser.id}>
-            <UserLink user={toUser} className="font-medium" />
-          </UserHovercard>
-        </Row>
-        <span className="text-ink-500 text-xs">
-          <RelativeTimestamp time={payment.createdTime} />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <p className="flex flex-wrap items-center gap-x-1.5">
+          <UserLink user={from} className="font-semibold" />
+          <span className="text-ink-600">{fine ? 'fined' : 'sent'}</span>
+          <UserLink user={to} className="font-semibold" />
+          {!fine && me === undefined && (
+            <span className="text-ink-600">{formatMoney(transfer.amount)}</span>
+          )}
+        </p>
+        <span className="text-ink-600 text-xs">
+          <RelativeTimestamp time={transfer.createdTime} />
         </span>
-        {payment.data.message && (
-          <div className="text-ink-600 mt-1.5 text-sm leading-relaxed">
-            <Linkify text={payment.data.message} />
+        {transfer.data.message && (
+          <div className="text-ink-700 mt-1.5 text-sm leading-relaxed">
+            <Linkify text={transfer.data.message} />
           </div>
         )}
-      </Col>
-
-      {/* Amount */}
-      <div
-        className={clsx(
-          'shrink-0 text-right font-semibold tabular-nums',
-          !hasUserContext || payment.fromId === payment.toId
-            ? 'text-ink-700'
-            : decreasedBalance
-              ? 'text-scarlet-600 dark:text-scarlet-400'
-              : 'text-teal-600 dark:text-teal-400'
-        )}
-      >
-        {hasUserContext && (decreasedBalance ? '-' : '+')}
-        {amountDisplay}
       </div>
-    </Row>
+      {change !== undefined && (
+        <div className="text-ink-1000 shrink-0 text-right font-semibold tabular-nums">
+          {formatMoneyChange(change)}
+        </div>
+      )}
+    </li>
   )
 }
 
@@ -312,6 +372,8 @@ export const PaymentsModal = (props: {
   useEffect(() => {
     if (toUser) setToUsers([toUser])
   }, [toUser])
+  useEffect(() => setAmount(defaultAmount), [defaultAmount])
+  useEffect(() => setMessage(defaultMessage), [defaultMessage])
 
   const total = (amount ?? 0) * toUsers.length
   const sufficient = total <= fromUser.balance
@@ -319,42 +381,41 @@ export const PaymentsModal = (props: {
   const canSubmit = canSend && valid && sufficient && toUsers.length > 0
 
   return (
-    <Modal open={show} setOpen={setShow} size="sm">
+    <Modal open={show} setOpen={setShow} size="sm" ariaLabel="Send mana">
       <Col className="bg-canvas-0 overflow-hidden rounded-xl shadow-xl">
-        {/* Header */}
-        <div className="from-primary-600 to-primary-500 bg-linear-to-r px-6 py-5">
-          <div>
-            <h2 className="text-lg font-semibold text-white">Send mana</h2>
-            <p className="text-sm text-white/70">Transfer mana to another member</p>
-          </div>
+        <div className="border-ink-200 border-b px-6 py-5">
+          <h2 className="text-ink-1000 text-lg font-bold">Send mana</h2>
+          <p className="text-ink-600 text-sm">Transfer mana to another member</p>
         </div>
 
-        {/* Body */}
         <Col className="gap-5 p-6">
           {!canSend && (
-            <div className="bg-scarlet-50 dark:bg-scarlet-900/20 border-scarlet-200 dark:border-scarlet-800 text-scarlet-700 dark:text-scarlet-400 rounded-lg border px-4 py-3 text-sm">
+            <div
+              role="alert"
+              className="border-ink-200 text-error rounded-lg border px-4 py-3 text-sm"
+            >
               {cannotSendMessage}
             </div>
           )}
 
-          {/* Recipient Section */}
           <Col className="gap-2">
-            <div className="text-ink-600 text-sm font-medium">Recipient</div>
+            <div className="text-ink-700 text-sm font-semibold">Recipient</div>
             {toUser && !removedToUser ? (
-              <div className="border-ink-200 dark:border-ink-300 bg-canvas-50 flex items-center justify-between rounded-lg border px-4 py-3">
+              <div className="border-ink-200 bg-canvas-50 flex items-center justify-between rounded-lg border py-1 pl-4 pr-1">
                 <Row className="items-center gap-3">
                   <Avatar avatarUrl={toUser.avatarUrl} username={toUser.username} size="sm" />
-                  <span className="text-ink-900 font-medium">@{toUser.username}</span>
+                  <span className="text-ink-900 font-semibold">@{toUser.username}</span>
                 </Row>
                 <button
+                  type="button"
                   aria-label="Remove recipient"
                   onClick={() => {
                     setToUsers([])
                     setRemovedToUser(true)
                   }}
-                  className="text-ink-400 hover:text-ink-600 hover:bg-ink-100 rounded-full p-1.5 transition-colors"
+                  className="text-ink-600 hover:text-ink-900 hover:bg-ink-100 grid h-11 w-11 place-items-center rounded-full transition-colors"
                 >
-                  <XMarkIcon className="h-4 w-4" aria-hidden="true" />
+                  <XMarkIcon className="h-5 w-5" aria-hidden="true" />
                 </button>
               </div>
             ) : (
@@ -366,9 +427,8 @@ export const PaymentsModal = (props: {
             )}
           </Col>
 
-          {/* Amount Section */}
           <Col className="gap-2">
-            <label htmlFor={`${fieldId}-amount`} className="text-ink-600 text-sm font-medium">
+            <label htmlFor={`${fieldId}-amount`} className="text-ink-700 text-sm font-semibold">
               Mana per person
               {isAdmin && !!amount && amount < 10 && <ModActionTag admin className="ml-2" />}
             </label>
@@ -403,17 +463,16 @@ export const PaymentsModal = (props: {
             </div>
           </Col>
 
-          {/* Message Section */}
           <Col className="gap-2">
-            <label htmlFor={`${fieldId}-message`} className="text-ink-600 text-sm font-medium">
-              Message <span className="text-ink-400 font-normal">(optional)</span>
+            <label htmlFor={`${fieldId}-message`} className="text-ink-700 text-sm font-semibold">
+              Message <span className="text-ink-600 font-normal">(optional)</span>
             </label>
             <ExpandingInput
               id={`${fieldId}-message`}
               aria-describedby={`${fieldId}-audience`}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Add a note to your transfer..."
+              placeholder="Add a note to your transfer…"
               className="min-h-[80px] w-full py-3! text-sm"
             />
             <p id={`${fieldId}-audience`} className="text-ink-600 text-sm">
@@ -421,22 +480,20 @@ export const PaymentsModal = (props: {
             </p>
           </Col>
 
-          {/* Error Message */}
           {error && (
-            <div className="bg-scarlet-50 dark:bg-scarlet-900/20 border-scarlet-200 dark:border-scarlet-800 text-scarlet-600 dark:text-scarlet-400 rounded-lg border px-4 py-3 text-sm">
+            <div
+              role="alert"
+              className="border-ink-200 text-error rounded-lg border px-4 py-3 text-sm"
+            >
               {error}
             </div>
           )}
         </Col>
 
-        {/* Footer */}
-        <div className="border-ink-100 dark:border-ink-300 flex items-center justify-between border-t px-6 py-4">
-          <button
-            onClick={() => setShow(false)}
-            className="text-ink-600 hover:text-ink-800 text-sm font-medium transition-colors"
-          >
+        <div className="border-ink-200 flex items-center justify-between border-t px-6 py-4">
+          <Button color="gray-white" className="min-h-11" onClick={() => setShow(false)}>
             Cancel
-          </button>
+          </Button>
           <Button
             onClick={async () => {
               if (!canSubmit || loading) return
@@ -452,8 +509,8 @@ export const PaymentsModal = (props: {
                 setError('')
                 setShow(false)
                 onSuccess?.(total)
-              } catch (e: any) {
-                setError(e.message)
+              } catch (e) {
+                setError(e instanceof Error ? e.message : String(e))
                 console.error(e)
               }
               setLoading(false)
@@ -461,10 +518,10 @@ export const PaymentsModal = (props: {
             disabled={!canSubmit || loading}
             loading={loading}
             size="lg"
-            className="min-w-[120px]"
+            className="min-h-11 min-w-[120px]"
           >
             {loading ? (
-              'Sending...'
+              'Sending…'
             ) : (
               <Row className="items-center gap-1">
                 Send {total > 0 && <TokenNumber amount={total} />}
@@ -477,6 +534,7 @@ export const PaymentsModal = (props: {
   )
 }
 
+/** A QR code, and its link, that opens Send with this Member as the recipient. */
 const QRModal = (props: { show: boolean; setShow: (show: boolean) => void; user: DisplayUser }) => {
   const { show, setShow, user } = props
 
@@ -484,39 +542,35 @@ const QRModal = (props: { show: boolean; setShow: (show: boolean) => void; user:
   const [message, setMessage] = useState('')
 
   const url =
-    instanceUrl(`/${user.username}?tab=payments&a=${amount ?? 10}`) +
+    instanceUrl(`/send-mana?to=${encodeURIComponent(user.username)}&a=${amount ?? 10}`) +
     (message && `&msg=${encodeURIComponent(message)}`)
 
   return (
-    <Modal open={show} setOpen={setShow} size="sm">
+    <Modal open={show} setOpen={setShow} size="sm" ariaLabel="Receive mana">
       <Col className="bg-canvas-0 overflow-hidden rounded-xl shadow-xl">
-        {/* Header */}
-        <div className="from-primary-600 to-primary-500 bg-linear-to-r px-6 py-5">
-          <h2 className="text-lg font-semibold text-white">Receive mana</h2>
-          <p className="text-sm text-white/70">
-            Scan to send {formatMoney(amount ?? 10)} to @{user.username}
+        <div className="border-ink-200 border-b px-6 py-5">
+          <h2 className="text-ink-1000 text-lg font-bold">Receive mana</h2>
+          <p className="text-ink-600 text-sm">
+            A member who scans this code can send you {formatMoney(amount ?? 10)}. They can change
+            the amount before sending.
           </p>
         </div>
 
-        {/* Body */}
         <Col className="gap-5 p-6">
-          {/* QR Code */}
           <div className="flex justify-center">
             <QRCode url={url} width={220} height={220} className="rounded-lg" />
           </div>
 
-          {/* Copy Link */}
           <CopyLinkRow url={url} eventTrackingName="copy managram page" linkBoxClassName="w-full" />
 
-          {/* Advanced Options */}
           <details className="group">
-            <summary className="text-ink-600 hover:text-ink-800 cursor-pointer text-sm font-medium transition-colors">
-              Advanced options
+            <summary className="text-ink-700 hover:text-ink-900 flex min-h-11 cursor-pointer items-center text-sm font-semibold transition-colors">
+              Amount and message
             </summary>
             <Col className="mt-4 gap-4">
               <Col className="gap-2">
-                <label htmlFor="default-amount" className="text-ink-600 text-sm font-medium">
-                  Default amount
+                <label htmlFor="default-amount" className="text-ink-700 text-sm font-semibold">
+                  Amount
                 </label>
                 <AmountInput
                   id="default-amount"
@@ -527,8 +581,8 @@ const QRModal = (props: { show: boolean; setShow: (show: boolean) => void; user:
                 />
               </Col>
               <Col className="gap-2">
-                <label htmlFor="default-message" className="text-ink-600 text-sm font-medium">
-                  Default message
+                <label htmlFor="default-message" className="text-ink-700 text-sm font-semibold">
+                  Message
                 </label>
                 <ExpandingInput
                   id="default-message"

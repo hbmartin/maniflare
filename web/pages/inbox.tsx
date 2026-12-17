@@ -26,6 +26,8 @@ import { useRouter } from 'next/router'
 import { createParser, parseAsString, useQueryState } from 'nuqs'
 import { ReactNode, useContext, useState } from 'react'
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
+import { SectionHeading } from 'web/components/layout/section-heading'
 import { ControlledTabs } from 'web/components/layout/tabs'
 import { NotificationSettings } from 'web/components/notification-settings'
 import { BonusRollup } from 'web/components/notifications/bonus-rollup'
@@ -71,17 +73,28 @@ export default function InboxPage() {
   const router = useRouter()
   return (
     <Page trackPageView="notifications page">
-      <SEO title="Inbox" description="Updates from your markets and other club members." />
-      <div className="mx-auto w-full max-w-3xl px-4 pb-8">
+      <div className="w-full px-4 pb-8 lg:px-8">
         {privateUser && user && router.isReady ? (
           <NotificationsContent key={user.id} user={user} privateUser={privateUser} />
         ) : (
-          <LoadingIndicator />
+          <>
+            <InboxSEO title="Inbox" />
+            <PageHeader title="Inbox" />
+            <LoadingIndicator />
+          </>
         )}
       </div>
     </Page>
   )
 }
+
+const InboxSEO = (props: { title: string }) => (
+  <SEO
+    title={props.title}
+    description="Updates from your markets and other club members."
+    url="/inbox"
+  />
+)
 
 const markSeenError = 'Couldn’t mark an update as read. Open it again to retry.'
 const inboxTab = parseAsString
@@ -154,10 +167,8 @@ function NotificationsContent(props: { privateUser: PrivateUser; user: User }) {
 
   return (
     <MarkNotificationSeenContext.Provider value={markNotificationSeen}>
-      <header className="flex flex-wrap items-center justify-between gap-2 pb-2 pt-4 lg:pt-6">
-        <h1 className="text-ink-1000 text-[28px] font-bold leading-tight tracking-tight sm:text-[36px]">
-          {settings ? 'Inbox settings' : 'Inbox'}
-        </h1>
+      <InboxSEO title={settings ? 'Inbox settings' : 'Inbox'} />
+      <PageHeader title={settings ? 'Inbox settings' : 'Inbox'} className="pb-2">
         <button
           type="button"
           className="text-primary-700 hover:bg-primary-50 flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-semibold"
@@ -166,10 +177,14 @@ function NotificationsContent(props: { privateUser: PrivateUser; user: User }) {
             changeTab(settings ? previousTab : 'settings')
           }}
         >
-          {settings ? <ArrowLeftIcon className="h-5 w-5" /> : <Cog6ToothIcon className="h-5 w-5" />}
+          {settings ? (
+            <ArrowLeftIcon aria-hidden className="h-5 w-5" />
+          ) : (
+            <Cog6ToothIcon aria-hidden className="h-5 w-5" />
+          )}
           {settings ? 'Back to Inbox' : 'Settings'}
         </button>
-      </header>
+      </PageHeader>
       {settings ? (
         <NotificationSettings navigateToSection={section ?? undefined} privateUser={privateUser} />
       ) : (
@@ -287,9 +302,9 @@ function PinnedNotifications({ items }: { items: Notification[] }) {
             onClick={() => setExpanded(!expanded)}
           >
             {expanded ? (
-              <ChevronUpIcon className="h-5 w-5" />
+              <ChevronUpIcon aria-hidden className="h-5 w-5" />
             ) : (
-              <ChevronDownIcon className="h-5 w-5" />
+              <ChevronDownIcon aria-hidden className="h-5 w-5" />
             )}
             Needs attention ({items.length})
           </button>
@@ -373,7 +388,7 @@ function NotificationsList(props: {
       {!groups.length && !pinned?.length && !loadFailed && (
         <div className="mx-auto flex max-w-sm flex-col items-center px-4 py-12 text-center">
           <InboxIcon className="text-primary-600 mb-3 h-9 w-9" aria-hidden />
-          <h2 className="text-ink-1000 text-xl font-bold">{title}</h2>
+          <SectionHeading>{title}</SectionHeading>
           <p className="text-ink-700 mt-1">{explanation}</p>
           <Link
             href={href}
@@ -405,7 +420,7 @@ function NotificationSection(props: { heading: string; items: NotificationGroup[
   const repeats = repeatsPreviousMarket(items.map((group) => group.notifications))
   return (
     <section className="mt-5">
-      <h2 className="text-ink-700 mb-2 font-semibold">{heading}</h2>
+      <SectionHeading className="mb-2">{heading}</SectionHeading>
       <ul className="bg-canvas-0 border-ink-200 divide-ink-200 divide-y rounded-xl border">
         {items.map((group, i) => (
           <li key={group.groupedById} className="isolate wrap-anywhere">

@@ -25,7 +25,7 @@ import { LiveRegion } from 'web/components/widgets/live-region'
 import { LoadMoreUntilNotVisible } from 'web/components/widgets/visibility-observer'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { MarketControls, MarketsHeading } from './market-controls'
-import { MarketRowView } from './market-row'
+import { MarketCard } from './market-card'
 import { MemberAvatar } from './member-avatar'
 import { useMarketRowSnapshots } from './use-market-row-snapshots'
 
@@ -46,9 +46,14 @@ export function MarketsPage({ initialMarkets, rowDetails, needsYou }: HomeData) 
   const user = useUser()
   const mine = initialMarkets?.memberId === user?.id
   const initialPage = mine ? initialMarkets : undefined
+  const directory = useRouter().query.t === 'Topics'
   return (
-    <Page trackPageView="home" className="min-w-0 sm:px-4 lg:pb-10 lg:pl-8" hideFooter>
-      <SEO title="Markets" description="Explore markets and see what your club predicts." url="/" />
+    <Page trackPageView="home" className="min-w-0 sm:px-4 lg:px-8 lg:pb-10" hideFooter>
+      <SEO
+        title={directory ? 'Topics' : 'Markets'}
+        description="Explore markets and see what your club predicts."
+        url={directory ? '/?t=Topics' : '/'}
+      />
       <DowntimeBanner />
       <HomeQuestions hasServerResults={!!initialPage}>
         {user && (
@@ -136,11 +141,10 @@ function Markets({ user, initialMarkets, rowDetails, needsYou }: HomeData & { us
   const scrollToTop = () => {
     const start = listStart.current
     if (!start) return
-    const container = start.closest('.page-scroll-container')
-    const offset = start.getBoundingClientRect().top - (container?.getBoundingClientRect().top ?? 0)
-    if (offset >= 0) return
-    if (container) container.scrollBy(0, offset)
-    else window.scrollBy(0, offset)
+    // The controls stick under the phone header, when it shows.
+    const header = controls.current ? parseFloat(getComputedStyle(controls.current).top) || 0 : 0
+    const offset = start.getBoundingClientRect().top - header
+    if (offset < 0) window.scrollBy(0, offset)
   }
   const warmed = useRef(false)
   const warmMarket = useEvent((priority = false) => {
@@ -209,7 +213,7 @@ function Markets({ user, initialMarkets, rowDetails, needsYou }: HomeData & { us
         </div>
       )}
       <div ref={listStart} />
-      <div ref={controls} className="sticky top-0 z-10">
+      <div ref={controls} className="sticky top-(--sticky-top) z-10">
         <MarketControls
           title={title}
           params={params}
@@ -285,7 +289,7 @@ function Markets({ user, initialMarkets, rowDetails, needsYou }: HomeData & { us
                 className="divide-ink-200 border-ink-200 bg-canvas-0 divide-y overflow-hidden border-y sm:rounded-2xl sm:border"
               >
                 {contracts.map((contract) => (
-                  <MarketRowView
+                  <MarketCard
                     key={contract.id}
                     {...withDetails(getMarketRow(contract), initialDetails)}
                     initialRenderTime={initialRenderTime}
@@ -313,11 +317,18 @@ function Markets({ user, initialMarkets, rowDetails, needsYou }: HomeData & { us
                       : 'Be the first to create a market.'}
                 </p>
                 {reset ? (
-                  <button className="text-primary-700 min-h-11 font-semibold" onClick={reset}>
+                  <button
+                    type="button"
+                    className="text-primary-700 min-h-11 font-semibold"
+                    onClick={reset}
+                  >
                     Clear filters
                   </button>
                 ) : (
-                  <Link href="/create" className="text-primary-700 py-2 font-semibold">
+                  <Link
+                    href="/create"
+                    className="text-primary-700 inline-flex min-h-11 items-center font-semibold"
+                  >
                     Create a market
                   </Link>
                 )}

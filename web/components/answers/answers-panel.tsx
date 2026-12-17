@@ -1,5 +1,4 @@
 import {
-  ArrowRightIcon,
   BanknotesIcon,
   ChatBubbleOvalLeftEllipsisIcon,
   ChevronDownIcon,
@@ -25,11 +24,9 @@ import { getAnswerProbability } from 'common/calculate'
 // Note: getActiveBans requires UserBan[] from the database, not available on frontend
 // For now we rely on the legacy isBannedFromPosting field for UI checks
 import {
-  CPMMMultiContract,
   Contract,
   MarketContract,
   MultiContract,
-  contractPath,
   convertsToCpmmMulti2,
   isMultiCpmm,
   tradingAllowed,
@@ -252,7 +249,10 @@ export const AnswersPanel = memo(function AnswersPanel(props: {
           canAddAnswer={canAddAnswer}
           text={query}
           setText={setQuery}
-          className={clsx('bg-canvas-0 sticky z-10', floatingSearchClassName ?? 'top-14')}
+          className={clsx(
+            'bg-canvas-0 sticky z-10',
+            floatingSearchClassName ?? 'top-[calc(var(--sticky-top,0px)+3.5rem)]'
+          )}
           sort={sort}
           setSort={setSort}
           showDefaultSort={showSetDefaultSort && contract.sort !== sort}
@@ -478,68 +478,6 @@ export const EditAnswerModal = (props: {
         {error ? <span className="text-red-500">{error}</span> : null}
       </Col>
     </Modal>
-  )
-}
-
-// just the bars
-export function SimpleAnswerBars(props: {
-  contract: CPMMMultiContract
-  maxAnswers?: number
-  barColor?: string
-  feedReason?: string
-  // Per-answer color overrides by answer id, for pages that color answers by
-  // meaning (e.g. party). Answers not listed keep their usual color.
-  answerColors?: Record<string, string>
-}) {
-  const { contract, maxAnswers = Infinity, barColor, feedReason, answerColors } = props
-
-  const shouldAnswersSumToOne = getShouldAnswersSumToOne(contract)
-  const user = useUser()
-  const answers = contract.answers.map((a) => ({
-    ...a,
-    prob: getAnswerProbability(contract, a.id),
-  }))
-
-  const displayedAnswers = sortAnswers(contract, answers).slice(0, maxAnswers)
-
-  const moreCount = answers.length - displayedAnswers.length
-
-  // Note: Hide answers if there is just one "Other" answer.
-  const showNoAnswers = answers.length === 0 || (shouldAnswersSumToOne && answers.length === 1)
-  const isAdvancedTrader = useIsAdvancedTrader()
-
-  return (
-    <Col className="mx-[2px] gap-2">
-      {showNoAnswers ? (
-        <div className="text-ink-500 pb-4">No answers yet</div>
-      ) : (
-        <>
-          {displayedAnswers.map((answer) => (
-            <AnswerComponent
-              user={user}
-              key={answer.id}
-              answer={answer}
-              contract={contract}
-              color={answerColors?.[answer.id] ?? getAnswerColor(answer)}
-              barColor={barColor}
-              shouldShowLimitOrderChart={isAdvancedTrader}
-              feedReason={feedReason}
-            />
-          ))}
-          {moreCount > 0 && (
-            <Row className="w-full justify-end">
-              <Link
-                className="text-ink-500 hover:text-primary-500 text-sm"
-                href={contractPath(contract)}
-              >
-                See {moreCount} more {moreCount === 1 ? 'answer' : 'answers'}{' '}
-                <ArrowRightIcon className="inline h-4 w-4" />
-              </Link>
-            </Row>
-          )}
-        </>
-      )}
-    </Col>
   )
 }
 

@@ -4,7 +4,11 @@
 }
 
 /* Keep the active navigation mounted across route changes. Page opts in on
-   the server, so the shell is the right size even before hydration. */
+   the server, so the shell is the right size even before hydration.
+
+   Pages are about 720 px wide, or 960 px (decision Q28), from the same left
+   edge beside the sidebar. Below 1280 px the sidebar is narrower, so a wide
+   page keeps most of its width; from 1280 px it has its full width. */
 @media (width < 1024px) {
   .frame:has(> .content [data-page-bottom-navigation]) > .bottomBar {
     display: block;
@@ -14,13 +18,7 @@
 @media (min-width: 1024px) {
   .frame:has(> .content [data-page-sidebar]) {
     display: grid;
-    grid-template-columns: 224px minmax(0, 1fr);
-    max-width: 1064px;
-    margin-inline: auto;
-  }
-
-  .frame:has(> .content [data-page-sidebar][data-page-aside]) {
-    max-width: 1400px;
+    grid-template-columns: 192px minmax(0, 1fr);
   }
 
   .frame:has(> .content [data-page-sidebar]) > .desktopSidebar {
@@ -32,6 +30,13 @@
 
   .content {
     min-width: 0;
+  }
+}
+
+@media (min-width: 1280px) {
+  .frame:has(> .content [data-page-sidebar]) {
+    grid-template-columns: 224px minmax(0, 960px);
+    justify-content: center;
   }
 }
 
@@ -50,9 +55,7 @@
   @media (min-width: 1024px) {
     .frame {
       display: grid;
-      grid-template-columns: 224px minmax(0, 1fr);
-      max-width: 1064px;
-      margin-inline: auto;
+      grid-template-columns: 192px minmax(0, 1fr);
     }
 
     .frame > .desktopSidebar {
@@ -60,6 +63,13 @@
       position: sticky;
       top: 0;
       align-self: start;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .frame {
+      grid-template-columns: 224px minmax(0, 960px);
+      justify-content: center;
     }
   }
 }
