@@ -238,7 +238,7 @@ test('Invite shows an email error only after leaving the field, and links who jo
   await page.goto('/me/invitations')
   await expect(page.getByRole('heading', { level: 1, name: 'Invite' })).toBeVisible()
   const email = page.getByLabel('Email', { exact: true })
-  const problem = page.getByText(/Enter an email address/)
+  const problem = page.getByText(/like name@example\.com/)
 
   await email.fill('ann')
   await expect(problem).toHaveCount(0)

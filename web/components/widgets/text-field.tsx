@@ -163,7 +163,9 @@ export function TextField(props: TextFieldProps) {
         <p
           id={helperId}
           className={clsx('text-sm', showError ? 'text-red-700 dark:text-red-400' : 'text-ink-600')}
-          role={showError ? 'alert' : undefined}
+          // An error interrupts; a success (an invitation sent) is announced
+          // when the reader is free.
+          role={showError ? 'alert' : success ? 'status' : undefined}
         >
           {below}
         </p>

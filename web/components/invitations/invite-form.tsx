@@ -4,11 +4,10 @@ import { formatDeadline } from 'common/util/dates'
 import { APIError } from 'common/api/utils'
 import type { InviteMode } from 'common/invitation'
 import { formatMoney } from 'common/util/format'
-import { Button } from 'web/components/buttons/button'
+import { emailError, TextField } from 'web/components/widgets/text-field'
 import { api } from 'web/lib/api/api'
 import { useMemberTimezone } from 'web/lib/member-timezone'
 import { deliveryMessage, retryAtFrom } from './delivery-message'
-import { EmailField, emailProblem } from './email-field'
 
 // A Mod's or User's invite: an Invitation straight away, or a Nomination
 // for the Admins to decide, as the caller's mode says. The server decides
@@ -36,7 +35,7 @@ export function InviteForm(props: {
     e.preventDefault()
     setSubmitted(true)
     setSuccess(undefined)
-    if (emailProblem(email)) {
+    if (emailError(email)) {
       field.current?.focus()
       return
     }
@@ -81,28 +80,28 @@ export function InviteForm(props: {
       noValidate
       className="bg-canvas-0 border-ink-200 rounded-2xl border p-4"
     >
-      <EmailField
-        ref={field}
+      <TextField
+        inputRef={field}
+        type="email"
         label="Email"
+        autoComplete="email"
+        inputMode="email"
         value={email}
         onChange={(value) => {
           onEmailChange(value)
           setFailure(undefined)
           setSuccess(undefined)
         }}
-        error={failure ?? emailProblem(email)}
+        error={failure ?? emailError(email)}
         submitted={submitted}
-        success={success}
+        success={!!success}
         helper={
-          nominate
+          success ??
+          (nominate
             ? `Nominate someone by email. If an Admin approves, they get an invitation and receive the starting mana set at approval. The current amount is ${amount}.`
-            : `Invite someone by email. They get an invitation and start with ${amount} when they join.`
+            : `Invite someone by email. They get an invitation and start with ${amount} when they join.`)
         }
-        button={
-          <Button type="submit" size="lg" className="min-h-12" loading={busy}>
-            {nominate ? 'Nominate' : 'Invite'}
-          </Button>
-        }
+        action={{ label: nominate ? 'Nominate' : 'Invite', type: 'submit', loading: busy }}
       />
     </form>
   )

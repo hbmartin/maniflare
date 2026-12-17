@@ -8,7 +8,6 @@ import type { Notification } from 'common/notification'
 import { Button } from 'web/components/buttons/button'
 import { AdminNominations } from 'web/components/invitations/admin-nominations'
 import { deliveryMessage } from 'web/components/invitations/delivery-message'
-import { EmailField, emailProblem } from 'web/components/invitations/email-field'
 import { InvitationSettingsForm } from 'web/components/invitations/invitation-settings-form'
 import { MadeBy } from 'web/components/invitations/made-by'
 import { Joined } from 'web/components/invitations/my-invitations'
@@ -18,6 +17,7 @@ import { Page } from 'web/components/layout/page'
 import { PageHeader } from 'web/components/layout/page-header'
 import { SectionHeading } from 'web/components/layout/section-heading'
 import { Row } from 'web/components/layout/row'
+import { emailError, TextField } from 'web/components/widgets/text-field'
 import { SEO } from 'web/components/SEO'
 import { DateTime } from 'web/components/widgets/date-time'
 import { Input } from 'web/components/widgets/input'
@@ -167,7 +167,7 @@ function AdminInviteForm(props: { onInvited: () => void }) {
     e.preventDefault()
     setSubmitted(true)
     setSuccess(undefined)
-    if (emailProblem(email)) return emailInput.current?.focus()
+    if (emailError(email)) return emailInput.current?.focus()
     if (manaError) return manaInput.current?.focus()
     setBusy(true)
     setFailure(undefined)
@@ -194,18 +194,24 @@ function AdminInviteForm(props: { onInvited: () => void }) {
     <form onSubmit={invite} noValidate>
       <Col className="@container bg-canvas-0 border-ink-200 gap-3 rounded-2xl border p-4">
         <div className="@xl:grid-cols-[minmax(0,1fr)_8rem_7rem_auto] grid grid-cols-1 items-start gap-3">
-          <EmailField
-            ref={emailInput}
+          <TextField
+            inputRef={emailInput}
+            type="email"
             label="Email"
+            autoComplete="email"
+            inputMode="email"
+            // As tall as the fields beside it.
+            inputClassName="h-12"
             value={email}
             onChange={(value) => {
               setEmail(value)
               setFailure(undefined)
               setSuccess(undefined)
             }}
-            error={failure ?? emailProblem(email)}
+            error={failure ?? emailError(email)}
             submitted={submitted}
-            success={success}
+            success={!!success}
+            helper={success}
           />
           <label className={labelClass}>
             Starting mana

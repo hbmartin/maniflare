@@ -93,9 +93,10 @@ test('an error waits for a blur or a submit, and an emptied field starts over', 
   assert.match(helper()!, /doesn’t look like an email address/)
 })
 
-test('a sent value shows a check', () => {
+test('a sent value shows a check, and its line is announced', () => {
   const host = render(<EmailForm initial="ada@example.com" success />)
   assert.ok(host.querySelector('[aria-label="Done"]'))
+  assert.ok(host.querySelector('p[role="status"]'))
 })
 
 test('emailError accepts an address and explains anything else', () => {
