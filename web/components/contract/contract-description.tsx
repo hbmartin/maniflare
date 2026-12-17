@@ -82,8 +82,8 @@ export function ContractDescription(props: {
 }
 
 /**
- * The rules, cut to two lines on phones and to a short block on wider
- * screens, with More to read the rest. More shows only when there is more.
+ * The rules, cut to two lines on phones and to four on wider screens, with
+ * More to read the rest. More shows only when there is more.
  */
 function RulesText(props: { content: string }) {
   const { content } = props
@@ -115,7 +115,7 @@ function RulesText(props: { content: string }) {
         ref={box}
         className={clsx(
           'text-md leading-relaxed',
-          !expanded && 'max-h-[2lh] overflow-hidden sm:max-h-[180px]'
+          !expanded && 'max-h-[2lh] overflow-hidden sm:max-h-[4lh]'
         )}
         // A link or video clipped out of sight can still take focus by Tab:
         // show the rest, so the focused control is in view.

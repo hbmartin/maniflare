@@ -129,6 +129,9 @@ export const ContractOverview = memo(
     // A resolved yes/no or multiple-choice market's results card, around the
     // chart it is given, in place of its bet buttons.
     renderResults?: (chart: ReactNode) => ReactNode
+    // How the market resolves: straight after the bet buttons, answers or
+    // panel (or the resolve panel, when it is open), before the position.
+    rules?: ReactNode
   }) => {
     const {
       betPoints,
@@ -151,6 +154,7 @@ export const ContractOverview = memo(
       userHasBet: props.userHasBet,
       positionCard,
       renderResults,
+      rules: props.rules,
     }
     switch (contract.outcomeType) {
       case 'BINARY':
@@ -173,6 +177,7 @@ export const ContractOverview = memo(
               betPoints={betPoints as any}
               resolutionRating={resolutionRating}
             />
+            {props.rules}
             {positionCard}
           </>
         )
@@ -230,6 +235,7 @@ export const ContractOverview = memo(
               resolutionRating={resolutionRating}
               onAnswerCommentClick={onAnswerCommentClick}
             />
+            {props.rules}
             {positionCard}
           </>
         )
@@ -246,6 +252,7 @@ export const ContractOverview = memo(
               resolutionRating={resolutionRating}
               onAnswerCommentClick={onAnswerCommentClick}
             />
+            {props.rules}
             {positionCard}
           </>
         )
@@ -261,6 +268,7 @@ export const ContractOverview = memo(
               onAnswerCommentClick={onAnswerCommentClick}
               chartAnnotations={chartAnnotations}
             />
+            {props.rules}
             {positionCard}
           </>
         )
@@ -268,13 +276,24 @@ export const ContractOverview = memo(
         return (
           <>
             <StonkOverview contract={contract} betPoints={betPoints as any} />
+            {props.rules}
             {positionCard}
           </>
         )
       case 'BOUNTIED_QUESTION':
-        return <BountyPanel contract={contract} />
+        return (
+          <>
+            <BountyPanel contract={contract} />
+            {props.rules}
+          </>
+        )
       case 'POLL':
-        return <PollPanel contract={contract} />
+        return (
+          <>
+            <PollPanel contract={contract} />
+            {props.rules}
+          </>
+        )
       default:
         return <AlertBox title="Invalid market" />
     }
@@ -286,6 +305,7 @@ type HistoryControls = {
   userHasBet: boolean
   positionCard?: ReactNode
   renderResults?: (chart: ReactNode) => ReactNode
+  rules?: ReactNode
 }
 
 // The Position card's place: straight after the bet buttons on phones, and
@@ -327,6 +347,7 @@ function BinaryOverview(props: BinaryOverviewProps) {
       <>
         {props.renderResults(chart)}
         {resolutionRating}
+        {props.rules}
       </>
     )
   return (
@@ -398,6 +419,7 @@ function BinaryOverview(props: BinaryOverviewProps) {
         )}
       </div>
       <NextMarketPrompt contract={contract} placement="panel" />
+      {props.rules}
       <PositionSlot>{props.positionCard}</PositionSlot>
       {chart}
     </>
@@ -582,6 +604,7 @@ const ChoiceOverview = (
           />
         </>
       )}
+      {props.rules}
       <PositionSlot>{props.positionCard}</PositionSlot>
       {!results && (
         <>
@@ -937,6 +960,7 @@ const BinaryChoiceOverview = (
           <BinaryMultiAnswersPanel contract={contract} />
         </>
       )}
+      {props.rules}
       <PositionSlot>{props.positionCard}</PositionSlot>
       {!results && (
         <>

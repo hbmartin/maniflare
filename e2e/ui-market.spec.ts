@@ -43,6 +43,20 @@ test('the market page: your position, Follow, comments and the rules', async ({
     await join(page, 'market-bettor')
     const market = await create(author, 'Will the community garden open by spring?')
 
+    await test.step('the chance and Bet buttons come first on a phone, then the rules', async () => {
+      // The creator's page too, with Manage in the header.
+      await author.setViewportSize({ width: 390, height: 664 })
+      await author.goto(market.path)
+      const yes = author.getByRole('button', { name: 'Bet YES', exact: true })
+      await expect(yes).toBeInViewport({ ratio: 1 })
+      await expect(author.getByText('chance of Yes')).toBeInViewport()
+      const rulesBox = await author
+        .locator('section')
+        .filter({ hasText: 'How this resolves' })
+        .boundingBox()
+      expect(rulesBox!.y).toBeGreaterThan((await yes.boundingBox())!.y)
+    })
+
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(market.path)
     await expect(page.getByRole('button', { name: 'Bet YES', exact: true })).toBeVisible()

@@ -219,6 +219,18 @@ export function ContractPageContent(
   const [editingQuestion, setEditingQuestion] = useState(false)
   const [editingRules, setEditingRules] = useState(false)
   const [editingTopics, setEditingTopics] = useState(false)
+  // How it resolves, straight after the bet buttons or answers: what a
+  // Member checks before betting, without pushing the bet below the fold.
+  const rules = useMemo(
+    () => (
+      <ContractDescription
+        contract={liveContract}
+        editing={editingRules}
+        setEditing={setEditingRules}
+      />
+    ),
+    [liveContract, editingRules]
+  )
   const openResolver = useEvent(() => {
     setShowUnresolver(false)
     setShowResolver(true)
@@ -369,12 +381,6 @@ export function ContractPageContent(
               showResolver={showResolver}
               onResolve={openResolver}
             />
-            <ContractDescription
-              contract={liveContract}
-              editing={editingRules}
-              setEditing={setEditingRules}
-            />
-
             <Col className="min-w-0 gap-3">
               <AnswerBetTrackingLocationContext.Provider value="contract page answer">
                 <ContractOverview
@@ -405,6 +411,7 @@ export function ContractPageContent(
                   setGraphUser={setGraphUser}
                   positionCard={positionCard}
                   renderResults={resultsShown ? renderResults : undefined}
+                  rules={rules}
                 />
                 <NextMarketPrompt contract={liveContract} placement="page" className="mb-2" />
               </AnswerBetTrackingLocationContext.Provider>
