@@ -27,7 +27,7 @@ type Snapshot = {
  * Within a topic, a Member's score is the profit on their positions in its
  * markets, all time, for both kinds.
  */
-export async function getClubLeaderboard(
+export async function rankClubMembers(
   pg: SupabaseDirectClient,
   options: {
     kind: ClubLeaderboardKind
