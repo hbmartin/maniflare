@@ -32,19 +32,15 @@ export function UserContractsList(props: {
   const { creator, rating, reviewCount, averageRating } = props
   const { creatorTraders } = creator
   const { weekly, allTime } = creatorTraders
-  const [marketsCreated, setMarketsCreated] = useState<number | undefined>()
-  const [creatorRank, setCreatorRank] = useState<number | undefined>()
   const [unresolvedMarkets, setUnresolvedMarkets] = useState<number>(0)
 
+  // The header shows the markets created and the rank; this is only the
+  // markets still awaiting a result.
   useEffect(() => {
-    api('get-user-achievements', { userId: creator.id }).then((a) =>
-      setMarketsCreated(a.totalMarketsCreated)
-    )
-    api('get-user-ranks', { userId: creator.id }).then((r) => setCreatorRank(r.creatorRank))
     api('get-unresolved-markets-count', { userId: creator.id }).then((r) =>
       setUnresolvedMarkets(r.count)
     )
-  }, [creator.id, allTime])
+  }, [creator.id])
 
   const user = useUser()
 
@@ -90,23 +86,18 @@ export function UserContractsList(props: {
             />
           </Col>
         )}
-        <MarketStats title={'Rank'} total={`#${shortFormatNumber(creatorRank ?? 0)}`} />
-        <MarketStats
-          title={'Markets'}
-          total={shortFormatNumber(marketsCreated ?? 0)}
-          subTitle={
-            unresolvedMarkets === 0 ? null : (
-              <Tooltip text={'Closed and waiting for resolution'}>
-                <button
-                  className="bg-scarlet-300 text-ink-0 min-w-[15px] cursor-pointer rounded-full p-[2px] text-center text-[10px] leading-3"
-                  onClick={seeClosed}
-                >
-                  {`${unresolvedMarkets}`}
-                </button>
-              </Tooltip>
-            )
-          }
-        />
+        {unresolvedMarkets > 0 && (
+          <Col>
+            <div className="text-ink-600 text-xs sm:text-sm">Awaiting a result</div>
+            <button
+              type="button"
+              className="text-primary-700 min-h-11 text-left text-lg font-semibold hover:underline sm:text-xl"
+              onClick={seeClosed}
+            >
+              {shortFormatNumber(unresolvedMarkets)} closed
+            </button>
+          </Col>
+        )}
         <MarketStats
           title={'Traders'}
           total={shortFormatNumber(allTime ?? 0)}
@@ -132,8 +123,6 @@ export function UserContractsList(props: {
           placeholder={
             creator.id === user?.id ? 'Search your markets' : `Search markets by ${creator.name}`
           }
-          // eslint-disable-next-line jsx-a11y/no-autofocus
-          autoFocus={true}
           loading={loading}
         />
         <ContractFilters params={params} updateParams={updateParams} />

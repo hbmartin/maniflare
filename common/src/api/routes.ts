@@ -211,6 +211,7 @@ export const API_ROUTES = {
   'trending-topics': { method: 'GET', public: false },
   'get-user-count': { method: 'GET', public: false },
   'get-user-ranks': { method: 'GET', public: false },
+  'get-profile-stats': { method: 'GET', public: false },
   'get-unresolved-markets-count': { method: 'GET', public: false },
   'get-liked-markets': { method: 'GET', public: false },
   'get-user-follows': { method: 'GET', public: false },

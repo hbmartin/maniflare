@@ -1,71 +1,43 @@
-import Link from 'next/link'
+import { useRouter } from 'next/router'
+import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
+
+import { User } from 'common/user'
+import { api } from 'web/lib/api/api'
 import { Button } from '../buttons/button'
 import { Col } from '../layout/col'
 import { Modal } from '../layout/modal'
 import { Row } from '../layout/row'
-import { InfoTooltip } from '../widgets/info-tooltip'
+import { InfoTip } from '../widgets/info-tip'
 import ShortToggle from '../widgets/short-toggle'
 import { Title } from '../widgets/title'
-import { PrivateUser, User } from 'common/user'
-import { useEffect, useState } from 'react'
-import { api } from 'web/lib/api/api'
-import { ApiKeys } from './api-keys'
-import { DeleteYourselfButton } from './delete-yourself'
-import { capitalize } from 'lodash'
-import { TRADE_TERM } from 'common/envs/constants'
-import { useRouter } from 'next/router'
 
-export const AccountSettings = (props: { user: User; privateUser: PrivateUser }) => {
+/** Whether the bet dialog warns before a large bet or one that moves the Chance a lot. */
+export function BetWarningsSetting(props: { user: User }) {
   const { user } = props
-
   const [betWarnings, setBetWarnings] = useState(!user.optOutBetWarnings)
-
   return (
-    <Col className="gap-5">
-      <div>
-        <label className="mb-1 block">
-          {capitalize(TRADE_TERM)} warnings{' '}
-          <InfoTooltip
-            text={`Warnings before you place a ${TRADE_TERM} that is either 1. a large portion of your balance, or 2. going to move the chance by a large amount`}
-          />
-        </label>
-        <ShortToggle
-          on={betWarnings}
-          setOn={(enabled) => {
-            setBetWarnings(enabled)
-            api('me/update', { optOutBetWarnings: !enabled })
-          }}
-        />
-      </div>
-
-      <div>
-        <div className="mb-1 block">Notifications & emails </div>
-        <Link href="/inbox?tab=settings">
-          <Button>Edit settings</Button>
-        </Link>
-      </div>
-      <div>
-        <div className="mb-1 block">API keys</div>
-        <ApiKeys />
-      </div>
-      {!user.isBot && (
-        <div>
-          <div className="mb-1 block">Bot status</div>
-          <MarkSelfAsBotButton user={user} />
-        </div>
-      )}
-      <div>
-        <div className="mb-1 block">Deactivation </div>
-        <div className="flex  items-center  ">
-          <DeleteYourselfButton username={user.username} />
-        </div>
-      </div>
-    </Col>
+    <Row className="items-center justify-between gap-3">
+      <span className="flex items-center gap-1">
+        Warn me before a big bet
+        <InfoTip title="Bet warnings">
+          A warning before a bet that uses a large part of your balance, or that would move the
+          chance a lot.
+        </InfoTip>
+      </span>
+      <ShortToggle
+        on={betWarnings}
+        ariaLabel="Warn me before a big bet"
+        setOn={(enabled) => {
+          setBetWarnings(enabled)
+          api('me/update', { optOutBetWarnings: !enabled })
+        }}
+      />
+    </Row>
   )
 }
 
-function MarkSelfAsBotButton(props: { user: User }) {
+export function MarkSelfAsBotButton(props: { user: User }) {
   const { user } = props
   const router = useRouter()
   const [showModal, setShowModal] = useState(false)

@@ -20,6 +20,7 @@ import { updatePrivateUserEndpoint } from '../update-private-user'
 import {
   getIsFollowing,
   getLikedMarkets,
+  getProfileStats,
   getUnresolvedMarketsCount,
   getUserCount,
   getUserFollows,
@@ -55,6 +56,7 @@ export const usersHandlers: Handlers = {
   'follow-user': followUser,
   'get-user-count': getUserCount,
   'get-user-ranks': getUserRanks,
+  'get-profile-stats': getProfileStats,
   'get-unresolved-markets-count': getUnresolvedMarketsCount,
   'get-liked-markets': getLikedMarkets,
   'get-user-follows': getUserFollows,

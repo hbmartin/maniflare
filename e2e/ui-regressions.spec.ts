@@ -165,7 +165,8 @@ test('preserves sibling parameters and history for profile and notification cont
   await expect(page).toHaveURL(
     (url) =>
       url.pathname === `/${username}` &&
-      url.searchParams.get('tab') === 'trades' &&
+      // The old name redirects to the tab's own.
+      url.searchParams.get('tab') === 'bets' &&
       url.searchParams.get('b') === 'query navigation' &&
       url.searchParams.get('extra') === 'kept' &&
       url.hash === '#profile'
@@ -608,64 +609,6 @@ test('shows navigation in browsers without :has() after redirecting a non-admin'
     await expect(sidebar).toBeHidden()
   } finally {
     await page.close()
-  }
-})
-
-test('restores the owner tab by name when Questions disappears', async ({
-  page,
-  browser,
-  baseURL,
-}) => {
-  await signIn(page, 'profile')
-  const { id, username } = await join(page, 'profile')
-  const market = await createMarket(page, 'Will this profile market be unlisted?')
-  const profile = '/' + username
-  const storageKey = 'profile-tabs-' + id
-  const account = page.getByRole('tab', { name: 'Settings', exact: true })
-  const summary = page.getByRole('tab', { name: 'Summary', exact: true })
-  const questions = page.getByRole('tab', { name: 'Markets', exact: true })
-  const sidebarProfile = page
-    .getByRole('navigation', { name: 'Sidebar' })
-    .locator('a[href="' + profile + '"]')
-
-  await page.goto(profile)
-  await expect(questions).toBeVisible()
-  await page.evaluate((key) => localStorage.setItem(key, '999'), storageKey)
-  await page.goto(profile + '?tab=account')
-  await expect(account).toHaveAttribute('aria-selected', 'true')
-  await expect
-    .poll(() => page.evaluate((key) => localStorage.getItem(key), storageKey))
-    .toBe('"account"')
-
-  await page.goto('/')
-  const unlisted = await page.request.post('/api/v0/market/' + market.id + '/update', {
-    data: { visibility: 'unlisted' },
-  })
-  expect(unlisted.ok(), await unlisted.text()).toBe(true)
-  await sidebarProfile.click()
-  await expect(questions).toHaveCount(0)
-  await expect(account).toHaveAttribute('tabindex', '0')
-  await expect(
-    page.getByRole('tabpanel', { name: 'Settings' }).getByRole('button', { name: 'Sign out' })
-  ).toBeVisible()
-
-  await page.goto('/')
-  await page.evaluate((key) => localStorage.setItem(key, '999'), storageKey)
-  await page.goto(profile)
-  await expect(summary).toHaveAttribute('tabindex', '0')
-  await summary.press('End')
-  await expect(account).toBeFocused()
-  await expect(account).toHaveAttribute('aria-selected', 'true')
-
-  const viewer = await browser.newPage({ baseURL })
-  try {
-    await signIn(viewer, 'profile-viewer')
-    await join(viewer, 'profile-viewer')
-    await viewer.goto(profile + '?tab=account')
-    await expect(viewer.getByRole('tab', { name: 'Achievements' })).toBeVisible()
-    await expect(viewer.getByRole('tab', { name: 'Settings', exact: true })).toHaveCount(0)
-  } finally {
-    await viewer.close()
   }
 })
 

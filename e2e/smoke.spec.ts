@@ -275,7 +275,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   }
 
   // An API key made in Settings works for scripts until it is deleted.
-  await operator.goto('/operator?tab=account%20settings')
+  await operator.goto('/settings')
   await operator.getByLabel('Name for a new API key').fill('e2e')
   await operator.getByRole('button', { name: 'Make a key' }).click()
   const key = await operator.getByLabel('New API key', { exact: true }).inputValue()
