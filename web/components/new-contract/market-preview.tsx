@@ -16,6 +16,7 @@ import { detectAmbiguousTemporalPhrases } from 'web/lib/util/temporal-ambiguity'
 import { ValidationErrors } from 'web/lib/validation/contract-validation'
 import { inputStyle } from './answer-fields'
 import { FormState } from './contextual-editor-panel'
+import { AddImageButton } from './add-image-button'
 import { getMarketType } from './create-contract-types'
 import { MarketTypeSuggestionBanner } from './market-type-suggestion-banner'
 import { suggestMarketType } from './market-type-suggestions'
@@ -208,7 +209,11 @@ export function MarketRules(props: {
             id="rule-editor"
             className="focus-within:ring-primary-500 rounded-lg focus-within:ring-2"
           >
-            <TextEditor editor={editor} simple />
+            <TextEditor editor={editor} simple hideToolbar>
+              <div className="mr-auto">
+                <AddImageButton editor={editor} />
+              </div>
+            </TextEditor>
           </div>
         )}
         {errors.description && (

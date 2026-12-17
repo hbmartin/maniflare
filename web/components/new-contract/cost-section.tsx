@@ -20,26 +20,23 @@ export function CostSection(props: {
   const poll = outcomeType === 'POLL'
   return (
     <section className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
-          <h2 className="text-ink-1000 text-lg font-semibold">
-            {poll ? 'Poll cost' : 'Liquidity'}
-          </h2>
-          {!poll && (
-            <InfoTip title="Liquidity">
-              You pay this much mana to open the market. More liquidity makes each bet move the
-              chance less. Extra answers can raise the cost.
-            </InfoTip>
-          )}
+      {poll ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-ink-1000 text-lg font-semibold">Poll cost</h2>
+          <strong>{formatMoney(cost)}</strong>
         </div>
-        {!poll && (
+      ) : (
+        // Liquidity Ṁ100 · more liquidity means steadier chances (Q24)
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <h2 className="text-ink-1000 text-lg font-semibold">
+            <label htmlFor="market-funding">Liquidity</label>
+          </h2>
           <select
             id="market-funding"
-            className={inputStyle + ' w-auto! max-w-full pr-9!'}
-            aria-label="Liquidity"
+            className={inputStyle + ' w-auto! max-w-full pr-9! tabular-nums'}
             value={liquidityTier}
             aria-invalid={cost > balance}
-            aria-describedby="cost-summary"
+            aria-describedby="liquidity-hint cost-summary"
             onChange={(e) => setLiquidityTier(Number(e.target.value))}
           >
             {liquidityTiers.map((tier) => {
@@ -48,14 +45,22 @@ export function CostSection(props: {
               return (
                 <option key={tier} value={tier} disabled={disabled}>
                   {formatMoney(amount)}
-                  {disabled ? ' · Over balance' : tier === liquidityTiers[0] ? ' · Standard' : ''}
+                  {disabled ? ' · Over balance' : ''}
                 </option>
               )
             })}
           </select>
-        )}
-        {poll && <strong>{formatMoney(cost)}</strong>}
-      </div>
+          <span className="inline-flex items-center gap-1">
+            <span id="liquidity-hint" className="text-ink-700">
+              <span aria-hidden>· </span>more liquidity means steadier chances
+            </span>
+            <InfoTip title="Liquidity">
+              You pay this much mana to open the market. More liquidity makes each bet move the
+              chance less. Extra answers can raise the cost.
+            </InfoTip>
+          </span>
+        </div>
+      )}
       <p id="cost-summary" className="text-ink-700 text-sm">
         {balance < cost ? (
           <span className="text-error font-semibold">
