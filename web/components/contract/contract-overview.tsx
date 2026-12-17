@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import dynamic from 'next/dynamic'
 import { ReactNode, memo, useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
 
 import { useEvent } from 'client-common/hooks/use-event'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
@@ -345,6 +346,13 @@ function BinaryOverview(props: BinaryOverviewProps) {
                 <InfoTip title="Chance">
                   The starting chance is the market’s opening estimate. Bets can move it up or down.
                   At 70%, the market estimates Yes would happen about 7 times out of 10.
+                  <Link
+                    href="/how-it-works#chance"
+                    prefetch={false}
+                    className="text-primary-700 mt-1 flex min-h-11 items-center font-semibold hover:underline"
+                  >
+                    Learn more<span className="sr-only"> about chances</span>
+                  </Link>
                 </InfoTip>
               </span>
               {change > 0 && (
