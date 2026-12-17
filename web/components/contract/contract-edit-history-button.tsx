@@ -9,7 +9,6 @@ import { isEqual, uniqBy } from 'lodash'
 import { Row } from '../layout/row'
 import { UserFromId } from 'web/components/user-from-id'
 import { CollapsibleContent } from '../widgets/collapsible-content'
-import { JSONContent } from '@tiptap/core'
 import { filterDefined } from 'common/util/array'
 import { DateTime } from '../widgets/date-time'
 import { api } from 'web/lib/api/api'
@@ -18,7 +17,7 @@ type ContractEdit = {
   id: string
   rowId: number
   question?: string
-  description?: string | JSONContent
+  description?: string
   closeTime?: number
   resolution?: string | false
   updatedKeys: string[] | null

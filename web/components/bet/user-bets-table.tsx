@@ -293,7 +293,8 @@ export function UserBetsTable(props: { user: User }) {
       <div
         className={clsx(
           'flex flex-wrap justify-between max-sm:flex-col',
-          !showLimitOrders && 'bg-canvas-0 sticky top-[var(--sticky-top,0px)] z-20 pt-1'
+          // Sticks under the profile's own sticky header (h-12), not behind it.
+          !showLimitOrders && 'bg-canvas-0 sticky top-[calc(var(--sticky-top,0px)+3rem)] z-10 pt-1'
         )}
       >
         <Col className="w-full gap-2">

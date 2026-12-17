@@ -23,7 +23,6 @@ import { usePrivateUser } from 'web/hooks/use-user'
 import { blockGroup, unBlockGroup } from 'web/components/topics/topic-dropdown'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { DeleteTopicModal } from './delete-topic-modal'
-import { JSONEmpty } from 'web/lib/util/rich-text'
 
 export function TopicOptions(props: {
   group: Group
@@ -43,7 +42,7 @@ export function TopicOptions(props: {
   const modAction = isSiteMod && topicRole !== 'admin'
   const isMobile = useIsMobile()
 
-  const hasAbout = !!group.about && !JSONEmpty(group.about)
+  const hasAbout = !!group.about?.trim()
 
   const groupOptionItems = buildArray(
     isMember &&

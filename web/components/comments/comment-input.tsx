@@ -1,6 +1,5 @@
 import { PaperAirplaneIcon, ShieldCheckIcon } from '@heroicons/react/20/solid'
 import { ShieldCheckIcon as ShieldCheckOutlineIcon } from '@heroicons/react/24/outline'
-import { Editor } from '@tiptap/react'
 import { useEvent } from 'client-common/hooks/use-event'
 import clsx from 'clsx'
 import { Answer } from 'common/answer'
@@ -8,7 +7,7 @@ import { Bet } from 'common/bet'
 import { ContractComment, MAX_COMMENT_LENGTH } from 'common/comment'
 import { Contract } from 'common/contract'
 import { User } from 'common/user'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { useAdminOrMod } from 'web/hooks/use-admin'
 import { Tooltip } from 'web/components/widgets/tooltip'
@@ -18,11 +17,14 @@ import { useDisplayUserById } from 'web/hooks/use-users'
 import { api, APIError } from 'web/lib/api/api'
 import { goToSignIn } from 'web/lib/auth/client'
 import { track } from 'web/lib/service/analytics'
-import { removePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { CommentOnAnswer } from '../feed/comment-on-answer'
 import { Row } from '../layout/row'
+import {
+  PlainTextInput,
+  usePlainTextComposer,
+  type PlainTextComposer,
+} from '../composer/plain-text-composer'
 import { Avatar } from '../widgets/avatar'
-import { TextEditor, useTextEditor } from '../widgets/editor'
 import { LoadingIndicator } from '../widgets/loading-indicator'
 import type { ReplyToUserInfo } from './comment'
 import { ReplyToBetRow } from 'web/components/comments/reply-to-bet-row'
@@ -32,7 +34,7 @@ function CommentInput(props: {
   // Reply to another comment
   parentCommentId?: string
   onSubmitComment: (
-    editor: Editor,
+    text: string,
     type: CommentType,
     clearInput: () => void,
     isModComment: boolean
@@ -45,7 +47,6 @@ function CommentInput(props: {
   commentTypes: CommentType[]
   autoFocus: boolean
   onClearInput?: () => void
-  priorityUserIds?: string[] // user IDs to prioritize in mention suggestions (e.g., contract creator first, then commenters)
   // Mods and admins can mark a comment as a mod comment before sending it
   canPostAsMod?: boolean
 }) {
@@ -60,7 +61,6 @@ function CommentInput(props: {
     placeholder = 'What is your prediction?',
     commentTypes,
     onClearInput,
-    priorityUserIds,
     canPostAsMod,
   } = props
   const user = useUser()
@@ -69,17 +69,10 @@ function CommentInput(props: {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isModComment, setIsModComment] = useState(false)
 
-  const editor = useTextEditor({
-    key,
-    size: 'sm',
-    max: MAX_COMMENT_LENGTH,
-    placeholder,
-    className: isSubmitting ? 'text-ink-400!' : '',
-    priorityUserIds,
-  })
+  const composer = usePlainTextComposer({ key })
 
   const submitComment = useEvent(async (type: CommentType) => {
-    if (!editor || editor.isEmpty || isSubmitting) return
+    if (composer.isEmpty || isSubmitting || composer.value.length > MAX_COMMENT_LENGTH) return
     setIsSubmitting(true)
     if (!user) {
       track('sign in to comment')
@@ -87,24 +80,20 @@ function CommentInput(props: {
       setIsSubmitting(false)
       return
     }
-    editor.commands.focus('end')
-    // if last item is text, try to linkify it by adding and deleting a space
-    if (editor.state.selection.empty) {
-      editor.commands.insertContent(' ')
-      const endPos = editor.state.selection.from
-      editor.commands.deleteRange({ from: endPos - 1, to: endPos })
-    }
 
     try {
       const clearInput = () => {
-        if (!editor.isDestroyed) editor.commands.clearContent(true)
-        // Force clear save, because it can fail if the editor unmounts.
-        removePersistentLocalState(`text ${key}`)
+        composer.clear()
         onClearInput?.()
         // Mod comments are opt-in for each market comment.
         setIsModComment(false)
       }
-      await onSubmitComment?.(editor, type, clearInput, !!canPostAsMod && isModComment)
+      await onSubmitComment?.(
+        composer.value.trim(),
+        type,
+        clearInput,
+        !!canPostAsMod && isModComment
+      )
       clearInput()
     } catch (e) {
       console.error(e)
@@ -134,9 +123,10 @@ function CommentInput(props: {
         />
       </div>
       <CommentInputTextArea
-        editor={editor}
+        composer={composer}
         // eslint-disable-next-line jsx-a11y/no-autofocus
         autoFocus={autoFocus}
+        placeholder={placeholder}
         replyTo={replyToUserInfo}
         user={user}
         submit={submitComment}
@@ -147,25 +137,12 @@ function CommentInput(props: {
     </Row>
   )
 }
-const emojiMenuActive = (view: { state: any }) => {
-  const regex = /^emoji\$.*$/ // emoji$ can have random numbers following it....❤️ tiptap
-  let active = false
-
-  for (const key in view.state) {
-    if (regex.test(key)) {
-      active = (view.state as any)[key].active
-      if (active) break
-    }
-  }
-
-  return active
-}
-
 type CommentType = 'comment'
 export function CommentInputTextArea(props: {
   user: User | undefined | null
   replyTo?: { id: string; username: string }
-  editor: Editor | null
+  composer: PlainTextComposer
+  placeholder?: string
   submit?: (type: CommentType) => void
   isSubmitting: boolean
   submitOnEnter?: boolean
@@ -177,7 +154,8 @@ export function CommentInputTextArea(props: {
   const {
     hideToolbar,
     submitOnEnter,
-    editor,
+    composer,
+    placeholder,
     submit,
     isSubmitting,
     autoFocus,
@@ -186,60 +164,19 @@ export function CommentInputTextArea(props: {
     modComment,
   } = props
   const modCommentOn = !!modComment?.on
-  useEffect(() => {
-    editor?.setEditable(!isSubmitting)
-  }, [isSubmitting, editor])
-
-  useEffect(() => {
-    if (!editor) return
-
-    // Submit on ctrl+enter or mod+enter key
-    editor.setOptions({
-      editorProps: {
-        handleKeyDown: (view, event) => {
-          if (
-            event.key === 'Enter' &&
-            !event.shiftKey &&
-            (!submitOnEnter ? event.ctrlKey || event.metaKey : true) &&
-            // mention list is closed
-            !(view.state as any).mention$.active &&
-            // emoji list is closed
-            !emojiMenuActive(view)
-          ) {
-            submit?.(commentTypes[0])
-            event.preventDefault()
-            return true
-          }
-          return false
-        },
-      },
-    })
-  }, [editor])
-
-  useEffect(() => {
-    if (!editor) return
-    // insert at mention and focus
-    if (replyTo && editor.isEmpty) {
-      editor
-        .chain()
-        .setContent({
-          type: 'mention',
-          attrs: { label: replyTo.username, id: replyTo.id },
-        })
-        .insertContent(' ')
-        .focus(undefined, { scrollIntoView: false })
-        .run()
-    }
-  }, [replyTo, editor])
-
-  useEffect(() => {
-    if (editor && autoFocus) editor.commands.focus('end')
-  }, [editor, autoFocus])
 
   return (
-    <TextEditor
-      editor={editor}
-      simple
+    <PlainTextInput
+      composer={composer}
+      label={replyTo ? `Reply to ${replyTo.username}` : 'Comment'}
+      placeholder={placeholder}
+      size="sm"
+      max={MAX_COMMENT_LENGTH}
+      disabled={isSubmitting}
+      // eslint-disable-next-line jsx-a11y/no-autofocus
+      autoFocus={autoFocus}
+      onSubmit={submit && (() => submit(commentTypes[0]))}
+      submitOnEnter={submitOnEnter}
       hideToolbar={hideToolbar}
       className={clsx(modCommentOn && 'border-ink-500!')}
     >
@@ -279,7 +216,7 @@ export function CommentInputTextArea(props: {
                   ? 'text-ink-1000 hover:text-ink-700'
                   : 'text-ink-500 hover:text-ink-700'
               )}
-              disabled={!editor || editor.isEmpty}
+              disabled={composer.isEmpty || composer.value.length > MAX_COMMENT_LENGTH}
               onClick={() => submit(commentTypes[0])}
             >
               <PaperAirplaneIcon className="m-0 h-[25px] w-[22px] rotate-90 p-0" />
@@ -290,7 +227,7 @@ export function CommentInputTextArea(props: {
           <LoadingIndicator size={'md'} className={'px-4'} spinnerColor="border-ink-500" />
         )}
       </Row>
-    </TextEditor>
+    </PlainTextInput>
   )
 }
 
@@ -306,7 +243,6 @@ export function ContractCommentInput(props: {
   onSubmit?: (comment: ContractComment) => void
   commentTypes: CommentType[]
   onClearInput?: () => void
-  commenterUserIds?: string[] // user IDs of commenters to prioritize in mentions (after creator)
 }) {
   const {
     playContract,
@@ -319,7 +255,6 @@ export function ContractCommentInput(props: {
     onSubmit,
     commentTypes,
     onClearInput,
-    commenterUserIds,
   } = props
   const user = useUser()
   const privateUser = usePrivateUser()
@@ -328,12 +263,12 @@ export function ContractCommentInput(props: {
   const isReplyToAnswer = replyTo && !isReplyToBet
   const replyToUserInfo = useDisplayUserById(replyTo?.userId) ?? props.replyToUserInfo
   const onSubmitComment = useEvent(
-    async (editor: Editor, type: CommentType, clearInput: () => void, isModComment: boolean) => {
+    async (text: string, type: CommentType, clearInput: () => void, isModComment: boolean) => {
       if (!user) return
 
       const comment = await api('comment', {
         contractId: playContract.id,
-        content: editor.getJSON(),
+        content: text,
         replyToAnswerId: isReplyToAnswer ? replyTo.id : undefined,
         replyToCommentId: parentCommentId,
         replyToBetId: isReplyToBet ? replyTo.id : undefined,
@@ -394,7 +329,6 @@ export function ContractCommentInput(props: {
         }
         commentTypes={commentTypes}
         onClearInput={onClearInput}
-        priorityUserIds={[playContract.creatorId, ...(commenterUserIds ?? [])]}
         canPostAsMod={isAdminOrMod}
       />
     </>

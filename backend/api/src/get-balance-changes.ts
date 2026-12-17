@@ -1,8 +1,8 @@
 import { convertTxn } from 'common/db/convert'
 import { APIHandler } from 'api/helpers/endpoint'
-import { createSupabaseDirectClient } from 'shared/supabase/init'
+import { createSupabaseDirectClient, pgp, type SupabaseDirectClient } from 'shared/supabase/init'
 import { Bet } from 'common/bet'
-import { orderBy, uniq } from 'lodash'
+import { orderBy, sumBy, uniq } from 'lodash'
 import { BetBalanceChange, TxnBalanceChange, BET_BALANCE_CHANGE_TYPES } from 'common/balance-change'
 import { Txn } from 'common/txn'
 import { filterDefined } from 'common/util/array'
@@ -14,7 +14,14 @@ import { seesUnlistedOf } from 'shared/helpers/auth'
 
 const MAX_ARRAY_LENGTH = 2 ** 32 - 1
 
-// market creation fees
+// A row as the batch returns it.
+type Row = Record<string, any>
+// The batch returns a JSON column as text, where pg.map decoded it.
+const parsedJson = (value: unknown) => (typeof value === 'string' ? JSON.parse(value) : value)
+
+// A page of a Member's balance log, newest first: Bets, txns and subsidies.
+// The page and the Balance that anchors its running balances come from one
+// batch, one snapshot, so a Bet placed meanwhile can't put them out of step.
 export const getBalanceChanges: APIHandler<'get-balance-changes'> = async (props, auth) => {
   const { userId, before, after, limit, offset } = props
   const includeUnlisted = seesUnlistedOf(auth, userId)
@@ -33,24 +40,34 @@ export const getBalanceChanges: APIHandler<'get-balance-changes'> = async (props
   // account has over a million txns) from loading its whole history.
   // No array is longer than MAX_ARRAY_LENGTH, so a larger offset is always an
   // empty page; checking first also keeps the SQL limit a valid bigint.
-  if (!(offset < MAX_ARRAY_LENGTH)) return []
+  if (!(offset < MAX_ARRAY_LENGTH)) return { changes: [], balance: null }
   const maxPerSource = Math.ceil(offset + limit)
 
+  const pg = createSupabaseDirectClient()
+  const none = 'select null where false'
+  const [betRows, txnRows, liquidityRows, [member]] = await pg.multi(
+    [
+      fetchBets ? betBalanceChangesSql(before, after, userId, includeUnlisted) : none,
+      fetchTxns
+        ? txnBalanceChangesSql(
+            before,
+            after,
+            userId,
+            maxPerSource,
+            includeUnlisted,
+            !isBetType ? changeType : undefined
+          )
+        : none,
+      fetchLiquidity
+        ? liquidityBalanceChangesSql(before, after, userId, maxPerSource, includeUnlisted)
+        : none,
+      pgp.as.format('select balance from users where id = $1', [userId]),
+    ].join(';\n')
+  )
   const [betBalanceChanges, txnBalanceChanges, liquidityChanges] = await Promise.all([
-    fetchBets ? getBetBalanceChanges(before, after, userId, includeUnlisted) : [],
-    fetchTxns
-      ? getTxnBalanceChanges(
-          before,
-          after,
-          userId,
-          maxPerSource,
-          includeUnlisted,
-          !isBetType ? changeType : undefined
-        )
-      : [],
-    fetchLiquidity
-      ? getLiquidityBalanceChanges(before, after, userId, maxPerSource, includeUnlisted)
-      : [],
+    getBetBalanceChanges(betRows, after),
+    getTxnBalanceChanges(pg, txnRows, userId),
+    getLiquidityBalanceChanges(pg, liquidityRows),
   ])
 
   let allChanges = orderBy(
@@ -61,10 +78,17 @@ export const getBalanceChanges: APIHandler<'get-balance-changes'> = async (props
   if (changeType) {
     allChanges = allChanges.filter((c) => c.type === changeType)
   }
-  return allChanges.slice(offset, offset + limit)
+  // The Balance just after the page's newest change: the Balance now, less
+  // every newer change. Only a page that follows on from the present, with
+  // every type of change, can say.
+  const balance =
+    member && before === undefined && !changeType
+      ? (member as { balance: number }).balance - sumBy(allChanges.slice(0, offset), 'amount')
+      : null
+  return { changes: allChanges.slice(offset, offset + limit), balance }
 }
 
-const getTxnBalanceChanges = async (
+const txnBalanceChangesSql = (
   before: number | undefined,
   after: number,
   userId: string,
@@ -72,9 +96,6 @@ const getTxnBalanceChanges = async (
   includeUnlisted: boolean,
   categoryFilter?: string
 ) => {
-  const pg = createSupabaseDirectClient()
-  const balanceChanges = [] as TxnBalanceChange[]
-
   // The user's newest maxRows txns, plus the rest of the oldest millisecond
   // among them, oldest first. The log sorts by millisecond and keeps a
   // millisecond's txns oldest first (in the order they were written: rowid),
@@ -90,7 +111,7 @@ const getTxnBalanceChanges = async (
       else txns.data ->> '$.data.contractId'
     end
   ))`
-  const txns = await pg.map(
+  return pgp.as.format(
     `with newest as (
       select created_time from (
         select created_time from (
@@ -138,9 +159,13 @@ const getTxnBalanceChanges = async (
         and ($4 is null or category = $4)
             and ${visible}
     order by created_time, seq`,
-    [before ?? null, after, userId, categoryFilter || null, maxRows, includeUnlisted],
-    (row) => toPublicTxn(convertTxn(row))
+    [before ?? null, after, userId, categoryFilter || null, maxRows, includeUnlisted]
   )
+}
+
+const getTxnBalanceChanges = async (pg: SupabaseDirectClient, rows: Row[], userId: string) => {
+  const balanceChanges = [] as TxnBalanceChange[]
+  const txns = rows.map((row) => toPublicTxn(convertTxn(row as Parameters<typeof convertTxn>[0])))
   const contractIds = uniq(filterDefined(txns.map((txn) => getContractIdFromTxn(txn))))
   const userIds = uniq(filterDefined(txns.map((txn) => getOtherUserIdFromTxn(txn, userId))))
   const contracts = await getContractsDirect(contractIds, pg)
@@ -179,14 +204,13 @@ const getTxnBalanceChanges = async (
   return balanceChanges
 }
 
-const getLiquidityBalanceChanges = async (
+const liquidityBalanceChangesSql = (
   before: number | undefined,
   after: number,
   userId: string,
   maxRows: number,
   includeUnlisted: boolean
-) => {
-  const pg = createSupabaseDirectClient()
+) =>
   // The newest maxRows rows the loop below will show. The join and the last
   // condition drop, in SQL, the rows the loop skips, so the limit counts only
   // rows that are shown:
@@ -199,7 +223,7 @@ const getLiquidityBalanceChanges = async (
   // so the scan stops at the limit; a null created_time already fails the
   // `>=` above. The primary key (liquidity_id is unique only per market)
   // breaks ties, so every limit agrees.
-  const liquidityDocs = await pg.map(
+  pgp.as.format(
     `select cl.data from contract_liquidity cl
     join contracts c on c.id = cl.data ->> '$.contractId'
     where cl.user_id = $1
@@ -218,10 +242,11 @@ const getLiquidityBalanceChanges = async (
     and ((cl.data ->> '$.amount') = 0) is not true
     order by cl.created_time desc, cl.liquidity_id desc, cl.contract_id desc
     limit $4`,
-    [userId, after, before ?? null, maxRows, includeUnlisted],
-    (row) => row.data as LiquidityProvision
+    [userId, after, before ?? null, maxRows, includeUnlisted]
   )
 
+const getLiquidityBalanceChanges = async (pg: SupabaseDirectClient, rows: Row[]) => {
+  const liquidityDocs = rows.map((row) => parsedJson(row.data) as LiquidityProvision)
   const contractIds = uniq(filterDefined(liquidityDocs.map((doc) => doc.contractId)))
   const contracts = await getContractsDirect(contractIds, pg)
   const contractsById = new Map(contracts.map((c) => [c.id, c]))
@@ -284,20 +309,13 @@ const getContractIdFromTxn = (txn: Txn) => {
   return null
 }
 
-const getBetBalanceChanges = async (
+const betBalanceChangesSql = (
   before: number | undefined,
   after: number,
   userId: string,
   includeUnlisted: boolean
-) => {
-  const pg = createSupabaseDirectClient()
-  const contractToBets: {
-    [contractId: string]: {
-      bets: (Bet & { answerText?: string | undefined })[]
-      contract: BetBalanceChange['contract']
-    }
-  } = {}
-  await pg.map(
+) =>
+  pgp.as.format(
     `select
        json_group_array(json_set(cb.data, '$.answerText', a.text)) as bets,
        c.id,
@@ -315,21 +333,29 @@ const getBetBalanceChanges = async (
         and cb.user_id = $3
         and ($4 or c.visibility = 'public')
      group by c.id`,
-    [before ?? null, after, userId, includeUnlisted],
-    (row) => {
-      const bets: (Bet & { answerText?: string })[] = JSON.parse(row.bets)
-      contractToBets[row.id] = {
-        bets: orderBy(bets, (bet) => bet.createdTime, 'asc'),
-        contract: {
-          question: row.question,
-          slug: row.slug,
-          visibility: row.visibility,
-          creatorUsername: row.creator_username,
-          token: row.token,
-        },
-      }
-    }
+    [before ?? null, after, userId, includeUnlisted]
   )
+
+const getBetBalanceChanges = (rows: Row[], after: number) => {
+  const contractToBets: {
+    [contractId: string]: {
+      bets: (Bet & { answerText?: string | undefined })[]
+      contract: BetBalanceChange['contract']
+    }
+  } = {}
+  for (const row of rows) {
+    const bets: (Bet & { answerText?: string })[] = JSON.parse(row.bets)
+    contractToBets[row.id] = {
+      bets: orderBy(bets, (bet) => bet.createdTime, 'asc'),
+      contract: {
+        question: row.question,
+        slug: row.slug,
+        visibility: row.visibility,
+        creatorUsername: row.creator_username,
+        token: row.token,
+      },
+    }
+  }
 
   const balanceChanges = [] as BetBalanceChange[]
   for (const contractId of Object.keys(contractToBets)) {

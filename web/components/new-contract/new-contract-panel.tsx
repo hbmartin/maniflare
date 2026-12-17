@@ -15,7 +15,7 @@ import { FREE_MARKET_USER_ID, getAnte } from 'common/economy'
 import { User } from 'common/user'
 import { formatMoney } from 'common/util/format'
 import { PAGE_TITLE_CLASS } from 'web/components/layout/page-header'
-import { useTextEditor } from 'web/components/widgets/editor'
+import { usePlainTextComposer } from 'web/components/composer/plain-text-composer'
 import { useListGroupsBySlug } from 'web/hooks/use-groups'
 import {
   removePersistentLocalState,
@@ -36,9 +36,13 @@ import { QuestionTemplatePicker } from './question-template-picker'
 import {
   canReplaceQuestion,
   firstBlank,
+  formatWorkLost,
   hasBlank,
+  hasFormatWork,
+  lostSentence,
   type QuestionTemplate,
 } from './question-templates'
+import { getMarketType } from './create-contract-types'
 import { canReplaceRules, hasRules } from './utils/rules'
 import { formatDeadline } from './utils/format-deadline'
 import { scrollToFirstError } from './utils/scroll-to-error'
@@ -74,12 +78,17 @@ const PublishWithoutRulesModal = dynamic(
   () => import('./publish-without-rules').then((m) => m.PublishWithoutRulesModal),
   { ssr: false }
 )
+const SwitchFormatModal = dynamic(
+  () => import('./switch-format-modal').then((m) => m.SwitchFormatModal),
+  { ssr: false }
+)
 
 // The rules field's placeholder says why rules matter (Q25). A poll has no
 // result to decide, so it asks for context instead.
 const RULES_PLACEHOLDER =
   'Say how you’ll decide the result, and where you’ll check. Clear rules let members bet with confidence.'
 const POLL_PLACEHOLDER = 'Give members context before they vote (optional)'
+const FORM_KEY = 'create-form'
 
 export function NewContractPanel(props: { creator: User; params?: NewQuestionParams }) {
   const { creator, params } = props
@@ -87,7 +96,8 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
   const [initialFormState] = useState(() => initialState(params))
   const [formState, setFormState, ready] = usePersistentLocalState<FormState>(
     initialFormState,
-    'new-contract-form'
+    // Renamed when rules became plain text: an older form held rich text.
+    FORM_KEY
   )
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string>()
@@ -105,44 +115,35 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
   const [fieldErrors, setFieldErrors] = useState<ValidationErrors>({})
   const [pickedTemplate, setPickedTemplate] = useState<QuestionTemplate>()
   const [askWithoutRules, setAskWithoutRules] = useState(false)
+  // A template waiting on "Switch and clear", when it would clear the Member's work.
+  const [confirmTemplate, setConfirmTemplate] = useState<QuestionTemplate>()
 
-  const descriptionEditor = useTextEditor({
-    key: 'new-contract-description',
-    size: 'md',
-    max: MAX_DESCRIPTION_LENGTH,
-    placeholder: RULES_PLACEHOLDER,
+  // The rules are kept, and saved, with the rest of the form.
+  const rules = usePlainTextComposer({
+    controlled: {
+      value: formState.description ?? '',
+      onChange: (description) => {
+        setFormState((prev) => ({ ...prev, description }))
+        setFieldErrors((prev) => {
+          if (!prev.description) return prev
+          const next = { ...prev }
+          delete next.description
+          return next
+        })
+      },
+    },
   })
 
-  useEffect(() => {
-    if (!descriptionEditor || isSubmitting) return
-    const sync = () => {
-      const description = descriptionEditor.getJSON()
-      setFormState((prev) => ({ ...prev, description }))
-      setFieldErrors((prev) => {
-        if (!prev.description) return prev
-        const next = { ...prev }
-        delete next.description
-        return next
-      })
-    }
-    descriptionEditor.on('update', sync)
-    return () => {
-      descriptionEditor.off('update', sync)
-    }
-  }, [descriptionEditor, setFormState, isSubmitting])
-
-  // A new template overrides local autosave. Wait until both stores are ready
-  // so an old draft cannot subsequently overwrite this selection.
+  // A new template overrides local autosave. Wait until the saved form is
+  // ready so an old draft cannot subsequently overwrite this selection.
   const applyTemplate = useEvent(() => {
-    if (!params?.rand || !descriptionEditor) return
-    const next = initialState(params)
-    setFormState(next)
-    descriptionEditor.commands.setContent(next.description ?? '')
+    if (!params?.rand) return
+    setFormState(initialState(params))
     setFieldErrors({})
   })
   useEffect(() => {
-    if (ready && descriptionEditor) applyTemplate()
-  }, [ready, params?.rand, descriptionEditor, applyTemplate])
+    if (ready) applyTemplate()
+  }, [ready, params?.rand, applyTemplate])
 
   const groupsFromSlugs = useListGroupsBySlug(params?.groupSlugs)
   useEffect(() => {
@@ -177,7 +178,6 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
   const handleReset = () => {
     setFormState(initialState())
     setPickedTemplate(undefined)
-    descriptionEditor?.commands.clearContent()
     setFieldErrors({})
     setSubmitError(undefined)
     closeDrafts()
@@ -187,22 +187,8 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
   const { question, outcomeType } = formState
   const poll = outcomeType === 'POLL'
 
-  // useTextEditor sets the placeholder once. The extension reads its options
-  // each time it draws, so change them and redraw.
-  useEffect(() => {
-    if (!descriptionEditor || descriptionEditor.isDestroyed) return
-    const extension = descriptionEditor.extensionManager.extensions.find(
-      (e) => e.name === 'placeholder'
-    )
-    if (!extension) return
-    extension.options.placeholder = poll ? POLL_PLACEHOLDER : RULES_PLACEHOLDER
-    descriptionEditor.view.dispatch(descriptionEditor.state.tr)
-  }, [descriptionEditor, poll])
-
   const hasContents =
-    !!question.trim() ||
-    !!(descriptionEditor && !descriptionEditor.isEmpty) ||
-    formState.answers.some((a) => a.trim())
+    !!question.trim() || hasRules(formState.description) || formState.answers.some((a) => a.trim())
   const dismissed = dismissedSimilarContractTitles.includes(question.toLowerCase().trim())
   useEffect(() => {
     setSimilarContracts([])
@@ -243,7 +229,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
     try {
       const data = {
         ...formState,
-        description: descriptionEditor?.getJSON() ?? formState.description,
+        description: formState.description?.trim(),
         outcomeType,
         hasManuallyEditedCloseDate: hasManualCloseTime(formState),
         savedAt: Date.now(),
@@ -261,7 +247,6 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
   const loadDraftFromDb = (draft: MarketDraft) => {
     setFormState((prev) => restoreMarketDraft(prev, draft.data))
     setPickedTemplate(undefined)
-    descriptionEditor?.commands.setContent(draft.data.description ?? '')
     setFieldErrors({})
     setSubmitError(undefined)
     dismissDrafts()
@@ -309,15 +294,15 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
   })
   const openDraftsModal = () => {
     setShowDraftsModal(true)
-    loadDrafts(ready && descriptionEditor ? draftId : null, true)
+    loadDrafts(ready ? draftId : null, true)
   }
   const refreshOpenDrafts = useEvent(() => {
     if (showDraftsModal) loadDrafts(draftId, false)
   })
 
   useEffect(() => {
-    if (draftId && ready && descriptionEditor) return loadDrafts(draftId, true)
-  }, [draftId, ready, descriptionEditor, loadDrafts])
+    if (draftId && ready) return loadDrafts(draftId, true)
+  }, [draftId, ready, loadDrafts])
   useEffect(() => () => draftRequest.current?.abort(), [])
 
   const deleteDraft = async (id: number) => {
@@ -498,11 +483,14 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
     if (!isFreeMarket && cost > creator.balance)
       errors.balance = 'You need ' + formatMoney(cost - creator.balance) + ' more to publish.'
     if (Object.keys(errors).length) {
+      // The deadline can pass while "Publish without rules?" is open: close
+      // it, so the error and its field aren't left behind the dialog.
+      setAskWithoutRules(false)
       setFieldErrors(errors)
       scrollToFirstError(errors)
       return
     }
-    if (!withoutRules && !poll && descriptionEditor && !hasRules(descriptionEditor.getJSON())) {
+    if (!withoutRules && !poll && !hasRules(formState.description)) {
       setAskWithoutRules(true)
       return
     }
@@ -519,7 +507,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
       const payload: any = {
         question: formState.question.trim(),
         outcomeType: formState.outcomeType,
-        description: descriptionEditor?.getJSON() ?? formState.description ?? '',
+        description: formState.description?.trim() ?? '',
         ...getCreateMarketCloseParams(formState),
         visibility: formState.visibility,
         groupIds: formState.selectedGroups.map((g) => g.id),
@@ -596,10 +584,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
         setIsSubmitting(false)
         return
       }
-      if (descriptionEditor && !descriptionEditor.isDestroyed)
-        descriptionEditor.commands.clearContent()
-      removePersistentLocalState('new-contract-form')
-      removePersistentLocalState('text new-contract-description')
+      removePersistentLocalState(FORM_KEY)
       const url = '/' + creator.username + '/' + result.slug
       toast.success(
         (poll ? 'Poll created' : 'Market created') +
@@ -623,17 +608,25 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
   }
 
   // A template fills what the Member hasn't written yet: the question, its
-  // answer format and the rules. Their own words stay.
+  // answer format and the rules. Their own words stay: a format change that
+  // would clear answers, a range or a unit they wrote asks first.
   const pickTemplate = (template: QuestionTemplate) => {
+    if (outcomeType !== template.outcomeType && hasFormatWork(formState, template.outcomeType)) {
+      setConfirmTemplate(template)
+      return
+    }
+    applyQuestionTemplate(template)
+  }
+
+  const applyQuestionTemplate = (template: QuestionTemplate) => {
+    setConfirmTemplate(undefined)
     setPickedTemplate(template)
     if (outcomeType !== template.outcomeType)
       handleTypeChange(template.outcomeType, template.outcomeType !== 'DATE')
     const replaceQuestion = canReplaceQuestion(question)
     if (replaceQuestion) updateField('question', template.pattern)
-    if (descriptionEditor && canReplaceRules(descriptionEditor.getJSON())) {
-      descriptionEditor.commands.setContent(template.rules)
-      const description = descriptionEditor.getJSON()
-      setFormState((prev) => ({ ...prev, description }))
+    if (canReplaceRules(formState.description)) {
+      setFormState((prev) => ({ ...prev, description: template.rules }))
       clearError('description')
     }
     // Once the question shows the pattern, select its first blank to type over.
@@ -654,7 +647,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
     setAskWithoutRules(false)
     requestAnimationFrame(() => {
       document.getElementById('rule-editor')?.scrollIntoView({ block: 'center' })
-      descriptionEditor?.commands.focus('end')
+      rules.focus()
     })
   }
 
@@ -777,7 +770,9 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
           <MarketRules
             poll={poll}
             errors={fieldErrors}
-            editor={descriptionEditor}
+            composer={rules}
+            placeholder={poll ? POLL_PLACEHOLDER : RULES_PLACEHOLDER}
+            max={MAX_DESCRIPTION_LENGTH}
             deadline={deadline}
             inherited={!!formState.linkedToContractId && !hasManualCloseTime(formState)}
             onOpenCloseDateModal={() => setIsCloseDateModalOpen(true)}
@@ -854,6 +849,14 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
           }}
         />
       )}
+      {confirmTemplate && (
+        <SwitchFormatModal
+          format={getMarketType(confirmTemplate.outcomeType)?.label ?? 'this format'}
+          lost={lostSentence(formatWorkLost(formState, confirmTemplate.outcomeType))}
+          onSwitch={() => applyQuestionTemplate(confirmTemplate)}
+          onClose={() => setConfirmTemplate(undefined)}
+        />
+      )}
       {askWithoutRules && (
         <PublishWithoutRulesModal
           onAddRules={addRules}
@@ -886,7 +889,7 @@ function initialState(params?: NewQuestionParams): FormState {
   return {
     question: params?.q ?? '',
     outcomeType: type,
-    description: params?.description ? JSON.parse(params.description) : undefined,
+    description: params?.description,
     answers,
     closeDate: params?.linkedToContractId ? undefined : dayjs().add(7, 'day').format('YYYY-MM-DD'),
     closeHoursMinutes: '23:59',

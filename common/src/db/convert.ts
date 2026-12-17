@@ -176,15 +176,22 @@ export const convertLeague = (row: Row<'leagues'>) => convertSQLtoTS<'leagues', 
 
 export const convertPortfolioHistory = (
   row: Row<'user_portfolio_history'> | Row<'user_portfolio_history_latest'>
-) =>
-  ({
+): PortfolioMetrics => {
+  const investmentValue = +(row.investment_value ?? 0)
+  const totalDeposits = +(row.total_deposits ?? 0)
+  const balance = +(row.balance ?? 0)
+  return {
     timestamp: row.ts ?? 0,
-    investmentValue: +(row.investment_value ?? 0),
-    totalDeposits: +(row.total_deposits ?? 0),
-    balance: +(row.balance ?? 0),
+    investmentValue,
+    totalDeposits,
+    balance,
     loanTotal: +(row.loan_total ?? 0),
+    // Worked out from the snapshot, as everywhere else: the stored column is
+    // no longer written.
+    profit: balance + investmentValue - totalDeposits,
     userId: row.user_id,
-  }) as PortfolioMetrics
+  }
+}
 
 export function convertUser(row: Row<'users'>): User
 export function convertUser(row: Row<'users'> | null): User | null {

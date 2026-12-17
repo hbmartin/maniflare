@@ -82,7 +82,7 @@ function SendMana(props: { user: User }) {
   const [receiving, setReceiving] = useState(false)
   const [recipient, setRecipient] = useState<DisplayUser>()
   const [scope, setScope] = useState<Scope>('yours')
-  const { transfers, reload } = useTransfers(user.id, scope)
+  const { transfers, failed, reload } = useTransfers(user.id, scope)
 
   const { to, a, msg } = router.query
   const linkTo = typeof to === 'string' && to !== user.username ? to : undefined
@@ -149,7 +149,18 @@ function SendMana(props: { user: User }) {
         >
           Transfer history
         </SectionHeading>
-        {transfers === undefined ? (
+        {failed ? (
+          <div role="alert" className="text-ink-700 text-center">
+            Couldn’t load transfers.{' '}
+            <button
+              type="button"
+              className="text-primary-700 min-h-11 font-semibold hover:underline"
+              onClick={reload}
+            >
+              Try again
+            </button>
+          </div>
+        ) : transfers === undefined ? (
           <LoadingIndicator />
         ) : transfers.length === 0 ? (
           <NoTransfers scope={scope} onSend={() => setSending(true)} />
@@ -177,10 +188,13 @@ function SendMana(props: { user: User }) {
 /** The Member's transfers, sent and received, or the whole Club's; newest first. */
 function useTransfers(userId: string, scope: Scope) {
   const [transfers, setTransfers] = useState<ManaPayTxn[]>()
+  // A failed read isn't an empty history: it says so, with Try again.
+  const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let current = true
     setTransfers(undefined)
+    setFailed(false)
     const category = 'MANA_PAYMENT'
     const reads =
       scope === 'yours'
@@ -194,7 +208,7 @@ function useTransfers(userId: string, scope: Scope) {
       },
       (error) => {
         console.error('Could not load transfers', error)
-        if (current) setTransfers([])
+        if (current) setFailed(true)
       }
     )
     return () => {
@@ -202,7 +216,7 @@ function useTransfers(userId: string, scope: Scope) {
     }
   }, [userId, scope, attempt])
   const reload = useEvent(() => setAttempt((n) => n + 1))
-  return { transfers, reload }
+  return { transfers, failed, reload }
 }
 
 function ScopeChoice(props: { scope: Scope; setScope: (scope: Scope) => void }) {

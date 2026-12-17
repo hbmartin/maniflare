@@ -73,10 +73,7 @@ export async function createClub(browser: Browser, baseURL: string) {
       question,
       liquidityTier: 100,
       closeTime: Date.now() + days * day,
-      descriptionJson: JSON.stringify({
-        type: 'doc',
-        content: [{ type: 'paragraph', content: [{ type: 'text', text: rule }] }],
-      }),
+      description: rule,
       ...(typeof choice === 'number'
         ? { outcomeType: 'BINARY', initialProb: choice }
         : {
@@ -106,11 +103,11 @@ export async function createClub(browser: Browser, baseURL: string) {
   await post(reader, '/api/v0/follow-contract', { contractId: ids[4], follow: true })
   await post(jon, '/api/v0/comment', {
     contractId: ids[4],
-    markdown: 'I spotted one near the boathouse last weekend.',
+    content: 'I spotted one near the boathouse last weekend.',
   })
   await post(maya, '/api/v0/comment', {
     contractId: ids[2],
-    markdown: 'One chapter left for me. How is everyone else doing?',
+    content: 'One chapter left for me. How is everyone else doing?',
   })
   const state = await members[0].storageState()
   for (const member of members) await member.close()

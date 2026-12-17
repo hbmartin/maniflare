@@ -38,6 +38,7 @@ describe('PageAnalytics', () => {
       ['/onboarding', '/onboarding'],
       ['/sign-in/', '/sign-in/'],
       ['/link/[slug]', '/link/secret-slug'],
+      ['/welcome', '/welcome?next=%2Flink%2Fsecret-slug'],
       ['/404', '/link/secret-slug'],
       // The Worker renders the 404 page at /404 for whatever address it stands in for.
       ['/404', '/404'],

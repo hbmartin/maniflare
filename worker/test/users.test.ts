@@ -385,7 +385,7 @@ describe('users', () => {
     })
 
     it('shows portfolio history for a period, or all of it', async () => {
-      const weekly = await json<{ timestamp: number; balance: number }[]>(
+      const weekly = await json<{ timestamp: number; balance: number; profit: number }[]>(
         await apiCall(bob, 'get-user-portfolio-history', {
           userId: alice.id,
           period: 'weekly',
@@ -394,7 +394,9 @@ describe('users', () => {
       // The week's three points, after the one that stood when it began,
       // placed at its start.
       expect(weekly).toHaveLength(4)
-      expect(weekly[0]).toMatchObject({ balance: 900 })
+      // Each point carries its Betting profit, worked out from the snapshot.
+      expect(weekly[0]).toMatchObject({ balance: 900, profit: -100 })
+      expect(weekly.at(-1)).toMatchObject({ balance: 1000, profit: 0 })
       expect(weekly[0].timestamp).toBeGreaterThan(now - 8 * DAY_MS)
       expect(weekly[0].timestamp).toBeLessThan(now - 2 * DAY_MS)
       const allTime = await json<{ timestamp: number }[]>(
@@ -470,12 +472,14 @@ describe('users', () => {
       // A YES bet toward 52% on a market that resolved YES: (0.52 − 1)².
       expect(calibration.calibration.brierScore).toBeCloseTo(0.2304)
       // Betting profit now, and since the snapshot a year ago (none: all of it).
-      const { bettingProfit } = await json(
+      const { bettingProfit, balance, investmentValue, totalDeposits } = await json(
         await apiCall(bob, 'get-user-portfolio', { userId: alice.id })
       )
+      // The chart ends at the live figures the total comes from.
       expect(calibration.performanceStats).toEqual({
         totalProfit: bettingProfit,
         profit365: bettingProfit,
+        live: { timestamp: expect.any(Number), balance, investmentValue, totalDeposits },
       })
       await json(await apiCall(bob, 'get-user-calibration', { userId: 'nobody' }), 404)
     })
@@ -596,10 +600,15 @@ describe('users', () => {
     })
 
     it("lists a User's balance changes, naming others by username", async () => {
-      const changes = await json<{ key: string; user?: unknown }[]>(
-        await apiCall(bob, 'get-balance-changes', { userId: bob.id })
-      )
+      const { changes, balance } = await json<{
+        changes: { key: string; user?: unknown }[]
+        balance: number
+      }>(await apiCall(bob, 'get-balance-changes', { userId: bob.id }))
       expect(changes.length).toBeGreaterThan(0)
+      // The first page's running balances count back from the Balance now.
+      expect(balance).toBe(
+        (await one<{ balance: number }>('select balance from users where id = ?', bob.id)).balance
+      )
       // Alice, the sender, by her current username alone.
       const { username } = await one<{ username: string }>(
         'select username from users where id = ?',
@@ -742,15 +751,34 @@ describe('users', () => {
         await apiCall(bob, 'club-leaderboard', { topicId: 'g-past' })
       )
       expect(topic.entries[0]).toMatchObject({ userId: alice.id, score: 10, hasBets: true })
-      expect(topic.entries.find((e) => e.userId === bob.id)).toMatchObject({
-        score: 0,
-        hasBets: false,
-      })
-      // A topic ranks all time only.
+      // Only Members who bet on the topic's markets are ranked in it.
+      expect(topic.entries.find((e) => e.userId === bob.id)).toBeUndefined()
+      // A topic ranks all time only, by Betting profit only.
       await json(
         await apiCall(bob, 'club-leaderboard', { topicId: 'g-past', period: 'month' }),
         400
       )
+      await json(
+        await apiCall(bob, 'club-leaderboard', { topicId: 'g-past', kind: 'total-gain' }),
+        400
+      )
+
+      // A request names its month, so a cached board can't outlive it.
+      const named = await json<{ since: number }>(
+        await apiCall(bob, 'club-leaderboard', {
+          period: 'month',
+          month: '2026-02',
+          timeZone: 'UTC',
+        })
+      )
+      expect(named.since).toBe(Date.UTC(2026, 1, 1))
+      const next = new Date(now)
+      const future = `${next.getUTCFullYear() + 1}-01`
+      await json(
+        await apiCall(bob, 'club-leaderboard', { period: 'month', month: future, timeZone: 'UTC' }),
+        400
+      )
+      await json(await apiCall(bob, 'club-leaderboard', { month: '2026-02' }), 400)
     })
 
     it('has only a mana leaderboard', async () => {

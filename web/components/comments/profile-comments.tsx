@@ -122,7 +122,7 @@ function ProfileCommentGroup(props: { groupKey: Key; items: ContractComment[] })
 
 function ProfileComment(props: { comment: ContractComment; slug: string }) {
   const { comment, slug } = props
-  const { text, content, userId, userUsername, userName, userAvatarUrl, createdTime, id } = comment
+  const { content, userId, userUsername, userName, userAvatarUrl, createdTime, id } = comment
 
   return (
     <Link
@@ -147,7 +147,7 @@ function ProfileComment(props: { comment: ContractComment; slug: string }) {
           </UserHovercard>{' '}
           <RelativeTimestamp time={createdTime} />
         </div>
-        <Content content={content || text} size="sm" />
+        <Content content={content} size="sm" />
       </div>
     </Link>
   )

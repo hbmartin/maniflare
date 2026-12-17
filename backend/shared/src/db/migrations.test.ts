@@ -417,29 +417,8 @@ describeSqlite('D1 migrations', () => {
         .prepare(`select ${idColumn} as id from ${table} where ${table} match ? order by rank`)
         .all(query)
         .map((r) => r.id)
-    const description = {
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-          content: [{ type: 'text', text: 'Resolves by the central bank' }],
-        },
-        {
-          type: 'bulletList',
-          content: [
-            {
-              type: 'listItem',
-              content: [
-                {
-                  type: 'paragraph',
-                  content: [{ type: 'text', text: 'Mortgages excluded' }],
-                },
-              ],
-            },
-          ],
-        },
-      ],
-    }
+    // Rules are plain text, a line per point (ADR 0008).
+    const description = 'Resolves by the central bank\n- Mortgages excluded'
 
     it("indexes a Market's question, stemmed, and its description with its creator", () => {
       setContract('m1', {
@@ -540,5 +519,169 @@ describeSqlite('D1 migrations', () => {
       expect(all('users_fts', 'user_id')).toEqual(['u1'])
       expect(matching('users_fts', 'user_id', 'ann')).toEqual(['u1'])
     })
+  })
+})
+
+describeSqlite('the plain-text migration (ADR 0008)', () => {
+  const file = migrationFiles().find((f) => f.endsWith('_plain_text_content.sql'))!
+  let db: SqliteDb
+  beforeEach(() => {
+    db = migratedDb(file)
+  })
+  const migrate = () => applyMigrations(db, [file])
+  const insert = (sql: string, ...params: unknown[]) => db.prepare(sql).all(...params)
+  const one = (sql: string) => db.prepare(sql).get()!
+
+  const p = (...content: object[]) => ({ type: 'paragraph', content })
+  const t = (text: string, marks?: object[]) => ({ type: 'text', text, ...(marks && { marks }) })
+  const doc = (...content: object[]) => ({ type: 'doc', content })
+  const link = (href: string) => [{ type: 'link', attrs: { href } }]
+
+  it('writes each node the way a Member would have typed it', () => {
+    const rules = doc(
+      { type: 'heading', attrs: { level: 2 }, content: [t('Rules')] },
+      p(t('Resolves YES at '), t('the airport', link('https://wx.example/a')), t('.')),
+      p(t('https://example.com/same', link('https://example.com/same'))),
+      p(),
+      p(
+        t('Line one'),
+        { type: 'hardBreak' },
+        t('line two, '),
+        { type: 'mention', attrs: { id: 'u1', label: 'alice' } },
+        t(' and '),
+        { type: 'contract-mention', attrs: { id: 'c1', label: '/bob/other' } }
+      ),
+      {
+        type: 'bulletList',
+        content: [
+          { type: 'listItem', content: [p(t('first'))] },
+          { type: 'listItem', content: [p(t('second')), p(t('more'))] },
+        ],
+      },
+      {
+        type: 'orderedList',
+        attrs: { start: 3 },
+        content: [
+          { type: 'listItem', content: [p(t('three'))] },
+          { type: 'listItem', content: [p(t('four'))] },
+        ],
+      },
+      { type: 'image', attrs: { src: '/media/abc123', alt: 'chart' } },
+      { type: 'iframe', attrs: { src: 'https://www.youtube.com/embed/dQw4w9WgXcQ' } },
+      { type: 'linkPreview', attrs: { url: 'https://news.example/story' } },
+      { type: 'tiptapTweet', attrs: { tweetId: '123' } },
+      { type: 'gridCardsComponent', attrs: { contractIds: '["a"]' } },
+      { type: 'blockquote', content: [p(t('quoted'))] },
+      { type: 'codeBlock', content: [t('x = 1')] },
+      { type: 'horizontalRule' },
+      p({ type: 'spoiler', content: [t('secret')] })
+    )
+    insert(
+      `insert into contracts (id, data) values ('m1', ?)`,
+      JSON.stringify({ description: rules })
+    )
+    insert(
+      `insert into contracts (id, data) values ('m2', ?), ('m3', ?)`,
+      JSON.stringify({ description: 'already plain' }),
+      JSON.stringify({ description: doc(p()) })
+    )
+    migrate()
+
+    const descriptions = db
+      .prepare(`select id, data ->> 'description' as d from contracts order by id`)
+      .all()
+      .map((r) => r.d)
+    expect(descriptions).toEqual([
+      [
+        'Rules',
+        'Resolves YES at the airport (https://wx.example/a).',
+        'https://example.com/same',
+        '',
+        'Line one',
+        'line two, @alice and /bob/other',
+        '- first',
+        '- second',
+        'more',
+        '3. three',
+        '4. four',
+        '/media/abc123',
+        'https://www.youtube.com/embed/dQw4w9WgXcQ',
+        'https://news.example/story',
+        'https://x.com/i/status/123',
+        'quoted',
+        'x = 1',
+        '---',
+        'secret',
+      ].join('\n'),
+      'already plain',
+      '',
+    ])
+    // The rules are found by their new words.
+    expect(
+      db
+        .prepare(`select contract_id as id from contracts_fts where contracts_fts match 'airport'`)
+        .all()
+    ).toEqual([{ id: 'm1' }])
+    expect(
+      db.prepare(`select name from sqlite_master where name = '_plain_text_docs'`).all()
+    ).toEqual([])
+  })
+
+  it('converts comments, edits, drafts, Topic abouts and reviews', () => {
+    const body = JSON.stringify(doc(p(t('Hello'))))
+    const comment = (id: string, content: unknown) =>
+      JSON.stringify({ id, userId: 'u1', createdTime: 1, content })
+    insert(
+      `insert into contract_comments (contract_id, comment_id, data) values
+         ('m1', 'c1', ?), ('m1', 'c2', ?)`,
+      comment('c1', JSON.parse(body)),
+      JSON.stringify({ id: 'c2', userId: 'u1', createdTime: 2, text: 'From before content' })
+    )
+    insert(
+      `insert into contract_comment_edits (contract_id, comment_id, editor_id, data)
+       values ('m1', 'c1', 'u1', ?)`,
+      comment('c1', JSON.parse(body))
+    )
+    insert(
+      `insert into contract_edits (contract_id, editor_id, data) values ('m1', 'u1', ?)`,
+      JSON.stringify({ description: JSON.parse(body) })
+    )
+    insert(
+      `insert into market_drafts (user_id, data) values ('u1', ?)`,
+      JSON.stringify({ question: 'Q?', description: JSON.parse(body) })
+    )
+    insert(
+      `insert into groups (id, slug, name, about) values
+         ('g1', 'g1', 'One', ?), ('g2', 'g2', 'Two', 'Typed straight in'), ('g3', 'g3', 'Three', null)`,
+      body
+    )
+    insert(
+      `insert into reviews (reviewer_id, market_id, vendor_id, rating, content)
+       values ('u1', 'm1', 'u2', 5, ?)`,
+      body
+    )
+    migrate()
+
+    expect(
+      db
+        .prepare(
+          `select comment_id as id, data ->> 'content' as content, data ->> 'text' as text
+           from contract_comments order by comment_id`
+        )
+        .all()
+    ).toEqual([
+      { id: 'c1', content: 'Hello', text: null },
+      { id: 'c2', content: 'From before content', text: null },
+    ])
+    expect(one(`select data ->> 'content' as v from contract_comment_edits`).v).toBe('Hello')
+    expect(one(`select data ->> 'description' as v from contract_edits`).v).toBe('Hello')
+    expect(one(`select data ->> 'description' as v from market_drafts`).v).toBe('Hello')
+    // JSON columns hold JSON strings.
+    expect(db.prepare(`select about from groups order by id`).all()).toEqual([
+      { about: '"Hello"' },
+      { about: '"Typed straight in"' },
+      { about: null },
+    ])
+    expect(one(`select content from reviews`).content).toBe('"Hello"')
   })
 })

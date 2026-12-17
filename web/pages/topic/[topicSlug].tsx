@@ -5,7 +5,6 @@ import { buildArray } from 'common/util/array'
 import { removeUndefinedProps } from 'common/util/object'
 import { useState } from 'react'
 import { SEO } from 'web/components/SEO'
-import { JSONEmpty } from 'web/lib/util/rich-text'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { Page } from 'web/components/layout/page'
@@ -27,6 +26,13 @@ import { AddContractToGroupButton } from 'web/components/topics/add-contract-to-
 
 export const getServerSideProps = withServerApi(async (ctx, api) => {
   const slug = String(ctx.params?.topicSlug)
+  // The Live tab became Activity: old links open it.
+  const tab = ctx.query.tab
+  if (typeof tab === 'string' && tab.toLowerCase() === 'live') {
+    const url = new URL(ctx.resolvedUrl, 'http://topic.invalid')
+    url.searchParams.set('tab', 'activity')
+    return { redirect: { destination: url.pathname + url.search, permanent: false } }
+  }
   const [topic, { above, below }] = await Promise.all([
     api('group/:slug', { slug }),
     api('group/:slug/groups', { slug }),
@@ -52,7 +58,7 @@ export default function TopicPage(props: { topic: Group; above: LiteGroup[]; bel
   const canEdit = isAdminOrMod(user)
   const [addingAbout, setAddingAbout] = useState(false)
   // About also lists the topics around this one, so it always shows.
-  const hasAbout = addingAbout || (!!topic.about && !JSONEmpty(topic.about))
+  const hasAbout = addingAbout || !!topic.about?.trim()
 
   return (
     <Page trackPageView={'group page'} hideFooter>

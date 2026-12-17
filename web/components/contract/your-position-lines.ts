@@ -6,6 +6,7 @@ import { BinaryContract, Contract, isMultiCpmm } from 'common/contract'
 import { ContractMetric, isSummary } from 'common/contract-metric'
 import { canTakeLoans, isMarketEligibleForLoan } from 'common/loans'
 import {
+  formatChance,
   formatMoney,
   formatMoneyChange,
   formatPercentOfShown,
@@ -31,6 +32,12 @@ export type PositionLine = {
   spent: number
   profit: number
   metric: ContractMetric
+  /**
+   * An answer of an independent multiple-choice market that resolved while
+   * the others stay open: how it resolved and what it paid. Such a line has
+   * nothing left to sell or to win.
+   */
+  settled?: { resolution: string; paid: number }
 }
 
 /** Whether the Position card describes `contract`'s Positions line by line. */
@@ -56,8 +63,26 @@ export function getPositionLines(
   return contract.answers.flatMap((answer) => {
     const metric = metrics.find((m) => m.answerId === answer.id)
     const line = metric && toLine(metric, answer.prob, answer)
-    return line ? [line] : []
+    if (!line) return []
+    return [answer.resolution ? settle(line, answer, metric) : line]
   })
+}
+
+function settle(line: PositionLine, answer: Answer, metric: ContractMetric): PositionLine {
+  const resolution = answer.resolution as string
+  const yes = metric.totalShares?.YES ?? 0
+  const no = metric.totalShares?.NO ?? 0
+  const prob = answer.resolutionProbability ?? answer.prob
+  const paid =
+    resolution === 'YES'
+      ? yes
+      : resolution === 'NO'
+        ? no
+        : resolution === 'MKT'
+          ? prob * yes + (1 - prob) * no
+          : // Cancelled: what was put in, less what sales returned.
+            Math.max(0, (metric.totalAmountInvested ?? 0) - (metric.totalAmountSold ?? 0))
+  return { ...line, value: paid, settled: { resolution, paid } }
 }
 
 function toLine(metric: ContractMetric, prob: number, answer?: Answer): PositionLine | undefined {
@@ -85,6 +110,20 @@ export function positionSentence(line: Pick<PositionLine, 'answer' | 'outcome' |
   if (!answer) return `${held}. ${pays} if this resolves ${outcome}.`
   const name = answer.isOther ? 'Other' : answer.text
   return `${held} on ${name}. ${pays} if ${name} ${outcome === 'YES' ? 'wins' : 'doesn’t win'}.`
+}
+
+/** "Blue resolved YES · paid you Ṁ120": a settled answer, in words. */
+export function settledSentence(line: Pick<PositionLine, 'answer' | 'settled'>) {
+  const { answer, settled } = line
+  if (!answer || !settled) return ''
+  const name = answer.isOther ? 'Other' : answer.text
+  const { resolution, paid } = settled
+  const paidText = paid >= 0.5 ? `paid you ${formatMoney(paid)}` : 'paid nothing'
+  if (resolution === 'CANCEL')
+    return `${name} was cancelled · ${paid >= 0.5 ? `refunded ${formatMoney(paid)}` : 'nothing to refund'}`
+  if (resolution === 'MKT')
+    return `${name} resolved at ${formatChance(answer.resolutionProbability ?? answer.prob)} · ${paidText}`
+  return `${name} resolved ${resolution} · ${paidText}`
 }
 
 /** "+Ṁ6 (+30%)": the profit, and its share of the Spent figure shown. */

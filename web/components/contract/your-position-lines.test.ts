@@ -11,6 +11,7 @@ import {
   loanOn,
   positionSentence,
   profitWithPercent,
+  settledSentence,
   showsLoan,
 } from './your-position-lines'
 
@@ -88,6 +89,45 @@ test('multiple choice: one line per answer held, in answer order', () => {
     positionSentence(lines[1]),
     'You hold 8 NO shares on Blue. They pay Ṁ8 if Blue doesn’t win.'
   )
+})
+
+test('an independent answer that resolved shows as settled, with what it paid', () => {
+  const independent = {
+    ...multi,
+    shouldAnswersSumToOne: false,
+    answers: [
+      { ...red, resolution: 'YES', resolutionTime: 1 },
+      { ...blue, resolution: 'NO', resolutionTime: 1 },
+      { id: 'green', text: 'Green', prob: 0.4 } as Answer,
+      { id: 'cut', text: 'Cut', prob: 0.4, resolution: 'CANCEL', resolutionTime: 1 } as Answer,
+    ],
+  } as unknown as Contract
+  const lines = getPositionLines(independent, [
+    metric({ answerId: 'red', totalShares: { YES: 120 }, invested: 80 }),
+    metric({ answerId: 'blue', totalShares: { YES: 30 }, invested: 20 }),
+    metric({ answerId: 'green', totalShares: { YES: 10 }, invested: 4 }),
+    metric({
+      answerId: 'cut',
+      totalShares: { YES: 10 },
+      invested: 5,
+      totalAmountInvested: 20,
+      totalAmountSold: 8,
+    }),
+  ])
+  assert.deepEqual(
+    lines.map((l) => [l.key, l.settled?.paid]),
+    [
+      ['red', 120],
+      ['blue', 0],
+      ['green', undefined],
+      ['cut', 12],
+    ]
+  )
+  assert.equal(settledSentence(lines[0]), 'Red resolved YES · paid you Ṁ120')
+  assert.equal(settledSentence(lines[1]), 'Blue resolved NO · paid nothing')
+  assert.equal(settledSentence(lines[3]), 'Cut was cancelled · refunded Ṁ12')
+  // The open answer is a Position like any other.
+  assert.equal(lines[2].value, 4)
 })
 
 test('profit carries its percent of what was spent, worked from the figures shown', () => {

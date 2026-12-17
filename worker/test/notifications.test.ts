@@ -180,6 +180,15 @@ describe('notifications', () => {
     await expectBadgeGroups(4)
   })
 
+  it("counts a day's Transfers as one group, whatever title they were stored with", async () => {
+    const viewer = await member('badge_transfers')
+    const createdTime = Date.parse('2026-08-05T12:00:00Z')
+    const transfer = { createdTime, sourceType: 'user', reason: 'mana_payment_received' } as const
+    await notify(viewer, 'old-title', { ...transfer, sourceTitle: 'User payments' })
+    await notify(viewer, 'new-title', { ...transfer, sourceTitle: 'Transfers' })
+    expect(await badgeCount(viewer)).toEqual({ count: 1 })
+  })
+
   it("counts a day's mana bonuses as one group, as the Inbox shows them", async () => {
     const viewer = await member('badge_bonuses')
     const createdTime = Date.parse('2026-08-04T12:00:00Z')

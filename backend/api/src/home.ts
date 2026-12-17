@@ -1,7 +1,7 @@
 import { groupBy } from 'lodash'
 
 import type { Contract, CPMMMultiContract } from 'common/contract'
-import { isMultiCpmm } from 'common/contract'
+import { isMultiCpmm, MULTI_CPMM_MECHANISMS_SQL } from 'common/contract'
 import type { ContractMetric } from 'common/contract-metric'
 import { convertAnswer, convertContract, convertContractMetric } from 'common/db/convert'
 import {
@@ -18,8 +18,11 @@ import {
 } from 'common/invitation'
 import { getQuestWeekStart } from 'common/quest'
 import { startOfDayMs } from 'common/streak-snapshot'
+import { type BanType, getBanTypesForAction } from 'common/ban-utils'
 import { DAY_MS } from 'common/util/time'
 import { getMembersMoney } from 'shared/member-money'
+import { NOW_MS } from 'shared/db/sql'
+import { WAITING_HOLDER_CONDITION } from 'shared/supabase/contracts'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { contractColumnsToSelect, prefixedContractColumnsToSelect } from 'shared/utils'
 import type { APIHandler } from './helpers/endpoint'
@@ -34,22 +37,31 @@ import { rowPosition } from './market-row-details'
 export const getHomeNeedsYou: APIHandler<'home-needs-you'> = async (_, auth) => {
   const now = Date.now()
   // The caller's open Positions closing within the week, as one condition
-  // each statement repeats, so the three read the same Markets.
+  // each statement repeats, so the three read the same Markets. In a
+  // multiple choice market, shares count only in answers not yet settled:
+  // a market whose every held answer has resolved has nothing left to close.
   const closing = `c.resolution_time is null and c.deleted = 0
     and c.close_time > $2 and c.close_time <= $3
     and exists (
       select 1 from user_contract_metrics m
-      where m.contract_id = c.id and m.user_id = $1 and m.answer_id is null and m.has_shares = 1
+      left join answers a on a.id = m.answer_id
+      where m.contract_id = c.id and m.user_id = $1 and m.has_shares = 1
+        and case when c.mechanism in ${MULTI_CPMM_MECHANISMS_SQL}
+          then m.answer_id is not null and a.resolution_time is null
+          else m.answer_id is null end
     )`
-  const [resolveRows, closingRows, answerRows, metricRows] =
-    await createSupabaseDirectClient().multi(
-      [
-        // What canBeResolved allows: not a poll, bounty or stock.
-        `select ${contractColumnsToSelect} from contracts
+  // What canBeResolved allows: not a poll, bounty or stock.
+  const toResolveIds = `select id from contracts
       where creator_id = $1 and resolution_time is null and deleted = 0
         and close_time <= $2 and mechanism != 'none' and outcome_type != 'STONK'
       order by close_time desc
-      limit ${NEEDS_YOU_LIMIT}`,
+      limit ${NEEDS_YOU_LIMIT}`
+  const [resolveRows, closingRows, answerRows, metricRows, waitingRows] =
+    await createSupabaseDirectClient().multi(
+      [
+        `select ${contractColumnsToSelect} from contracts
+      where id in (${toResolveIds})
+      order by close_time desc`,
         `select ${prefixedContractColumnsToSelect} from contracts c
       where ${closing}
       order by c.close_time
@@ -57,6 +69,14 @@ export const getHomeNeedsYou: APIHandler<'home-needs-you'> = async (_, auth) => 
         `select * from answers where contract_id in (select c.id from contracts c where ${closing})`,
         `select data, loan, margin_loan from user_contract_metrics
       where user_id = $1 and contract_id in (select c.id from contracts c where ${closing})`,
+        `select m.contract_id as id, count(distinct m.user_id) as count
+      from user_contract_metrics m
+      join contracts c on c.id = m.contract_id
+      left join answers a on a.id = m.answer_id
+      where (m.contract_id in (${toResolveIds})
+          or m.contract_id in (select c.id from contracts c where ${closing}))
+        and ${WAITING_HOLDER_CONDITION}
+      group by m.contract_id`,
       ].join(';\n'),
       [auth.uid, now, now + NEEDS_YOU_CLOSING_DAYS * DAY_MS]
     )
@@ -65,6 +85,17 @@ export const getHomeNeedsYou: APIHandler<'home-needs-you'> = async (_, auth) => 
     metricRows.map(convertContractMetric),
     (m: ContractMetric) => m.contractId
   )
+  const waiting = new Map(
+    (waitingRows as { id: string; count: number }[]).map((r) => [r.id, Number(r.count)])
+  )
+  const needsYouMarket = (c: Contract): NeedsYouMarket => ({
+    id: c.id,
+    slug: c.slug,
+    creatorUsername: c.creatorUsername,
+    question: c.question,
+    closeTime: c.closeTime ?? 0,
+    waiting: waiting.get(c.id) ?? 0,
+  })
   const toResolve = (resolveRows.map(convertContract) as Contract[]).map(needsYouMarket)
   const closingSoon = (closingRows.map(convertContract) as Contract[]).flatMap((contract) => {
     if (isMultiCpmm(contract)) (contract as CPMMMultiContract).answers = answers[contract.id] ?? []
@@ -73,15 +104,6 @@ export const getHomeNeedsYou: APIHandler<'home-needs-you'> = async (_, auth) => 
   })
   return { toResolve, closingSoon }
 }
-
-const needsYouMarket = (c: Contract): NeedsYouMarket => ({
-  id: c.id,
-  slug: c.slug,
-  creatorUsername: c.creatorUsername,
-  question: c.question,
-  closeTime: c.closeTime ?? 0,
-  traders: c.uniqueBettorCount ?? 0,
-})
 
 /**
  * Your line (Net worth, and Betting profit today and this week, in the
@@ -116,6 +138,9 @@ export const getHomeSummary: APIHandler<'home-summary'> = async ({ timeZone }, a
         `select exists (select 1 from invitations where invited_by_id = $1)
           or exists (select 1 from invitation_nominations where nominated_by_id = $1) as done`,
         `select invitation_policy as policy from instance_settings where id = 1`,
+        // Active bans, as throwIfBannedFromAction reads them.
+        `select ban_type from user_bans
+        where user_id = $1 and ended_at is null and (end_time is null or end_time > ${NOW_MS})`,
       ].join(';\n'),
       [auth.uid, dayStart, weekStart]
     ),
@@ -123,6 +148,10 @@ export const getHomeSummary: APIHandler<'home-summary'> = async ({ timeZone }, a
   const [atDay, atWeek, users, ...rest] = results
   const [bet, comment, create, invite] = rest.slice(0, 4).map((rows) => !!rows[0]?.done)
   const settings = rest[4][0] as { policy: InvitationPolicy } | undefined
+  const bans = new Set((rest[5] as { ban_type: BanType }[]).map((ban) => ban.ban_type))
+  // A step the Member is banned from isn't offered.
+  const unlessBanned = (action: string, done: boolean | null) =>
+    getBanTypesForAction(action).some((type) => bans.has(type)) ? null : done
   const user = users[0] as { streak: number | null; last_bet: number | null } | undefined
   const profit = money[auth.uid]?.bettingProfit ?? 0
   const streak = user?.streak ?? 0
@@ -135,10 +164,10 @@ export const getHomeSummary: APIHandler<'home-summary'> = async ({ timeZone }, a
     // Streaks count days in the Instance timezone.
     streakToday: streak > 0 && (user?.last_bet ?? 0) >= startOfDayMs(now, instanceTimezone()),
     checklist: {
-      bet,
-      comment,
-      create,
-      invite: inviteModeFor(auth.role, policy) === null ? null : invite,
+      bet: unlessBanned('bet', bet),
+      comment: unlessBanned('comment', comment),
+      create: unlessBanned('createMarket', create),
+      invite: unlessBanned('invite', inviteModeFor(auth.role, policy) === null ? null : invite),
     },
   } satisfies HomeSummary
 }

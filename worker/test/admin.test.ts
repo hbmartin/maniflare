@@ -229,7 +229,7 @@ describe('admin', () => {
           userId: frank.id,
           createdTime: Date.now(),
           commentType: 'contract',
-          content: { type: 'doc', content: [] },
+          content: '',
           visibility: 'public',
         },
       })

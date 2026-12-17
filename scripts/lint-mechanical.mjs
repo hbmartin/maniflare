@@ -50,7 +50,6 @@ export const mechanicalRules = {
     // Files that use the glyph itself, not an amount.
     const glyphOnly = {
       'web/public/custom-components/manaCoin.tsx': 'the mana sign on its own',
-      'web/components/editor/emoji/emoji-suggestion.ts': 'the :mana: emoji’s character',
       'web/components/widgets/amount-input.tsx': 'the input’s prefix, beside the number typed',
       'web/components/charts/helpers.tsx': 'the axis kind the chart compares against',
       'web/components/charts/generic-charts.tsx': 'the axis kind the chart compares against',
@@ -71,9 +70,11 @@ export const mechanicalRules = {
         if (typeof node.value === 'string' && /M\$\d/.test(node.value))
           context.report({ node, message })
       },
+      // The glyph, then anything but text: an amount in braces, or in an
+      // element of its own (an animated number, say).
       JSXText(node) {
         const next = node.parent?.children?.[node.parent.children.indexOf(node) + 1]
-        if (endsWithGlyph(node.value) && next?.type === 'JSXExpressionContainer')
+        if (endsWithGlyph(node.value) && next && next.type !== 'JSXText')
           context.report({ node, message })
       },
       BinaryExpression(node) {

@@ -36,6 +36,7 @@ import {
   PositionLine,
   positionSentence,
   profitWithPercent,
+  settledSentence,
   showsLoan,
 } from './your-position-lines'
 
@@ -190,6 +191,22 @@ function PositionLineView(props: {
   canSell: boolean
 }) {
   const { contract, line, user, canSell } = props
+  if (line.settled)
+    return (
+      <p className="text-ink-800">
+        {line.answer && (
+          <span
+            aria-hidden
+            className="mr-2 inline-block h-2.5 w-2.5 rounded-full"
+            style={{ backgroundColor: getAnswerColor(line.answer) }}
+          />
+        )}
+        {settledSentence(line)}{' '}
+        <span className="text-ink-600 tabular-nums">
+          ({profitWithPercent(line.settled.paid - line.spent, line.spent)})
+        </span>
+      </p>
+    )
   return (
     <Col className="gap-3">
       <p className="text-ink-800">

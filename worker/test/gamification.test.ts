@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 
-import { getApproximateSeasonDates } from 'common/leagues'
+import { seasonCalendarDay } from 'common/leagues'
 import { creatorOf, DAY_MS, HOUR_MS, seedBet, seedMarket } from './fixtures'
 import { apiCall, captureLogs, json, member, operatorMember, seed, type Member } from './helpers'
 
@@ -109,7 +109,7 @@ describe('gamification', () => {
       expect(await json(await apiCall(bob, 'get-season-info', { season: 1 }))).toEqual({
         season: 1,
         firstSeason: 1,
-        startTime: getApproximateSeasonDates(1).start.getTime(),
+        startTime: seasonCalendarDay(1),
         endTime: season1End,
         status: 'complete',
         standingsPublishedAt: null,
@@ -132,7 +132,7 @@ describe('gamification', () => {
           userId: bob.id,
           createdTime: now - HOUR_MS,
           commentType: 'contract',
-          content: { type: 'doc', content: [] },
+          content: '',
           visibility: 'public',
         },
       })

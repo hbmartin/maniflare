@@ -12,22 +12,19 @@ import {
   userIsBlocked,
 } from 'common/user-notification-preferences'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { getUniqueBettorIds, getUniqueVoterIds } from 'shared/supabase/contracts'
+import { getUniqueBettorIds } from 'shared/supabase/contracts'
 import { bulkInsertNotifications } from 'shared/supabase/notifications'
 import { nanoid } from 'common/util/random'
 import { replied_users_info } from 'shared/create-notification'
 
-// Manifold's @traders account. Nothing here mentions it yet: the editor has
-// no suggestion for it.
-const ALL_TRADERS_ID = 'X3z4hxRXipWvGoFhxlDOVxmP5vL2'
-
+// Mentions are off for now (dev-docs/mentions-composer.md): no comment tags
+// anyone, so these notices reach followers, bettors and those replied to.
 export const createCommentOnContractNotification = async (
   sourceId: string,
   sourceUser: User,
   sourceText: string,
   sourceContract: Contract,
-  repliedUsersInfo: replied_users_info,
-  taggedUserIds: string[]
+  repliedUsersInfo: replied_users_info
 ) => {
   // Bots deliver silently. Temporary blanket mute until the per-user bot
   // notification level ships; see PR #4001. isBot is the users.is_bot column
@@ -71,28 +68,11 @@ export const createCommentOnContractNotification = async (
     }) as Notification
   }
 
-  const needNotFollowContractReasons = ['tagged_user', 'tagged_all_traders']
-
-  // Users reached only through @traders get their own preference, so they can
-  // keep these pings without the push alerts they want for direct tags.
-  let allTradersTaggedUserIds: string[] = []
-  if (
-    taggedUserIds?.includes(ALL_TRADERS_ID) &&
-    (sourceUser.id === sourceContract.creatorId || !!sourceUser.role)
-  ) {
-    const allBettors = await getUniqueBettorIds(sourceContract.id, pg)
-    const allVoters = await getUniqueVoterIds(sourceContract.id, pg)
-    allTradersTaggedUserIds = uniq(allBettors.concat(allVoters)).filter(
-      (id) => !taggedUserIds.includes(id)
-    )
-  }
   const bettorIds = await getUniqueBettorIds(sourceContract.id, pg)
 
   const allRelevantUserIds = uniq([
     ...followerIds,
     sourceContract.creatorId,
-    ...(taggedUserIds ?? []),
-    ...allTradersTaggedUserIds,
     ...(repliedUsersInfo ? Object.keys(repliedUsersInfo) : []),
     ...bettorIds,
   ])
@@ -113,7 +93,7 @@ export const createCommentOnContractNotification = async (
       !privateUser ||
       sourceUser.id == userId ||
       userIsBlocked(privateUser, sourceUser.id) ||
-      (!followerIds.some((id) => id === userId) && !needNotFollowContractReasons.includes(reason))
+      !followerIds.some((id) => id === userId)
     )
       return
 
@@ -149,19 +129,6 @@ export const createCommentOnContractNotification = async (
     usersToReceivedNotifications[userId] = receivedNotifications
   }
 
-  log('notifying tagged users')
-  if (taggedUserIds && taggedUserIds.length > 0) {
-    await Promise.all(
-      uniq(taggedUserIds).map(async (userId) =>
-        sendNotificationsIfSettingsPermit(userId, 'tagged_user')
-      )
-    )
-  }
-  await Promise.all(
-    allTradersTaggedUserIds.map(async (userId) =>
-      sendNotificationsIfSettingsPermit(userId, 'tagged_all_traders')
-    )
-  )
   log('notifying replies')
   if (repliedUsersInfo) {
     await Promise.all(

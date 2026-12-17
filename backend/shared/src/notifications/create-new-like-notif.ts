@@ -6,7 +6,6 @@ import { Reaction } from 'common/reaction'
 import { getNotificationDestinationsForUser } from 'common/user-notification-preferences'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 
-import { richTextToString } from 'common/util/parse'
 import { getCommentSafe } from 'shared/supabase/contract-comments'
 import { insertNotificationToSupabase } from 'shared/supabase/notifications'
 
@@ -47,7 +46,7 @@ export const createLikeNotification = async (reaction: Reaction) => {
     const comment = await getCommentSafe(pg, content_id)
     if (!comment) return
 
-    text = richTextToString(comment?.content)
+    text = comment?.content ?? ''
   }
 
   const id = `${reaction.user_id}-${content_id}-like`

@@ -9,7 +9,7 @@ import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 import { AmountInput } from '../widgets/amount-input'
 import { ChoicesToggleGroup } from '../widgets/choices-toggle-group'
-import { TextEditor, useTextEditor } from '../widgets/editor'
+import { PlainTextInput, usePlainTextComposer } from '../composer/plain-text-composer'
 import { GradientContainer } from '../widgets/gradient-container'
 import { type Rating, StarRating } from './stars'
 
@@ -23,7 +23,7 @@ export const ReviewPanel = (props: {
   currentUser: User | null | undefined
   existingReview?: {
     rating: Rating
-    content?: any
+    content?: string | null
   }
 }) => {
   const { marketId, title, author, className, onSubmit, creatorUser, currentUser, existingReview } =
@@ -41,11 +41,7 @@ export const ReviewPanel = (props: {
   const [customTipAmount, setCustomTipAmount] = useState<number | undefined>(undefined)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const editor = useTextEditor({
-    size: 'sm',
-    placeholder: 'Add details (optional)',
-    defaultValue: existingReview?.content,
-  })
+  const composer = usePlainTextComposer({ defaultValue: existingReview?.content ?? '' })
 
   const canTip = currentUser && creatorUser && currentUser.id !== creatorUser.id
 
@@ -74,7 +70,7 @@ export const ReviewPanel = (props: {
     setIsSubmitting(true)
 
     const tipAmountToSend = getFinalTipAmount()
-    const reviewData = { marketId, rating, review: editor?.getJSON() }
+    const reviewData = { marketId, rating, review: composer.value.trim() || undefined }
 
     try {
       // 1. Submit the review directly
@@ -129,7 +125,13 @@ export const ReviewPanel = (props: {
           />
         </Col>
 
-        <TextEditor editor={editor} />
+        <PlainTextInput
+          composer={composer}
+          label="Details"
+          size="sm"
+          placeholder="Add details (optional)"
+          hideToolbar
+        />
 
         {canTip && (
           <Col className="w-full gap-2 ">

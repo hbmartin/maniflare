@@ -81,13 +81,20 @@ export function LatestInClub(props: { rendered?: APIResponse<'get-site-activity'
 
 function Item({ item }: { item: LatestItem }) {
   const { contract } = item
-  const bettor = useDisplayUserById(item.kind === 'bet' ? item.bet.userId : undefined)
+  // A result names whoever resolved the market: the creator, or a Mod.
+  const resolverId =
+    item.kind === 'result' && contract.resolverId && contract.resolverId !== contract.creatorId
+      ? contract.resolverId
+      : undefined
+  const other = useDisplayUserById(item.kind === 'bet' ? item.bet.userId : resolverId)
   const who =
     item.kind === 'bet'
-      ? { id: item.bet.userId, name: bettor?.name ?? '', url: bettor?.avatarUrl }
+      ? { id: item.bet.userId, name: other?.name ?? '', url: other?.avatarUrl }
       : item.kind === 'comment'
         ? { id: item.comment.userId, name: item.comment.userName, url: item.comment.userAvatarUrl }
-        : { id: contract.creatorId, name: contract.creatorName, url: contract.creatorAvatarUrl }
+        : resolverId
+          ? { id: resolverId, name: other?.name ?? '', url: other?.avatarUrl }
+          : { id: contract.creatorId, name: contract.creatorName, url: contract.creatorAvatarUrl }
   const did =
     item.kind === 'comment'
       ? 'commented on'

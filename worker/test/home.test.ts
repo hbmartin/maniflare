@@ -21,12 +21,16 @@ beforeAll(captureLogs)
 describe('home', () => {
   let alice: Member
   let bob: Member
+  let carol: Member
+  let dan: Member
   let creator: User
 
   beforeAll(async () => {
     await operatorMember()
     alice = await member('homealice', { startingMana: 1000 })
     bob = await member('homebob', { startingMana: 1000 })
+    carol = await member('homecarol', { startingMana: 1000 })
+    dan = await member('homedan', { startingMana: 1000 })
     creator = creatorOf(alice, 'Alice Liddell')
     const market = (id: string, props?: Parameters<typeof seedMarket>[2]) =>
       seedMarket(creator, id, props)
@@ -81,7 +85,11 @@ describe('home', () => {
     const mine = await json<NeedsYou>(await apiCall(alice, 'home-needs-you'))
     // A closed poll has no one to resolve it.
     expect(mine.toResolve.map((m) => m.id)).toEqual(['waiting'])
-    expect(mine.toResolve[0]).toMatchObject({ slug: 'waiting', creatorUsername: 'homealice' })
+    expect(mine.toResolve[0]).toMatchObject({
+      slug: 'waiting',
+      creatorUsername: 'homealice',
+      waiting: 0,
+    })
     // Alice holds NO on the market closing soon, but no YES position elsewhere.
     expect(mine.closingSoon.map((m) => m.id)).toEqual(['soon'])
 
@@ -124,6 +132,14 @@ describe('home', () => {
       await apiCall(alice, 'market-row-snapshots', { ids })
     )
     expect(alices.details.every((d) => d.seen)).toBe(true)
+  })
+
+  it('counts as waiting the Members who still hold shares', async () => {
+    // Carol still holds shares in the market Alice must resolve; Dan sold his.
+    await seedMetric(carol, 'waiting')
+    await seedMetric(dan, 'waiting', { hasShares: false, hasYesShares: false, totalShares: {} })
+    const mine = await json<NeedsYou>(await apiCall(alice, 'home-needs-you'))
+    expect(mine.toResolve.map((m) => [m.id, m.waiting])).toEqual([['waiting', 1]])
   })
 
   it('sums up the Member’s day and week, streak and first steps', async () => {
@@ -178,6 +194,34 @@ describe('home', () => {
       await apiCall(bob, 'home-summary', { timeZone: 'Not/AZone' })
     )
     expect(summary.checklist.invite).toBe(false)
+  })
+
+  it('leaves out the steps an active ban blocks', async () => {
+    const ban = (type: string, endTime: number | null) =>
+      env.DB.prepare(`insert into user_bans (user_id, ban_type, end_time) values (?, ?, ?)`)
+        .bind(bob.id, type, endTime)
+        .run()
+    // An expired ban blocks nothing.
+    await ban('trading', now - HOUR_MS)
+    const before = await json<HomeSummary>(await apiCall(bob, 'home-summary', { timeZone: 'UTC' }))
+    expect(before.checklist).toEqual({ bet: true, comment: false, create: false, invite: false })
+
+    await ban('posting', null)
+    await ban('marketControl', now + DAY_MS)
+    try {
+      const summary = await json<HomeSummary>(
+        await apiCall(bob, 'home-summary', { timeZone: 'UTC' })
+      )
+      // Posting blocks Comment and Invite; market control blocks Create.
+      expect(summary.checklist).toEqual({ bet: true, comment: null, create: null, invite: null })
+      await ban('trading', null)
+      const trading = await json<HomeSummary>(
+        await apiCall(bob, 'home-summary', { timeZone: 'UTC' })
+      )
+      expect(trading.checklist.bet).toBeNull()
+    } finally {
+      await env.DB.prepare('delete from user_bans where user_id = ?').bind(bob.id).run()
+    }
   })
 })
 

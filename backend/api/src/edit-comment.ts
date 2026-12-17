@@ -1,7 +1,6 @@
 import { validateComment } from 'api/create-comment'
 import { APIError, type APIHandler } from 'api/helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from 'api/helpers/rate-limit'
-import { JSONContent } from '@tiptap/core'
 import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
 import { getComment } from 'shared/supabase/contract-comments'
@@ -12,12 +11,8 @@ import { DbError } from 'shared/db/client'
 export const editComment: APIHandler<'edit-comment'> = onlyUsersWhoCanPerformAction(
   'comment',
   async (props, auth) => {
-    const { commentId, contractId, content, html, markdown } = props
-    const {
-      you: editor,
-      contract,
-      contentJson,
-    } = await validateComment(contractId, auth.uid, content, html, markdown)
+    const { commentId, contractId, content } = props
+    const { you: editor, contract, text } = await validateComment(contractId, auth.uid, content)
 
     const pg = createSupabaseDirectClient()
     await pg
@@ -36,7 +31,7 @@ export const editComment: APIHandler<'edit-comment'> = onlyUsersWhoCanPerformAct
              and data ->> '$.editedTime' is not $2`,
           [comment.id, comment.editedTime ?? null]
         )
-        await editCommentContentInternal(tx, contract, comment, editor.id, contentJson)
+        await editCommentContentInternal(tx, contract, comment, editor.id, text)
       })
       .catch((e) => {
         if (e instanceof DbError && e.code === '23514')
@@ -57,7 +52,7 @@ const editCommentContentInternal = async (
   contract: Contract,
   comment: ContractComment,
   editorId: string,
-  content: JSONContent
+  content: string
 ) => {
   await updateData(pg, 'contract_comments', 'comment_id', {
     comment_id: comment.id,

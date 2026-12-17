@@ -35,15 +35,18 @@ export function MemberBalance(props: { info: MemberInfo; onChange: () => Promise
       setAmount('')
       setMessage('')
       setSubmitted(false)
-      await onChange()
     } catch (e) {
       setResult({
         ok: false,
         text: e instanceof Error ? e.message : 'The grant didn’t go through.',
       })
+      return
     } finally {
       setBusy(false)
     }
+    // Outside the try: the grant went through whatever the read does, and
+    // the page says so itself if it can't show the new Balance.
+    await onChange()
   }
 
   return (

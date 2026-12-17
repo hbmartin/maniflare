@@ -3,7 +3,6 @@ import { log, getContractSupabase, getUser } from 'shared/utils'
 import { throwErrorIfNotMod } from 'shared/helpers/auth'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { getComment } from 'shared/supabase/contract-comments'
-import { richTextToString } from 'common/util/parse'
 import { broadcastNewChartAnnotation } from 'shared/websockets/helpers'
 
 export const createchartannotation: APIHandler<'create-chart-annotation'> = async (props, auth) => {
@@ -28,7 +27,7 @@ export const createchartannotation: APIHandler<'create-chart-annotation'> = asyn
 
   const comment = commentId ? await getComment(pg, commentId) : null
 
-  const text = passedText ? passedText.trim() : comment ? richTextToString(comment.content) : null
+  const text = passedText ? passedText.trim() : comment ? comment.content : null
 
   const thumbnailUrl = !passedThumbnailUrl && text ? creator.avatarUrl : passedThumbnailUrl
   log('Received chart annotation', {

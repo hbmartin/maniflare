@@ -68,3 +68,24 @@ describe('createMarketProps poll Never override', () => {
     }
   })
 })
+
+describe('createMarketProps rules', () => {
+  const base = { question: 'Will it rain?', outcomeType: 'BINARY', liquidityTier: 100 }
+
+  it('takes plain text', () => {
+    expect(createMarketProps.parse({ ...base, description: ' Rain counts.\n' }).description).toBe(
+      'Rain counts.'
+    )
+  })
+
+  it('refuses rich text, in any of its old fields', () => {
+    const doc = { type: 'doc', content: [] }
+    for (const props of [
+      { description: doc },
+      { descriptionJson: JSON.stringify(doc) },
+      { descriptionHtml: '<p>Hi</p>' },
+      { descriptionMarkdown: '**Hi**' },
+    ])
+      expect(createMarketProps.safeParse({ ...base, ...props }).success).toBe(false)
+  })
+})

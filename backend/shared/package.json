@@ -13,17 +13,13 @@
   "dependencies": {
     "@better-auth/api-key": "1.7.29",
     "@better-auth/drizzle-adapter": "1.7.29",
-    "@tiptap/core": "2.0.0-beta.204",
-    "@tiptap/html": "2.0.0-beta.204",
     "better-auth": "1.7.29",
     "better-auth-cloudflare": "0.4.1",
     "croner": "9.0.0",
     "drizzle-orm": "0.45.4",
-    "lodash": "4.17.21",
-    "marked": "4.1.1"
+    "lodash": "4.17.21"
   },
   "devDependencies": {
-    "@types/marked": "4.0.7",
     "pg-promise": "11.4.1"
   }
 }

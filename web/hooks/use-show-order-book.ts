@@ -5,6 +5,6 @@ import { createAccountToggle } from './use-account-toggle'
 // createAccountToggle). A failed save leaves the book as the user set it for
 // this session rather than snapping it shut.
 export const useShowOrderBook = createAccountToggle('showOrderBook', {
-  label: 'Show order book',
+  label: 'Show limit orders',
   onSaveError: 'keep',
 })

@@ -1,9 +1,9 @@
-import { JSONContent } from '@tiptap/core'
 import { Answer, MAX_ANSWERS } from 'common/answer'
 import { getAnswerProbability, getProbability } from 'common/calculate'
 import {
   Contract,
   isMultiCpmm,
+  MAX_DESCRIPTION_LENGTH,
   MAX_QUESTION_LENGTH,
   MultiContract,
   RESOLUTIONS,
@@ -18,10 +18,9 @@ import { MAX_ANSWER_PROB, MIN_ANSWER_PROB } from 'common/new-contract'
 import { getMappedValue } from 'common/pseudo-numeric'
 import { liquidityTiers } from 'common/tier'
 import { removeUndefinedProps } from 'common/util/object'
-import { richTextToString } from 'common/util/parse'
 import { randomStringRegex } from 'common/util/random'
 import { z } from 'zod'
-import { coerceBoolean, richTextSchema } from './zod-types'
+import { coerceBoolean, plainTextSchema } from './zod-types'
 
 export type LiteMarket = {
   // Unique identifier for this market
@@ -92,8 +91,9 @@ export type FullMarket = LiteMarket & {
   totalBounty?: number
   bountyLeft?: number
 
-  description: string | JSONContent
-  textDescription: string // string version of description
+  description: string
+  /** The same as description, which used to be rich text. */
+  textDescription: string
   coverImageUrl?: string
   groupSlugs?: string[]
 }
@@ -228,7 +228,7 @@ export function toFullMarket(contract: Contract): FullMarket {
     description,
     coverImageUrl,
     groupSlugs,
-    textDescription: typeof description === 'string' ? description : richTextToString(description),
+    textDescription: description,
   }
 }
 
@@ -322,13 +322,20 @@ export const createPollSchema = z.object({
   maxSelections: z.number().min(1).optional(),
 })
 
+// The rich-text fields rules once came in (ADR 0008). The create schema is an
+// intersection, which would drop unknown fields without a word, so these are
+// refused by name.
+const removedRichTextField = z
+  .undefined({ invalid_type_error: 'Rules are plain text: send them as description.' })
+  .optional()
+
 export const createMarketProps = z
   .object({
     question: z.string().min(1).max(MAX_QUESTION_LENGTH),
-    description: richTextSchema.or(z.string()).optional(),
-    descriptionHtml: z.string().optional(),
-    descriptionMarkdown: z.string().optional(),
-    descriptionJson: z.string().optional(),
+    description: plainTextSchema(MAX_DESCRIPTION_LENGTH).optional(),
+    descriptionHtml: removedRichTextField,
+    descriptionMarkdown: removedRichTextField,
+    descriptionJson: removedRichTextField,
     closeTime: z
       .union([z.date(), z.number()])
       .refine(
@@ -389,10 +396,7 @@ export const updateMarketProps = z
     addAnswersMode: z.enum(['ONLY_CREATOR', 'ANYONE']).optional(),
     coverImageUrl: z.string().or(z.null()).optional(),
     sort: z.string().optional(),
-    description: z.string().optional(),
-    descriptionHtml: z.string().optional(),
-    descriptionMarkdown: z.string().optional(),
-    descriptionJson: z.string().optional(),
+    description: plainTextSchema(MAX_DESCRIPTION_LENGTH).optional(),
     display: z.enum(['clock', 'default']).optional(),
     homePageScoreAdjustment: z.number().gte(-1).lte(1).nullable().optional(),
     homePageScoreAdjustmentDays: z.number().int().positive().optional(),

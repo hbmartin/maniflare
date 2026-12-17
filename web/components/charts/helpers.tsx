@@ -14,6 +14,8 @@ import { pointer, select } from 'd3-selection'
 import { CurveFactory, area, line } from 'd3-shape'
 import { zoom, zoomIdentity } from 'd3-zoom'
 import dayjs from 'dayjs'
+import timezone from 'dayjs/plugin/timezone'
+import utc from 'dayjs/plugin/utc'
 import { clamp, sortBy, uniqBy } from 'lodash'
 import React, {
   ReactNode,
@@ -28,6 +30,9 @@ import React, {
 import { useMeasureSize } from 'web/hooks/use-measure-size'
 import type { ZoomParams } from './chart-zoom'
 import { ManaSvg } from './mana-svg'
+
+dayjs.extend(utc)
+dayjs.extend(timezone)
 
 // min number of pixels to mouse drag over to trigger zoom
 const ZOOM_DRAG_THRESHOLD = 16
@@ -620,28 +625,38 @@ export const formatPct = (n: number) => {
   return `${(n * 100).toFixed(0)}%`
 }
 
+/**
+ * A chart's hover or zoom label for `date`, as precise as the range from
+ * `start` to `end` needs, in `timeZone` (the Member's, as the axis is), so a
+ * point shows the same day on the axis and on hover.
+ */
 export const formatDateInRange = (
   date: Date | number,
   start: Date | number,
-  end: Date | number
+  end: Date | number,
+  timeZone: string
 ) => {
-  const includeYear = !dayjs(start).isSame(end, 'year')
-  const includeDay = !dayjs(start).isSame(end, 'day')
-  const includeHour = dayjs(end).diff(start, 'day') <= 7
-  const includeMinute = dayjs(end).diff(start, 'day') <= 1
+  const inZone = (time: Date | number) => dayjs(time).tz(timeZone)
+  const from = inZone(start)
+  const to = inZone(end)
+  const includeYear = !from.isSame(to, 'year')
+  const includeDay = !from.isSame(to, 'day')
+  const includeHour = to.diff(from, 'day') <= 7
+  const includeMinute = to.diff(from, 'day') <= 1
 
-  const d = dayjs(date)
+  const d = inZone(date)
   const now = Date.now()
-  if (d.add(1, 'minute').isAfter(now) && d.subtract(1, 'minute').isBefore(now)) {
+  if (Math.abs(d.valueOf() - now) < 60_000) {
     return 'Now'
   } else {
+    const today = inZone(now)
     const day = !includeDay
       ? null
-      : d.isSame(now, 'day')
+      : d.isSame(today, 'day')
         ? '[Today]'
-        : d.add(1, 'day').isSame(now, 'day')
+        : d.add(1, 'day').isSame(today, 'day')
           ? '[Yesterday]'
-          : d.subtract(1, 'day').isSame(now, 'day')
+          : d.subtract(1, 'day').isSame(today, 'day')
             ? '[Tomorrow]'
             : 'MMM D'
 

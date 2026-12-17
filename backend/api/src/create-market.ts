@@ -34,7 +34,7 @@ import { getMultiNumericAnswerBucketRangeNames } from 'common/number'
 import { getPseudoProbability } from 'common/pseudo-numeric'
 import { STONK_INITIAL_PROB } from 'common/stonk'
 import { removeUndefinedProps } from 'common/util/object'
-import { formatMoney } from 'common/util/format'
+import { formatMoney, formatMoneyPrecise } from 'common/util/format'
 import { randomString } from 'common/util/random'
 import { slugify } from 'common/util/slugify'
 import { camelCase, first } from 'lodash'
@@ -50,11 +50,10 @@ import { getContractsDirect } from 'shared/supabase/contracts'
 import { SupabaseDirectClient, createSupabaseDirectClient, pgp } from 'shared/supabase/init'
 import { getLinkParentCandidate, upsertMarketLink } from 'shared/supabase/market-links'
 import { bulkInsertQuery } from 'shared/supabase/utils'
-import { anythingToRichText } from 'shared/tiptap'
 import { runTxns } from 'shared/txn/run-txn'
 import { insertLiquidity } from 'shared/supabase/liquidity'
 import { addGroupToContract, canUserAddGroupToMarket } from 'shared/update-group-contracts-internal'
-import { htmlToRichText, log } from 'shared/utils'
+import { log } from 'shared/utils'
 import { broadcastNewAnswer, broadcastNewContract } from 'shared/websockets/helpers'
 import { z } from 'zod'
 import { APIError, AuthedUser, type APIHandler } from './helpers/endpoint'
@@ -101,9 +100,6 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
   const {
     question,
     description,
-    descriptionHtml,
-    descriptionMarkdown,
-    descriptionJson,
     closeTime: closeTimeRaw,
     outcomeType,
     extraLiquidity,
@@ -215,7 +211,11 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
     if (!user) throw new APIError(401, "We couldn't find you. Sign in again.")
 
     if (!isFree && totalMarketCost > user.balance)
-      throw new APIError(403, `Your balance must be at least ${formatMoney(totalMarketCost)}.`)
+      throw new APIError(
+        403,
+        `Your balance must be at least ${formatMoneyPrecise(totalMarketCost)}.`,
+        { needed: totalMarketCost, balance: user.balance }
+      )
     if (isFree) {
       const contractsToday = await tx.oneOrNone(
         `select count(*) as count from contracts where creator_id = $1 and created_time > $2`,
@@ -233,16 +233,7 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
         creator: user,
         question,
         outcomeType,
-        description:
-          typeof description !== 'string' && description
-            ? description
-            : (anythingToRichText({
-                raw: description,
-                html: descriptionHtml,
-                markdown: descriptionMarkdown,
-                jsonString: descriptionJson,
-                // default: use a single empty space as the description
-              }) ?? htmlToRichText(`<p> </p>`)),
+        description: description ?? '',
         initialProb: initialProb ?? 50,
         ante,
         closeTime,
@@ -350,8 +341,8 @@ function getCloseTimestamp(
 }
 
 // A market's address is /[creator]/[slug], so a slug that names one of the
-// profile's own pages would be hidden behind it.
-const PROFILE_PAGE_SLUGS = ['calibration', 'performance']
+// profile's own pages, or an old one that now redirects, would be hidden.
+const PROFILE_PAGE_SLUGS = ['calibration', 'performance', 'portfolio']
 
 const getSlug = (preexistingContract: boolean, proposedSlug: string) => {
   return preexistingContract || PROFILE_PAGE_SLUGS.includes(proposedSlug)
@@ -363,9 +354,6 @@ function validateMarketBody(body: Body) {
   const {
     question,
     description,
-    descriptionHtml,
-    descriptionMarkdown,
-    descriptionJson,
     closeTime,
     outcomeType,
     groupIds,
@@ -514,9 +502,6 @@ function validateMarketBody(body: Body) {
   return {
     question,
     description,
-    descriptionHtml,
-    descriptionMarkdown,
-    descriptionJson,
     closeTime,
     outcomeType,
     groupIds,

@@ -251,12 +251,23 @@ test('old page addresses move permanently to the current ones and keep their que
     ['/me/account', '/settings'],
     ['/calculator', '/how-it-works#simulator'],
     ['/someone/calibration', '/someone/performance'],
+    ['/someone/calibration?x=1', '/someone/performance?x=1'],
   ]
   for (const [from, to] of moved) {
     const response = await page.request.get(from, { maxRedirects: 0 })
     expect(response.status(), from).toBe(308)
     expect(response.headers().location, from).toBe(to)
   }
+  // A Topic named Calibration keeps its own address.
+  for (const path of ['/topic/calibration', '/topic/portfolio', '/club/calibration']) {
+    const response = await page.request.get(path, { maxRedirects: 0 })
+    expect(response.status(), path).not.toBe(308)
+    expect(response.status(), path).not.toBe(307)
+  }
+  // A Topic's old Live tab opens its Activity.
+  const live = await page.request.get('/topic/anything?tab=Live&x=1', { maxRedirects: 0 })
+  expect(live.status()).toBe(307)
+  expect(live.headers().location).toBe('/topic/anything?tab=activity&x=1')
 })
 
 test('opens Account from a missing profile on desktop and mobile', async ({ page, request }) => {
@@ -1194,7 +1205,7 @@ test("gathers a market's tools in the Manage bar and says who a closed market wa
   expect(closed.ok(), await closed.text()).toBe(true)
   await page.goto(marketPath)
   const banner = page.getByRole('status').filter({ hasText: /^Closed / })
-  await expect(banner).toContainText('No one bet on it.')
+  await expect(banner).toContainText('No one is holding shares in it.')
   await expect(manage.getByRole('button', { name: 'Resolve early' })).toHaveCount(0)
   await banner.getByRole('button', { name: 'Resolve', exact: true }).click()
   await expect(banner.getByRole('button', { name: 'Resolve', exact: true })).toHaveCount(0)

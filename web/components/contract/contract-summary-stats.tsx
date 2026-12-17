@@ -37,7 +37,9 @@ export function ContractSummaryStats(props: { contract: Contract; isClosed: bool
       <div className="order-last flex w-full flex-wrap items-center gap-x-1.5 gap-y-1 sm:order-0 sm:w-auto">
         <ClockIcon className="h-4 w-4 shrink-0" aria-hidden />
         {isResolved ? (
-          <span>Resolved {resolutionTime != null && <DateTime time={resolutionTime} />}</span>
+          <span>
+            Resolved {resolutionTime != null && <DateTime time={resolutionTime} focusable />}
+          </span>
         ) : neverCloses || !closeTime ? (
           <span>No deadline</span>
         ) : (

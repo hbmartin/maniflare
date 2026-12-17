@@ -2,13 +2,9 @@ import { NOW_MS } from 'shared/db/sql'
 import { seesUnlistedOf } from 'shared/helpers/auth'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIError, type APIHandler } from './helpers/endpoint'
-import {
-  getMembersMoney,
-  getMoneyRanking,
-  rankAt,
-  type MemberMoney,
-  type MoneyRanking,
-} from 'shared/member-money'
+import { rankScores } from 'common/club-leaderboard'
+import { log } from 'shared/utils'
+import { getMembersMoney, getMoneyRanking, getRankedMembersMoney } from 'shared/member-money'
 
 // Counts and rankings shown on profiles and leaderboards, and who follows
 // whom.
@@ -22,8 +18,8 @@ export const getUserCount: APIHandler<'get-user-count'> = async () =>
 // ranks them, and as a creator.
 export const getUserRanks: APIHandler<'get-user-ranks'> = async ({ userId }) => {
   const pg = createSupabaseDirectClient()
-  const [byProfit, [creator]] = await Promise.all([
-    getMoneyRanking(pg, 'bettingProfit'),
+  const [money, [creator]] = await Promise.all([
+    getRankedMembersMoney(pg),
     pg.many<{ rank: number }>(
       `select count(*) + 1 as rank from users
      where data ->> '$.creatorTraders.allTime' > (
@@ -32,28 +28,30 @@ export const getUserRanks: APIHandler<'get-user-ranks'> = async ({ userId }) => 
       [userId]
     ),
   ])
-  const byGain = [...byProfit].sort(
-    (a, b) => b.totalGain - a.totalGain || a.userId.localeCompare(b.userId)
-  )
-  const rankBy = (ranking: MemberMoney[], by: MoneyRanking) => {
-    const index = ranking.findIndex((m) => m.userId === userId)
-    return index === -1 ? null : rankAt(ranking, index, by)
-  }
+  const members = Object.values(money)
+  const rankBy = (by: 'bettingProfit' | 'totalGain') =>
+    rankScores(members.map((m) => ({ userId: m.userId, score: m[by] }))).find(
+      (m) => m.userId === userId
+    )?.rank ?? null
   return {
-    profitRank: rankBy(byProfit, 'bettingProfit'),
-    totalGainRank: rankBy(byGain, 'totalGain'),
-    rankedCount: byProfit.length,
+    profitRank: rankBy('bettingProfit'),
+    totalGainRank: rankBy('totalGain'),
+    rankedCount: members.length,
     creatorRank: creator.rank,
   }
 }
 
 // A profile's header: live Betting profit and its rank, the listed markets
 // created, and the resolved Yes/No markets bet on (what Calibration needs).
-// The counts are read in one batch.
+// The counts are read in one batch. The rank reads every ranked Member's
+// money; if that fails, the profile still shows, without a rank.
 export const getProfileStats: APIHandler<'get-profile-stats'> = async ({ userId }) => {
   const pg = createSupabaseDirectClient()
   const [ranking, [[created], [calibration]]] = await Promise.all([
-    getMoneyRanking(pg, 'bettingProfit'),
+    getMoneyRanking(pg, 'bettingProfit').catch((error: unknown) => {
+      log.error('Could not rank Members for a profile', { userId, error })
+      return undefined
+    }),
     pg.multi(
       `select count(*) as count from contracts
        where creator_id = $1 and deleted = 0 and visibility = 'public';
@@ -67,14 +65,14 @@ export const getProfileStats: APIHandler<'get-profile-stats'> = async ({ userId 
       [userId]
     ),
   ])
-  const index = ranking.findIndex((m) => m.userId === userId)
+  const ranked = ranking?.find((m) => m.userId === userId)
   // A bot, or a deactivated or banned Member, isn't ranked: read theirs alone.
-  const money = index === -1 ? (await getMembersMoney(pg, [userId]))[userId] : ranking[index]
+  const money = ranked ?? (await getMembersMoney(pg, [userId]))[userId]
   if (!money) throw new APIError(404, 'Member not found')
   return {
     bettingProfit: money.bettingProfit,
-    profitRank: index === -1 ? null : rankAt(ranking, index, 'bettingProfit'),
-    rankedCount: ranking.length,
+    profitRank: ranked?.rank ?? null,
+    rankedCount: ranking?.length ?? 0,
     marketsCreated: (created as { count: number }).count,
     calibrationMarkets: (calibration as { count: number }).count,
   }

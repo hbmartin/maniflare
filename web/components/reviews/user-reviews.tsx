@@ -116,7 +116,7 @@ function UserReviewsModal(props: {
               rating={review.rating}
               created={review.created_time}
               contractId={review.market_id}
-              text={review.content as any}
+              text={review.content}
             />
           ))}
         </Col>

@@ -9,6 +9,7 @@ import {
   UNSEEN_NOTIFICATION_BADGE_LIMIT,
   unseenNotificationGroupKey,
 } from 'common/notification'
+import { calendarDay } from 'common/util/dates'
 import { User } from 'common/user'
 import { Dictionary, first, groupBy, sortBy } from 'lodash'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -216,7 +217,14 @@ export function useUnseenNotificationCount(
         ? cached.count
         : 0
     }
-    return countLegacyUnseenGroups(userId, seenAfter, previousBadge, legacyBadge, legacyInbox)
+    return countLegacyUnseenGroups(
+      userId,
+      seenAfter,
+      timeZone,
+      previousBadge,
+      legacyBadge,
+      legacyInbox
+    )
   }, [
     cached,
     enabled,
@@ -324,6 +332,7 @@ export function useUnseenNotificationCount(
 function countLegacyUnseenGroups(
   userId: string,
   seenAfter: number,
+  timeZone: string,
   previousBadge: UnseenNotification[] | undefined,
   badge: Notification[] | undefined,
   inbox: Notification[] | undefined
@@ -347,7 +356,7 @@ function countLegacyUnseenGroups(
   const groups = new Set<string>()
   for (const row of rows) {
     if (row.userId !== userId || row.createdTime <= seenAfter) continue
-    groups.add(unseenNotificationGroupKey(row, new Date(row.createdTime).toDateString()))
+    groups.add(unseenNotificationGroupKey(row, calendarDay(row.createdTime, timeZone)))
     if (groups.size > UNSEEN_NOTIFICATION_BADGE_LIMIT) break
   }
   return groups.size
@@ -361,6 +370,8 @@ export function useGroupedNotifications(
     key: string
   ) => readonly [T, (newState: T | ((prevState: T) => T)) => void, boolean],
   enabled: boolean,
+  /** The Member's timezone: notices group by their calendar day there. */
+  timeZone: string,
   selectTypes?: notification_source_types[],
   selectReasons?: NotificationReason[]
 ) {
@@ -389,16 +400,20 @@ export function useGroupedNotifications(
     const pinnedNotifications = sortedNotifications?.filter((n) => n.markedAsRead === false)
     const regularNotifications = sortedNotifications?.filter((n) => n.markedAsRead !== false)
 
-    const [groupedNotifications, mostRecentNotification] =
-      groupGeneralNotifications(regularNotifications)
+    const [groupedNotifications, mostRecentNotification] = groupGeneralNotifications(
+      regularNotifications,
+      timeZone
+    )
 
     const groupedNewMarketNotifications = groupSpecificNotifications(
       regularNotifications,
+      timeZone,
       (n) => n.reason === 'contract_from_followed_user',
-      (n) => new Date(n.createdTime).toDateString() + n.sourceUserUsername
+      (n, day) => day + n.sourceUserUsername
     )
     const groupedMentionNotifications = groupSpecificNotifications(
       sortedNotifications,
+      timeZone,
       (n) =>
         n.reason === 'tagged_user' ||
         n.reason === 'tagged_all_traders' ||
@@ -422,6 +437,7 @@ export function useGroupedNotifications(
     }
   }, [
     notifications,
+    timeZone,
     typesKey,
     reasonsKey,
     username,
@@ -441,23 +457,29 @@ const groupNotifications = (notifications: Dictionary<Notification[]>): Notifica
   }))
 }
 
-function groupGeneralNotifications(sortedNotifications: Notification[] | undefined) {
+function groupGeneralNotifications(
+  sortedNotifications: Notification[] | undefined,
+  timeZone: string
+) {
   if (!sortedNotifications) return []
 
   const groupedNotificationsByDayAndContract = groupBy(
     sortedNotifications,
     (n) =>
-      new Date(n.createdTime).toDateString() +
+      calendarDay(n.createdTime, timeZone) +
       // A day's mana bonuses, whatever they were for, are one line.
       (isManaBonus(n)
         ? 'mana-bonuses'
         : n.reason === 'market_movements'
           ? 'market_movements'
-          : // New markets group by their creator, as on the Following tab, never
-            // with other notices about the same market.
-            n.reason === 'contract_from_followed_user'
-            ? `new-markets${n.sourceUserUsername}`
-            : `${n.sourceTitle}${n.sourceContractId}`)
+          : // A day's Transfers are one line, whatever title they were stored with.
+            n.reason === 'mana_payment_received'
+            ? 'transfers'
+            : // New markets group by their creator, as on the Following tab, never
+              // with other notices about the same market.
+              n.reason === 'contract_from_followed_user'
+              ? `new-markets${n.sourceUserUsername}`
+              : `${n.sourceTitle}${n.sourceContractId}`)
   )
   const mostRecentNotification = first(sortedNotifications)
   const groupedNotifications = groupNotifications(groupedNotificationsByDayAndContract)
@@ -467,16 +489,16 @@ function groupGeneralNotifications(sortedNotifications: Notification[] | undefin
 
 function groupSpecificNotifications(
   sortedNotifications: Notification[] | undefined,
+  timeZone: string,
   filter: (n: Notification) => boolean,
-  groupByKey?: (n: Notification) => string
+  groupByKey?: (n: Notification, day: string) => string
 ) {
   if (!sortedNotifications) return undefined
   const filteredNotifications = sortedNotifications.filter(filter)
-  const notificationGroupsByDayAndContract = groupBy(filteredNotifications, (n) =>
-    groupByKey
-      ? groupByKey(n)
-      : new Date(n.createdTime).toDateString() + n.sourceContractId + n.sourceTitle
-  )
+  const notificationGroupsByDayAndContract = groupBy(filteredNotifications, (n) => {
+    const day = calendarDay(n.createdTime, timeZone)
+    return groupByKey ? groupByKey(n, day) : day + n.sourceContractId + n.sourceTitle
+  })
 
   return groupNotifications(notificationGroupsByDayAndContract)
 }

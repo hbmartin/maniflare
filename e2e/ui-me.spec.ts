@@ -43,10 +43,7 @@ async function createMarket(page: Page, question: string) {
       initialProb: 60,
       closeTime: Date.now() + 7 * DAY,
       liquidityTier: 100,
-      descriptionJson: JSON.stringify({
-        type: 'doc',
-        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Resolves on the day.' }] }],
-      }),
+      description: 'Resolves on the day.',
     },
   })
   expect(result.ok(), await result.text()).toBe(true)
@@ -144,6 +141,19 @@ test('a profile is the same for every viewer, with four tabs and old addresses r
       for (const gone of ['Summary', 'Balance log', 'Transfers', 'Settings'])
         await expect(tabs.getByRole('tab', { name: gone })).toHaveCount(0)
     }
+
+    // The join date stands alone, so the keyboard reaches its exact time.
+    await viewer.goto('/' + username)
+    const joinedDate = viewer.getByText(/^Joined /).locator('[tabindex="0"]')
+    await expect(joinedDate).toHaveAttribute('aria-description', /\d{4}, \d{1,2}:\d{2}/)
+    for (
+      let presses = 0;
+      presses < 80 && !(await joinedDate.evaluate((el) => el === document.activeElement));
+      presses++
+    )
+      await viewer.keyboard.press('Tab')
+    await expect(joinedDate).toBeFocused()
+    await expect(viewer.getByRole('tooltip')).toHaveText(/\d{4}, \d{1,2}:\d{2}/)
 
     // The owner edits in Settings; anyone else can follow.
     await page.goto('/' + username)

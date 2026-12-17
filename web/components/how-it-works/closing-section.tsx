@@ -1,3 +1,4 @@
+import { MINUTES_ALLOWED_TO_UNRESOLVE } from 'common/contract'
 import { formatMoney, formatPercent } from 'common/util/format'
 import { LearnSection } from './learn-section'
 
@@ -21,6 +22,13 @@ export function ClosingSection() {
           share in that answer pays {share}.
         </li>
         <li>
+          <strong className="text-ink-1000">Several answers,</strong> on a multiple-choice market
+          whose answers add up to 100%, when more than one turned out right. Each gets a weight, and
+          each of its shares pays that part of {share}: at {formatPercent(0.6)} and{' '}
+          {formatPercent(0.4)}, shares in the first answer pay {formatPercent(0.6)} of {share}, and
+          shares in the second {formatPercent(0.4)}.
+        </li>
+        <li>
           <strong className="text-ink-1000">A partial percentage,</strong> rarely, when the answer
           is partly true. At {formatPercent(0.3)}, each Yes share pays {formatPercent(0.3)} of{' '}
           {share} and each No share {formatPercent(0.7)}.
@@ -34,7 +42,9 @@ export function ClosingSection() {
       </ul>
       <p>
         Payouts go straight into your balance, and your Inbox tells you how you did. A resolution
-        made by mistake can be undone by the market’s creator or a Mod.
+        made by mistake can be undone: by a Mod or an Admin at any time, or by the market’s creator
+        within {MINUTES_ALLOWED_TO_UNRESOLVE} minutes of resolving it, unless a Mod resolved it
+        last.
       </p>
     </LearnSection>
   )

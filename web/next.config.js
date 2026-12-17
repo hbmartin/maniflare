@@ -77,7 +77,7 @@ module.exports = {
         ],
       },
       // Match the requested address so error pages get the same policy.
-      ...['/sign-in', '/onboarding', '/link/:path*'].map((source) => ({
+      ...['/sign-in', '/onboarding', '/welcome', '/link/:path*'].map((source) => ({
         source,
         headers: [{ key: 'Referrer-Policy', value: 'strict-origin' }],
       })),
@@ -131,11 +131,6 @@ module.exports = {
         permanent: true,
       },
       {
-        source: '/:username/portfolio',
-        destination: '/:username',
-        permanent: false,
-      },
-      {
         source: '/browse',
         has: [
           {
@@ -156,13 +151,9 @@ module.exports = {
       { source: '/payments', destination: '/send-mana', permanent: true },
       { source: '/me/account', destination: '/settings', permanent: true },
       { source: '/calculator', destination: '/how-it-works#simulator', permanent: true },
-      // `club` is a reserved username: /club/calibration is the Club's tab.
-      // The lookahead sees the rest of the path, so it checks for "club/".
-      {
-        source: '/:username((?!club/)[^/]+)/calibration',
-        destination: '/:username/performance',
-        permanent: true,
-      },
+      // /<username>/calibration and /<username>/portfolio redirect from the
+      // profile's market route ([username]/[contractSlug].tsx), not here: a
+      // rule here would also catch /topic/calibration and other static routes.
       // Stage 3 Part B, the Club: one page, its tabs at /club/<tab>.
       { source: '/explore', destination: '/club', permanent: true },
       { source: '/feed', destination: '/club', permanent: true },

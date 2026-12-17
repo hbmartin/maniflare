@@ -1,13 +1,12 @@
 import { OutcomeType, PollType } from 'common/contract'
 import dayjs from 'dayjs'
-import { JSONContent } from '@tiptap/core'
 import { getAnswerProbsError } from 'common/new-contract'
 import { formatMoney } from 'common/util/format'
 
 type ContractFormState = {
   question: string
   outcomeType: OutcomeType
-  description?: JSONContent
+  description?: string
   answers: string[]
   closeDate?: string
   closeHoursMinutes?: string

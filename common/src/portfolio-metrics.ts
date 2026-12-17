@@ -4,6 +4,12 @@ export type PortfolioMetrics = {
   totalDeposits: number
   loanTotal: number
   timestamp: number
+  /**
+   * Betting profit at this snapshot: Balance plus Position values, less the
+   * Mana received other than from Bets. /api/v0 returned it as `profit`
+   * before, so it stays.
+   */
+  profit?: number
   userId: string
 }
 export type LivePortfolioMetrics = PortfolioMetrics & {

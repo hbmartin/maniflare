@@ -42,8 +42,10 @@ export function GlowBackdrop(props: {
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null)
   const [live, setLive] = useState(false)
 
+  // Stops as soon as it shouldn't play: a finished celebration fades out
+  // still, rather than drawing on under opacity-0.
   useEffect(() => {
-    if (play && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) setLive(true)
+    setLive(play && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   }, [play])
 
   useEffect(() => {

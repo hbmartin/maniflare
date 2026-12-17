@@ -1,7 +1,6 @@
 import { Contract } from './contract'
 import { getFormattedMappedValue } from './pseudo-numeric'
 import { getDisplayProbability } from './calculate'
-import { richTextToString } from './util/parse'
 import { formatPercent } from './util/format'
 
 // Included in every market's meta description so link previews make clear
@@ -9,9 +8,7 @@ import { formatPercent } from './util/format'
 const PLAY_MONEY_BLURB = 'Free to play with play money.'
 
 export function getSeoDescription(contract: Contract) {
-  const { description: desc, resolution } = contract
-
-  const stringDesc = typeof desc === 'string' ? desc : richTextToString(desc)
+  const { description, resolution } = contract
 
   const prefix = resolution
     ? `Resolved ${getResolvedValue(contract) || resolution}. `
@@ -21,7 +18,7 @@ export function getSeoDescription(contract: Contract) {
         ? `${getFormattedMappedValue(contract, getDisplayProbability(contract))} expected. `
         : ''
 
-  return (prefix + PLAY_MONEY_BLURB + ' ' + stringDesc).trim()
+  return (prefix + PLAY_MONEY_BLURB + ' ' + description).trim()
 }
 
 function getResolvedValue(contract: Contract) {

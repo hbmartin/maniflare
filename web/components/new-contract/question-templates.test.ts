@@ -5,7 +5,10 @@ import {
   BLANK,
   canReplaceQuestion,
   firstBlank,
+  formatWorkLost,
   hasBlank,
+  hasFormatWork,
+  lostSentence,
   isTemplateRules,
   QUESTION_TEMPLATES,
   spokenPattern,
@@ -62,4 +65,46 @@ test('a template replaces an empty or untouched question, never the Member’s w
   for (const { pattern } of QUESTION_TEMPLATES) assert.equal(canReplaceQuestion(pattern), true)
   assert.equal(canReplaceQuestion('Will Grandma visit by ___?'), false)
   assert.equal(canReplaceQuestion('Will it snow on Sunday?'), false)
+})
+
+const draft = (fields: Partial<Parameters<typeof formatWorkLost>[0]>) => ({
+  outcomeType: 'MULTIPLE_CHOICE' as const,
+  answers: [] as string[],
+  ...fields,
+})
+
+test('a template that changes the format names what it would clear', () => {
+  const choices = draft({
+    answers: ['Ada', 'Grace', '', 'Alan', 'Linus'],
+    answerProbs: [40, 30, 0, 20, 10],
+  })
+  assert.deepEqual(formatWorkLost(choices, 'BINARY'), [
+    'your 4 answers',
+    'the starting chances you set',
+  ])
+  assert.equal(
+    lostSentence(formatWorkLost(choices, 'BINARY')),
+    'Your 4 answers and the starting chances you set will be cleared.'
+  )
+  assert.deepEqual(formatWorkLost(draft({ answers: ['Ada', ''] }), 'DATE'), ['your answer'])
+
+  const count = draft({
+    outcomeType: 'MULTI_NUMERIC',
+    answers: ['0-10', '10-20'],
+    minString: '0',
+    maxString: '20',
+    unit: 'pancakes',
+  })
+  // Ranges are worked out from the range, so they aren't the Member's own.
+  assert.deepEqual(formatWorkLost(count, 'MULTIPLE_CHOICE'), ['the range', 'the unit'])
+  assert.equal(lostSentence(['the range', 'the unit']), 'The range and the unit will be cleared.')
+  // A date market keeps the range, though not the unit.
+  assert.deepEqual(formatWorkLost(count, 'DATE'), ['the unit'])
+})
+
+test('an empty draft, or one already in the format, loses nothing', () => {
+  assert.equal(hasFormatWork(draft({ answers: ['', ''] }), 'BINARY'), false)
+  assert.equal(hasFormatWork(draft({ answers: ['Ada', 'Grace'] }), 'MULTIPLE_CHOICE'), false)
+  assert.equal(hasFormatWork(draft({ outcomeType: 'BINARY' }), 'MULTI_NUMERIC'), false)
+  assert.equal(hasFormatWork(draft({ outcomeType: null }), 'DATE'), false)
 })

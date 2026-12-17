@@ -1,12 +1,12 @@
 import { HistoryPoint, MAX_PAGE_CHART_POINTS, MultiPoints, thinToLimit } from 'common/chart'
-import { maxBy } from 'lodash'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ScaleTime } from 'd3-scale'
 import { ServerMessage } from 'common/api/websockets'
 import { Bet } from 'common/bet'
 import { AnswerProbAtStart, getBetPointsAndLatestBetTime, getBetPointsBetween } from 'common/bets'
 import { getMultiBetPoints } from 'common/contract-params'
-import { CPMMContract, MarketContract, MultiContract } from 'common/contract'
+import { getInitialProbability } from 'common/calculate'
+import { BinaryContract, CPMMContract, MarketContract, MultiContract } from 'common/contract'
 import {
   addLivePoints,
   chooseChartPoints,
@@ -28,12 +28,12 @@ import {
   widerHistory,
   withFurtherLines,
 } from 'common/multi-chart'
-import { buildArray } from 'common/util/array'
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 import { useEvent } from 'client-common/hooks/use-event'
 import { getMultiBetPointsFromBets } from 'client-common/lib/choice'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { ValueStore } from 'web/hooks/use-value-store'
+import { api } from 'web/lib/api/api'
 
 // The stretch of time a chart is showing, in milliseconds. Undefined until the
 // chart has been laid out.
@@ -47,6 +47,21 @@ const getViewWindow = (viewXScale: ScaleTime<number, number> | undefined) => {
 // How long the view must hold still before a zoomed window is fetched.
 // Zooming and panning move it many times a second.
 const ZOOM_FETCH_DELAY_MS = 100
+
+// The chance when a window opens: after the last bet before it, or the
+// market's opening chance if there was none. The page's points are thinned,
+// so the last of them before the window can be an older bet's.
+async function getChanceBefore(contract: CPMMContract, time: number) {
+  // Points mode samples by bet id, not time: ask for the bet itself.
+  const [last] = await api('bets', {
+    contractId: contract.id,
+    beforeTime: time,
+    limit: 1,
+    order: 'desc',
+    filterRedemptions: true,
+  })
+  return last?.probAfter ?? getInitialProbability(contract as BinaryContract)
+}
 
 async function getPointsBetween(contract: MarketContract, min: number, max: number) {
   const points = await getBetPointsBetween(contract, {
@@ -82,14 +97,11 @@ export const useDataZoomFetcher = <T>(props: {
     setLoading(true)
     try {
       const fetched = (await getPointsBetween(contract, min, max)) as HistoryPoint<T>[]
-      if (request !== latestRequest.current) return
       // A window with no bet in it is level at the chance it opened with.
-      const before = maxBy(
-        props.points.filter((p) => p.x <= min),
-        'x'
-      )
+      const opening = fetched.length ? undefined : await getChanceBefore(contract, min)
+      if (request !== latestRequest.current) return
       setZoomed({
-        points: fetched.length > 0 ? fetched : buildArray(before && { ...before, x: min }),
+        points: opening === undefined ? fetched : [{ x: min, y: opening } as HistoryPoint<T>],
         max,
       })
     } catch (e) {

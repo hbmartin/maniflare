@@ -92,14 +92,20 @@ describe('transfers', () => {
     })
 
     it('refuses more than the balance, writing nothing', async () => {
-      await json(
-        await apiCall(ben, 'managram', {
-          toIds: [ann.id, cal.id],
-          amount: 600,
-          message: '',
-        }),
-        403
-      )
+      // The message names the exact amounts; the details carry them.
+      expect(
+        await json(
+          await apiCall(ben, 'managram', {
+            toIds: [ann.id, cal.id],
+            amount: 600,
+            message: '',
+          }),
+          403
+        )
+      ).toEqual({
+        message: 'Your balance is too low: this transfer needs Ṁ1,200.00 and you have Ṁ1,025.00',
+        details: { needed: 1200, balance: 1025 },
+      })
       expect(await balanceOf(ben)).toBe(1025)
       expect(await txnsOf('MANA_PAYMENT')).toHaveLength(2)
     })
@@ -181,7 +187,7 @@ describe('transfers', () => {
       const comment = await json(
         await apiCall(ben, 'comment', {
           contractId: questionId,
-          markdown: 'The moon pulls on the sea.',
+          content: 'The moon pulls on the sea.',
         })
       )
       commentId = comment.id

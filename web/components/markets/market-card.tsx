@@ -10,6 +10,8 @@ import { getFormattedMappedValue } from 'common/pseudo-numeric'
 import { formatMoney, formatMoneyChange, formatPercent } from 'common/util/format'
 import { DAY_MS } from 'common/util/time'
 import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
+import { severalAnswersText } from 'web/components/contract/market-results'
+import { useDisplayUserById } from 'web/hooks/use-users'
 import { TimeText, useHasPassed } from 'web/components/widgets/date-text'
 import { MemberAvatar } from './member-avatar'
 import { positionWords, resultWords } from './row-words'
@@ -149,7 +151,7 @@ export const MarketCard = memo(function MarketCard(props: {
           )}
           {market.isResolved ? (
             <Meta first={hideCreator}>
-              Resolved{' '}
+              Resolved <ResolvedBy market={market} />
               {!!market.resolutionTime && <TimeText time={market.resolutionTime} format="past" />}
             </Meta>
           ) : market.closeTime ? (
@@ -229,6 +231,16 @@ export function MarketResult(props: {
       )}
     </div>
   )
+}
+
+// "by Bob ", when someone other than the creator resolved it: a Mod, an
+// Admin, or the Club for a creator who left. The creator is named already.
+function ResolvedBy(props: { market: Contract }) {
+  const { resolverId, creatorId } = props.market
+  const other = resolverId && resolverId !== creatorId ? resolverId : undefined
+  const resolver = useDisplayUserById(other)
+  if (!other || !resolver) return null
+  return <>by {resolver.name} </>
 }
 
 function Meta(props: { children: ReactNode; first?: boolean; className?: string }) {
@@ -378,7 +390,10 @@ function MarketValue({
   if (market.outcomeType === 'POLL') return <Label text="Poll" />
   if (market.isResolved && 'answers' in market) {
     const winner = market.answers.find((a) => a.id === market.resolution)
-    if (winner) return <Label text={winner.text} />
+    if (winner) return <Label text={winner.isOther ? 'Other' : winner.text} />
+    // Weighted, or each answer resolved on its own: the answers, not a kind.
+    const several = severalAnswersText(market, 2)
+    if (several) return <Label text={several} />
   }
   return (
     <Label

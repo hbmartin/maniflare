@@ -17,8 +17,7 @@ export const createNewContractNotification = async (
   contractCreator: User,
   contract: Contract,
   idempotencyKey: string,
-  text: string,
-  mentionedUserIds: string[]
+  text: string
 ) => {
   const pg = createSupabaseDirectClient()
   const bulkNotifications: Notification[] = []
@@ -39,7 +38,6 @@ export const createNewContractNotification = async (
     if (!privateUser) return
     if (userIsBlocked(privateUser, contractCreator.id)) return
     const { sendToBrowser, sendToEmail } = getNotificationDestinationsForUser(privateUser, reason)
-    // Users only get new contracts in their feed unless they're mentioned
     if (sendToBrowser) {
       const notification: Notification = {
         id: idempotencyKey,
@@ -70,14 +68,13 @@ export const createNewContractNotification = async (
     }
   }
 
-  // As it is coded now, the tag notification usurps the new contract notification
+  // Mentions are off for now (dev-docs/mentions-composer.md), so a new
+  // Market's notice goes to its creator's followers only.
   if (contract.visibility == 'public') {
-    forEach(
-      followerUserIds.filter((userId) => !mentionedUserIds.includes(userId)),
-      (userId) => sendNotificationsIfSettingsAllow(userId, 'contract_from_followed_user')
+    forEach(followerUserIds, (userId) =>
+      sendNotificationsIfSettingsAllow(userId, 'contract_from_followed_user')
     )
   }
-  forEach(mentionedUserIds, (userId) => sendNotificationsIfSettingsAllow(userId, 'tagged_user'))
   await bulkInsertNotifications(bulkNotifications, pg)
 
   await sendBulkEmails(

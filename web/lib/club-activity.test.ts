@@ -7,9 +7,11 @@ import {
   activityItems,
   activityRequest,
   broadcastItemKeys,
+  broadcastNeedsCheck,
   contractsById,
   groupByMarket,
   mergePages,
+  newItemKeys,
   type ActivityPage,
 } from './club-activity'
 
@@ -43,7 +45,7 @@ describe('groupByMarket', () => {
     const groups = groupByMarket(activityItems(loaded), contractsById(loaded))
     expect(groups.map((g) => [g.contract.id, g.items.map((i) => i.key)])).toEqual([
       ['m1', ['bet-b3', 'bet-b1']],
-      ['m3', ['result-m3']],
+      ['m3', ['result-m3-35']],
       ['m2', ['bet-b2', 'comment-c1', 'market-m2']],
     ])
   })
@@ -115,9 +117,48 @@ describe('broadcastItemKeys', () => {
 
   it('counts a result only once the market resolves', () => {
     const resolved = { contract: { id: 'm1', resolution: 'NO', resolutionTime: 5 } }
-    expect(broadcastItemKeys('global/updated-contract', resolved, scope)).toEqual(['result-m1'])
+    expect(broadcastItemKeys('global/updated-contract', resolved, scope)).toEqual(['result-m1-5'])
     const moved = { contract: { id: 'm1', prob: 0.4 } }
     expect(broadcastItemKeys('global/updated-contract', moved, scope)).toEqual([])
+  })
+})
+
+describe('broadcastNeedsCheck', () => {
+  const scope = {
+    types: ['bets', 'comments', 'markets', 'results'] as ('bets' | 'comments' | 'markets' | 'results')[],
+    blockedUserIds: ['pest'],
+    blockedContractIds: [],
+  }
+
+  it('asks the server about markets a scoped page doesn’t list', () => {
+    const topic = { ...scope, contractIds: new Set(['m1']) }
+    const on = (contractId: string, userId = 'u') => ({
+      bets: [bet('b', contractId, 1, { userId })],
+    })
+    expect(broadcastNeedsCheck('global/new-bet', on('m1'), topic)).toBe(false)
+    expect(broadcastNeedsCheck('global/new-bet', on('m2'), topic)).toBe(true)
+    // Nothing the page would show anyway: a blocked Member's bet.
+    expect(broadcastNeedsCheck('global/new-bet', on('m2', 'pest'), topic)).toBe(false)
+    // A new market in a topic, or by someone the Member doesn't follow.
+    expect(broadcastNeedsCheck('global/new-contract', { contract: market('m3') }, topic)).toBe(
+      true
+    )
+    // Unscoped, every item already counts.
+    expect(broadcastNeedsCheck('global/new-bet', on('m2'), scope)).toBe(false)
+  })
+})
+
+describe('newItemKeys', () => {
+  it('counts the fresh page’s items the page doesn’t show, on markets it knows', () => {
+    const fresh = page({
+      bets: [bet('b1', 'm1', 10), bet('b2', 'm1', 20), bet('b3', 'gone', 30)],
+      relatedContracts: [market('m1')],
+      resolvedContracts: [market('m1', { resolution: 'YES', resolutionTime: 40 })],
+    })
+    expect(newItemKeys(fresh, new Set(['bet-b1', 'result-m1-10']))).toEqual([
+      'bet-b2',
+      'result-m1-40',
+    ])
   })
 })
 

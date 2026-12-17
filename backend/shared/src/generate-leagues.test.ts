@@ -52,6 +52,38 @@ describeSqlite('joining a league by betting', () => {
     expect(createLeagueChangedNotifications).toHaveBeenCalledTimes(1)
   })
 
+  it('places two joins at once once, telling the Member once', async () => {
+    // Both bets read "not in a league" before either inserts. The first
+    // proposes a cohort of its own, the second another: only one is stored.
+    const [first, second] = await Promise.all([
+      addToLeagueIfNotInOne(t.db, 'alice'),
+      addToLeagueIfNotInOne(t.db, 'alice'),
+    ])
+
+    expect(leagues()).toHaveLength(1)
+    const [stored] = leagues()
+    expect(first).toEqual({ season: 44, division: 1, cohort: stored.cohort })
+    expect(second).toEqual(first)
+    expect(createLeagueChangedNotifications).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports the stored place when another join won the race', async () => {
+    // A join that read "not in a league" just before another stored them.
+    const select = t.db.oneOrNone.bind(t.db)
+    const spy = vi.spyOn(t.db, 'oneOrNone').mockImplementationOnce(async (...args) => {
+      const none = await select(...(args as Parameters<typeof select>))
+      t.insert('leagues', { user_id: 'alice', season: 44, division: 1, cohort: 'calm-cats' })
+      return none
+    })
+
+    const alice = await addToLeagueIfNotInOne(t.db, 'alice')
+
+    spy.mockRestore()
+    expect(alice).toEqual({ season: 44, division: 1, cohort: 'calm-cats' })
+    expect(leagues()).toEqual([{ user_id: 'alice', division: 1, cohort: 'calm-cats' }])
+    expect(createLeagueChangedNotifications).not.toHaveBeenCalled()
+  })
+
   it('starts a new cohort in a division nobody has reached yet', async () => {
     t.insert('leagues', { user_id: 'carol', season: 44, division: 1, cohort: 'calm-cats' })
     t.insert('user_portfolio_history_latest', {

@@ -26,28 +26,42 @@ const fieldsOf = (user: MemberInfo['user']): Fields => ({
   twitterHandle: user.twitterHandle ?? '',
 })
 
-/** The Member's profile, as an Admin may correct it: username, photo, bio and links. */
+/**
+ * The Member's profile, as an Admin may correct it: username, photo, bio and
+ * links. A field the Admin hasn't touched shows, and keeps, the latest
+ * record: the Member may have changed it since the page loaded.
+ */
 export function MemberProfileForm(props: { info: MemberInfo; onChange: () => Promise<void> }) {
   const { info, onChange } = props
   const { user } = info
-  const saved = fieldsOf(user)
-  const [fields, setFields] = useState(saved)
+  // The record the form compares with: the page's latest, or what this form
+  // just saved until the page has read it back.
+  const [base, setBase] = useState(user)
+  const [seenUser, setSeenUser] = useState(user)
+  if (user !== seenUser) {
+    setSeenUser(user)
+    setBase(user)
+  }
+  const saved = fieldsOf(base)
+  // Only the fields the Admin has typed in.
+  const [edits, setEdits] = useState<Partial<Fields>>({})
+  const fields: Fields = { ...saved, ...edits }
   const [resetAvatar, setResetAvatar] = useState(false)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<{ ok: boolean; text: string }>()
   const bioId = useId()
 
   const set = (key: keyof Fields) => (value: string) =>
-    setFields((prev) => ({ ...prev, [key]: value }))
+    setEdits((prev) => ({ ...prev, [key]: value }))
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
-    // Only what changed, so an untouched field keeps the value the server has.
+    // Only what the Admin changed, so every other field keeps the server's value.
     const changed = Object.fromEntries(
-      (Object.keys(fields) as (keyof Fields)[])
-        .filter((key) => fields[key] !== saved[key] || (key === 'avatarUrl' && resetAvatar))
-        .map((key) => [key, fields[key]])
+      (Object.keys(edits) as (keyof Fields)[])
+        .filter((key) => edits[key] !== saved[key] || (key === 'avatarUrl' && resetAvatar))
+        .map((key) => [key, edits[key]])
     )
     if (!Object.keys(changed).length) {
       setResult({ ok: true, text: 'Nothing to save: no field changed.' })
@@ -58,15 +72,18 @@ export function MemberProfileForm(props: { info: MemberInfo; onChange: () => Pro
     try {
       const updated = await api('me/update', { userId: user.id, ...changed })
       // As the server saved them: a username comes back cleaned.
-      setFields(fieldsOf(updated))
+      setBase(updated)
+      setEdits({})
       setResult({ ok: true, text: 'Profile updated.' })
       setResetAvatar(false)
-      await onChange()
     } catch (e) {
       setResult({ ok: false, text: e instanceof Error ? e.message : 'The profile didn’t save.' })
+      return
     } finally {
       setBusy(false)
     }
+    // The page reads the Member again, and says so itself if it can't.
+    await onChange()
   }
 
   const avatarPlaceholder =
@@ -91,7 +108,7 @@ export function MemberProfileForm(props: { info: MemberInfo; onChange: () => Pro
             disabled={busy}
             onClick={() => {
               setResetAvatar(true)
-              setFields((prev) => ({ ...prev, avatarUrl: '' }))
+              setEdits((prev) => ({ ...prev, avatarUrl: '' }))
             }}
           >
             Use default
@@ -111,7 +128,7 @@ export function MemberProfileForm(props: { info: MemberInfo; onChange: () => Pro
             aria-describedby={`${bioId}-helper`}
           />
           <p id={`${bioId}-helper`} className="text-ink-600 text-sm">
-            @mentions and https:// links become links on the profile.
+            https:// links become links on the profile.
           </p>
         </div>
         <TextField

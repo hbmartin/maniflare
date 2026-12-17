@@ -65,7 +65,7 @@ export const CommentEditHistoryButton = (props: { comment: Comment }) => {
                     format="date-time"
                     className="text-ink-500 text-sm"
                   />
-                  <Content size="sm" className="mt-1 grow" content={edit.content || edit.text} />
+                  <Content size="sm" className="mt-1 grow" content={edit.content} />
                 </Col>
               ))}
             </Col>

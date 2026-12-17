@@ -13,6 +13,7 @@ import { WinCelebration } from 'web/components/motion/win-celebration'
 import { Row } from 'web/components/layout/row'
 import { Avatar } from 'web/components/widgets/avatar'
 import { DateTime } from 'web/components/widgets/date-time'
+import { Skeleton } from 'web/components/widgets/skeleton'
 import { UserLink } from 'web/components/widgets/user-link'
 import { firstCallerText, marketOutcome, yourResult } from './market-results'
 import { YourBetsList } from './your-position-card'
@@ -27,16 +28,21 @@ export function ResultsCard(props: {
   details: MarketPageDetails | undefined
   // The Member's summary metric on the market, if they bet on it.
   metric: ContractMetric | undefined
+  // Whether `metric` is the server's for this resolution. Until then the
+  // card shows neither a result nor "you didn't bet", and doesn't celebrate:
+  // a stored metric can still hold the open Position's profit.
+  metricState: 'loading' | 'failed' | 'ready'
+  onRetryMetric: () => void
   user: User | null | undefined
   yourNewBets: Bet[]
   // The market's chart, as the page above it would show it.
   chart: ReactNode
 }) {
-  const { contract, details, metric, user, yourNewBets, chart } = props
+  const { contract, details, metric, metricState, onRetryMetric, user, yourNewBets, chart } = props
   const headingId = useId()
   const [showBets, setShowBets] = useState(false)
   const outcome = marketOutcome(contract)
-  const result = user ? yourResult(contract, metric) : undefined
+  const result = user && metricState === 'ready' ? yourResult(contract, metric) : undefined
   const { firstCaller, biggestWinner } = details ?? {}
 
   return (
@@ -65,20 +71,45 @@ export function ResultsCard(props: {
             time={contract.resolutionTime}
             format="date"
             className="text-ink-600 self-start text-sm"
+            focusable
           />
         )}
+        {outcome.answers && <p className="text-ink-700">{outcome.answers}</p>}
         {outcome.cancelled && (
-          <p className="text-ink-700">Every bet was refunded, so nobody won or lost.</p>
+          <p className="text-ink-700">
+            The market was cancelled: each Member got back what they paid, less what their sales
+            returned.
+          </p>
         )}
       </Col>
 
       <div className="grid gap-4 sm:grid-cols-3">
         {user && (
           // A win celebrates, once (decision Q34); a loss gets a kind line.
-          <Col className="relative isolate gap-1" data-result={result?.kind ?? 'none'}>
+          <Col
+            className="relative isolate gap-1"
+            data-result={metricState === 'ready' ? (result?.kind ?? 'none') : metricState}
+            aria-busy={metricState === 'loading'}
+          >
             {result?.kind === 'won' && <WinCelebration marketId={contract.id} userId={user.id} />}
             <h3 className="text-ink-600 text-sm">Your result</h3>
-            {!result ? (
+            {metricState === 'loading' ? (
+              <div role="status">
+                <Skeleton className="h-7 w-32 rounded" />
+                <span className="sr-only">Loading your result…</span>
+              </div>
+            ) : metricState === 'failed' ? (
+              <p className="text-ink-700">
+                Couldn’t load your result.{' '}
+                <button
+                  type="button"
+                  className="text-primary-700 font-semibold hover:underline"
+                  onClick={onRetryMetric}
+                >
+                  Try again
+                </button>
+              </p>
+            ) : !result ? (
               <p className="text-ink-700">You didn’t bet on this market.</p>
             ) : result.kind === 'refunded' ? (
               <p className="text-ink-900 text-lg font-semibold tabular-nums">{result.text}</p>
@@ -127,7 +158,7 @@ export function ResultsCard(props: {
             <Face face={firstCaller} />
             <p className="text-ink-700 text-sm">
               {firstCallerText(contract, firstCaller)} ·{' '}
-              <DateTime time={firstCaller.time} format="date" />
+              <DateTime time={firstCaller.time} format="date" focusable />
             </p>
           </Col>
         )}

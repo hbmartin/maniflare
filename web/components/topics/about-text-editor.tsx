@@ -1,37 +1,32 @@
-import { JSONContent } from '@tiptap/core'
 import { useEffect } from 'react'
 
 import { useEvent } from 'client-common/hooks/use-event'
 import { MAX_DESCRIPTION_LENGTH } from 'common/contract'
-import { TextEditor, useTextEditor } from '../widgets/editor'
+import { PlainTextInput, usePlainTextComposer } from '../composer/plain-text-composer'
 
 export function AboutTextEditor(props: {
-  initialContent: JSONContent | string | undefined
-  setContent: (content: JSONContent) => void
+  initialContent: string | undefined
+  setContent: (content: string) => void
 }) {
   const { setContent, initialContent } = props
+  const composer = usePlainTextComposer({ defaultValue: initialContent ?? '' })
 
-  const editor = useTextEditor({
-    size: 'lg',
-    max: MAX_DESCRIPTION_LENGTH,
-    placeholder: `Background info, market inclusion criteria, moderation policy.\nBe thorough or don't write at all.`,
-    defaultValue: initialContent,
-    autofocus: true,
-  })
-
-  // Follow the editor's own update event. getJSON() is a new object on every
-  // render, so an effect depending on it set the parent's state on every
-  // render, which re-rendered this editor: a loop.
+  // Tell the parent as the text changes; it saves on Save.
   const onChange = useEvent(setContent)
   useEffect(() => {
-    if (!editor) return
-    const update = () => onChange(editor.getJSON())
-    update()
-    editor.on('update', update)
-    return () => {
-      editor.off('update', update)
-    }
-  }, [editor])
+    onChange(composer.value)
+  }, [composer.value])
 
-  return <TextEditor editor={editor} className="border-none drop-shadow-md" />
+  return (
+    <PlainTextInput
+      composer={composer}
+      label="Topic description"
+      size="lg"
+      max={MAX_DESCRIPTION_LENGTH}
+      placeholder={`Background info, market inclusion criteria, moderation policy.\nBe thorough or don't write at all.`}
+      // eslint-disable-next-line jsx-a11y/no-autofocus -- the Member chose to edit
+      autoFocus
+      className="border-none drop-shadow-md"
+    />
+  )
 }

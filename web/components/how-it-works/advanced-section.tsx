@@ -26,8 +26,9 @@ export function AdvancedSection() {
         <p>
           Once a day, you can borrow mana against your open positions: up to{' '}
           {formatPercentShort(FREE_LOAN_POSITION_PERCENT)} of what they’re worth, with no interest.
-          Only positions in listed markets at least {MIN_AGE_HOURS_FOR_MARKET_LOAN} hours old, with
-          more than {MIN_TRADERS_FOR_MARKET_LOAN} traders, count.
+          Only positions in open markets that are listed and ranked (a market’s details say whether
+          it’s ranked), at least {MIN_AGE_HOURS_FOR_MARKET_LOAN} hours old, with more than{' '}
+          {MIN_TRADERS_FOR_MARKET_LOAN} traders, count. A member banned from betting can’t take one.
         </p>
         <p>
           A loan is repaid from its position when you sell or the market resolves. Until then, it

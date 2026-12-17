@@ -2,7 +2,12 @@ import { expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'
 
 import type { Answer } from 'common/answer'
-import { getAnswerColor, nthColor } from 'web/components/charts/contract/answer-colors'
+import {
+  ANSWER_GREY,
+  getAnswerColor,
+  getDashedAnswerIds,
+  nthColor,
+} from 'web/components/charts/contract/answer-colors'
 
 const PALETTE = Array.from({ length: 8 }, (_, i) => nthColor(i))
 
@@ -70,15 +75,16 @@ function canvases() {
   )
 }
 
-test('eight answer colours, then grey', () => {
+test('eight answer colours, round and round; Other is grey', () => {
   expect(new Set(PALETTE).size).toBe(8)
-  expect(nthColor(8)).toBe(nthColor(30))
-  expect(PALETTE).not.toContain(nthColor(8))
+  expect(PALETTE).not.toContain(ANSWER_GREY)
+  expect(nthColor(8)).toBe(PALETTE[0])
+  expect(nthColor(30)).toBe(PALETTE[30 % 8])
   const answer = (index: number, extra?: Partial<Answer>) => ({ index, ...extra }) as Answer
   expect(getAnswerColor(answer(2))).toBe(PALETTE[2])
-  expect(getAnswerColor(answer(9))).toBe(nthColor(8))
-  expect(getAnswerColor(answer(0, { isOther: true }))).toBe(nthColor(8))
-  expect(getAnswerColor(undefined)).toBe(nthColor(8))
+  expect(getAnswerColor(answer(9))).toBe(PALETTE[1])
+  expect(getAnswerColor(answer(0, { isOther: true }))).toBe(ANSWER_GREY)
+  expect(getAnswerColor(undefined)).toBe(ANSWER_GREY)
   // A stored colour doesn't override the palette.
   expect(getAnswerColor(answer(1, { color: '#adc4e3' }))).toBe(PALETTE[1])
   expect(getAnswerColor(answer(0, { text: 'Democratic Party' }))).toBe(PALETTE[0])
@@ -87,7 +93,7 @@ test('eight answer colours, then grey', () => {
 test('every answer colour reaches 3:1 on both canvases of both themes', () => {
   const surfaces = canvases()
   expect(surfaces).toHaveLength(4)
-  for (const color of [...PALETTE, nthColor(8)]) {
+  for (const color of [...PALETTE, ANSWER_GREY]) {
     for (const { shade, rgb } of surfaces) {
       const ratio = contrast(linear(color), rgb)
       expect(ratio, `${color} on canvas-${shade} (${rgb.join(' ')})`).toBeGreaterThanOrEqual(3)
@@ -104,4 +110,19 @@ test('neighbouring answer colours stay apart with deuteranopia and protanopia', 
       expect(apart, `${first} next to ${second} with ${name}`).toBeGreaterThanOrEqual(8)
     }
   }
+})
+
+test('the later of two answers drawn in one colour is dashed', () => {
+  const answer = (id: string, index: number, isOther = false) => ({ id, index, isOther })
+  // Listed out of order: which is later goes by the answers' order.
+  const dashed = getDashedAnswerIds([
+    answer('i', 8),
+    answer('a', 0),
+    answer('b', 1),
+    answer('q', 16),
+    answer('other', 20, true),
+  ])
+  expect([...dashed].sort()).toEqual(['i', 'q'])
+  expect(getDashedAnswerIds([answer('b', 1), answer('j', 9)])).toEqual(new Set(['j']))
+  expect(getDashedAnswerIds([answer('a', 0), answer('j', 9)]).size).toBe(0)
 })

@@ -15,6 +15,7 @@ import { timeFormat } from 'd3-time-format'
 import { last, mapValues } from 'lodash'
 import { ReactNode, useCallback, useId, useLayoutEffect, useMemo, useState } from 'react'
 import { AnnotateChartModal, ReadChartAnnotationModal } from 'web/components/annotate-chart'
+import { REPEAT_DASH } from 'web/components/charts/contract/answer-colors'
 import { DistributionChartTooltip } from 'web/components/charts/distribution-chart-tooltip'
 import { useMemberTimezone } from 'web/lib/member-timezone'
 import {
@@ -268,7 +269,8 @@ const AreaWithTopStrokeAndRange = <P extends DistributionPoint>(props: {
 
 // multi line chart
 export const MultiValueHistoryChart = <P extends HistoryPoint>(props: {
-  data: { [id: string]: { points: P[]; color: string } }
+  // A dashed line shares its colour with an earlier answer's.
+  data: { [id: string]: { points: P[]; color: string; dashed?: boolean } }
   w: number
   h: number
   xScale: ScaleTime<number, number>
@@ -361,9 +363,10 @@ export const MultiValueHistoryChart = <P extends HistoryPoint>(props: {
   const sortedLines = useMemo(
     () =>
       Object.entries(data)
-        .map(([id, { points, color }]) => ({
+        .map(([id, { points, color, dashed }]) => ({
           points,
           color,
+          dashed,
           id,
         }))
         .sort((a, b) => {
@@ -468,7 +471,7 @@ export const MultiValueHistoryChart = <P extends HistoryPoint>(props: {
         }
       >
         {sortedLines.map(
-          ({ id, points, color }) =>
+          ({ id, points, color, dashed }) =>
             (!hoveringId || hoveringId !== id) && (
               <g key={id}>
                 <LinePath
@@ -491,6 +494,7 @@ export const MultiValueHistoryChart = <P extends HistoryPoint>(props: {
                     hoveringId && hoveringId !== id ? 'stroke-1 opacity-50' : 'stroke-2'
                   )}
                   stroke={color}
+                  strokeDasharray={dashed ? REPEAT_DASH : undefined}
                 />
                 <line />{' '}
                 {/* hack to make line appear if only two data points (no bets). idk why it works*/}
@@ -507,6 +511,7 @@ export const MultiValueHistoryChart = <P extends HistoryPoint>(props: {
               curve={curve}
               className={'stroke-2'}
               stroke={hoveringData.color}
+              strokeDasharray={hoveringData.dashed ? REPEAT_DASH : undefined}
             />
             <AreaPath
               data={hoveringData.points}

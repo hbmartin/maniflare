@@ -67,7 +67,7 @@ A named collection of **Markets** that **Members** can follow.
 _Avoid_: group, category, tag
 
 **Bet**:
-A **Member**'s purchase or sale of shares in a **Market** outcome at the current price.
+A **Member**'s purchase or sale of shares in a **Market** outcome. Each **Bet** moves the **Chance**; a larger **Bet** moves it further.
 _Avoid_: trade, order
 
 **Position**:
@@ -85,6 +85,10 @@ _Avoid_: return, winnings, expected value
 **Limit order**:
 A standing **Bet** that fills only at or better than a chosen probability.
 _Avoid_: limit bet, pending bet
+
+**First caller**:
+The first **Member** whose first **Bet** on a resolved **Market** backed the winning outcome, with the **Chance** they bet at. A **Limit order** counts from when it first filled.
+_Avoid_: first predictor
 
 **Liquidity**:
 The **Mana** a **Market** holds to take the other side of **Bets**: the more it has, the less each **Bet** moves the **Chance**. Its creator puts in the first, and any **Member** can add more.
@@ -153,5 +157,9 @@ A permanent badge recording a **Member**'s milestone.
 _Avoid_: trophy, award
 
 **Instance timezone**:
-The timezone in which days and weeks end for **Quests**, streaks, and **Loans**.
+The timezone in which days, weeks and months end for **Quests**, streaks, **Loans** and **League** seasons.
 _Avoid_: server time, Pacific time
+
+**Member timezone**:
+The timezone a **Member**'s dates, times and days are shown in: their browser's, unless they choose one in Settings.
+_Avoid_: local time, user timezone

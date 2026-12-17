@@ -1,6 +1,5 @@
 import type { AppContext, AppProps } from 'next/app'
 import App from 'next/app'
-import dynamic from 'next/dynamic'
 import { Source_Sans_3 } from 'next/font/google'
 import Head from 'next/head'
 import { NuqsAdapter } from 'nuqs/adapters/next/pages'
@@ -13,9 +12,7 @@ import type { User } from 'common/user'
 import { PageAnalytics } from 'web/components/analytics/page-analytics'
 import { AppErrorBoundary } from 'web/components/app-error-boundary'
 import { AuthProvider } from 'web/components/auth-context'
-import { GridCardsRenderer } from 'web/components/editor/grid-cards-renderer'
 import { AppNavigation } from 'web/components/nav/app-navigation'
-import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { PlayMoneyNoteSeenContext, playMoneyNoteSeen } from 'web/components/widgets/play-money-note'
 import { useHasLoaded } from 'web/hooks/use-has-loaded'
 import { ThemeProvider } from 'web/hooks/use-theme'
@@ -30,10 +27,6 @@ import {
 import '../styles/globals.css'
 // See https://nextjs.org/docs/basic-features/font-optimization#google-fonts
 // and if you add a font, you must add it to tailwind config as well for it to work.
-
-const GridCards = dynamic(() => import('web/components/editor/grid-cards'), {
-  loading: () => <LoadingIndicator />,
-})
 
 const mainFont = Source_Sans_3({
   weight: 'variable',
@@ -108,21 +101,19 @@ function MyApp({
           </a>
           <AppErrorBoundary resetKey={router.asPath}>
             <PlayMoneyNoteSeenContext.Provider value={playMoneySeen ?? NO_IDS}>
-              <GridCardsRenderer.Provider value={GridCards}>
-                {router.pathname === '/sign-in' ? (
-                  page
-                ) : (
-                  <AuthProvider serverUser={pageProps.auth}>
-                    <NuqsAdapter>
-                      {isAuthPage(router.pathname) || isWelcomePage(router.pathname) ? (
-                        page
-                      ) : (
-                        <AppNavigation>{page}</AppNavigation>
-                      )}
-                    </NuqsAdapter>
-                  </AuthProvider>
-                )}
-              </GridCardsRenderer.Provider>
+              {router.pathname === '/sign-in' ? (
+                page
+              ) : (
+                <AuthProvider serverUser={pageProps.auth}>
+                  <NuqsAdapter>
+                    {isAuthPage(router.pathname) || isWelcomePage(router.pathname) ? (
+                      page
+                    ) : (
+                      <AppNavigation>{page}</AppNavigation>
+                    )}
+                  </NuqsAdapter>
+                </AuthProvider>
+              )}
             </PlayMoneyNoteSeenContext.Provider>
           </AppErrorBoundary>
         </ThemeProvider>

@@ -45,7 +45,13 @@ test('opening the inbox keeps updates unread and a failed refresh can be retried
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValue([notice])
   function Inbox() {
-    current = useGroupedNotifications(user, fetchNotifications, usePersistentLocalState, true)
+    current = useGroupedNotifications(
+      user,
+      fetchNotifications,
+      usePersistentLocalState,
+      true,
+      'UTC'
+    )
     return null
   }
   const root = createRoot(document.createElement('div'))
@@ -92,7 +98,13 @@ test('new markets group by creator, and notifications opened elsewhere turn seen
   ] as Notification[]
   let current!: ReturnType<typeof useGroupedNotifications>
   function Inbox() {
-    current = useGroupedNotifications(user, async () => notices, usePersistentLocalState, true)
+    current = useGroupedNotifications(
+      user,
+      async () => notices,
+      usePersistentLocalState,
+      true,
+      'UTC'
+    )
     return null
   }
   const root = createRoot(document.createElement('div'))
@@ -134,7 +146,13 @@ test("a day's mana bonuses group together, apart from their markets' other updat
   ] as Notification[]
   let current!: ReturnType<typeof useGroupedNotifications>
   function Inbox() {
-    current = useGroupedNotifications(user, async () => notices, usePersistentLocalState, true)
+    current = useGroupedNotifications(
+      user,
+      async () => notices,
+      usePersistentLocalState,
+      true,
+      'UTC'
+    )
     return null
   }
   const root = createRoot(document.createElement('div'))
@@ -228,5 +246,82 @@ test('an Inbox link submits each unread member once, then retries only a failed 
   } finally {
     await act(async () => root.unmount())
     fetch.mockRestore()
+  }
+})
+
+test("notices group by the calendar day of the Member's timezone, not the device's", async () => {
+  clearPersistentLocalState()
+  const user = { id: 'zones', username: 'member' } as User
+  const base = {
+    userId: user.id,
+    sourceType: 'comment',
+    reason: 'all_comments_on_my_markets',
+    sourceContractId: 'm',
+    sourceTitle: 'Market',
+    isSeen: true,
+  }
+  const notices = [
+    // 11:30pm and 12:30am on either side of midnight in Los Angeles: one UTC day.
+    { ...base, id: 'evening', createdTime: Date.parse('2025-12-16T07:30:00Z') },
+    { ...base, id: 'morning', createdTime: Date.parse('2025-12-16T08:30:00Z') },
+  ] as Notification[]
+  const groupsIn = async (timeZone: string) => {
+    let current!: ReturnType<typeof useGroupedNotifications>
+    function Inbox() {
+      current = useGroupedNotifications(
+        user,
+        async () => notices,
+        usePersistentLocalState,
+        true,
+        timeZone
+      )
+      return null
+    }
+    const root = createRoot(document.createElement('div'))
+    try {
+      await act(async () => root.render(<Inbox />))
+      return (current.groupedNotifications ?? []).map((g) => g.notifications.map((n) => n.id))
+    } finally {
+      act(() => root.unmount())
+    }
+  }
+  assert.deepEqual(await groupsIn('UTC'), [['morning', 'evening']])
+  assert.deepEqual(await groupsIn('America/Los_Angeles'), [['morning'], ['evening']])
+})
+
+test("a day's Transfers are one group, whatever title each was stored with", async () => {
+  clearPersistentLocalState()
+  const user = { id: 'transfers', username: 'member' } as User
+  const base = {
+    userId: user.id,
+    createdTime: Date.parse('2025-12-16T12:00:00Z'),
+    sourceType: 'user',
+    reason: 'mana_payment_received',
+    isSeen: false,
+  }
+  const notices = [
+    { ...base, id: 'before', sourceTitle: 'User payments' },
+    { ...base, id: 'after', sourceTitle: 'Transfers' },
+  ] as Notification[]
+  let current!: ReturnType<typeof useGroupedNotifications>
+  function Inbox() {
+    current = useGroupedNotifications(
+      user,
+      async () => notices,
+      usePersistentLocalState,
+      true,
+      'UTC'
+    )
+    return null
+  }
+  const root = createRoot(document.createElement('div'))
+  try {
+    await act(async () => root.render(<Inbox />))
+    const groups = (current.groupedNotifications ?? []).map((g) =>
+      g.notifications.map((n) => n.id).sort()
+    )
+    assert.deepEqual(groups, [['after', 'before']])
+  } finally {
+    act(() => root.unmount())
   }
 })

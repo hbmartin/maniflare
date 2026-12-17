@@ -114,5 +114,12 @@ export const userContractMetrics = sqliteTable(
     index('contract_metrics_answer_id').on(t.contractId, t.answerId),
     index('user_contract_metrics_contract_profit').on(t.contractId, t.profit),
     index('user_contract_metrics_recent_bets').on(t.userId, sql`(data ->> 'lastBetTime')`),
+    // A market row's latest bettors (market-row-details.ts): the expression
+    // is spelled as the query spells it, or SQLite won't match it.
+    index('user_contract_metrics_latest_bettors').on(
+      t.contractId,
+      t.answerId,
+      sql`(data ->> '$.lastBetTime')`
+    ),
   ]
 )

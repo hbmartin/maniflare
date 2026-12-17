@@ -7,11 +7,7 @@ import { Bet } from 'common/bet'
 import { calculateUserMetricsWithoutLoans } from 'common/calculate-metrics'
 import { Contract, contractPath } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
-import {
-  excludeSelfTrades,
-  filterBetsForLeagueScoring,
-  getApproximateSeasonDates,
-} from 'common/leagues'
+import { excludeSelfTrades, filterBetsForLeagueScoring, seasonCalendarDay } from 'common/leagues'
 import { formatMoney } from 'common/util/format'
 import { usePublicContracts } from 'web/hooks/use-contract'
 import { Col } from '../layout/col'
@@ -43,10 +39,10 @@ export const ManaEarnedBreakdown = (props: {
   const { user, season, showDialog, setShowDialog, mana_earned_breakdown } = props
 
   const { data: seasonInfo } = useAPIGetter('get-season-info', { season })
-  const { start: approxStart, approxEnd } = getApproximateSeasonDates(season)
-  const start = seasonInfo?.startTime ? new Date(seasonInfo.startTime) : approxStart
-
-  const end = seasonInfo?.endTime ? new Date(seasonInfo.endTime) : approxEnd
+  // Until the stored boundaries load: the month's first, and the latest the
+  // season can close.
+  const start = new Date(seasonInfo?.startTime ?? seasonCalendarDay(season))
+  const end = new Date(seasonInfo?.endTime ?? seasonCalendarDay(season + 1, 2))
   const loadingBets = useBetsOnce((params) => api('bets', params), {
     userId: user.id,
     afterTime: start.getTime(),
@@ -114,7 +110,7 @@ export const ManaEarnedBreakdown = (props: {
 
         <p className="text-ink-500 text-xs">
           Only counts betting profit on bets placed on or after{' '}
-          <DateTime time={start.getTime()} format="date" />.
+          <DateTime time={start.getTime()} format="date" focusable />.
         </p>
 
         {contracts && contracts.length > 0 && (

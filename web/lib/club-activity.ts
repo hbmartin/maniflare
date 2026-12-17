@@ -102,7 +102,7 @@ export function activityItems(page: ActivityPage): ActivityItem[] {
     ),
     ...page.resolvedContracts.map(
       (c): ActivityItem => ({
-        key: `result-${c.id}`,
+        key: resultKey(c.id, c.resolutionTime),
         kind: 'result',
         time: c.resolutionTime ?? c.createdTime,
         contractId: c.id,
@@ -110,6 +110,10 @@ export function activityItems(page: ActivityPage): ActivityItem[] {
     ),
   ]
 }
+
+// A market resolved again, after an unresolve, is a new result.
+const resultKey = (contractId: string, resolutionTime: number | undefined) =>
+  `result-${contractId}-${resolutionTime ?? ''}`
 
 /** Every market the page knows, by id. */
 export function contractsById(page: ActivityPage): Record<string, Contract> {
@@ -192,11 +196,40 @@ export function broadcastItemKeys(topic: string, data: any, scope: ActivityScope
     case 'global/updated-contract': {
       const contract = data?.contract as Partial<Contract> & { id: string }
       if (!types.includes('results') || !contract?.resolutionTime || !contract.resolution) return []
-      return shows(contract.id, undefined) ? [`result-${contract.id}`] : []
+      return shows(contract.id, undefined) ? [resultKey(contract.id, contract.resolutionTime)] : []
     }
     default:
       return []
   }
+}
+
+/**
+ * Whether a broadcast may add items the page can't count by itself: when
+ * the page is scoped (a topic, or Markets I follow), an item on a market it
+ * doesn't list may still belong, and only the server knows the market's
+ * topics and follows. The page asks it, by reading its first page again.
+ */
+export function broadcastNeedsCheck(topic: string, data: any, scope: ActivityScope): boolean {
+  if (!scope.contractIds) return false
+  const counted = new Set(broadcastItemKeys(topic, data, scope))
+  const anywhere = broadcastItemKeys(topic, data, {
+    ...scope,
+    contractIds: undefined,
+    followerId: undefined,
+  })
+  return anywhere.some((key) => !counted.has(key))
+}
+
+/**
+ * The keys of a fresh first page's items that the page doesn't show: what
+ * arrived since it loaded, in its scope. Items on markets the fresh page
+ * doesn't know are left out, as the list leaves them out.
+ */
+export function newItemKeys(fresh: ActivityPage, shown: Set<string>): string[] {
+  const known = contractsById(fresh)
+  return activityItems(fresh)
+    .filter((item) => known[item.contractId] && !shown.has(item.key))
+    .map((item) => item.key)
 }
 
 /** The get-site-activity request for a page of `filter` at `offset`. */

@@ -1,6 +1,8 @@
 // `pnpm check:ui-words [path prefix…]`: the words GLOSSARY.md says to avoid,
-// where Members read them: JSX text, and the title, aria-label, placeholder
-// and alt props, in web/. Identifiers, imports and other strings aren't read.
+// where Members read them: JSX text; the title, aria-label, placeholder and
+// alt props; and the label, name and title of an object (a menu item, a
+// filter, a tab), in web/'s components, pages, lib and hooks. Identifiers,
+// imports and other strings aren't read.
 //
 // scripts/ui-words-allowlist.json holds the real exceptions: `words` are
 // never flagged (an ordinary English sense the glossary doesn't mean), and
@@ -12,8 +14,13 @@ import { join, relative, resolve, sep } from 'node:path'
 
 import ts from 'typescript'
 
+import { isMain } from './is-main.mjs'
+
 const root = resolve(import.meta.dirname, '..')
 const READ_PROPS = new Set(['title', 'aria-label', 'placeholder', 'alt'])
+// An object's properties that become interface text: `{ label: 'Hide API bets' }`.
+const READ_KEYS = new Set(['label', 'name', 'title'])
+const SCANNED = ['web/components', 'web/pages', 'web/lib', 'web/hooks']
 
 /** The glossary's terms, lower case: "limit order", "betting profit", … */
 export function glossaryTerms(glossary) {
@@ -49,20 +56,24 @@ export function avoidedWords(glossary) {
 const patternFor = (word) =>
   new RegExp(`(?<![\\w-])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:s|es)?(?![\\w-])`, 'gi')
 
-/** The text Members read in one TSX source: [line, text] pairs. */
+/** The text Members read in one TS or TSX source: [line, text] pairs. */
 export function readText(source, fileName = 'file.tsx') {
   const file = ts.createSourceFile(
     fileName,
     source,
     ts.ScriptTarget.Latest,
     true,
-    ts.ScriptKind.TSX
+    fileName.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.TSX
   )
   const found = []
-  const add = (node, text) => {
+  const add = (node, raw) => {
+    // As a browser shows it: a phrase wrapped across source lines is one.
+    const text = raw.replace(/\s+/g, ' ')
     if (!text.trim()) return
     found.push([file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1, text])
   }
+  const keyName = (name) =>
+    ts.isIdentifier(name) || ts.isStringLiteral(name) ? name.text : undefined
   const literalParts = (expression) => {
     if (!expression) return []
     if (ts.isStringLiteral(expression) || ts.isNoSubstitutionTemplateLiteral(expression))
@@ -81,7 +92,9 @@ export function readText(source, fileName = 'file.tsx') {
       if (initializer && ts.isStringLiteral(initializer)) add(node, initializer.text)
       else if (initializer && ts.isJsxExpression(initializer))
         for (const part of literalParts(initializer.expression)) add(node, part)
-    } else if (
+    } else if (ts.isPropertyAssignment(node) && READ_KEYS.has(keyName(node.name)))
+      for (const part of literalParts(node.initializer)) add(node, part)
+    else if (
       ts.isJsxExpression(node) &&
       node.parent &&
       (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))
@@ -115,7 +128,8 @@ function* sources(dir) {
     const path = join(dir, entry)
     if (statSync(path).isDirectory()) {
       if (entry !== 'node_modules' && !entry.startsWith('.')) yield* sources(path)
-    } else if (path.endsWith('.tsx') && !path.endsWith('.test.tsx')) yield path
+    } else if (/\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path) && !path.endsWith('.d.ts'))
+      yield path
   }
 }
 
@@ -127,7 +141,7 @@ function main() {
   const allowlist = JSON.parse(readFileSync(join(root, 'scripts/ui-words-allowlist.json'), 'utf8'))
   const allowedEverywhere = new Set(Object.keys(allowlist.words ?? {}))
   const failures = []
-  for (const dir of ['web/components', 'web/pages']) {
+  for (const dir of SCANNED) {
     for (const path of sources(join(root, dir))) {
       const name = relative(root, path).split(sep).join('/')
       if (only.length && !only.some((prefix) => name.startsWith(prefix))) continue
@@ -154,4 +168,4 @@ function main() {
   console.log('Interface text uses the glossary terms.')
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main()
+if (isMain(import.meta.url)) main()

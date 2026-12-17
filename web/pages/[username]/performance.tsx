@@ -81,6 +81,7 @@ export default function PerformancePage(props: Props) {
           <PortfolioChart
             userId={user.id}
             mode="bettingProfit"
+            live={performanceStats.live ?? undefined}
             label={`${user.name}’s betting profit over time`}
           />
         </section>

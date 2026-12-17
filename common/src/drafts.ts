@@ -1,5 +1,4 @@
 import { Visibility, PollType, add_answers_mode } from './contract'
-import { JSONContent } from '@tiptap/core'
 import { Group } from './group'
 import { CreateableOutcomeType } from './contract'
 import { MarketLinkRelation } from './market-links'
@@ -8,7 +7,7 @@ export type MarketDraft = {
   id: number
   data: {
     question: string
-    description?: JSONContent
+    description?: string
     outcomeType: CreateableOutcomeType
     answers: string[]
     liquidityTier?: number

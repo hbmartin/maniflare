@@ -1,4 +1,3 @@
-import { JSONContent } from '@tiptap/core'
 import { getDisplayProbability } from 'common/calculate'
 import { Topic } from 'common/group'
 import { ChartAnnotation } from 'common/chart-annotation'
@@ -40,7 +39,8 @@ export type Contract<T extends AnyContractType = AnyContractType> = {
   creatorCreatedTime?: number
 
   question: string
-  description: string | JSONContent // More info about what the contract is about
+  /** The rules, or a poll's context: plain text (ADR 0008). */
+  description: string
   visibility: Visibility
 
   createdTime: number // Milliseconds since epoch

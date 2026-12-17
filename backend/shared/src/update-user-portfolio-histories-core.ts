@@ -188,13 +188,16 @@ export const getUnresolvedContractMetricsContractsAnswers = async (
 
 /**
  * The three reads behind getUnresolvedContractMetricsContractsAnswers, for
- * the Members in $1. A caller that needs other rows from the same moment
- * runs them in one batch with its own statements, then reads these results
- * with readUnresolvedPositions.
+ * the Members in `members`: an SQL set, by default the IDs listed in $1. A
+ * caller that needs other rows from the same moment runs them in one batch
+ * with its own statements, then reads these results with
+ * readUnresolvedPositions. A caller reading many Members passes a subquery
+ * instead of a list: D1 caps a statement at 100 KB, and a listed ID is
+ * written into the statement.
  */
-export function unresolvedPositionsStatements() {
+export function unresolvedPositionsStatements(members = '($1:list)') {
   const sharedClauses = [
-    where('ucm.user_id in ($1:list)'),
+    where(`ucm.user_id in ${members}`),
     where('c.resolution_time is null'),
     where('(a.id is null or a.resolution_time is null)'),
     where(

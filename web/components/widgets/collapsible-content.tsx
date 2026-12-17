@@ -1,5 +1,4 @@
 import clsx from 'clsx'
-import { JSONContent } from '@tiptap/react'
 import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
@@ -12,7 +11,7 @@ import { Col } from 'web/components/layout/col'
 const SHOW_COLLAPSE_THRESHOLD = 180
 
 export function CollapsibleContent(props: {
-  content: JSONContent | string
+  content: string
   defaultCollapse?: boolean
   hideCollapse?: boolean
   mediaSize: 'sm' | 'md' | 'lg'
@@ -37,8 +36,7 @@ export function CollapsibleContent(props: {
 
   const toggleCollapse = () => setCollapseRequested((previous) => !previous)
 
-  // The content changes height after mount: the rich text renderer loads
-  // lazily, and so do images. Measure the same content node inside the
+  // The content changes height after mount: images and embeds load lazily. Measure the same content node inside the
   // clipping box so resizing preserves focus, embeds, and the reader's choice.
   useSafeLayoutEffect(() => {
     const elem = contentRef.current

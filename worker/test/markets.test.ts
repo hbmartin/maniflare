@@ -927,6 +927,7 @@ describe('markets', () => {
     let carol: Member
     let dave: Member
     let pageMulti: CPMMMultiContract
+    let pageVersus: CPMMMultiContract
 
     beforeAll(async () => {
       carol = await member('carol', { startingMana: 1000 })
@@ -989,6 +990,88 @@ describe('markets', () => {
         probBefore: 0.45,
         createdTime: now - 2 * DAY_MS,
       })
+
+      // Versus: Red against Blue, resolved to Blue. Dave backed Blue first,
+      // through NO on Red, which is how the page's Blue button stores it.
+      pageVersus = (await market('page-versus', {
+        outcomeType: 'MULTIPLE_CHOICE',
+        answers: ['Red', 'Blue'],
+        addAnswersMode: 'DISABLED',
+        shouldAnswersSumToOne: true,
+        cpmmMulti2Enabled: false,
+        data: { createdTime: now - 4 * DAY_MS },
+      })) as CPMMMultiContract
+      const [vRed, vBlue] = pageVersus.answers
+      await env.DB.prepare(
+        `update contracts set data = json_set(data, '$.resolution', ?, '$.resolutionTime', ?,
+          '$.isResolved', json('true')) where id = 'page-versus'`
+      )
+        .bind(vBlue.id, now - HOUR_MS)
+        .run()
+      await bet(dave, 'page-versus', {
+        answerId: vRed.id,
+        outcome: 'NO',
+        probBefore: 0.6,
+        createdTime: now - 3 * DAY_MS,
+      })
+      await bet(carol, 'page-versus', {
+        answerId: vBlue.id,
+        probBefore: 0.45,
+        createdTime: now - 2 * DAY_MS,
+      })
+
+      // A Limit order counts from when it filled, at its limit: Carol's was
+      // placed first but filled after Dave bought.
+      await market('page-fill', { data: resolved('YES') })
+      await bet(carol, 'page-fill', {
+        probBefore: 0.2,
+        limitProb: 0.3,
+        orderAmount: 100,
+        isFilled: true,
+        isCancelled: false,
+        createdTime: now - 3 * DAY_MS,
+        fills: [{ matchedBetId: 'x', amount: 100, shares: 150, timestamp: now - DAY_MS }],
+      } as Partial<Bet>)
+      await bet(dave, 'page-fill', {
+        probBefore: 0.25,
+        createdTime: now - 2 * DAY_MS,
+        fills: [{ matchedBetId: null, amount: 100, shares: 150, timestamp: now - 2 * DAY_MS }],
+      } as Partial<Bet>)
+      // Filled before Dave bought, so Carol called it, at her limit.
+      await market('page-fill-first', { data: resolved('YES') })
+      await bet(carol, 'page-fill-first', {
+        probBefore: 0.2,
+        limitProb: 0.3,
+        orderAmount: 100,
+        isFilled: true,
+        isCancelled: false,
+        createdTime: now - 4 * DAY_MS,
+        fills: [{ matchedBetId: 'x', amount: 100, shares: 150, timestamp: now - 3 * DAY_MS }],
+      } as Partial<Bet>)
+      await bet(dave, 'page-fill-first', { probBefore: 0.25, createdTime: now - 2 * DAY_MS })
+      // Closed, with Blue resolved on its own: only Members holding Red are
+      // still waiting, and an emptied Position waits for nothing.
+      const indep = (await market('page-indep', {
+        outcomeType: 'MULTIPLE_CHOICE',
+        answers: ['Red', 'Blue'],
+        addAnswersMode: 'DISABLED',
+        shouldAnswersSumToOne: false,
+        data: { createdTime: now - 4 * DAY_MS, closeTime: now - HOUR_MS },
+      })) as CPMMMultiContract
+      const [iRed, iBlue] = indep.answers
+      await env.DB.prepare(
+        `update answers set resolution = 'YES', resolution_time = ? where id = ?`
+      )
+        .bind(now - HOUR_MS, iBlue.id)
+        .run()
+      await metric(carol, 'page-indep', { answerId: iRed.id })
+      await metric(dave, 'page-indep', { answerId: iBlue.id })
+      await metric(dave, 'page-indep')
+      await metric(bob, 'page-indep', { answerId: iRed.id, hasShares: false, totalShares: {} })
+      // Older Bets carry no fills: they count from when they were placed.
+      await market('page-nofills', { data: resolved('YES') })
+      await bet(carol, 'page-nofills', { probBefore: 0.6, createdTime: now - 2 * DAY_MS })
+      await bet(dave, 'page-nofills', { probBefore: 0.5, createdTime: now - 3 * DAY_MS })
     })
 
     it('names the first caller and biggest winner of a resolved Market', async () => {
@@ -1010,7 +1093,7 @@ describe('markets', () => {
     it('waits for the resolution, and offers to hide API bets only when there are some', async () => {
       expect(
         await json(await apiCall(bob, 'market/:id/page-details', { id: 'page-open' }))
-      ).toEqual({ hasApiBets: false })
+      ).toEqual({ hasApiBets: false, waitingHolders: 1 })
     })
 
     it('calls a multiple-choice Market for the first YES on its winning answer', async () => {
@@ -1025,6 +1108,46 @@ describe('markets', () => {
       })
       expect(details.biggestWinner).toBeUndefined()
       await json(await apiCall(bob, 'market/:id/page-details', { id: 'nope' }), 404)
+    })
+
+    it('calls a versus Market for whoever backed the winner first, on either answer', async () => {
+      const details = await json(
+        await apiCall(bob, 'market/:id/page-details', { id: 'page-versus' })
+      )
+      expect(details.firstCaller).toMatchObject({
+        id: dave.id,
+        outcome: 'NO',
+        answerId: pageVersus.answers[0].id,
+        prob: 0.6,
+      })
+    })
+
+    it('counts the Members still waiting: holders of an outcome not yet settled', async () => {
+      const details = await json(
+        await apiCall(bob, 'market/:id/page-details', { id: 'page-indep' })
+      )
+      expect(details.waitingHolders).toBe(1)
+    })
+
+    it('counts a Limit order from its first fill, at its limit Chance', async () => {
+      const filled = await json(await apiCall(bob, 'market/:id/page-details', { id: 'page-fill' }))
+      expect(filled.firstCaller).toMatchObject({
+        id: dave.id,
+        prob: 0.25,
+        time: now - 2 * DAY_MS,
+      })
+      const placed = await json(
+        await apiCall(bob, 'market/:id/page-details', { id: 'page-nofills' })
+      )
+      expect(placed.firstCaller).toMatchObject({ id: dave.id, time: now - 3 * DAY_MS })
+      const first = await json(
+        await apiCall(bob, 'market/:id/page-details', { id: 'page-fill-first' })
+      )
+      expect(first.firstCaller).toMatchObject({
+        id: carol.id,
+        prob: 0.3,
+        time: now - 3 * DAY_MS,
+      })
     })
   })
 })

@@ -1,0 +1,2 @@
+CREATE INDEX `user_contract_metrics_latest_bettors` ON `user_contract_metrics` (`contract_id`,`answer_id`,(data ->> '$.lastBetTime'));--> statement-breakpoint
+CREATE INDEX `txns_created_time` ON `txns` (`created_time`);

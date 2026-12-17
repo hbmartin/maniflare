@@ -41,7 +41,16 @@ export function WinCelebration(props: { marketId: string; userId: string }) {
   useEffect(() => {
     if (!celebrating) return
     const timer = setTimeout(() => setCelebrating(false), CELEBRATION_MS)
-    return () => clearTimeout(timer)
+    // Turning on reduced motion mid-celebration ends it at once.
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const onMotion = () => {
+      if (motion.matches) setCelebrating(false)
+    }
+    motion.addEventListener('change', onMotion)
+    return () => {
+      clearTimeout(timer)
+      motion.removeEventListener('change', onMotion)
+    }
   }, [celebrating])
 
   return (

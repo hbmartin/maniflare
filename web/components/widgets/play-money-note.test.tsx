@@ -16,7 +16,7 @@ afterEach(() => {
 
 // A page as the server renders it: the note reads who has seen it from the
 // request's cookie.
-function mount(userId: string) {
+function mount(userId: string, layout: 'sidebar' | 'header' = 'sidebar') {
   const host = document.createElement('div')
   const root = createRoot(host)
   roots.push(root)
@@ -24,7 +24,7 @@ function mount(userId: string) {
   act(() =>
     root.render(
       <PlayMoneyNoteSeenContext.Provider value={seen}>
-        <PlayMoneyNote userId={userId} layout="sidebar" />
+        <PlayMoneyNote userId={userId} layout={layout} />
       </PlayMoneyNoteSeenContext.Provider>
     )
   )
@@ -48,4 +48,24 @@ test('shows once per Member, and Got it hides it', () => {
   const gotIt = [...first.querySelectorAll('button')].find((b) => b.textContent === 'Got it')!
   act(() => gotIt.click())
   assert.equal(note(first), null)
+})
+
+test('Got it in the sidebar also hides the phone header’s copy', () => {
+  // Both copies render on a first page; the breakpoint shows one of them.
+  const seen = playMoneyNoteSeen.ids(document.cookie)
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  roots.push(root)
+  act(() =>
+    root.render(
+      <PlayMoneyNoteSeenContext.Provider value={seen}>
+        <PlayMoneyNote userId="linus" layout="sidebar" />
+        <PlayMoneyNote userId="linus" layout="header" />
+      </PlayMoneyNoteSeenContext.Provider>
+    )
+  )
+  assert.equal(host.querySelectorAll('[role="note"]').length, 2)
+  const gotIt = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Got it')!
+  act(() => gotIt.click())
+  assert.equal(host.querySelectorAll('[role="note"]').length, 0)
 })

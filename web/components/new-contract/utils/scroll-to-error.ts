@@ -7,7 +7,7 @@ const fieldSelectors: Record<string, string> = {
   answerProbs: '#probability-fields input, #set-probs',
   maxSelections: '#max-selections',
   closeDate: '#market-deadline',
-  description: '#rule-editor .ProseMirror',
+  description: '#rule-editor textarea',
   balance: '#market-funding, #market-audience',
 }
 

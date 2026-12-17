@@ -1,15 +1,15 @@
 'use client'
 import { useUnseenNotificationCount } from 'client-common/hooks/use-notifications'
 import { UNSEEN_NOTIFICATION_BADGE_LIMIT } from 'common/notification'
-import { getLocalTimezone } from 'common/util/intl'
 import { usePathname } from 'next/navigation'
-import { createContext, type ReactNode, useContext, useEffect, useMemo } from 'react'
+import { createContext, type ReactNode, useContext, useEffect } from 'react'
 import { Row } from 'web/components/layout/row'
 import { NavIcon } from 'web/components/nav/nav-icons'
 import { usePageShownCount } from 'web/hooks/use-page-visible'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { useIsAuthorized, usePrivateUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
+import { useMemberTimezone } from 'web/lib/member-timezone'
 
 // How many notification groups are new since the User last opened
 // Notifications, counted once for the page by UnseenNotificationsProvider.
@@ -70,7 +70,9 @@ function useUnseenCount(userId: string | undefined) {
   )
   const enabled = authorized && ready
   const viewingInbox = pathname === '/inbox'
-  const timeZone = useMemo(() => getLocalTimezone() || 'UTC', [shownCount])
+  // The Member's timezone, as the Inbox groups by: their chosen one, or the
+  // browser's, which Automatic re-reads when the page is shown again.
+  const timeZone = useMemberTimezone()
 
   useEffect(() => {
     if (userId && enabled && viewingInbox) setSeenAfter(Date.now())

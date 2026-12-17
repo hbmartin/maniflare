@@ -1,13 +1,12 @@
 import { FormEvent, useRef, useState } from 'react'
 
-import { formatDeadline } from 'common/util/dates'
 import { APIError } from 'common/api/utils'
 import type { InviteMode } from 'common/invitation'
 import { formatMoney } from 'common/util/format'
 import { emailError, TextField } from 'web/components/widgets/text-field'
 import { api } from 'web/lib/api/api'
-import { useMemberTimezone } from 'web/lib/member-timezone'
 import { deliveryMessage, retryAtFrom } from './delivery-message'
+import { useRetryText } from './use-retry-text'
 
 // A Mod's or User's invite: an Invitation straight away, or a Nomination
 // for the Admins to decide, as the caller's mode says. The server decides
@@ -28,8 +27,10 @@ export function InviteForm(props: {
   const [submitted, setSubmitted] = useState(false)
   const [failure, setFailure] = useState<string>()
   const [success, setSuccess] = useState<string>()
+  // A cooldown's refusal names when it ends, kept current while it shows.
+  const [retry, setRetry] = useState<{ email: string; at: number }>()
+  const retryText = useRetryText(retry?.at)
   const field = useRef<HTMLInputElement>(null)
-  const timeZone = useMemberTimezone()
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -41,6 +42,7 @@ export function InviteForm(props: {
     }
     setBusy(true)
     setFailure(undefined)
+    setRetry(undefined)
     try {
       const created = await api('create-invitation', {
         email: email.trim(),
@@ -56,13 +58,8 @@ export function InviteForm(props: {
       onInvited()
     } catch (err) {
       const retryAt = retryAtFrom(err)
-      setFailure(
-        retryAt
-          ? `You can invite ${email.trim()} again ${formatDeadline(retryAt, Date.now(), timeZone)}.`
-          : err instanceof Error
-            ? err.message
-            : 'Could not invite'
-      )
+      if (retryAt) setRetry({ email: email.trim(), at: retryAt })
+      else setFailure(err instanceof Error ? err.message : 'Could not invite')
       if (
         err instanceof APIError &&
         (err.details as { invitationModeChanged?: boolean } | undefined)?.invitationModeChanged
@@ -90,9 +87,14 @@ export function InviteForm(props: {
         onChange={(value) => {
           onEmailChange(value)
           setFailure(undefined)
+          setRetry(undefined)
           setSuccess(undefined)
         }}
-        error={failure ?? emailError(email)}
+        error={
+          (retry && retryText && `You can invite ${retry.email} again ${retryText}.`) ||
+          failure ||
+          emailError(email)
+        }
         submitted={submitted}
         success={!!success}
         helper={

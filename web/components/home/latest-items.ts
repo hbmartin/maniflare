@@ -12,13 +12,12 @@ export type LatestItem =
   | { kind: 'market'; id: string; time: number; contract: Contract }
   | { kind: 'result'; id: string; time: number; contract: Contract; outcome: string }
 
-/**
- * The newest `count` of the Club's Activity (bets, comments, new markets and
- * results), newest first. An item whose market didn't come with it is left
- * out.
- */
 /** How many items Home's Latest in the club shows. */
 export const LATEST_COUNT = 3
+
+// How many of each kind Home asks for: more than it shows, so the newest
+// three of all four kinds are there to choose from, with room to spare.
+const LATEST_FETCH = 10
 
 type Blocks = Pick<PrivateUser, 'blockedUserIds' | 'blockedContractIds' | 'blockedGroupSlugs'>
 
@@ -29,7 +28,7 @@ type Blocks = Pick<PrivateUser, 'blockedUserIds' | 'blockedContractIds' | 'block
 export function latestActivityParams(blocks: Partial<Blocks> | undefined) {
   const { blockedUserIds, blockedContractIds, blockedGroupSlugs } = blocks ?? {}
   return {
-    limit: LATEST_COUNT,
+    limit: LATEST_FETCH,
     types: ['bets', 'comments', 'markets', 'results'],
     minBetAmount: 1,
     blockedUserIds: blockedUserIds?.length ? blockedUserIds : undefined,
@@ -38,6 +37,11 @@ export function latestActivityParams(blocks: Partial<Blocks> | undefined) {
   } satisfies APIParams<'get-site-activity'>
 }
 
+/**
+ * The newest `count` of the Club's Activity (bets, comments, new markets and
+ * results), newest first. An item whose market didn't come with it is left
+ * out.
+ */
 export function latestItems(activity: APIResponse<'get-site-activity'>, count: number) {
   const { bets, comments, newContracts, relatedContracts, resolvedContracts, answerTexts } =
     activity
@@ -74,7 +78,8 @@ export function latestItems(activity: APIResponse<'get-site-activity'>, count: n
         ? [
             {
               kind: 'result' as const,
-              id: 'result-' + contract.id,
+              // A market resolved again (after an unresolve) is a new result.
+              id: `result-${contract.id}-${contract.resolutionTime}`,
               time: contract.resolutionTime,
               contract,
               outcome: outcomeWord(contract.resolution, answerTexts),

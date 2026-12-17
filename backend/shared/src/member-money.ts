@@ -1,5 +1,6 @@
 import { groupBy, keyBy } from 'lodash'
 
+import { rankScores } from 'common/club-leaderboard'
 import type { CPMMMultiContract } from 'common/contract'
 import type { User } from 'common/user'
 import type { SupabaseDirectClient } from 'shared/supabase/init'
@@ -38,20 +39,45 @@ export async function getMembersMoney(
   userIds: string[]
 ): Promise<Record<string, MemberMoney>> {
   if (userIds.length === 0) return {}
-  // One batch, so the balances and the positions come from the same moment:
-  // a bet or resolution committing in between would otherwise count its
-  // mana twice or not at all.
-  const [users, starts, ...positionRows] = await pg.multi(
-    [
-      `select id, balance, total_deposits from users where id in ($1:list)`,
-      `select to_id as user_id, sum(amount) as amount from txns
-      where category = 'SIGNUP_BONUS' and to_type = 'USER' and to_id in ($1:list)
-      group by to_id`,
-      ...unresolvedPositionsStatements(),
-    ].join(';\n'),
-    [userIds]
+  return readMembersMoney(
+    await pg.multi(membersMoneyStatements('($1:list)').join(';\n'), [userIds])
   )
-  const positions = readUnresolvedPositions(positionRows)
+}
+
+/**
+ * The live money of every ranked Member (rankedMembersSql), read without
+ * listing them: a listed ID is written into each statement, and D1 refuses
+ * a statement over 100 KB, which a few thousand IDs pass.
+ */
+export async function getRankedMembersMoney(pg: SupabaseDirectClient) {
+  return readMembersMoney(await pg.multi(membersMoneyStatements(rankedMembersSet()).join(';\n')))
+}
+
+/** The ranked Members, as an SQL set for `in`. */
+export const rankedMembersSet = () => `(select id from users where ${rankedMembersSql()})`
+
+/**
+ * The reads behind the money of the Members in `members`, an SQL set such as
+ * `($1:list)` or rankedMembersSet(). Run them in one batch, so the balances and
+ * the positions come from the same moment: a bet or resolution committing
+ * in between would otherwise count its mana twice or not at all. A caller
+ * can add its own statements to the batch, and passes these results, in
+ * order, to readMembersMoney.
+ */
+export function membersMoneyStatements(members: string) {
+  return [
+    `select id, balance, total_deposits from users where id in ${members}`,
+    `select to_id as user_id, sum(amount) as amount from txns
+    where category = 'SIGNUP_BONUS' and to_type = 'USER' and to_id in ${members}
+    group by to_id`,
+    ...unresolvedPositionsStatements(members),
+  ]
+}
+
+/** The money from the results of membersMoneyStatements, by Member. */
+export function readMembersMoney(results: unknown[][]): Record<string, MemberMoney> {
+  const [users, starts, ...positionRows] = results
+  const positions = readUnresolvedPositions(positionRows as any[][])
 
   const contractsById = keyBy(positions.contracts, (c) => c.id)
   for (const [contractId, answers] of Object.entries(
@@ -92,18 +118,8 @@ export async function getMembersMoney(
   )
 }
 
-/** The Mana a Member's Invitation started them with: 0 if none. */
-export async function getStartingMana(pg: SupabaseDirectClient, userId: string) {
-  const row = await pg.oneOrNone<{ amount: number | null }>(
-    `select sum(amount) as amount from txns
-    where category = 'SIGNUP_BONUS' and to_type = 'USER' and to_id = $1`,
-    [userId]
-  )
-  return row?.amount ?? 0
-}
-
 /** The derived figures, from a Member's balance, positions and deposits. */
-export function memberMoney(
+function memberMoney(
   userId: string,
   balance: number,
   investmentValue: number,
@@ -135,32 +151,14 @@ export const rankedMembersSql = (alias = 'users') =>
     and coalesce(${alias}.data ->> '$.isBannedFromPosting', 0) = 0
     and coalesce(${alias}.data ->> '$.userDeleted', 0) = 0`
 
-async function getRankedMemberIds(pg: SupabaseDirectClient) {
-  return await pg.map(
-    `select id from users where ${rankedMembersSql()}`,
-    [],
-    (r: { id: string }) => r.id
-  )
-}
-
 /** The figures a leaderboard can rank Members by. */
 export type MoneyRanking = 'bettingProfit' | 'totalGain'
 
 /**
- * Every ranked Member's live money, best first by `by`. Ties keep the same
- * rank (rankAt).
+ * Every ranked Member's live money, best first by `by`, each with its rank:
+ * only Members with exactly the same figure share one (rankScores).
  */
 export async function getMoneyRanking(pg: SupabaseDirectClient, by: MoneyRanking) {
-  const money = await getMembersMoney(pg, await getRankedMemberIds(pg))
-  return Object.values(money).sort((a, b) => b[by] - a[by] || a.userId.localeCompare(b.userId))
-}
-
-/**
- * The rank of the Member at `index` of a ranking sorted best first by `by`:
- * one more than the number of Members with a higher whole-mana figure, so
- * Members who show the same amount share a rank.
- */
-export function rankAt(ranking: MemberMoney[], index: number, by: MoneyRanking) {
-  const shown = Math.round(ranking[index][by])
-  return ranking.filter((m) => Math.round(m[by]) > shown).length + 1
+  const money = await getRankedMembersMoney(pg)
+  return rankScores(Object.values(money).map((m) => ({ ...m, score: m[by] })))
 }

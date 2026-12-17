@@ -5,7 +5,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { onTestFinished, test, vi } from 'vitest'
 
-import type { ClubLeaderboard } from 'common/club-leaderboard'
+import { monthOf, type ClubLeaderboard } from 'common/club-leaderboard'
 import { ClubLeaderboardView } from './club-leaderboard'
 
 const state = vi.hoisted(() => ({
@@ -60,7 +60,7 @@ const board: ClubLeaderboard = {
   ],
 }
 
-function render() {
+function render(initial: ClubLeaderboard = board) {
   const host = document.body.appendChild(document.createElement('div'))
   const root = createRoot(host)
   onTestFinished(() => {
@@ -71,7 +71,7 @@ function render() {
     state.showInvites = false
     state.requests = []
   })
-  act(() => root.render(<ClubLeaderboardView initial={board} />))
+  act(() => root.render(<ClubLeaderboardView initial={initial} />))
   return host
 }
 
@@ -97,15 +97,30 @@ test('shows the Member their rank, and an Invite button when they can invite', (
   assert.equal(invite?.getAttribute('href'), '/me/invitations')
 })
 
-test('ranks a topic all time only', () => {
+test('ranks a topic by Betting profit, all time only', () => {
   state.topic = { id: 't1', slug: 'rain', name: 'Rain' }
   const host = render()
-  const month = [...host.querySelectorAll('[role="radio"]')].find(
-    (b) => b.textContent === 'This month'
-  )!
-  assert.equal(month.getAttribute('aria-disabled'), 'true')
+  const radio = (name: string) =>
+    [...host.querySelectorAll('[role="radio"]')].find((b) => b.textContent === name)!
+  assert.equal(radio('This month').getAttribute('aria-disabled'), 'true')
+  assert.equal(radio('Total gain').getAttribute('aria-disabled'), 'true')
   assert.deepEqual(state.requests.at(-1), { kind: 'profit', period: 'all-time', topicId: 't1' })
-  assert.match(host.textContent ?? '', /on Rain markets\./)
+  assert.match(host.textContent ?? '', /Betting profit on Rain markets:/)
+  assert.match(host.textContent ?? '', /isn’t split by topic/)
+})
+
+test('lists a Member with no figure for the period last, and counts only the ranked', () => {
+  const host = render({
+    since: null,
+    entries: [
+      ...board.entries,
+      { userId: 'h', username: 'hal', score: null, rank: null, hasBets: true, rankChange: null },
+    ],
+  })
+  const rows = [...host.querySelectorAll('ol[aria-label="Leaderboard"] > li')]
+  assert.match(rows[3].textContent ?? '', /no history for this period/)
+  assert.match(rows[3].textContent ?? '', /^–/)
+  assert.match(host.textContent ?? '', /Your rank\s*#2 of 3/)
 })
 
 test('offers a disabled "No topics yet" when the Club has none', () => {
@@ -125,6 +140,7 @@ test('loads the other views', () => {
   assert.deepEqual(state.requests.at(-1), {
     kind: 'total-gain',
     period: 'month',
+    month: monthOf(new Date(), 'UTC'),
     timeZone: 'UTC',
   })
   assert.equal(radio('This month').getAttribute('aria-checked'), 'true')

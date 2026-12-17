@@ -5,7 +5,7 @@ import { calculateLoanWithInterest, LoanWithInterest, MS_PER_DAY } from 'common/
 import { Txn } from 'common/txn'
 import { insertTxnQuery, newTxn } from 'shared/txn/run-txn'
 import { filterDefined } from 'common/util/array'
-import { formatMoney } from 'common/util/format'
+import { formatMoneyAtMost } from 'common/util/format'
 import { getUnresolvedContractMetricsContractsAnswers } from 'shared/update-user-portfolio-histories-core'
 import { keyBy, sumBy, uniq } from 'lodash'
 import { NO_OP_SQL } from 'shared/db/statements'
@@ -102,7 +102,11 @@ const planRepayment = async (
     }
 
     if (amount > totalOwed) {
-      throw new APIError(400, `You can only repay up to ${formatMoney(totalOwed)} on this market`)
+      throw new APIError(
+        400,
+        `You can only repay up to ${formatMoneyAtMost(totalOwed)} on this market`,
+        { max: totalOwed }
+      )
     }
 
     // Distribute repayment: margin loans first, then free loans

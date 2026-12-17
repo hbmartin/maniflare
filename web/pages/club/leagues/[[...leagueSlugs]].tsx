@@ -12,17 +12,15 @@ import {
   BRONZE_PROMOTION_MIN_MANA,
   clubSeasonNumber,
   DIVISION_NAMES,
-  getApproximateSeasonDates,
   getDemotionAndPromotionCountBySeason,
   getLeaguePath,
-  getSeasonCountdownEnd,
   getSeasonMonth,
   league_user_info,
   parseLeaguePath,
+  seasonCalendarDay,
 } from 'common/leagues'
 import { toLabel } from 'common/util/adjective-animal'
 import { formatMoney, formatMoneyChange } from 'common/util/format'
-import { DAY_MS } from 'common/util/time'
 import { ClubPage } from 'web/components/club/club-page'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
@@ -204,10 +202,12 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
   }
 
   const seasonStatus = seasonInfo?.status
-  const countdownEnd = getSeasonCountdownEnd(season)
-  const { approxEnd: seasonEnd } = getApproximateSeasonDates(season)
-  const closingPeriod = seasonStatus === 'active' && seasonEnd.getTime() < Date.now() + DAY_MS
-  const randomPeriodEnd = new Date(countdownEnd.getTime() + DAY_MS)
+  // Midnight in the instance as the next month begins, and the latest the
+  // season can close: midnight a day later. The countdown and the finals
+  // window read the same in every browser.
+  const countdownEnd = seasonCalendarDay(season + 1)
+  const latestEnd = seasonCalendarDay(season + 1, 2)
+  const closingPeriod = seasonStatus === 'active' && Date.now() >= countdownEnd
 
   const userRow = seasonRows.find((row) => row.user_id === user?.id)
   const userDivision = userRow?.division
@@ -236,7 +236,7 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
           </p>
           {seasonInfo?.standingsPublishedAt != null && (
             <p className="text-ink-600 text-sm">
-              Standings updated <DateTime time={seasonInfo.standingsPublishedAt} />
+              Standings updated <DateTime time={seasonInfo.standingsPublishedAt} focusable />
             </p>
           )}
         </Col>
@@ -258,24 +258,21 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
               {closingPeriod ? (
                 <span className="text-ink-600 text-sm">
                   Finals — ends{' '}
-                  <DateTime
-                    time={randomPeriodEnd.getTime()}
-                    format="deadline"
-                    className="font-medium"
-                  />{' '}
+                  <DateTime time={latestEnd} format="deadline" className="font-medium" focusable />{' '}
                   at the latest
                 </span>
               ) : seasonStatus === 'complete' ? (
                 <span className="text-ink-600 text-sm">
-                  Ended <DateTime time={seasonEnd.getTime()} format="date" />
+                  Ended <DateTime time={seasonInfo?.endTime ?? latestEnd} format="date" focusable />
                 </span>
               ) : (
                 <span className="text-ink-600 text-sm">
                   Ends{' '}
                   <DateTime
-                    time={countdownEnd.getTime()}
+                    time={countdownEnd}
                     format="deadline"
                     className="font-medium"
+                    focusable
                   />{' '}
                   <InfoTooltip
                     text="Then leaderboards freeze at a random time in the following 24h."

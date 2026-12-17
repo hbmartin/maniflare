@@ -32,20 +32,6 @@ export const usePublicContracts = (
   return contracts
 }
 
-export const useContracts = (contractIds: string[], initial: Contract[] = []) => {
-  const [contracts, setContracts] = useState(initial)
-
-  useEffectCheckEquality(() => {
-    if (contractIds) {
-      getContracts(contractIds).then((result) => {
-        setContracts(result)
-      })
-    }
-  }, [contractIds])
-
-  return contracts
-}
-
 export const useContract = (contractId: string | undefined) => {
   const [contract, setContract] = useState<Contract | undefined | null>(undefined)
 

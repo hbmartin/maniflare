@@ -1,7 +1,5 @@
-import { JSONContent } from '@tiptap/core'
 import { useContract } from 'web/hooks/use-contract'
 import { useDisplayUserById } from 'web/hooks/use-users'
-import { JSONEmpty } from 'web/lib/util/rich-text'
 import { ContractMention } from '../contract/contract-mention'
 import { Row } from '../layout/row'
 import { RelativeTimestamp } from '../relative-timestamp'
@@ -16,7 +14,7 @@ export const Review = (props: {
   rating: number
   created: number
   contractId: string
-  text?: JSONContent
+  text?: string | null
 }) => {
   const { rating, created, text } = props
   const user = useDisplayUserById(props.userId)
@@ -24,7 +22,7 @@ export const Review = (props: {
 
   if (!user || !contract) return null
 
-  const isEmpty = !text || JSONEmpty(text)
+  const isEmpty = !text?.trim()
   return (
     <div className="py-4 first:pt-0 last:pb-0">
       <div className="opacity-50">

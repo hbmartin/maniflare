@@ -17,6 +17,7 @@ import {
   Notification,
   NotificationGroup,
   ReactionNotificationTypes,
+  notificationTitle,
 } from 'common/notification'
 import { PrivateUser, User } from 'common/user'
 import { formatDate } from 'common/util/dates'
@@ -55,7 +56,7 @@ import { Pagination } from 'web/components/widgets/pagination'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { useIsAuthorized, usePrivateUser, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
-import { DateContext, isHydrated } from 'web/lib/member-timezone'
+import { DateContext, isHydrated, useMemberTimezone } from 'web/lib/member-timezone'
 
 const notificationPage = createParser<number>({
   parse: (value) => {
@@ -123,7 +124,8 @@ function NotificationsContent(props: { privateUser: PrivateUser; user: User }) {
     user,
     (params) => api('get-notifications', params),
     usePersistentLocalState,
-    isAuthorized
+    isAuthorized,
+    useMemberTimezone()
   )
   const markNotificationSeen = useMarkNotificationSeen(
     isAuthorized,
@@ -348,7 +350,7 @@ const emptyStates = {
   all: ['No updates yet', 'Bets, replies and results will appear here.', '/', 'Browse markets'],
   mentions: [
     'No mentions yet',
-    'When someone mentions you with @yourname or comments on your market, you’ll see it here.',
+    'When someone comments on your market, you’ll see it here.',
     '/',
     'Browse markets',
   ],
@@ -446,7 +448,8 @@ function NotificationGroupItem(props: {
   const { notificationGroup, sameMarket } = props
   const { notifications } = notificationGroup
   const groupHighlighted = !notificationGroup.isSeen
-  const { sourceTitle, sourceContractTitle } = notifications[0]
+  const { sourceContractTitle } = notifications[0]
+  const sourceTitle = notificationTitle(notifications[0])
   const incomeTypesToSum = ['bonus', 'tip', 'tip_and_like']
   const uniques = Object.keys(groupBy(notifications, (n) => n.sourceUserUsername)).length
   const combinedNotifs = sortBy(

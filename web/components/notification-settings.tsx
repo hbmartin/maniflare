@@ -125,13 +125,9 @@ const otherBalances: NotificationSectionData = {
 }
 const userInteractions: NotificationSectionData = {
   label: 'Members',
-  subscriptionTypes: [
-    'tagged_user',
-    'tagged_all_traders',
-    'on_new_follow',
-    'contract_from_followed_user',
-    'user_liked_your_content',
-  ],
+  // Mentions are off for now (dev-docs/mentions-composer.md): their two
+  // rows come back with them. Saved choices are kept.
+  subscriptionTypes: ['on_new_follow', 'contract_from_followed_user', 'user_liked_your_content'],
 }
 // Admins also hear of each Nomination; for anyone else it never comes.
 const invitations = (isAdmin: boolean): NotificationSectionData => ({

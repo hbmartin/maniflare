@@ -7,6 +7,7 @@ import {
   formatMoney,
   formatMoneyChange,
   formatMoneyNoMoniker,
+  formatMoneyAtMost,
   formatMoneyPrecise,
   formatMoneyWithDecimals,
   formatNumber,
@@ -105,6 +106,16 @@ describe('formatChance', () => {
     expect(formatChance(0.003)).toBe('<1%')
     expect(formatChance(0.997)).toBe('>99%')
     expect(formatChance(1)).toBe('100%')
+  })
+})
+
+describe('formatMoneyAtMost', () => {
+  it('rounds a limit down to the cent, so the amount named is always allowed', () => {
+    expect(formatMoneyAtMost(12.349)).toBe(`${mana}12.34`)
+    expect(formatMoneyAtMost(9.999)).toBe(`${mana}9.99`)
+    expect(formatMoneyAtMost(1_000)).toBe(`${mana}1,000.00`)
+    // A cent held exactly in floating point stays whole.
+    expect(formatMoneyAtMost(0.29)).toBe(`${mana}0.29`)
   })
 })
 

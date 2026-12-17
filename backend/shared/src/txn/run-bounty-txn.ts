@@ -1,7 +1,7 @@
 import { APIError } from 'common/api/utils'
 import { BountiedQuestionContract } from 'common/contract'
 import { BountyAddedTxn, BountyAwardedTxn, BountyCanceledTxn } from 'common/txn'
-import { formatMoney } from 'common/util/format'
+import { formatMoneyAtMost, formatMoneyPrecise } from 'common/util/format'
 import { createSupabaseDirectClient, SupabaseTransaction } from 'shared/supabase/init'
 import { updateData } from 'shared/supabase/utils'
 import { getContract, getUser } from 'shared/utils'
@@ -59,7 +59,8 @@ export async function runAwardBountyTxn(
   if (bountyLeft < amount) {
     throw new APIError(
       400,
-      `Only ${formatMoney(bountyLeft)} of this bounty is left to give, less than ${formatMoney(amount)}`
+      `Only ${formatMoneyAtMost(bountyLeft)} of this bounty is left to give, less than ${formatMoneyPrecise(amount)}`,
+      { max: bountyLeft, needed: amount }
     )
   }
   const txn = await runTxn(tx, txnData)

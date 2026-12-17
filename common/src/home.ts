@@ -9,7 +9,8 @@ export type NeedsYouMarket = {
   creatorUsername: string
   question: string
   closeTime: number
-  traders: number
+  /** The Members holding shares in an outcome that hasn't settled. */
+  waiting: number
   /** The Member's Position, for a market of theirs that closes soon. */
   position?: RowPosition
 }
@@ -36,11 +37,15 @@ export type HomeSummary = {
   /** Days in a row with a bet, and whether today's bet is in. */
   streak: number
   streakToday: boolean
+  /**
+   * Whether each step is done; null for a step the Member can't take: one
+   * an active ban blocks, or Invite when the Invitation policy doesn't let
+   * them invite.
+   */
   checklist: {
-    bet: boolean
-    comment: boolean
-    create: boolean
-    /** Null when the Invitation policy doesn't let the Member invite. */
+    bet: boolean | null
+    comment: boolean | null
+    create: boolean | null
     invite: boolean | null
   }
 }

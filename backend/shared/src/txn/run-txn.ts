@@ -3,7 +3,7 @@ import { keyBy } from 'lodash'
 import { APIError } from 'common/api/utils'
 import type { Insert } from 'common/db/types'
 import { Txn } from 'common/txn'
-import { formatMoney } from 'common/util/format'
+import { formatMoneyAtMost, formatMoneyPrecise } from 'common/util/format'
 import { removeUndefinedProps } from 'common/util/object'
 import { randomHex } from 'common/util/random'
 import { SupabaseDirectClient } from 'shared/supabase/init'
@@ -72,7 +72,8 @@ export async function runTxns(
       if (from && from.balance < 0)
         throw new APIError(
           403,
-          `Insufficient balance: needed ${formatMoney(t.amount)} but had ${formatMoney(from.balance + t.amount)}`
+          `Insufficient balance: needed ${formatMoneyPrecise(t.amount)} but had ${formatMoneyAtMost(from.balance + t.amount)}`,
+          { needed: t.amount, balance: from.balance + t.amount }
         )
     }
   }

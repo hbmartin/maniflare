@@ -9,7 +9,6 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
-import type { JSONContent } from '@tiptap/core'
 
 import type { Contract } from 'common/contract'
 import type { MarketDraft } from 'common/drafts'
@@ -270,7 +269,7 @@ export const reviews = sqliteTable(
     marketId: text('market_id').notNull(),
     vendorId: text('vendor_id').notNull(),
     rating: real('rating').notNull(),
-    content: text('content', { mode: 'json' }).$type<JSONContent>(),
+    content: text('content', { mode: 'json' }).$type<string>(),
     createdTime: integer('created_time').notNull().default(nowMs()),
   },
   (t) => [primaryKey({ columns: [t.reviewerId, t.marketId] })]

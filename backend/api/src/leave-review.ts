@@ -1,6 +1,5 @@
 import { APIError, type APIHandler } from 'api/helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from 'api/helpers/rate-limit'
-import { parseJsonContentToText } from 'common/util/parse'
 import {
   createMarketReviewedNotification,
   createMarketReviewUpdatedNotification,
@@ -41,7 +40,8 @@ export const leaveReview: APIHandler<'leave-review'> = onlyUsersWhoCanPerformAct
        values ($1, $2, $3, $4, $5)
        on conflict (market_id, reviewer_id) do update
        set rating = $4, content = $5`,
-      [marketId, auth.uid, creatorId, rating, review]
+      // A JSON column: the text goes in as a JSON string.
+      [marketId, auth.uid, creatorId, rating, review ? JSON.stringify(review) : null]
     )
 
     // Don't notify users of 1 or 2 star reviews
@@ -52,7 +52,7 @@ export const leaveReview: APIHandler<'leave-review'> = onlyUsersWhoCanPerformAct
           reviewer,
           contract,
           rating,
-          parseJsonContentToText(review ?? ''),
+          review ?? '',
           pg
         )
       } else {
@@ -61,7 +61,7 @@ export const leaveReview: APIHandler<'leave-review'> = onlyUsersWhoCanPerformAct
           reviewer,
           contract,
           rating,
-          parseJsonContentToText(review ?? ''),
+          review ?? '',
           pg
         )
       }

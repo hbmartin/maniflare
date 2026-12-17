@@ -18,7 +18,8 @@ export function ContractsTable(props: {
           key={contract.id}
           contract={contract}
           details={details.get(contract.id)}
-          actions={actions?.(contract)}
+          // Given the live market, so they act on what the card shows.
+          actions={actions}
         />
       ))}
     </ul>
