@@ -169,6 +169,8 @@ test('Home shows your line, what needs you and the club’s latest above the mar
     })
 
     await test.step('opening a market clears its dot', async () => {
+      // Back to the Open tab, where the unseen market is.
+      await page.goto('/')
       await row(unseen).getByRole('link').click()
       await expect(page).toHaveURL(unseen.path)
       await expect(page.getByRole('heading', { level: 1, name: unseen.question })).toBeVisible()

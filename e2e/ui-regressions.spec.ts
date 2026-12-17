@@ -299,8 +299,8 @@ test('opens Account from a missing profile on desktop and mobile', async ({ page
   await expect(page.locator('html')).toHaveClass(/\bdark\b/)
   await page.reload()
   await expect(theme).toHaveValue('dark')
-  await page.getByRole('main').getByRole('link', { name: 'Explore' }).click()
-  await expect(page).toHaveURL(/\/club$/)
+  // Settings has no Explore link: Markets and the Club are in the nav.
+  await expect(page.getByRole('main').getByRole('link', { name: 'Explore' })).toHaveCount(0)
 })
 
 async function watchNavigationAnimation(link: Locator) {

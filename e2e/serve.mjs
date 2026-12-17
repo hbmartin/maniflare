@@ -75,6 +75,7 @@ const vars = {
     'me-performance@e2e.test',
     'ui-club@e2e.test',
     'ui-club-author@e2e.test',
+    'ui-club-redirects@e2e.test',
     'deactivated@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',

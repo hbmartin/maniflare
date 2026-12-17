@@ -741,12 +741,13 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     const pages: [string, Locator][] = [
       ['/', question],
       [marketPath, question],
-      ['/operator', tab.getByText('@operator', { exact: true }).first()],
+      // A profile's header; it shows @username only when the name differs.
+      ['/operator', tab.getByText(/^Joined /).first()],
       // Shown once the signed-in notifications have mounted.
       ['/inbox', tab.getByRole('tab', { name: 'All' })],
       ['/club', question],
       // The member's profile.
-      ['/invite', tab.getByText('@invite', { exact: true }).first()],
+      ['/invite', tab.getByText(/^Joined /).first()],
     ]
     for (const [path, loaded] of pages) {
       await expectPageIdle(tab, path, loaded)
@@ -1188,7 +1189,7 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
   await test.step('Invites stays while a page checks it, and while a nomination is pending', async () => {
     const openProfile = async () =>
       (await openAvatarMenu(user)).getByRole('menuitem', { name: 'Your profile' }).click()
-    const profile = user.getByText('@invite', { exact: true }).first()
+    const profile = user.getByText(/^Joined /).first()
     await user.bringToFront()
     await expectInvitesInMenu(user, true)
 

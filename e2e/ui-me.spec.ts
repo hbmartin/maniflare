@@ -71,7 +71,8 @@ test('My bets shows the portfolio, each tab with its totals, and the History', a
   await expect(page.getByRole('heading', { level: 1, name: 'My bets' })).toBeVisible()
   const money = page.getByRole('region', { name: 'Your money' })
   for (const figure of ['Net worth', 'Balance', 'In positions', 'Betting profit', 'Total gain'])
-    await expect(money.locator('dt').filter({ hasText: figure })).toBeVisible()
+    // A term's info tip mentions the other figures, so match its start.
+    await expect(money.locator('dt').filter({ hasText: new RegExp(`^${figure}`) })).toBeVisible()
   // The old way to the portfolio and the footer links are gone.
   await expect(page.getByRole('link', { name: /Balance & net worth|Portfolio/ })).toHaveCount(0)
 
@@ -101,7 +102,8 @@ test('My bets shows the portfolio, each tab with its totals, and the History', a
   await page.goto('/me/bets?tab=History')
   await expect(views.getByRole('link', { name: 'History' })).toHaveAttribute('aria-current', 'page')
   const history = page.getByRole('region', { name: 'History' })
-  await expect(history.getByRole('status')).toContainText('Net change')
+  // A spinner is a status too while the log loads.
+  await expect(history.getByRole('status').filter({ hasText: 'Net change' })).toBeVisible()
 })
 
 test('a profile is the same for every viewer, with four tabs and old addresses redirected', async ({

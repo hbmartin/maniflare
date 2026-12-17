@@ -162,8 +162,9 @@ module.exports = {
       { source: '/me/account', destination: '/settings', permanent: true },
       { source: '/calculator', destination: '/how-it-works#simulator', permanent: true },
       // `club` is a reserved username: /club/calibration is the Club's tab.
+      // The lookahead sees the rest of the path, so it checks for "club/".
       {
-        source: '/:username((?!club$)[^/]+)/calibration',
+        source: '/:username((?!club/)[^/]+)/calibration',
         destination: '/:username/performance',
         permanent: true,
       },

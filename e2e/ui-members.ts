@@ -36,6 +36,7 @@ const visitorAddresses = {
   // The Club (ui-club.spec.ts).
   club: '10.0.6.1',
   'club-author': '10.0.6.2',
+  'club-redirects': '10.0.6.3',
   // Stage 3, Shell and Inbox: a range of its own.
   'shell-nav': '10.0.2.101',
   'shell-phone': '10.0.2.102',
