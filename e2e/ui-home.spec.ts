@@ -36,7 +36,7 @@ async function post(page: Page, path: string, data: object) {
   expect(response.ok(), await response.text()).toBe(true)
 }
 
-test('Home shows your line, what needs you and the club’s latest above the markets', async ({
+test('Home shows your line and what needs you above the markets, and the club’s latest after five', async ({
   page,
   browser,
   baseURL,
@@ -79,6 +79,37 @@ test('Home shows your line, what needs you and the club’s latest above the mar
       await expect(checklist).toContainText('Place a bet, done')
       await expect(checklist).toContainText('Create a market, to do')
       await expect(checklist).toContainText('quest bonus')
+
+      // Folded, it's one row naming the next step, and the markets reach a
+      // phone's first screen. The server renders it folded from then on.
+      const toggle = checklist.getByRole('button', { name: /^Get started/ })
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      await toggle.click()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      await expect(toggle).toContainText('Next: create a market')
+      await expect(checklist.getByText('Place a bet, done')).toBeHidden()
+      await page.setViewportSize({ width: 390, height: 664 })
+      await expect(rows.first()).toBeInViewport()
+      const rendered = await browser.newContext({
+        baseURL,
+        storageState: await page.context().storageState(),
+        javaScriptEnabled: false,
+      })
+      try {
+        const document = await rendered.newPage()
+        await document.goto('/')
+        const served = document.getByRole('button', { name: /^Get started/ })
+        await expect(served).toHaveAttribute('aria-expanded', 'false')
+        await expect(served).toContainText('Next: create a market')
+      } finally {
+        await rendered.close()
+      }
+      await page.reload()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      await expect(rows.first()).toBeInViewport()
+      await page.setViewportSize({ width: 390, height: 844 })
+      await toggle.click()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
       await checklist.getByRole('button', { name: 'Dismiss get started' }).click()
       await expect(checklist).toBeHidden()
       await page.reload()
@@ -96,9 +127,16 @@ test('Home shows your line, what needs you and the club’s latest above the mar
       await expect(needsYou.getByRole('link', { name: /^Resolve/ })).toHaveCount(0)
     })
 
-    await test.step('the club’s latest links to the rest', async () => {
+    await test.step('the club’s latest follows the fifth market and links to the rest', async () => {
       const latest = page.getByRole('region', { name: 'Latest in the club' })
       await expect(latest.getByRole('listitem')).toHaveCount(3)
+      const above = await latest.evaluate(
+        (section) =>
+          Array.from(document.querySelectorAll('li[data-market-id]')).filter(
+            (row) => row.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING
+          ).length
+      )
+      expect(above).toBe(Math.min(5, await rows.count()))
       await expect(latest.getByRole('link', { name: 'See all club activity' })).toHaveAttribute(
         'href',
         '/club'
@@ -116,16 +154,49 @@ test('Home shows your line, what needs you and the club’s latest above the mar
       for (const item of await rows.all()) await expect(item.getByRole('link')).toHaveCount(1)
     })
 
-    await test.step('the sort control shows the order', async () => {
-      const sort = page.getByRole('combobox', { name: 'Sort by' })
+    await test.step('a phone gives the tabs the row and sorts in More filters', async () => {
+      // All four tabs fit, with nothing beside them.
+      for (const name of ['Open', 'Closing soon', 'Following', 'Resolved'])
+        await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
+      await expect(page.getByRole('combobox', { name: 'Sort by' })).toHaveCount(0)
+
+      await page.getByRole('button', { name: 'More filters' }).click()
+      const dialog = page.getByRole('dialog', { name: 'More filters' })
+      const sort = dialog.getByRole('combobox', { name: 'Sort by' })
       await expect(sort).toHaveValue('newest')
-      await expect(sort.locator('option:checked')).toHaveText('Newest')
       await sort.selectOption('most-popular')
+      await dialog.getByRole('button', { name: 'Apply filters' }).click()
       await expect(page).toHaveURL((url) => url.searchParams.get('s') === 'most-popular')
       await expect(page.getByRole('button', { name: 'Open', exact: true })).toHaveAttribute(
         'aria-pressed',
         'true'
       )
+      // The sort the Member chose shows with the filters, and can go.
+      const chosen = page.getByRole('button', { name: 'Remove sort Most traders' })
+      await expect(chosen).toBeVisible()
+      await chosen.click()
+      await expect(page).toHaveURL((url) => (url.searchParams.get('s') ?? 'newest') === 'newest')
+      await expect(chosen).toHaveCount(0)
+
+      // Scrolled to the end, only the tabs stay in view. The new results
+      // bring the list's start back into view when they land, so scroll
+      // again until they have.
+      await page.setViewportSize({ width: 390, height: 664 })
+      await expect(async () => {
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+        await expect(page.getByRole('searchbox', { name: 'Search markets' })).not.toBeInViewport({
+          timeout: 1000,
+        })
+      }).toPass()
+      await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeInViewport()
+      await page.evaluate(() => window.scrollTo(0, 0))
+
+      // Wider screens keep the sort beside the tabs.
+      await page.setViewportSize({ width: 1024, height: 844 })
+      const inline = page.getByRole('combobox', { name: 'Sort by' })
+      await expect(inline).toHaveValue('newest')
+      await expect(inline.locator('option:checked')).toHaveText('Newest')
+      await page.setViewportSize({ width: 390, height: 844 })
     })
 
     await test.step('resolved rows give the outcome, your result and the biggest winner', async () => {
@@ -151,7 +222,7 @@ test('Home shows your line, what needs you and the club’s latest above the mar
       const bar = page.getByRole('navigation', { name: 'Bottom navigation' })
       const applyBox = (await apply.boundingBox())!
       expect(applyBox.y + applyBox.height).toBeLessThanOrEqual((await bar.boundingBox())!.y)
-      await expect(dialog.getByRole('combobox', { name: 'Sort by' })).toHaveCount(0)
+      await expect(dialog.getByRole('combobox', { name: 'Sort by' })).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(dialog).toBeHidden()
     })

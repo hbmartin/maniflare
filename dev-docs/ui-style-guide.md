@@ -29,6 +29,15 @@ How martins.club writes what Members read. The words themselves are defined in `
 - No exclamation marks in interface text.
 - An empty state says why it is empty and gives one next step. "Clear your filters" appears only when filters are set.
 
+## Layout
+
+- On a 390×664 phone, a page's main content and its main action show on the first screen: Home's markets, a market's **Chance** and Bet buttons. Summaries, onboarding and activity fold or follow them. Home's Needs you shows two rows, then the rest on request; Get started folds to one line; Latest in the Club comes after the fifth market.
+- A section a Member folds or opens stays as they left it in that browser, in a cookie the server reads (see Speed).
+- At most one row is pinned on a phone. On Markets it is the tabs; search and Sort scroll away, and Sort lives in Filters below 640px, where a sort other than the view's own shows with the filters.
+- A market page reads top down as a Member decides: the question, who made it and when it closes, a closed note, the **Chance** and Bet buttons (or the answers, or the kind's own panel), how it resolves, their **Position**, then the chart. Kinds that draw their chart above their panel keep it there. The rules show two lines on a phone and four on wider screens, with More.
+- Tools for those who run a market (its creator, Mods, Admins) sit in one labelled Manage menu in the header, not above the content. An action a Member must not miss stays in view: Resolve on a closed market's note, Add rules in an empty rules box.
+- Below 1024px, a yes/no or two-answer market keeps its bet in reach: once the Bet buttons scroll away, a bar above the bottom navigation stands in for them. It gives way to dialogs, the resolve panel and typing.
+
 ## Motion
 
 - Motion marks a change a Member made or is watching: the **Chance** rolls to its new value, the **Balance** counts, the Bet buttons press in, a new **Position** card slides in, a tab's underline slides. It never delays content: a chart shows its data at once, with no draw-in.

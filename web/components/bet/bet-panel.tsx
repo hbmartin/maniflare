@@ -210,7 +210,7 @@ export function BuyPanel(
   )
 }
 
-export const BuyPanelBody = (
+const BuyPanelBody = (
   props: BuyPanelProps & {
     outcome?: BinaryOutcomes
     setOutcome: (outcome: 'YES' | 'NO') => void

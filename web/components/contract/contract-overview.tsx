@@ -31,11 +31,14 @@ import { getDefaultGraphedAnswerIds } from 'common/multi-chart'
 import { Period, periodDurations } from 'common/period'
 import { NEW_GRAPH_COLOR } from 'common/src/number'
 import { type ChartAnnotation } from 'common/chart-annotation'
-import { formatMoney } from 'common/util/format'
+import { formatMoney, formatPercent } from 'common/util/format'
 import { searchInAny } from 'common/util/search-text'
 import { isEqual } from 'lodash'
 import { ChartBarIcon } from '@heroicons/react/24/outline'
-import { BinaryMultiAnswersPanel } from 'web/components/answers/binary-multi-answers-panel'
+import {
+  BinaryMultiAnswersPanel,
+  versusOutcome,
+} from 'web/components/answers/binary-multi-answers-panel'
 import { NumberDistributionChart, NumericBetPanel } from 'web/components/answers/numeric-bet-panel'
 import {
   BinaryResolutionOrChance,
@@ -49,6 +52,7 @@ import { SizedContainer } from 'web/components/sized-container'
 import { useAnnotateChartTools } from 'web/hooks/use-chart-annotations'
 
 import { useUser } from 'web/hooks/use-user'
+import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 import { createValueStore } from 'web/hooks/use-value-store'
 import {
   AnswersResolvePanel,
@@ -71,7 +75,8 @@ import { PollPanel } from '../poll/poll-panel'
 import { AlertBox } from '../widgets/alert-box'
 import { GradientContainer } from '../widgets/gradient-container'
 import { ChanceRoll } from '../motion/chance-roll'
-import { BetDialog } from '../bet/bet-dialog'
+import { BetDialog, MultiBetDialog } from '../bet/bet-dialog'
+import { StickyBetBar } from './sticky-bet-bar'
 import { isAdminOrMod } from 'common/user'
 
 // The other kinds of market draw their charts with d3, which comes in its own
@@ -129,6 +134,9 @@ export const ContractOverview = memo(
     // A resolved yes/no or multiple-choice market's results card, around the
     // chart it is given, in place of its bet buttons.
     renderResults?: (chart: ReactNode) => ReactNode
+    // How the market resolves: straight after the bet buttons, answers or
+    // panel (or the resolve panel, when it is open), before the position.
+    rules?: ReactNode
   }) => {
     const {
       betPoints,
@@ -151,6 +159,8 @@ export const ContractOverview = memo(
       userHasBet: props.userHasBet,
       positionCard,
       renderResults,
+      rules: props.rules,
+      hideBetBar: showResolver || showUnresolver,
     }
     switch (contract.outcomeType) {
       case 'BINARY':
@@ -173,6 +183,7 @@ export const ContractOverview = memo(
               betPoints={betPoints as any}
               resolutionRating={resolutionRating}
             />
+            {props.rules}
             {positionCard}
           </>
         )
@@ -230,6 +241,7 @@ export const ContractOverview = memo(
               resolutionRating={resolutionRating}
               onAnswerCommentClick={onAnswerCommentClick}
             />
+            {props.rules}
             {positionCard}
           </>
         )
@@ -246,6 +258,7 @@ export const ContractOverview = memo(
               resolutionRating={resolutionRating}
               onAnswerCommentClick={onAnswerCommentClick}
             />
+            {props.rules}
             {positionCard}
           </>
         )
@@ -261,6 +274,7 @@ export const ContractOverview = memo(
               onAnswerCommentClick={onAnswerCommentClick}
               chartAnnotations={chartAnnotations}
             />
+            {props.rules}
             {positionCard}
           </>
         )
@@ -268,13 +282,24 @@ export const ContractOverview = memo(
         return (
           <>
             <StonkOverview contract={contract} betPoints={betPoints as any} />
+            {props.rules}
             {positionCard}
           </>
         )
       case 'BOUNTIED_QUESTION':
-        return <BountyPanel contract={contract} />
+        return (
+          <>
+            <BountyPanel contract={contract} />
+            {props.rules}
+          </>
+        )
       case 'POLL':
-        return <PollPanel contract={contract} />
+        return (
+          <>
+            <PollPanel contract={contract} />
+            {props.rules}
+          </>
+        )
       default:
         return <AlertBox title="Invalid market" />
     }
@@ -286,6 +311,9 @@ type HistoryControls = {
   userHasBet: boolean
   positionCard?: ReactNode
   renderResults?: (chart: ReactNode) => ReactNode
+  rules?: ReactNode
+  // A resolve panel is open: the sticky bet bar stays away.
+  hideBetBar?: boolean
 }
 
 // The Position card's place: straight after the bet buttons on phones, and
@@ -307,7 +335,11 @@ type BinaryOverviewProps = HistoryControls & {
 function BinaryOverview(props: BinaryOverviewProps) {
   const { contract, resolutionRating, totalBets } = props
   const user = useUser()
-  const [outcome, setOutcome] = useState<'YES' | 'NO'>()
+  // The bet dialog's side, and where it was opened from.
+  const [betting, setBetting] = useState<{ outcome: 'YES' | 'NO'; from: string }>()
+  // The chance and bet buttons, which the sticky bar stands in for once they
+  // scroll out of view.
+  const [inline, setInline] = useState<HTMLElement | null>(null)
   const canBet =
     tradingAllowed(contract) &&
     !(contract.creatorBannedFromBetting && contract.creatorId === user?.id)
@@ -327,11 +359,13 @@ function BinaryOverview(props: BinaryOverviewProps) {
       <>
         {props.renderResults(chart)}
         {resolutionRating}
+        {props.rules}
       </>
     )
+  const chance = formatPercent(getDisplayProbability(contract))
   return (
     <>
-      <div className="grid min-w-0 items-center gap-3 pt-1 sm:grid-cols-2 sm:gap-6">
+      <div ref={setInline} className="grid min-w-0 items-center gap-3 pt-1 sm:grid-cols-2 sm:gap-6">
         <div>
           {contract.isResolved ? (
             <BinaryResolutionOrChance contract={contract} />
@@ -371,7 +405,7 @@ function BinaryOverview(props: BinaryOverviewProps) {
               type="button"
               aria-haspopup="dialog"
               className="motion-press flex-1 rounded-xl bg-teal-700 px-3 py-3 text-lg font-semibold text-white hover:bg-teal-800 dark:text-teal-50"
-              onClick={() => setOutcome('YES')}
+              onClick={() => setBetting({ outcome: 'YES', from: 'bet panel' })}
             >
               Bet YES
             </button>
@@ -379,25 +413,50 @@ function BinaryOverview(props: BinaryOverviewProps) {
               type="button"
               aria-haspopup="dialog"
               className="motion-press flex-1 rounded-xl bg-scarlet-700 px-3 py-3 text-lg font-semibold text-white hover:bg-scarlet-800 dark:text-scarlet-50"
-              onClick={() => setOutcome('NO')}
+              onClick={() => setBetting({ outcome: 'NO', from: 'bet panel' })}
             >
               Bet NO
             </button>
-            {outcome && (
+            {betting && (
               <BetDialog
                 contract={contract}
-                initialOutcome={outcome}
-                trackingLocation="bet panel"
+                initialOutcome={betting.outcome}
+                trackingLocation={betting.from}
                 open
                 setOpen={(open) => {
-                  if (!open) setOutcome(undefined)
+                  if (!open) setBetting(undefined)
                 }}
               />
             )}
           </Row>
         )}
       </div>
+      <StickyBetBar
+        watched={inline}
+        enabled={canBet && !contract.isResolved && !betting && !props.hideBetBar}
+        chance={
+          <>
+            <span className="text-primary-700 text-2xl font-bold tabular-nums">{chance}</span>{' '}
+            <span className="text-ink-700">chance</span>
+          </>
+        }
+        options={[
+          {
+            name: 'Bet YES',
+            label: 'Bet YES',
+            className: 'bg-teal-700 text-white dark:text-teal-50',
+            onClick: () => setBetting({ outcome: 'YES', from: 'sticky bet bar' }),
+          },
+          {
+            name: 'Bet NO',
+            label: 'Bet NO',
+            className: 'bg-scarlet-700 text-white dark:text-scarlet-50',
+            onClick: () => setBetting({ outcome: 'NO', from: 'sticky bet bar' }),
+          },
+        ]}
+      />
       <NextMarketPrompt contract={contract} placement="panel" />
+      {props.rules}
       <PositionSlot>{props.positionCard}</PositionSlot>
       {chart}
     </>
@@ -582,6 +641,7 @@ const ChoiceOverview = (
           />
         </>
       )}
+      {props.rules}
       <PositionSlot>{props.positionCard}</PositionSlot>
       {!results && (
         <>
@@ -908,6 +968,14 @@ const BinaryChoiceOverview = (
   }
 ) => {
   const { contract, showResolver, resolutionRating, setShowResolver } = props
+  const user = useUser()
+  // The bet dialog's side, and where it was opened from.
+  const [betting, setBetting] = useState<{ outcome: 'YES' | 'NO'; from: string }>()
+  // The answers, which the sticky bar stands in for once they scroll away.
+  const [inline, setInline] = useState<HTMLElement | null>(null)
+  const canBet =
+    tradingAllowed(contract) &&
+    !(contract.creatorBannedFromBetting && contract.creatorId === user?.id)
   // Both answers, each with its line.
   const graphedAnswerIds = useMemo(() => contract.answers.map((a) => a.id), [contract.answers])
   const chart = (
@@ -932,11 +1000,51 @@ const BinaryChoiceOverview = (
           <AnswersResolvePanel contract={contract} onClose={() => setShowResolver(false)} />
         </GradientContainer>
       ) : (
-        <>
+        <div ref={setInline} className="flex flex-col gap-3">
           {resolutionRating}
-          <BinaryMultiAnswersPanel contract={contract} />
-        </>
+          <BinaryMultiAnswersPanel
+            contract={contract}
+            onBet={(outcome) => setBetting({ outcome, from: 'answer rows' })}
+          />
+        </div>
       )}
+      {betting && (
+        <MultiBetDialog
+          contract={contract}
+          initialOutcome={betting.outcome}
+          trackingLocation={betting.from}
+          open
+          setOpen={(open) => {
+            if (!open) setBetting(undefined)
+          }}
+        />
+      )}
+      <StickyBetBar
+        watched={inline}
+        enabled={canBet && !contract.isResolved && !betting && !props.hideBetBar}
+        chance={null}
+        options={contract.answers.map((answer) => {
+          const outcome = versusOutcome(contract, answer)
+          const chance = formatPercent(answer.prob)
+          return {
+            name: `Bet on ${answer.text}, ${chance}`,
+            label: (
+              <>
+                <span
+                  aria-hidden
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ background: getAnswerColor(answer) }}
+                />
+                <span className="min-w-0 truncate">{answer.text}</span>
+                <span className="shrink-0 tabular-nums">{chance}</span>
+              </>
+            ),
+            className: 'border-ink-300 text-ink-1000 border',
+            onClick: () => setBetting({ outcome, from: 'sticky bet bar' }),
+          }
+        })}
+      />
+      {props.rules}
       <PositionSlot>{props.positionCard}</PositionSlot>
       {!results && (
         <>

@@ -15,7 +15,7 @@ import { MOD_ACTION_TEXT_CLASS } from '../moderation/mod-action'
 type TopicRowProps = {
   contract: { id: string; creatorId: string }
   topics: Topic[]
-  // Set when the Manage bar opens the topics editor; its own button then
+  // Set when the Manage menu opens the topics editor; its own button then
   // shows only for a topic's admins who don't have the bar.
   editOpen?: boolean
   setEditOpen?: (open: boolean) => void

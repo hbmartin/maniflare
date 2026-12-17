@@ -14,8 +14,8 @@ import { updateMarket } from 'web/lib/api/api'
 import { ModActionBadge } from '../moderation/mod-action'
 
 /**
- * Opens the market's banner at full size. Changing it is the Manage bar's
- * Image button, so this one only shows it, for editors too: two ways to edit
+ * Opens the market's banner at full size. Changing it is the Manage menu's
+ * Image item, so this one only shows it, for editors too: two ways to edit
  * one image, one of them over the image, read as two different things.
  */
 export function ChangeBannerButton(props: { contract?: Contract; className?: string }) {

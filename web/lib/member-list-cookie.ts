@@ -13,12 +13,16 @@ export function memberListCookie(name: string) {
     ids,
     has: (cookieHeader: string | undefined, userId: string) => ids(cookieHeader).includes(userId),
     /** Add the Member, in this browser. */
-    add(userId: string) {
-      // Ids are letters and digits; anything else in the cookie is dropped.
-      const listed = [...ids(document.cookie), userId].filter((id) => /^[A-Za-z0-9]+$/.test(id))
-      const value = [...new Set(listed)].slice(-10).join('.')
-      const secure = window.location.protocol === 'https:' ? '; Secure' : ''
-      document.cookie = `${name}=${value}; Path=/; Max-Age=${YEAR_SECONDS}; SameSite=Lax${secure}`
-    },
+    add: (userId: string) => write([...ids(document.cookie), userId]),
+    /** Take the Member out, in this browser. */
+    remove: (userId: string) => write(ids(document.cookie).filter((id) => id !== userId)),
+  }
+
+  function write(listed: string[]) {
+    // Ids are letters and digits; anything else in the cookie is dropped.
+    const kept = listed.filter((id) => /^[A-Za-z0-9]+$/.test(id))
+    const value = [...new Set(kept)].slice(-10).join('.')
+    const secure = window.location.protocol === 'https:' ? '; Secure' : ''
+    document.cookie = `${name}=${value}; Path=/; Max-Age=${YEAR_SECONDS}; SameSite=Lax${secure}`
   }
 }

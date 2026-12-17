@@ -16,10 +16,10 @@ import { LATEST_COUNT, latestActivityParams, latestItems, type LatestItem } from
 import { LatestSkeleton } from './latest-skeleton'
 
 /**
- * Latest in the club (decision Q22): the three newest Activity items, and a
- * link to the rest at /club. Hidden when the Club has none. The page renders
- * with them; they're read again once the Member's blocks have loaded, and
- * when the page is shown again.
+ * Latest in the club, after Home's fifth market: the three newest Activity
+ * items, and a link to the rest at /club. Hidden when the Club has none. The
+ * page renders with them; they're read again once the Member's blocks have
+ * loaded, and when the page is shown again.
  */
 export function LatestInClub(props: { rendered?: APIResponse<'get-site-activity'> }) {
   const privateUser = usePrivateUser()

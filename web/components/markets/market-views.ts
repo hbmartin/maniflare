@@ -4,8 +4,9 @@ import {
   type Sort,
 } from 'web/components/search/search-filters'
 
-// Home's tabs and its sort (decision Q23): which tab a search is, what a tab
-// sets, and the sorts the visible control offers.
+// Home's tabs and its sort: which tab a search is, what a tab sets, and the
+// sorts on offer. Wider screens show the sort beside the tabs; on a phone it
+// sits in More filters, and one the Member chose shows with the filters.
 
 export const MARKET_VIEWS = ['Open', 'Closing soon', 'Following', 'Resolved'] as const
 type MarketView = (typeof MARKET_VIEWS)[number]
@@ -70,4 +71,22 @@ export function sortOptions(params: SearchParams) {
   if (options.some((o) => o.value === params.s)) return options
   const other = SEARCH_SORT_OPTIONS.find((o) => o.value === params.s)
   return other ? [...options, { value: params.s, label: other.label }] : options
+}
+
+/**
+ * The sort's label when it isn't the one the search's tab starts with, as
+ * the Member chose it. Following has no sort to choose.
+ */
+export function chosenSort(params: SearchParams): string | undefined {
+  if (params.t) return undefined
+  const view = activeView(params)
+  const start = view && view !== 'Following' ? VIEW_SEARCH[view].s : 'newest'
+  if (params.s === start) return undefined
+  return sortOptions(params).find((o) => o.value === params.s)?.label
+}
+
+/** The change back to the sort the search's tab starts with. */
+export function startingSort(params: SearchParams): Partial<SearchParams> {
+  const view = activeView(params)
+  return { s: view && view !== 'Following' ? VIEW_SEARCH[view].s : 'newest' }
 }

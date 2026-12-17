@@ -1,7 +1,8 @@
+import { ChevronDownIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { uniq } from 'lodash'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 
 import { QUEST_DETAILS } from 'common/quest'
 import { formatMoney } from 'common/util/format'
@@ -24,36 +25,64 @@ const STEPS: Record<StepKey, { title: string; hint: string; href?: string }> = {
 }
 
 /**
- * The Get started checklist (decision Q22): a new Member's first steps,
- * with the quest bonus for creating a market. Hidden when every step is done
- * or the Member dismisses it.
+ * The Get started checklist: a new Member's first steps, with the quest
+ * bonus for creating a market. It shows open until every step is done; the
+ * Member can fold it to one row that names the next step, or dismiss it.
  */
-export function GetStarted(props: { steps: Step[]; onDismiss: () => void }) {
-  const { steps, onDismiss } = props
+export function GetStarted(props: {
+  steps: Step[]
+  folded: boolean
+  onFold: (folded: boolean) => void
+  onDismiss: () => void
+}) {
+  const { steps, folded, onFold, onDismiss } = props
   const done = steps.filter((step) => step.done).length
+  const next = steps.find((step) => !step.done)
   const fresh = useFreshChecks(steps)
+  const listId = useId()
   return (
     <section
       aria-labelledby="get-started-title"
-      className="bg-canvas-0 border-ink-200 rounded-2xl border px-4 py-3"
+      className="bg-canvas-0 border-ink-200 rounded-2xl border px-4 py-1"
     >
       <div className="flex items-center gap-3">
-        <h2 id="get-started-title" className={SECTION_HEADING_CLASS}>
-          Get started
+        <h2 className={clsx(SECTION_HEADING_CLASS, 'min-w-0 flex-1')}>
+          <button
+            type="button"
+            aria-expanded={!folded}
+            aria-controls={listId}
+            onClick={() => onFold(!folded)}
+            className="flex min-h-11 w-full min-w-0 items-center gap-x-2 text-left"
+          >
+            <span id="get-started-title" className="shrink-0">
+              Get started
+            </span>
+            <span className="text-ink-600 shrink-0 text-sm font-normal tabular-nums">
+              {done} of {steps.length} done
+            </span>
+            {folded && next && (
+              <span className="text-ink-600 min-w-0 truncate text-sm font-normal">
+                · Next: {STEPS[next.key].title.toLowerCase()}
+              </span>
+            )}
+            <ChevronDownIcon
+              aria-hidden
+              className={clsx('text-ink-600 ml-auto h-5 w-5 shrink-0', !folded && 'rotate-180')}
+            />
+          </button>
         </h2>
-        <span className="text-ink-600 text-sm tabular-nums">
-          {done} of {steps.length} done
-        </span>
-        <button
-          type="button"
-          onClick={onDismiss}
-          aria-label="Dismiss get started"
-          className="text-primary-700 ml-auto min-h-11 text-sm font-semibold"
-        >
-          Dismiss
-        </button>
+        {!folded && (
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label="Dismiss get started"
+            className="text-primary-700 min-h-11 shrink-0 text-sm font-semibold"
+          >
+            Dismiss
+          </button>
+        )}
       </div>
-      <ol className="grid gap-x-6 sm:grid-cols-2">
+      <ol id={listId} hidden={folded} className="grid gap-x-6 pb-2 sm:grid-cols-2">
         {steps.map(({ key, done }) => {
           const { title, hint, href } = STEPS[key]
           return (

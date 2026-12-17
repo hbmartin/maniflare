@@ -223,11 +223,8 @@ test('Markets separates deadlines and personal follows and opens one link per ro
     await expect(history).toBeVisible()
     await expect(page.getByRole('radio', { name: 'All', exact: true })).toBeChecked()
     // Market tools load on demand and should still work on the first visit.
-    await page
-      .getByRole('main')
-      .getByRole('button', { name: 'Open options', exact: true })
-      .first()
-      .click()
+    // Members here are Admins, so the header's menu is Manage.
+    await page.getByRole('button', { name: 'Manage', exact: true }).click()
     await page.getByRole('menuitem', { name: 'See info' }).click()
     const info = page.getByRole('dialog').getByText('Market created', { exact: true })
     await expect(info).toBeVisible()

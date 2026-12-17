@@ -29,7 +29,6 @@ import { ContractSummaryStats } from 'web/components/contract/contract-summary-s
 import { ContractTabs } from 'web/components/contract/contract-tabs'
 import { VisibilityIcon } from 'web/components/contract/contract-status-label'
 import { DangerZone } from 'web/components/contract/danger-zone'
-import { ManageBar } from 'web/components/contract/manage-bar'
 import { ClosedMarketBanner } from 'web/components/contract/closed-market-banner'
 import { EditableQuestionTitle } from 'web/components/contract/editable-question-title'
 import { HeaderActions } from 'web/components/contract/header-actions'
@@ -220,6 +219,18 @@ export function ContractPageContent(
   const [editingQuestion, setEditingQuestion] = useState(false)
   const [editingRules, setEditingRules] = useState(false)
   const [editingTopics, setEditingTopics] = useState(false)
+  // How it resolves, straight after the bet buttons or answers: what a
+  // Member checks before betting, without pushing the bet below the fold.
+  const rules = useMemo(
+    () => (
+      <ContractDescription
+        contract={liveContract}
+        editing={editingRules}
+        setEditing={setEditingRules}
+      />
+    ),
+    [liveContract, editingRules]
+  )
   const openResolver = useEvent(() => {
     setShowUnresolver(false)
     setShowResolver(true)
@@ -327,7 +338,18 @@ export function ContractPageContent(
               </button>
             )}
           </Row>
-          <HeaderActions contract={liveContract} hasAllAnswers={hasAllAnswers} />
+          <HeaderActions
+            contract={liveContract}
+            hasAllAnswers={hasAllAnswers}
+            manage={{
+              isClosed,
+              showResolver,
+              onResolve: openResolver,
+              onEditQuestion: () => setEditingQuestion(true),
+              onEditRules: () => setEditingRules(true),
+              onEditTopics: () => setEditingTopics(true),
+            }}
+          />
         </Row>
         <Col className="min-w-0 px-4 pt-2 sm:px-0">
           <Col className="w-full gap-3 lg:gap-4">
@@ -352,16 +374,6 @@ export function ContractPageContent(
               />
               <ContractSummaryStats contract={liveContract} isClosed={isClosed} />
             </Row>
-            <ManageBar
-              contract={liveContract}
-              isClosed={isClosed}
-              hasAllAnswers={hasAllAnswers}
-              showResolver={showResolver}
-              onResolve={openResolver}
-              onEditQuestion={() => setEditingQuestion(true)}
-              onEditRules={() => setEditingRules(true)}
-              onEditTopics={() => setEditingTopics(true)}
-            />
             <ClosedMarketBanner
               contract={liveContract}
               isClosed={isClosed}
@@ -369,12 +381,6 @@ export function ContractPageContent(
               showResolver={showResolver}
               onResolve={openResolver}
             />
-            <ContractDescription
-              contract={liveContract}
-              editing={editingRules}
-              setEditing={setEditingRules}
-            />
-
             <Col className="min-w-0 gap-3">
               <AnswerBetTrackingLocationContext.Provider value="contract page answer">
                 <ContractOverview
@@ -405,6 +411,7 @@ export function ContractPageContent(
                   setGraphUser={setGraphUser}
                   positionCard={positionCard}
                   renderResults={resultsShown ? renderResults : undefined}
+                  rules={rules}
                 />
                 <NextMarketPrompt contract={liveContract} placement="page" className="mb-2" />
               </AnswerBetTrackingLocationContext.Provider>
@@ -527,6 +534,8 @@ export function ContractPageContent(
             />
           </div>
           <RelatedContracts contracts={relatedMarkets} loadMore={loadMore} />
+          {/* Room for the sticky bet bar, so it covers none of the page. */}
+          <div aria-hidden className="h-(--bet-bar-height,0px) lg:hidden" />
         </Col>
       </article>
 
@@ -535,7 +544,8 @@ export function ContractPageContent(
           'fixed right-2 z-20 lg:bottom-2 xl:hidden',
           showResolver || showUnresolver
             ? 'bottom-40'
-            : 'bottom-[calc(var(--bottom-nav-height)+0.5rem)]'
+            : // Above the sticky bet bar, when it shows.
+              'bottom-[calc(var(--bottom-nav-height)+var(--bet-bar-height,0px)+0.5rem)]'
         )}
       />
     </>

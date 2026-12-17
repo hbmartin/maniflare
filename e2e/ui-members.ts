@@ -79,6 +79,9 @@ const visitorAddresses = {
   // A comment's embeds, and Your position without script (ui-market.spec.ts).
   'market-embeds': '10.0.18.1',
   'market-no-script': '10.0.18.2',
+  // The sticky bet bar and two-answer rows on a phone (ui-market.spec.ts).
+  'bar-author': '10.0.19.1',
+  'bar-bettor': '10.0.19.2',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {

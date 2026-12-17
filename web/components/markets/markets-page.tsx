@@ -14,6 +14,7 @@ import { buildArray } from 'common/util/array'
 import { SEO } from 'web/components/SEO'
 import { HomeQuestions } from 'web/components/home/home-questions'
 import { HomeSections } from 'web/components/home/home-sections'
+import { LatestInClub } from 'web/components/home/latest-in-club'
 import { Page } from 'web/components/layout/page'
 import { DowntimeBanner } from 'web/components/nav/banner'
 import {
@@ -25,6 +26,7 @@ import { type InitialMarketPage, useSearchResults } from 'web/components/search/
 import { LiveRegion } from 'web/components/widgets/live-region'
 import { LoadMoreUntilNotVisible } from 'web/components/widgets/visibility-observer'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
+import type { HomeChoices } from 'web/lib/home-cookies'
 import { MarketControls, MarketsHeading } from './market-controls'
 import { MarketCard } from './market-card'
 import { MemberAvatar } from './member-avatar'
@@ -43,11 +45,17 @@ type HomeData = {
   needsYou?: NeedsYou
   summary?: HomeSummary
   latest?: APIResponse<'get-site-activity'>
-  getStartedDismissed?: boolean
+  choices?: HomeChoices
 }
 
+// Latest in the club follows this many markets, or the list if it's shorter.
+const LATEST_AFTER = 5
+
+const LIST_CLASS =
+  'divide-ink-200 border-ink-200 bg-canvas-0 divide-y overflow-hidden border-y sm:rounded-2xl sm:border'
+
 export function MarketsPage(props: HomeData) {
-  const { initialMarkets, rowDetails, needsYou, summary, latest, getStartedDismissed } = props
+  const { initialMarkets, rowDetails, needsYou, summary, latest, choices } = props
   const user = useUser()
   const mine = initialMarkets?.memberId === user?.id
   const initialPage = mine ? initialMarkets : undefined
@@ -70,7 +78,7 @@ export function MarketsPage(props: HomeData) {
             needsYou={needsYou}
             summary={summary}
             latest={latest}
-            getStartedDismissed={getStartedDismissed}
+            choices={choices}
           />
         )}
       </HomeQuestions>
@@ -79,7 +87,7 @@ export function MarketsPage(props: HomeData) {
 }
 
 function Markets(props: HomeData & { user: User }) {
-  const { user, initialMarkets, rowDetails, needsYou, summary, latest, getStartedDismissed } = props
+  const { user, initialMarkets, rowDetails, needsYou, summary, latest, choices } = props
   const memberId = user.id
   const router = useRouter()
   const profile = usePrivateUser()
@@ -93,6 +101,13 @@ function Markets(props: HomeData & { user: User }) {
   const ready = routerReady && profile?.id === memberId
   const prefix = 'browse-' + memberId
   const controls = useRef<HTMLDivElement>(null)
+  // What stays in view of the controls: all of them from 640px up, only the
+  // tabs on a phone.
+  const pinnedControls = () => {
+    const all = controls.current
+    if (!all || getComputedStyle(all).position === 'sticky') return all
+    return all.querySelector<HTMLElement>('[data-pinned]') ?? all
+  }
   const results = useRef<HTMLDivElement>(null)
   const anchor = useRef<{ row: HTMLElement; top: number } | 'restart' | undefined>(undefined)
   const directory = params.t === 'Topics'
@@ -132,7 +147,7 @@ function Markets(props: HomeData & { user: User }) {
         return
       }
       if (!results.current || !window.scrollY) return
-      const edge = controls.current?.getBoundingClientRect().bottom ?? 0
+      const edge = pinnedControls()?.getBoundingClientRect().bottom ?? 0
       for (const row of results.current.querySelectorAll<HTMLElement>('[data-market-id]')) {
         const { top, bottom } = row.getBoundingClientRect()
         if (bottom > edge && top < window.innerHeight) {
@@ -151,7 +166,8 @@ function Markets(props: HomeData & { user: User }) {
     const start = listStart.current
     if (!start) return
     // The controls stick under the phone header, when it shows.
-    const header = controls.current ? parseFloat(getComputedStyle(controls.current).top) || 0 : 0
+    const pinned = pinnedControls()
+    const header = pinned ? parseFloat(getComputedStyle(pinned).top) || 0 : 0
     const offset = start.getBoundingClientRect().top - header
     if (offset < 0) window.scrollBy(0, offset)
   }
@@ -212,23 +228,69 @@ function Markets(props: HomeData & { user: User }) {
     update(changes)
     scrollToTop()
   }
+  const card = (contract: NonNullable<typeof contracts>[number]) => (
+    <MarketCard
+      key={contract.id}
+      {...withDetails(getMarketRow(contract), initialDetails)}
+      initialRenderTime={initialRenderTime}
+      onFocus={warmMarketOnFocus}
+    />
+  )
+  const split = (contracts?.length ?? 0) > LATEST_AFTER
+  // What follows the list: loading more, the empty states, and its end.
+  const listEnd = contracts && (
+    <>
+      {ready && shouldLoadMore && <LoadMoreUntilNotVisible loadMore={loadMoreContracts} />}
+      {!searchError && !shouldLoadMore && count === 0 && noTopicsYet && <TopicsDirectoryEmpty />}
+      {!searchError && !shouldLoadMore && count === 0 && !noTopicsYet && (
+        <div className="bg-canvas-0 border-ink-200 flex flex-col items-center gap-3 border-y px-5 py-12 text-center sm:rounded-2xl sm:border">
+          <h2 className="text-xl font-bold">
+            {following && !params.q
+              ? 'No followed markets yet'
+              : 'No matching ' + title.toLowerCase()}
+          </h2>
+          <p className="text-ink-600">
+            {following
+              ? 'Open a market and select Follow. Betting or commenting follows it too.'
+              : reset
+                ? 'Try a different search or clear your filters.'
+                : 'Be the first to create a market.'}
+          </p>
+          {reset ? (
+            <button
+              type="button"
+              className="text-primary-700 min-h-11 font-semibold"
+              onClick={reset}
+            >
+              Clear filters
+            </button>
+          ) : (
+            <Link
+              href="/create"
+              prefetch={false}
+              className="text-primary-700 inline-flex min-h-11 items-center font-semibold"
+            >
+              Create a market
+            </Link>
+          )}
+        </div>
+      )}
+      {!searchError && !shouldLoadMore && contracts.length > 0 && (
+        <p className="text-ink-600 py-5 text-center text-sm">You’re all caught up</p>
+      )}
+    </>
+  )
   return (
     <>
       <MarketsHeading title={title} directory={directory} />
       {!directory && (
         // Hidden rather than gone while searching, so typing doesn't reload them.
         <div hidden={!!params.q}>
-          <HomeSections
-            user={user}
-            needsYou={needsYou}
-            summary={summary}
-            latest={latest}
-            getStartedDismissed={getStartedDismissed}
-          />
+          <HomeSections user={user} needsYou={needsYou} summary={summary} choices={choices} />
         </div>
       )}
       <div ref={listStart} />
-      <div ref={controls} className="sticky top-(--sticky-top) z-10">
+      <div ref={controls} className="max-sm:contents sm:sticky sm:top-(--sticky-top) sm:z-10">
         <MarketControls
           title={title}
           params={params}
@@ -299,60 +361,24 @@ function Markets(props: HomeData & { user: User }) {
               </div>
             )}
             {contracts.length > 0 && (
-              <ul
-                aria-label="Market results"
-                className="divide-ink-200 border-ink-200 bg-canvas-0 divide-y overflow-hidden border-y sm:rounded-2xl sm:border"
-              >
-                {contracts.map((contract) => (
-                  <MarketCard
-                    key={contract.id}
-                    {...withDetails(getMarketRow(contract), initialDetails)}
-                    initialRenderTime={initialRenderTime}
-                    onFocus={warmMarketOnFocus}
-                  />
-                ))}
+              <ul aria-label="Market results" className={LIST_CLASS}>
+                {contracts.slice(0, LATEST_AFTER).map(card)}
               </ul>
             )}
-            {ready && shouldLoadMore && <LoadMoreUntilNotVisible loadMore={loadMoreContracts} />}
-            {!searchError && !shouldLoadMore && count === 0 && noTopicsYet && (
-              <TopicsDirectoryEmpty />
-            )}
-            {!searchError && !shouldLoadMore && count === 0 && !noTopicsYet && (
-              <div className="bg-canvas-0 border-ink-200 flex flex-col items-center gap-3 border-y px-5 py-12 text-center sm:rounded-2xl sm:border">
-                <h2 className="text-xl font-bold">
-                  {following && !params.q
-                    ? 'No followed markets yet'
-                    : 'No matching ' + title.toLowerCase()}
-                </h2>
-                <p className="text-ink-600">
-                  {following
-                    ? 'Open a market and select Follow. Betting or commenting follows it too.'
-                    : reset
-                      ? 'Try a different search or clear your filters.'
-                      : 'Be the first to create a market.'}
-                </p>
-                {reset ? (
-                  <button
-                    type="button"
-                    className="text-primary-700 min-h-11 font-semibold"
-                    onClick={reset}
-                  >
-                    Clear filters
-                  </button>
-                ) : (
-                  <Link
-                    href="/create"
-                    prefetch={false}
-                    className="text-primary-700 inline-flex min-h-11 items-center font-semibold"
-                  >
-                    Create a market
-                  </Link>
-                )}
+            {/* Latest in the club keeps its place among these, so it isn't
+                rebuilt when the list grows past it. */}
+            {!split && listEnd}
+            {!directory && (
+              <div hidden={!!params.q} className="px-4 py-4 empty:hidden sm:px-0">
+                <LatestInClub rendered={latest} />
               </div>
             )}
-            {!searchError && !shouldLoadMore && contracts.length > 0 && (
-              <p className="text-ink-600 py-5 text-center text-sm">You’re all caught up</p>
+            {split && (
+              <ul aria-label="Market results, continued" className={LIST_CLASS}>
+                {contracts.slice(LATEST_AFTER).map(card)}
+              </ul>
             )}
+            {split && listEnd}
           </>
         )}
       </div>

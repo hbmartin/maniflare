@@ -16,10 +16,12 @@ import { CONTRACT_TYPES, FILTERS, SearchParams } from 'web/components/search/sea
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import {
   activeView,
+  chosenSort,
   clearFilters,
   hasStatusFilter,
   MARKET_VIEWS,
   sortOptions,
+  startingSort,
   viewChange,
 } from './market-views'
 
@@ -88,122 +90,157 @@ export function MarketControls({
     params.li && formatMoney(Number(params.li)) + '+',
   ].filter(Boolean)
   const filterActive = !following && (!!applied.length || !!topic)
+  // On a phone the sort sits in More filters, so one the Member chose shows
+  // with the filters.
+  const sort = chosenSort(params)
   const close = () => {
     setOpen(false)
     filters.current?.focus({ preventScroll: true })
   }
+  // From 640px up the page pins all of this. On a phone the wrapper has no box
+  // of its own, so only the tabs row, marked data-pinned, stays in view.
   return (
-    <fieldset disabled={disabled} className="bg-canvas-0 min-w-0 px-4 pt-2 sm:px-0">
-      <div className="flex flex-wrap items-center gap-3 pb-2 sm:gap-5 sm:pb-3">
-        {directory && (
-          <button
-            className="text-primary-700 ml-auto min-h-11 font-semibold sm:order-last"
-            onClick={() => update({ t: undefined })}
-          >
-            Back to markets
-          </button>
-        )}
-        <div className="flex w-full min-w-0 items-center gap-2 sm:flex-1">
-          <label className="bg-canvas-50 border-ink-200 focus-within:ring-primary-500 flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border px-3 focus-within:ring-2">
-            <MagnifyingGlassIcon aria-hidden className="text-ink-600 h-5 w-5 shrink-0" />
-            <input
-              ref={search}
-              type="search"
-              aria-label={'Search ' + title.toLowerCase()}
-              placeholder={following ? 'Search followed markets' : 'Search ' + title.toLowerCase()}
-              inputMode="search"
-              value={params.q}
-              onChange={(e) => update({ q: e.target.value })}
-              className="text-ink-1000 placeholder:text-ink-600 min-w-0 flex-1 border-0 bg-transparent p-0 text-base outline-hidden focus:ring-0"
-            />
-          </label>
-          {!directory && !following && (
+    <div className="bg-canvas-0 max-sm:contents">
+      <fieldset disabled={disabled} className="bg-canvas-0 min-w-0 px-4 pt-2 sm:px-0">
+        <div className="flex flex-wrap items-center gap-3 pb-2 sm:gap-5 sm:pb-3">
+          {directory && (
             <button
-              ref={filters}
-              aria-label="More filters"
-              aria-haspopup="dialog"
-              aria-expanded={open}
-              onClick={() => setOpen(true)}
-              className={clsx(
-                'flex h-11 min-w-11 items-center justify-center gap-2 rounded-xl border px-3 font-semibold',
-                filterActive
-                  ? 'text-primary-700 border-primary-500 bg-primary-50'
-                  : 'text-ink-800 border-ink-200 hover:bg-ink-100'
-              )}
+              className="text-primary-700 ml-auto min-h-11 font-semibold sm:order-last"
+              onClick={() => update({ t: undefined })}
             >
-              <AdjustmentsVerticalIcon aria-hidden className="h-5 w-5" />
-              <span className="hidden sm:inline">Filters</span>
+              Back to markets
             </button>
           )}
-        </div>
-      </div>
-      {!directory && (
-        <div className="flex items-center justify-between gap-2 sm:mb-3">
-          <div className="-mx-1 flex min-w-0 gap-1 overflow-x-auto sm:gap-6">
-            {MARKET_VIEWS.map((view) => (
+          <div className="flex w-full min-w-0 items-center gap-2 sm:flex-1">
+            <label className="bg-canvas-50 border-ink-200 focus-within:ring-primary-500 flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border px-3 focus-within:ring-2">
+              <MagnifyingGlassIcon aria-hidden className="text-ink-600 h-5 w-5 shrink-0" />
+              <input
+                ref={search}
+                type="search"
+                aria-label={'Search ' + title.toLowerCase()}
+                placeholder={
+                  following ? 'Search followed markets' : 'Search ' + title.toLowerCase()
+                }
+                inputMode="search"
+                value={params.q}
+                onChange={(e) => update({ q: e.target.value })}
+                className="text-ink-1000 placeholder:text-ink-600 min-w-0 flex-1 border-0 bg-transparent p-0 text-base outline-hidden focus:ring-0"
+              />
+            </label>
+            {!directory && !following && (
               <button
-                key={view}
-                aria-pressed={active === view}
+                ref={filters}
+                aria-label="More filters"
+                aria-haspopup="dialog"
+                aria-expanded={open}
+                onClick={() => setOpen(true)}
                 className={clsx(
-                  'min-h-11 shrink-0 whitespace-nowrap border-b-[3px] px-1 text-[16px] font-semibold transition-colors',
-                  active === view
-                    ? 'text-primary-700 border-primary-500'
-                    : 'text-ink-600 hover:text-ink-1000 border-transparent'
+                  'flex h-11 min-w-11 items-center justify-center gap-2 rounded-xl border px-3 font-semibold',
+                  filterActive
+                    ? 'text-primary-700 border-primary-500 bg-primary-50'
+                    : clsx(
+                        'text-ink-800 border-ink-200 hover:bg-ink-100',
+                        sort &&
+                          'max-sm:text-primary-700 max-sm:border-primary-500 max-sm:bg-primary-50'
+                      )
                 )}
-                onClick={() => update(viewChange(view))}
               >
-                {view}
+                <AdjustmentsVerticalIcon aria-hidden className="h-5 w-5" />
+                <span className="hidden sm:inline">Filters</span>
               </button>
-            ))}
+            )}
           </div>
-          {!following && <SortSelect params={params} update={update} />}
         </div>
+      </fieldset>
+      {!directory && (
+        <fieldset
+          disabled={disabled}
+          data-pinned
+          className="bg-canvas-0 sticky top-(--sticky-top) z-10 min-w-0 px-4 sm:static sm:z-auto sm:px-0"
+        >
+          <div className="flex items-center justify-between gap-2 sm:mb-3">
+            <div className="-mx-1 flex min-w-0 gap-1 overflow-x-auto sm:gap-6">
+              {MARKET_VIEWS.map((view) => (
+                <button
+                  key={view}
+                  aria-pressed={active === view}
+                  className={clsx(
+                    'min-h-11 shrink-0 whitespace-nowrap border-b-[3px] px-1 text-[16px] font-semibold transition-colors',
+                    active === view
+                      ? 'text-primary-700 border-primary-500'
+                      : 'text-ink-600 hover:text-ink-1000 border-transparent'
+                  )}
+                  onClick={() => update(viewChange(view))}
+                >
+                  {view}
+                </button>
+              ))}
+            </div>
+            {!following && <SortSelect params={params} update={update} />}
+          </div>
+        </fieldset>
       )}
-      {!directory && !following && filterActive && (
-        <div className="border-ink-200 flex flex-wrap items-center gap-x-3 border-t py-1 text-sm">
-          {topic && (
-            <button
-              aria-label={'Remove topic ' + topic}
-              className="text-primary-700 inline-flex min-h-10 items-center gap-1 font-semibold wrap-anywhere"
-              onClick={() => {
-                update({ gids: '', tf: '' })
-                search.current?.focus()
-              }}
-            >
-              {topic} <XMarkIcon aria-hidden className="h-4 w-4" />
-            </button>
-          )}
-          {!!applied.length && (
-            <>
-              <span>{applied.join(' · ')}</span>
+      <fieldset disabled={disabled} className="bg-canvas-0 min-w-0 px-4 sm:px-0">
+        {!directory && !following && (filterActive || sort) && (
+          <div
+            className={clsx(
+              'border-ink-200 flex flex-wrap items-center gap-x-3 border-t py-1 text-sm',
+              !filterActive && 'sm:hidden'
+            )}
+          >
+            {sort && (
               <button
-                className="text-primary-700 min-h-10 font-semibold"
-                onClick={() => update(clearFilters(params))}
+                aria-label={'Remove sort ' + sort}
+                className="text-primary-700 inline-flex min-h-10 items-center gap-1 font-semibold sm:hidden"
+                onClick={() => update(startingSort(params))}
               >
-                Clear filters
+                {sort} <XMarkIcon aria-hidden className="h-4 w-4" />
               </button>
-            </>
-          )}
-        </div>
-      )}
-      {following && (
-        <p className="text-ink-600 py-2 text-sm">
-          Includes markets you follow by betting or commenting.
-        </p>
-      )}
-      {active === 'Closing soon' && (
-        <p className="text-ink-600 py-2 text-sm">Closing in the next 7 days.</p>
-      )}
+            )}
+            {topic && (
+              <button
+                aria-label={'Remove topic ' + topic}
+                className="text-primary-700 inline-flex min-h-10 items-center gap-1 font-semibold wrap-anywhere"
+                onClick={() => {
+                  update({ gids: '', tf: '' })
+                  search.current?.focus()
+                }}
+              >
+                {topic} <XMarkIcon aria-hidden className="h-4 w-4" />
+              </button>
+            )}
+            {!!applied.length && (
+              <>
+                <span>{applied.join(' · ')}</span>
+                <button
+                  className="text-primary-700 min-h-10 font-semibold"
+                  onClick={() => update(clearFilters(params))}
+                >
+                  Clear filters
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        {following && (
+          <p className="text-ink-600 py-2 text-sm">
+            Includes markets you follow by betting or commenting.
+          </p>
+        )}
+        {active === 'Closing soon' && (
+          <p className="text-ink-600 py-2 text-sm">Closing in the next 7 days.</p>
+        )}
+      </fieldset>
       {open && <Filters params={params} update={update} reset={reset} close={close} />}
-    </fieldset>
+    </div>
   )
 }
 
-/** The list's order, shown as its name: "Newest ▾". */
+/** The list's order, shown as its name: "Newest ▾". Phones have it in More filters. */
 function SortSelect({ params, update }: Controls) {
   const options = sortOptions(params)
   return (
-    <label className="text-ink-800 hover:text-ink-1000 relative inline-flex min-h-11 shrink-0 items-center font-semibold">
+    <label className="text-ink-800 hover:text-ink-1000 relative hidden min-h-11 shrink-0 items-center font-semibold sm:inline-flex">
       <span className="sr-only">Sort by</span>
       <select
         value={params.s}
@@ -279,6 +316,15 @@ function Filters({
         </div>
         <div className="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-4">
           <div className="grid gap-3 sm:grid-cols-2">
+            {/* Wider screens show the sort beside the tabs. */}
+            <div className="sm:hidden">
+              <Select
+                label="Sort by"
+                options={sortOptions(draft)}
+                value={draft.s}
+                change={(s) => setDraft({ ...draft, s })}
+              />
+            </div>
             <Select
               label="Status"
               options={FILTERS}

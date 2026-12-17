@@ -15,7 +15,7 @@ import type { SeededContractMetrics } from 'web/hooks/use-saved-contract-metrics
 import Custom404 from '../404'
 
 // The signed-in Member comes with the page, so what depends on them (the
-// Manage bar, their position, their result) renders on the server rather
+// Manage menu, their position, their result) renders on the server rather
 // than popping in. If a read fails, the browser loads it as before.
 // The page's details (API bets, and once resolved its results) come with it
 // too; if that read fails, the browser reads them.

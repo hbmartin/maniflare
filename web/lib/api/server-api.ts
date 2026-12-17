@@ -31,7 +31,7 @@ import { appendQuery, formatApiCall, type ApiCaller } from 'common/util/api'
 import { latestActivityParams } from 'web/components/home/latest-items'
 import { isDefaultMarketsSearchUrl } from 'web/components/search/search-query-state'
 import type { InitialMarketPage } from 'web/components/search/use-search-results'
-import { readGetStartedDismissed } from 'web/lib/get-started-cookie'
+import { type HomeChoices, readHomeChoices } from 'web/lib/home-cookies'
 import { readTimezoneCookie } from 'web/lib/member-timezone'
 
 // The API for a page rendered on the server: the same endpoints the browser
@@ -159,9 +159,7 @@ export type HomePageProps = {
   summary?: HomeSummary
   /** Latest in the club, without what the Member blocked. */
   latest?: APIResponse<'get-site-activity'>
-  /** Whether the Member dismissed Get started in this browser. */
-  getStartedDismissed?: boolean
-}
+} & HomeChoices
 
 /**
  * Home's getServerSideProps: the signed-in User, so the page renders as them,
@@ -235,7 +233,8 @@ export const homePageProps = withServerApi<HomePageProps>(async (ctx, api) => {
         ...(needsYou && { needsYou }),
         ...(summary && { summary }),
         ...(latest && { latest: withoutDescriptions(latest) }),
-        ...(readGetStartedDismissed(cookies, auth.id) && { getStartedDismissed: true }),
+        // How the Member left Get started and Needs you in this browser.
+        ...readHomeChoices(cookies, auth.id),
       },
     }
   } catch (error) {

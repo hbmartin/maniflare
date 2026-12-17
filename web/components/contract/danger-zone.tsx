@@ -106,7 +106,7 @@ export function DangerZone(props: {
   }, [canReview, userHasBet, contract.resolutionTime])
 
   // Close the resolve panel once the market resolves. Resolve itself is on
-  // the Manage bar and, once the market closes, the banner above it.
+  // the Manage menu and, once the market closes, the banner above it.
   useEffect(() => {
     if (isResolved) setShowResolver(false)
   }, [isResolved])

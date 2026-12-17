@@ -124,6 +124,8 @@ const vars = {
     // A comment's embeds, and Your position without script (e2e/ui-market.spec.ts).
     'ui-market-embeds@e2e.test',
     'ui-market-no-script@e2e.test',
+    'ui-bar-author@e2e.test',
+    'ui-bar-bettor@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
   ANALYTICS_SQL_DISABLED: 'true',

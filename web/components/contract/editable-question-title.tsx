@@ -5,7 +5,7 @@ import { updateMarket } from 'web/lib/api/api'
 import { IconButton } from '../buttons/button'
 import { ExpandingInput } from '../widgets/expanding-input'
 
-// The market's question, as its h1. The Manage bar opens the editor.
+// The market's question, as its h1. The Manage menu opens the editor.
 export const EditableQuestionTitle = (props: {
   contract: Contract
   isEditing: boolean

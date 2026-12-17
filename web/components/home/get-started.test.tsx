@@ -18,7 +18,9 @@ const steps = (...done: Step['key'][]): Step[] =>
 async function show(list: Step[]) {
   const container = document.createElement('div')
   const root = createRoot(container)
-  await act(async () => root.render(<GetStarted steps={list} onDismiss={() => {}} />))
+  await act(async () =>
+    root.render(<GetStarted steps={list} folded={false} onFold={() => {}} onDismiss={() => {}} />)
+  )
   const drawn = () =>
     [...container.querySelectorAll('li')]
       .filter((li) => li.querySelector('[data-draw]'))
@@ -43,4 +45,34 @@ test('a step done since the list last showed draws its check, once', async () =>
   assert.equal(later.checks(), 2)
   assert.deepEqual(later.drawn(), ['Comment on a market'])
   act(() => later.root.unmount())
+})
+
+test('folded, the checklist is one row naming the next step, and opens again', async () => {
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  const fold = vi.fn()
+  const render = (folded: boolean) =>
+    act(async () =>
+      root.render(
+        <GetStarted steps={steps('bet')} folded={folded} onFold={fold} onDismiss={() => {}} />
+      )
+    )
+  await render(true)
+  const toggle = container.querySelector('h2 button') as HTMLButtonElement
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false')
+  assert.match(toggle.textContent ?? '', /Get started1 of 4 done· Next: comment on a market/)
+  assert.equal((container.querySelector('ol') as HTMLOListElement).hidden, true)
+  // Dismiss is in the open checklist only.
+  assert.equal(container.querySelector('[aria-label="Dismiss get started"]'), null)
+  await act(async () => toggle.click())
+  assert.deepEqual(fold.mock.calls, [[false]])
+
+  await render(false)
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true')
+  assert.doesNotMatch(toggle.textContent ?? '', /Next/)
+  assert.equal((container.querySelector('ol') as HTMLOListElement).hidden, false)
+  assert.ok(container.querySelector('[aria-label="Dismiss get started"]'))
+  await act(async () => toggle.click())
+  assert.deepEqual(fold.mock.calls, [[false], [true]])
+  act(() => root.unmount())
 })
