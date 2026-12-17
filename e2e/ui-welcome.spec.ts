@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
 
 import { codesSentTo, nextCode } from './codes'
+import { hydrated } from './hydration'
 import { withoutWebGL } from './webgl'
 
 // Stage 5 of the UI review, welcome (decision Q29): a new Member picks a
@@ -175,9 +176,28 @@ test('a new Member can skip the welcome, and it stays skipped', async ({ browser
     }
     expect((await me(page))?.shouldShowWelcome).toBe(true)
 
+    // Before the page's script runs, Skip is a link: it goes on, and the
+    // welcome stays for later.
+    const noScript = await browser.newContext({
+      baseURL,
+      javaScriptEnabled: false,
+      storageState: await page.context().storageState(),
+      extraHTTPHeaders: { 'cf-connecting-ip': ADDRESSES[SKIPPER] },
+    })
+    try {
+      const early = await noScript.newPage()
+      await early.goto('/welcome?next=%2Fhow-it-works')
+      await early.getByRole('link', { name: 'Skip', exact: true }).click()
+      await expect(early).toHaveURL('/how-it-works')
+      expect((await me(page))?.shouldShowWelcome).toBe(true)
+    } finally {
+      await noScript.close()
+    }
+
     await page.goto('/welcome')
     await expect(page.getByText('Ṁ800', { exact: true })).toBeVisible()
-    await page.getByRole('button', { name: 'Skip', exact: true }).click()
+    await hydrated(page)
+    await page.getByRole('link', { name: 'Skip', exact: true }).click()
     await expect(page).toHaveURL('/')
     await expect(page.getByRole('heading', { level: 1, name: 'Markets' })).toBeVisible()
     // No bet was placed.

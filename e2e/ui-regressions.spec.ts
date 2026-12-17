@@ -46,7 +46,7 @@ test('onboards and edits profiles with only a username', async ({ page }) => {
   await onboardingUsername.fill(username)
   await page.getByRole('button', { name: 'Join' }).click()
   await expect(page).toHaveURL('/welcome')
-  await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await page.getByRole('link', { name: 'Skip', exact: true }).click()
   await expect(page).toHaveURL('/')
 
   await page.goto(`/${username}?tab=edit%20profile`)
