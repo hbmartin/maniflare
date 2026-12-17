@@ -63,7 +63,7 @@ export function GetStarted(props: { steps: Step[]; onDismiss: () => void }) {
               <div className="min-w-0">
                 <p className={clsx('font-semibold', done ? 'text-ink-600' : 'text-ink-1000')}>
                   {href && !done ? (
-                    <Link href={href} className="text-primary-700 hover:underline">
+                    <Link href={href} prefetch={false} className="text-primary-700 hover:underline">
                       {title}
                     </Link>
                   ) : (

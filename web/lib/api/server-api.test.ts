@@ -129,10 +129,33 @@ test('Home seeds the default document without exposing market descriptions', asy
   const member = { id: 'member' }
   const details = [{ id: 'market', comments: 2, seen: false, bettors: [] }]
   const needsYou = { toResolve: [], closingSoon: [] }
+  const summary = { netWorth: 1000 }
+  const latest = {
+    bets: [],
+    comments: [],
+    newContracts: [{ id: 'new', description: 'A long description' }],
+    relatedContracts: [],
+    resolvedContracts: [],
+    answerTexts: {},
+    hasMore: false,
+  }
+  const latestShown = { ...latest, newContracts: [{ id: 'new', description: '' }] }
   const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (request) => {
     const url = new URL((request as Request).url)
     if (url.pathname === '/api/v0/me') return Response.json(member)
     if (url.pathname === '/api/home-needs-you') return Response.json(needsYou)
+    if (url.pathname === '/api/home-summary') {
+      // The instance's timezone, as the request has no timezone cookie.
+      assert.ok(url.searchParams.get('timeZone'))
+      return Response.json(summary)
+    }
+    if (url.pathname === '/api/v0/me/private')
+      return Response.json({ id: 'member', blockedUserIds: ['blocked'] })
+    if (url.pathname === '/api/v0/get-site-activity') {
+      // Latest in the club leaves out whom the Member blocked.
+      assert.deepEqual(url.searchParams.getAll('blockedUserIds[]'), ['blocked'])
+      return Response.json(latest)
+    }
     if (url.pathname === '/api/market-row-snapshots') {
       assert.deepEqual(await (request as Request).json(), { ids: ['market'] })
       return Response.json({ rows: [], heldIds: [], details })
@@ -151,15 +174,34 @@ test('Home seeds the default document without exposing market descriptions', asy
   assert.equal(props.initialMarkets?.memberId, member.id)
   assert.deepEqual(props.initialMarkets?.contracts, [{ id: 'market', description: '' }])
   assert.equal(props.initialMarkets?.shouldLoadMore, false)
-  // What the rows show besides, and Needs you, come in the same batch.
+  // What the rows show besides, Needs you, Your line and Latest in the club
+  // come in the same batch.
   assert.deepEqual(props.rowDetails, details)
   assert.deepEqual(props.needsYou, needsYou)
+  assert.deepEqual(props.summary, summary)
+  assert.deepEqual(props.latest, latestShown)
+  assert.equal(props.getStartedDismissed, undefined)
 
-  // A client navigation gets the Member and Needs you, not the list.
+  // A client navigation gets everything but the list.
   const client = context(url)
   client.req.headers['x-nextjs-data'] = '1'
-  assert.deepEqual(await homePageProps(client), { props: { auth: member, needsYou } })
-  assert.equal(fetch.mock.calls.length, 6)
+  assert.deepEqual(await homePageProps(client), {
+    props: { auth: member, needsYou, summary, latest: latestShown },
+  })
+  assert.equal(fetch.mock.calls.length, 12)
+})
+
+test('Home leaves out Get started for a Member who dismissed it in this browser', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (request) =>
+    new URL((request as Request).url).pathname === '/api/v0/me'
+      ? Response.json({ id: 'member' })
+      : Response.json(DOWN.body, { status: DOWN.status })
+  )
+  const dismissed = context('/home')
+  dismissed.req.headers.cookie += '; maniflare-get-started-dismissed=other.member'
+  assert.deepEqual(await homePageProps(dismissed), {
+    props: { auth: { id: 'member' }, getStartedDismissed: true },
+  })
 })
 
 test('Home falls back to client search if the initial list is unavailable', async () => {
