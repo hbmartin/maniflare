@@ -52,8 +52,11 @@ function mount(welcome: Welcome, next = '/', balance = user.balance) {
 }
 
 const text = () => host.textContent ?? ''
+// A button, or a link that acts as one (Skip, and Continue with no market).
 const button = (name: string) =>
-  [...host.querySelectorAll('button')].find((b) => b.textContent === name)
+  [...host.querySelectorAll<HTMLButtonElement | HTMLAnchorElement>('button, a')].find(
+    (b) => b.textContent === name
+  ) as HTMLButtonElement | undefined
 const click = async (name: string) => {
   const target = button(name)
   if (!target) throw new Error(`No ${name} button`)
@@ -110,6 +113,8 @@ test('shows why a bet didn’t go through, and lets the Member try again', async
 
 test('Skip clears the welcome and goes on to where the Member was going', async () => {
   mount({ startingMana: 750, market }, '/grace/will-it-rain')
+  // A link to where it goes, so it works before the page's script loads.
+  expect(button('Skip')?.getAttribute('href')).toBe('/grace/will-it-rain')
   await click('Skip')
   expect(updates()).toEqual([['me/update', { shouldShowWelcome: false }]])
   expect(leaveWelcome).toHaveBeenCalledWith('/grace/will-it-rain')
@@ -120,6 +125,7 @@ test('with no open market, says markets show on Markets instead of a bet', async
   expect(text()).toContain('No market is open yet')
   expect(text()).not.toContain('busiest market')
   expect(button('Bet YES')).toBeUndefined()
+  expect(button('Go to Markets')?.getAttribute('href')).toBe('/')
   await click('Go to Markets')
   expect(leaveWelcome).toHaveBeenCalledWith('/')
 })

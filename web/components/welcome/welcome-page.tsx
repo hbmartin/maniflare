@@ -4,10 +4,11 @@ import { type ReactNode, useRef, useState } from 'react'
 
 import { useEvent } from 'client-common/hooks/use-event'
 import { contractPath } from 'common/contract'
+import { afterWelcome } from 'common/auth/auth-pages'
 import type { User } from 'common/user'
 import { formatChance, formatMoney } from 'common/util/format'
 import type { Welcome, WelcomeMarket } from 'common/welcome'
-import { Button } from 'web/components/buttons/button'
+import { buttonClass } from 'web/components/buttons/button'
 import { PageHeader } from 'web/components/layout/page-header'
 import { SectionHeading } from 'web/components/layout/section-heading'
 import { SEO } from 'web/components/SEO'
@@ -52,6 +53,7 @@ export function WelcomePage(props: { user: User; welcome: Welcome; next: string 
     leaveWelcome(next)
   })
 
+  const onward = afterWelcome(next)
   const done = {
     label: next === '/' ? 'Go to Markets' : 'Continue',
     onClick: () => void leave('done'),
@@ -63,14 +65,14 @@ export function WelcomePage(props: { user: User; welcome: Welcome; next: string 
       {/* Fixed to the screen, so the shader draws a screenful, not the page. */}
       <GlowBackdrop className="fixed inset-0 -z-10" />
       <SEO title="Welcome" description="How the club works, and a first bet." url="/welcome" />
-      <Button
-        color="gray-outline"
-        className={clsx(styles.skip, 'shadow-sm')}
-        disabled={leaving}
-        onClick={() => void leave('skip')}
+      <LeaveLink
+        href={onward}
+        leaving={leaving}
+        onLeave={() => void leave('skip')}
+        className={clsx(buttonClass('md', 'gray-outline'), styles.skip, 'shadow-sm')}
       >
         Skip
-      </Button>
+      </LeaveLink>
       <main
         id="main-content"
         className="text-ink-1000 mx-auto flex w-full max-w-180 flex-col gap-8 px-4 pb-16 sm:px-6"
@@ -92,7 +94,7 @@ export function WelcomePage(props: { user: User; welcome: Welcome; next: string 
             />
           </Section>
         ) : (
-          <NoMarketYet done={done} />
+          <NoMarketYet done={done} href={onward} />
         )}
       </main>
     </div>
@@ -165,18 +167,57 @@ function ExampleMarket(props: { market: WelcomeMarket }) {
   )
 }
 
-function NoMarketYet(props: { done: { label: string; onClick: () => void; loading: boolean } }) {
-  const { label, onClick, loading } = props.done
+function NoMarketYet(props: {
+  done: { label: string; onClick: () => void; loading: boolean }
+  href: string
+}) {
+  const { done, href } = props
   return (
     <div className="bg-canvas-0 border-ink-200 flex flex-col gap-4 rounded-2xl border p-4 sm:p-5">
       <p>
         No market is open yet, so there’s no first bet to try. Markets show on the Markets page as
         members create them.
       </p>
-      <Button size="lg" className="self-start" loading={loading} onClick={onClick}>
-        {label}
-      </Button>
+      <LeaveLink
+        href={href}
+        leaving={done.loading}
+        onLeave={done.onClick}
+        className={clsx(buttonClass('lg', 'indigo'), 'self-start')}
+      >
+        {done.label}
+      </LeaveLink>
     </div>
+  )
+}
+
+/**
+ * A way off the page, as a link to where it goes, so it works before the
+ * page's script has loaded. Once it has, a plain click clears the welcome
+ * first (`onLeave`), then goes on.
+ */
+function LeaveLink(props: {
+  href: string
+  leaving: boolean
+  onLeave: () => void
+  className: string
+  children: ReactNode
+}) {
+  const { href, leaving, onLeave, className, children } = props
+  return (
+    <Link
+      href={href}
+      prefetch={false}
+      aria-disabled={leaving || undefined}
+      className={clsx(className, leaving && 'pointer-events-none opacity-60')}
+      onClick={(event) => {
+        // A new tab or window is just a link.
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return
+        event.preventDefault()
+        onLeave()
+      }}
+    >
+      {children}
+    </Link>
   )
 }
 
