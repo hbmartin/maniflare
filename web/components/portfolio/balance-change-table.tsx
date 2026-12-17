@@ -1,13 +1,10 @@
-import dayjs from 'dayjs'
-import timezone from 'dayjs/plugin/timezone'
-import utc from 'dayjs/plugin/utc'
 import { Col } from 'web/components/layout/col'
 import { formatMoney, formatMoneyChange, getMoneyNumber } from 'common/util/format'
 import { Row } from 'web/components/layout/row'
 import clsx from 'clsx'
 import { User } from 'common/user'
 import { sumBy } from 'lodash'
-import { ReactNode, useEffect, useRef, useState } from 'react'
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AnyBalanceChangeType,
   BALANCE_CHANGE_TYPE_LABELS,
@@ -35,6 +32,7 @@ import { ScaleIcon } from '@heroicons/react/24/outline'
 import { CalendarIcon } from '@heroicons/react/20/solid'
 import { Input } from 'web/components/widgets/input'
 import { assertUnreachable } from 'common/util/types'
+import { dayBounds } from 'common/util/dates'
 import { clearAPIGetterCache } from 'client-common/hooks/use-api-getter'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useUser } from 'web/hooks/use-user'
@@ -44,9 +42,6 @@ import { QuestType } from 'common/quest'
 import { PaginationNextPrev } from '../widgets/pagination'
 import { SelectDropdown } from '../widgets/select-dropdown'
 import { DateTime } from '../widgets/date-time'
-
-dayjs.extend(utc)
-dayjs.extend(timezone)
 
 const BALANCE_CHANGES_PER_PAGE = 50
 
@@ -67,8 +62,13 @@ export const BalanceChangeTable = (props: { user: User }) => {
   // whatever timezone the browser is in.
   const [fromDay, setFromDay] = useState('')
   const [toDay, setToDay] = useState('')
-  const after = fromDay ? dayjs.tz(fromDay, timeZone).startOf('day').valueOf() : undefined
-  const before = toDay ? dayjs.tz(toDay, timeZone).endOf('day').valueOf() : undefined
+  // From the first instant of fromDay, which `after` includes, to the first
+  // of the day after toDay, which `before` leaves out: whole days, however
+  // long a clock change makes them.
+  const { start: after, end: before } = useMemo(
+    () => dayBounds(fromDay, toDay, timeZone),
+    [fromDay, toDay, timeZone]
+  )
   const [showDateFilters, setShowDateFilters] = useState(false)
   const [changeType, setChangeType] = useState<string>('all')
 

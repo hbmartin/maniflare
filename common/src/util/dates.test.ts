@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  dayBounds,
   formatDate,
   formatDateAndTime,
   formatDeadline,
   formatFullDateTime,
   formatPast,
   formatSpan,
+  isCalendarDay,
   msUntilChange,
+  startOfDay,
 } from './dates'
 
 const LA = 'America/Los_Angeles'
@@ -64,6 +67,84 @@ describe('dates in a timezone', () => {
   it('writes the exact time and the full time', () => {
     expect(formatDateAndTime(christmasMorningUtc, now, LA)).toBe('Dec 24, 11:30 PM')
     expect(formatFullDateTime(christmasMorningUtc, LA)).toBe('Dec 24, 2026, 11:30 PM PST')
+  })
+})
+
+describe('isCalendarDay', () => {
+  it('takes only dates on the calendar', () => {
+    for (const date of ['2026-02-31', '2026-13-01', '2026-00-10', '2026-04-31', '2025-02-29'])
+      expect(isCalendarDay(date)).toBe(false)
+    expect(isCalendarDay('Dec 16')).toBe(false)
+    expect(isCalendarDay('2028-02-29')).toBe(true)
+  })
+})
+
+describe('startOfDay', () => {
+  it('finds midnight in the timezone', () => {
+    expect(startOfDay('2026-12-16', 'UTC')).toBe(Date.UTC(2026, 11, 16))
+    // Pacific standard time is 8 hours behind UTC.
+    expect(startOfDay('2026-12-16', LA)).toBe(Date.UTC(2026, 11, 16, 8))
+    expect(startOfDay('2026-07-01', LA)).toBe(Date.UTC(2026, 6, 1, 7))
+    expect(startOfDay('2026-12-16', 'Asia/Kolkata')).toBe(Date.UTC(2026, 11, 15, 18, 30))
+  })
+
+  it('takes the clock change into account', () => {
+    // Clocks in Los Angeles go forward at 2 AM on March 8, 2026.
+    expect(startOfDay('2026-03-08', LA)).toBe(Date.UTC(2026, 2, 8, 8))
+    expect(startOfDay('2026-03-09', LA)).toBe(Date.UTC(2026, 2, 9, 7))
+  })
+
+  it('starts a day that skips midnight at its first real instant', () => {
+    // Chile's clocks go forward at midnight on September 6, 2026: the day
+    // begins at 1 AM (4 AM UTC), and 3 AM UTC is still 11 PM on the 5th.
+    expect(startOfDay('2026-09-06', 'America/Santiago')).toBe(Date.UTC(2026, 8, 6, 4))
+    expect(startOfDay('2026-09-07', 'America/Santiago')).toBe(Date.UTC(2026, 8, 7, 3))
+  })
+
+  it('starts a day whose midnight comes twice at the first', () => {
+    // Cuba's clocks go back from 1 AM to midnight on November 1, 2026: the
+    // first midnight is 4 AM UTC, the second 5 AM UTC.
+    expect(startOfDay('2026-11-01', 'America/Havana')).toBe(Date.UTC(2026, 10, 1, 4))
+    expect(startOfDay('2026-11-02', 'America/Havana')).toBe(Date.UTC(2026, 10, 2, 5))
+  })
+
+  it('refuses what is not a date', () => {
+    expect(startOfDay('Dec 16', 'UTC')).toBeUndefined()
+    expect(startOfDay('2026-02-31', 'UTC')).toBeUndefined()
+  })
+})
+
+describe('dayBounds', () => {
+  it('runs from the first day’s start to the start of the day after the last', () => {
+    expect(dayBounds('2026-12-01', '2026-12-02', 'UTC')).toEqual({
+      start: Date.UTC(2026, 11, 1),
+      end: Date.UTC(2026, 11, 3),
+    })
+    // The last day of a year ends at the next year.
+    expect(dayBounds(undefined, '2026-12-31', 'UTC').end).toBe(Date.UTC(2027, 0, 1))
+  })
+
+  it('keeps a 23 or 25 hour day whole', () => {
+    expect(dayBounds('2026-03-08', '2026-03-08', LA)).toEqual({
+      start: Date.UTC(2026, 2, 8, 8),
+      end: Date.UTC(2026, 2, 9, 7),
+    })
+    expect(dayBounds('2026-11-01', '2026-11-01', 'America/Havana')).toEqual({
+      start: Date.UTC(2026, 10, 1, 4),
+      end: Date.UTC(2026, 10, 2, 5),
+    })
+    expect(dayBounds('2026-09-06', '2026-09-06', 'America/Santiago')).toEqual({
+      start: Date.UTC(2026, 8, 6, 4),
+      end: Date.UTC(2026, 8, 7, 3),
+    })
+  })
+
+  it('leaves open an end that is missing or not a date', () => {
+    expect(dayBounds('', '', LA)).toEqual({ start: undefined, end: undefined })
+    expect(dayBounds('2026-12-01', '2026-02-31', 'UTC')).toEqual({
+      start: Date.UTC(2026, 11, 1),
+      end: undefined,
+    })
   })
 })
 

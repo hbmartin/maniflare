@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  readTxnFilters,
-  startOfDay,
-  TXN_PAGE_SIZE,
-  txnFiltersQuery,
-  txnRequest,
-} from './txn-filters'
+import { readTxnFilters, TXN_PAGE_SIZE, txnFiltersQuery, txnRequest } from './txn-filters'
 
 describe('readTxnFilters', () => {
   it('reads the filters from the query, and leaves out malformed ones', () => {
@@ -48,34 +42,6 @@ describe('readTxnFilters', () => {
       from: '2026-12-01',
       page: '3',
     })
-  })
-})
-
-describe('startOfDay', () => {
-  it('finds midnight in the timezone', () => {
-    expect(startOfDay('2026-12-16', 'UTC')).toBe(Date.UTC(2026, 11, 16))
-    // Pacific standard time is 8 hours behind UTC.
-    expect(startOfDay('2026-12-16', 'America/Los_Angeles')).toBe(Date.UTC(2026, 11, 16, 8))
-    expect(startOfDay('2026-07-01', 'America/Los_Angeles')).toBe(Date.UTC(2026, 6, 1, 7))
-    expect(startOfDay('2026-12-16', 'Asia/Kolkata')).toBe(Date.UTC(2026, 11, 15, 18, 30))
-  })
-
-  it('takes the clock change into account', () => {
-    // Clocks in Los Angeles go forward at 2 AM on March 8, 2026.
-    expect(startOfDay('2026-03-08', 'America/Los_Angeles')).toBe(Date.UTC(2026, 2, 8, 8))
-    expect(startOfDay('2026-03-09', 'America/Los_Angeles')).toBe(Date.UTC(2026, 2, 9, 7))
-  })
-
-  it('starts a day that skips midnight at its first real instant', () => {
-    // Chile's clocks go forward at midnight on September 6, 2026: the day
-    // begins at 1 AM (4 AM UTC), and 3 AM UTC is still 11 PM on the 5th.
-    expect(startOfDay('2026-09-06', 'America/Santiago')).toBe(Date.UTC(2026, 8, 6, 4))
-    expect(startOfDay('2026-09-07', 'America/Santiago')).toBe(Date.UTC(2026, 8, 7, 3))
-  })
-
-  it('refuses what is not a date', () => {
-    expect(startOfDay('Dec 16', 'UTC')).toBeUndefined()
-    expect(startOfDay('2026-02-31', 'UTC')).toBeUndefined()
   })
 })
 

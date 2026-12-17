@@ -48,6 +48,38 @@ describe('startOfDayMs', () => {
     const prev = startOfDayMs(new Date(start - 1))
     expect((start - prev) / 3600_000).toBe(25)
   })
+
+  it('starts a day that skips midnight at 1 AM', () => {
+    // Chile's clocks go forward at midnight on September 6, 2026: 4 AM UTC
+    // is 1 AM, and a millisecond before is still September 5.
+    const zone = 'America/Santiago'
+    for (const iso of ['2026-09-06T04:00:00Z', '2026-09-06T12:00:00Z', '2026-09-07T02:59:59Z'])
+      expect(new Date(startOfDayMs(at(iso), zone)).toISOString()).toBe('2026-09-06T04:00:00.000Z')
+    expect(new Date(startOfDayMs(at('2026-09-06T03:59:59Z'), zone)).toISOString()).toBe(
+      '2026-09-05T04:00:00.000Z'
+    )
+    expect(new Date(startOfDayMs(at('2026-09-07T03:00:00Z'), zone)).toISOString()).toBe(
+      '2026-09-07T03:00:00.000Z'
+    )
+  })
+
+  it('starts a day whose midnight comes twice at the first', () => {
+    // Cuba's clocks go back from 1 AM to midnight on November 1, 2026:
+    // midnight is 4 AM UTC, then 5 AM UTC. The day has one start, whichever
+    // hour asks.
+    const zone = 'America/Havana'
+    for (const iso of [
+      '2026-11-01T04:00:00Z',
+      '2026-11-01T04:30:00Z',
+      '2026-11-01T05:00:00Z', // the second midnight
+      '2026-11-01T05:30:00Z',
+      '2026-11-02T04:59:59Z',
+    ])
+      expect(new Date(startOfDayMs(at(iso), zone)).toISOString()).toBe('2026-11-01T04:00:00.000Z')
+    expect(new Date(startOfDayMs(at('2026-11-02T05:00:00Z'), zone)).toISOString()).toBe(
+      '2026-11-02T05:00:00.000Z'
+    )
+  })
 })
 
 describe('wallClockMsPastMidnight', () => {

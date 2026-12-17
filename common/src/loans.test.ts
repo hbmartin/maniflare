@@ -1,6 +1,15 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 
-import { canTakeLoans, nextInstanceMidnightMs } from './loans'
+import { setInstanceTimezoneSource } from './instance-timezone'
+import {
+  canClaimDailyFreeLoan,
+  canTakeLoans,
+  getInstanceMidnight,
+  nextInstanceMidnightMs,
+} from './loans'
+
+const SANTIAGO = 'America/Santiago'
+const HAVANA = 'America/Havana'
 
 describe('canTakeLoans', () => {
   it('allows users in good standing', () => {
@@ -38,5 +47,53 @@ describe('nextInstanceMidnightMs', () => {
     expect(nextInstanceMidnightMs(new Date('2026-03-08T08:30:00Z'), 'America/Los_Angeles')).toBe(
       Date.parse('2026-03-09T07:00:00Z')
     )
+  })
+
+  it('finds a day that skips midnight at 1 AM', () => {
+    // Chile's clocks go forward at midnight on September 6, 2026: the day
+    // begins at 1 AM, 4 AM UTC.
+    expect(nextInstanceMidnightMs(new Date('2026-09-05T15:00:00Z'), SANTIAGO)).toBe(
+      Date.parse('2026-09-06T04:00:00Z')
+    )
+    expect(nextInstanceMidnightMs(new Date('2026-09-06T04:30:00Z'), SANTIAGO)).toBe(
+      Date.parse('2026-09-07T03:00:00Z')
+    )
+  })
+
+  it('finds a day whose midnight comes twice at the first', () => {
+    // Cuba's clocks go back from 1 AM to midnight on November 1, 2026.
+    expect(nextInstanceMidnightMs(new Date('2026-10-31T20:00:00Z'), HAVANA)).toBe(
+      Date.parse('2026-11-01T04:00:00Z')
+    )
+    // 12:30 AM the second time: the next day is still November 2.
+    expect(nextInstanceMidnightMs(new Date('2026-11-01T05:30:00Z'), HAVANA)).toBe(
+      Date.parse('2026-11-02T05:00:00Z')
+    )
+  })
+})
+
+describe('the daily free loan', () => {
+  afterEach(() => setInstanceTimezoneSource(() => undefined))
+
+  it('can be claimed again once the next day starts, at 1 AM where midnight is skipped', () => {
+    setInstanceTimezoneSource(() => SANTIAGO)
+    // 11:30 PM on September 5.
+    const claimed = Date.parse('2026-09-06T03:30:00Z')
+    expect(canClaimDailyFreeLoan(claimed, new Date('2026-09-06T03:59:59Z'))).toBe(false)
+    expect(canClaimDailyFreeLoan(claimed, new Date('2026-09-06T04:00:00Z'))).toBe(true)
+    expect(getInstanceMidnight(new Date('2026-09-06T12:00:00Z')).toISOString()).toBe(
+      '2026-09-06T04:00:00.000Z'
+    )
+  })
+
+  it('is claimed once on a day whose midnight comes twice', () => {
+    setInstanceTimezoneSource(() => HAVANA)
+    // 12:30 AM the first time; the day began at 4 AM UTC.
+    const claimed = Date.parse('2026-11-01T04:30:00Z')
+    for (const at of ['2026-11-01T05:00:00Z', '2026-11-01T05:30:00Z', '2026-11-02T04:59:59Z']) {
+      expect(getInstanceMidnight(new Date(at)).toISOString()).toBe('2026-11-01T04:00:00.000Z')
+      expect(canClaimDailyFreeLoan(claimed, new Date(at))).toBe(false)
+    }
+    expect(canClaimDailyFreeLoan(claimed, new Date('2026-11-02T05:00:00Z'))).toBe(true)
   })
 })

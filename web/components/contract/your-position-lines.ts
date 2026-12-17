@@ -12,6 +12,7 @@ import {
   formatPercentOfShown,
   formatShares,
 } from 'common/util/format'
+import { cancellationNet, refundText, settledAmount, SETTLEMENT_DUST } from './market-results'
 
 // Fewer shares than this read as none: formatShares writes them as 0.
 const MIN_SHARES = 0.05
@@ -30,12 +31,17 @@ export type PositionLine = {
   value: number
   /** What is still invested in the shares held. */
   spent: number
+  /**
+   * The metric's profit. On a settled line, what the resolution paid less
+   * what was spent, except after a Cancellation, which leaves none.
+   */
   profit: number
   metric: ContractMetric
   /**
    * An answer of an independent multiple-choice market that resolved while
-   * the others stay open: how it resolved and what it paid. Such a line has
-   * nothing left to sell or to win.
+   * the others stay open: how it resolved and what it paid. A Cancellation
+   * pays less than zero when it takes back what sales returned over what was
+   * paid. Such a line has nothing left to sell or to win.
    */
   settled?: { resolution: string; paid: number }
 }
@@ -80,9 +86,11 @@ function settle(line: PositionLine, answer: Answer, metric: ContractMetric): Pos
         ? no
         : resolution === 'MKT'
           ? prob * yes + (1 - prob) * no
-          : // Cancelled: what was put in, less what sales returned.
-            Math.max(0, (metric.totalAmountInvested ?? 0) - (metric.totalAmountSold ?? 0))
-  return { ...line, value: paid, settled: { resolution, paid } }
+          : cancellationNet(metric)
+  // A Cancellation leaves the Member as if they never bet: no profit (the
+  // metric's 0), whatever it paid less what the shares held cost.
+  const profit = resolution === 'CANCEL' ? metric.profit : paid - line.spent
+  return { ...line, value: paid, profit, settled: { resolution, paid } }
 }
 
 function toLine(metric: ContractMetric, prob: number, answer?: Answer): PositionLine | undefined {
@@ -118,9 +126,8 @@ export function settledSentence(line: Pick<PositionLine, 'answer' | 'settled'>) 
   if (!answer || !settled) return ''
   const name = answer.isOther ? 'Other' : answer.text
   const { resolution, paid } = settled
-  const paidText = paid >= 0.5 ? `paid you ${formatMoney(paid)}` : 'paid nothing'
-  if (resolution === 'CANCEL')
-    return `${name} was cancelled · ${paid >= 0.5 ? `refunded ${formatMoney(paid)}` : 'nothing to refund'}`
+  if (resolution === 'CANCEL') return `${name} was cancelled · ${refundText(paid)}`
+  const paidText = paid > SETTLEMENT_DUST ? `paid you ${settledAmount(paid)}` : 'paid nothing'
   if (resolution === 'MKT')
     return `${name} resolved at ${formatChance(answer.resolutionProbability ?? answer.prob)} · ${paidText}`
   return `${name} resolved ${resolution} · ${paidText}`

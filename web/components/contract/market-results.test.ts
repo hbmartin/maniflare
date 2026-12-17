@@ -66,6 +66,16 @@ test('a weighted resolution names its answers and how the payout split', () => {
   })
 })
 
+test('a lopsided weighted resolution never reads as all or nothing', () => {
+  const red = { id: 'red', text: 'Red' } as Answer
+  const lopsided = {
+    ...multi('CHOOSE_MULTIPLE'),
+    answers: [blue, red],
+    resolutions: { blue: 99.6, red: 0.4 },
+  } as unknown as Contract
+  assert.equal(marketOutcome(lopsided).answers, 'Blue >99% · Red <1%')
+})
+
 test('an independent market lists the answers that resolved YES, and partly', () => {
   const independent = {
     ...multi('MKT'),
@@ -119,6 +129,7 @@ test('a cancelled market refunds what was put in, less what sales returned', () 
   )
   // Less than a mana either way still settles, and says how much exactly.
   assert.equal(text({ totalAmountInvested: 20, totalAmountSold: 19.75 }), 'Ṁ0.25 refunded')
+  assert.equal(text({ totalAmountInvested: 20, totalAmountSold: 19.4 }), 'Ṁ0.60 refunded')
   assert.equal(
     text({ totalAmountInvested: 20, totalAmountSold: 20.4 }),
     'Ṁ0.40 taken back: your sales returned more than you paid'

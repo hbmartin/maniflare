@@ -1,9 +1,10 @@
 import { instanceTimezone } from 'common/instance-timezone'
+import { calendarDay, startOfDay } from 'common/util/dates'
 import { dateTimeFormat } from 'common/util/intl'
 
 // Where a day starts in the instance timezone: the boundary of betting
 // streaks, daily quests and free loans. A day is 23 or 25 hours long on the
-// two DST transitions, so neither function steps by whole days.
+// two DST transitions, so nothing here steps by whole days.
 
 /** How many ms past midnight the wall clock in `timeZone` reads at `at`. */
 export function wallClockMsPastMidnight(at: Date, timeZone: string = instanceTimezone()): number {
@@ -23,18 +24,12 @@ export function wallClockMsPastMidnight(at: Date, timeZone: string = instanceTim
 }
 
 /**
- * The most recent midnight in `timeZone`, in epoch ms. First pass: subtract
- * however many ms `now` is past midnight on the wall clock. On a DST
- * transition day wall-clock ms != elapsed ms, so that lands an hour off; the
- * second pass reads the wall clock at the candidate and nudges it home
- * (exactly 0, a no-op, on other days).
+ * When the day `now` falls on began in `timeZone`, in epoch ms: its first
+ * instant. That isn't always midnight on the wall clock: where clocks skip
+ * midnight it's 1 AM, and where they go back to midnight the day began at the
+ * first of the two, so every instant of the day gives the same start.
  */
 export function startOfDayMs(now: Date, timeZone: string = instanceTimezone()): number {
-  let start = now.getTime() - wallClockMsPastMidnight(now, timeZone)
-  const drift = wallClockMsPastMidnight(new Date(start), timeZone)
-  if (drift !== 0) {
-    const halfDay = 12 * 60 * 60 * 1000
-    start += drift > halfDay ? 24 * 60 * 60 * 1000 - drift : -drift
-  }
-  return start
+  // calendarDay always writes a real date, which startOfDay always finds.
+  return startOfDay(calendarDay(now.getTime(), timeZone), timeZone)!
 }
