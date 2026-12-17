@@ -1947,11 +1947,20 @@ export const API = (_apiTypeCheck = {
       /** The text of each answer a resolved market chose, by answer id. */
       answerTexts: { [answerId: string]: string }
       hasMore: boolean
+      activityCursor?: string
+      activityUpdate?: { keys: string[]; hasMore: boolean }
     },
     props: z
       .object({
         limit: z.coerce.number().int().nonnegative().default(10),
         offset: z.coerce.number().int().nonnegative().default(0),
+        withActivityCursor: coerceBoolean.optional(),
+        activityAfter: z
+          .string()
+          .max(101)
+          .regex(/^\d+(?::\d+){5}$/)
+          .refine((cursor) => cursor.split(':').every((part) => Number.isSafeInteger(Number(part))))
+          .optional(),
         blockedUserIds: z.array(z.string()).optional(),
         blockedGroupSlugs: z.array(z.string()).optional(),
         blockedContractIds: z.array(z.string()).optional(),

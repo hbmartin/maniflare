@@ -480,6 +480,68 @@ describe('markets', () => {
       expect(blocked.bets.map((b: Bet) => b.id)).toEqual([bets.no.id])
     })
 
+    it('probes a full page of eligible activity and recognizes same-time inserts', async () => {
+      const group = 'g-cursor'
+      await market('cursor-market')
+      await seed('groups', {
+        id: group,
+        slug: 'cursor-probe',
+        name: 'Probe',
+        privacy_status: 'public',
+        creator_id: alice.id,
+      })
+      await seed('group_contracts', { group_id: group, contract_id: 'cursor-market' })
+      await bet(bob, 'cursor-market', { createdTime: now })
+      const params = {
+        topicIds: [group],
+        types: ['bets', 'results'] as const,
+        limit: 8,
+        minBetAmount: 1,
+      }
+      const initial = await json(
+        await apiCall(bob, 'get-site-activity', {
+          ...params,
+          types: [...params.types],
+          withActivityCursor: true,
+        })
+      )
+      const added = []
+      for (let i = 0; i < 9; i++) added.push(await bet(bob, 'cursor-market', { createdTime: now }))
+      const probe = async () =>
+        json(
+          await apiCall(bob, 'get-site-activity', {
+            ...params,
+            types: [...params.types],
+            activityAfter: initial.activityCursor,
+          })
+        )
+      expect((await probe()).activityUpdate).toEqual({
+        keys: added
+          .slice(1)
+          .reverse()
+          .map((b) => `bet-${b.id}`),
+        hasMore: true,
+      })
+      await env.DB.prepare(
+        `update contracts
+         set data = json_set(data, '$.resolution', 'CANCEL', '$.isResolved', json('true'), '$.resolutionTime', ?)
+         where id = 'cursor-market'`
+      )
+        .bind(now + 1)
+        .run()
+      expect((await probe()).activityUpdate).toEqual({
+        keys: [`result-cursor-market-${now + 1}`],
+        hasMore: false,
+      })
+      // Keep the shared feed fixtures intact for the subsequent cases.
+      await env.DB.batch([
+        env.DB.prepare("delete from contract_bets where contract_id = 'cursor-market'"),
+        env.DB.prepare("delete from group_contracts where group_id = 'g-cursor'"),
+        env.DB.prepare("delete from contracts where id = 'cursor-market'"),
+        env.DB.prepare("delete from groups where id = 'g-cursor'"),
+      ])
+    })
+
     it('lists results, newest resolution first, with the answer each chose', async () => {
       const results = await json(await apiCall(bob, 'get-site-activity', { types: ['results'] }))
       expect(results.resolvedContracts.map((c: Contract) => c.id)).toEqual(['resolved'])

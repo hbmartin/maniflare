@@ -49,6 +49,12 @@ const page = (...bets: Bet[]): ActivityPage => ({
   resolvedContracts: [],
   answerTexts: {},
   hasMore: false,
+  activityCursor: '10:1:0:0:0:0',
+})
+
+const probe = (keys: string[] = [], hasMore = false): ActivityPage => ({
+  ...page(),
+  activityUpdate: { keys, hasMore },
 })
 
 let root: Root
@@ -87,11 +93,14 @@ test('a burst of broadcasts is one read, and the pill counts what the server sho
   newBets('b3', 'b4')
   // Nothing is counted until the server says what's new.
   expect(pill()).toBeUndefined()
-  // It left b4 out, and reaches b0 only because a shown item was hidden.
-  api.mockResolvedValue(page(bet('b3', 30), bet('b2', 20), bet('b0', 5)))
+  api.mockResolvedValue(probe(['bet-b3', 'bet-b2']))
   await wait(2000)
   expect(api).toHaveBeenCalledTimes(2)
-  expect(api).toHaveBeenLastCalledWith('get-site-activity', expect.objectContaining({ offset: 0 }))
+  expect(api).toHaveBeenLastCalledWith(
+    'get-site-activity',
+    expect.objectContaining({ activityAfter: '10:1:0:0:0:0', offset: 0 }),
+    expect.objectContaining({ signal: expect.any(AbortSignal) })
+  )
   expect(pill()).toBe('2 new')
   await wait(10_000)
   expect(api).toHaveBeenCalledTimes(2)
@@ -114,7 +123,7 @@ test('a hidden tab reads once it is shown again', async () => {
   newBets('b2')
   await wait(10_000)
   expect(api).toHaveBeenCalledTimes(1)
-  api.mockResolvedValue(page(bet('b2', 20), bet('b1', 10)))
+  api.mockResolvedValue(probe(['bet-b2']))
   setHidden(false)
   await wait(2000)
   expect(api).toHaveBeenCalledTimes(2)
@@ -131,7 +140,7 @@ test('a read that fails is tried again, further apart, and a few times only', as
   expect(api).toHaveBeenCalledTimes(3)
   await wait(8000)
   expect(api).toHaveBeenCalledTimes(4)
-  api.mockResolvedValue(page(bet('b2', 20), bet('b1', 10)))
+  api.mockResolvedValue(probe(['bet-b2']))
   await wait(16_000)
   expect(api).toHaveBeenCalledTimes(5)
   expect(pill()).toBe('1 new')
@@ -146,9 +155,39 @@ test('after its last try, a read gives up until the next broadcast', async () =>
   expect(api).toHaveBeenCalledTimes(5)
   await wait(120_000)
   expect(api).toHaveBeenCalledTimes(5)
-  api.mockResolvedValue(page(bet('b3', 30), bet('b1', 10)))
+  api.mockResolvedValue(probe(['bet-b3']))
   newBets('b3')
   await wait(2000)
   expect(api).toHaveBeenCalledTimes(6)
   expect(pill()).toBe('1 new')
+})
+
+test('overflow and removed pending items reflect the latest probe', async () => {
+  newBets('b2', 'b3')
+  api.mockResolvedValue(probe(['bet-b2', 'bet-b3'], true))
+  await wait(2000)
+  expect(pill()).toBe('2+ new')
+
+  send('global/updated-contract', {
+    contract: { id: 'm1', resolution: 'CANCEL', resolutionTime: 30 },
+  })
+  api.mockResolvedValue(probe(['result-m1-30']))
+  await wait(2000)
+  expect(pill()).toBe('1 new')
+})
+
+test('rejection after switching filters does not restart the discarded probe', async () => {
+  let rejectProbe!: (reason: unknown) => void
+  api.mockReturnValueOnce(new Promise((_, reject) => (rejectProbe = reject)))
+  newBets('b2')
+  await wait(2000)
+  const request = api.mock.lastCall?.[2]
+  act(() => {
+    const bets = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Bets')
+    bets?.click()
+  })
+  expect(request.signal.aborted).toBe(true)
+  await act(async () => rejectProbe(new Error('late failure')))
+  await wait(4000)
+  expect(api).toHaveBeenCalledTimes(3)
 })

@@ -1,4 +1,4 @@
-import { groupBy, max, orderBy } from 'lodash'
+import { groupBy, orderBy } from 'lodash'
 
 import type { APIParams, APIResponse } from 'common/api/schema'
 import type { Bet } from 'common/bet'
@@ -69,6 +69,7 @@ export function mergePages(prev: ActivityPage | undefined, next: ActivityPage): 
     resolvedContracts: merge(prev.resolvedContracts, next.resolvedContracts),
     answerTexts: { ...prev.answerTexts, ...next.answerTexts },
     hasMore: next.hasMore,
+    activityCursor: prev.activityCursor ?? next.activityCursor,
   }
 }
 
@@ -193,26 +194,6 @@ export function broadcastItemKeys(topic: string, data: any, scope: ActivityScope
     default:
       return []
   }
-}
-
-/**
- * The keys of a fresh first page's items that arrived since the page loaded:
- * newer than the newest item it shows, or as new and not shown (two can share
- * a millisecond). An older item the fresh page reaches
- * only because a shown one was hidden isn't news. Items on markets the fresh
- * page doesn't know are left out, as the list leaves them out.
- */
-export function newItemKeys(fresh: ActivityPage, shown: ActivityItem[]): string[] {
-  const newest = max(shown.map((item) => item.time)) ?? -Infinity
-  const shownKeys = new Set(shown.map((item) => item.key))
-  const known = contractsById(fresh)
-  return activityItems(fresh)
-    .filter(
-      (item) =>
-        known[item.contractId] &&
-        (item.time > newest || (item.time === newest && !shownKeys.has(item.key)))
-    )
-    .map((item) => item.key)
 }
 
 /** The get-site-activity request for a page of `filter` at `offset`. */

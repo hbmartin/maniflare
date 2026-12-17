@@ -10,7 +10,6 @@ import {
   contractsById,
   groupByMarket,
   mergePages,
-  newItemKeys,
   type ActivityPage,
 } from './club-activity'
 
@@ -116,47 +115,6 @@ describe('broadcastItemKeys', () => {
     expect(broadcastItemKeys('global/updated-contract', resolved, scope)).toEqual(['result-m1-5'])
     const moved = { contract: { id: 'm1', prob: 0.4 } }
     expect(broadcastItemKeys('global/updated-contract', moved, scope)).toEqual([])
-  })
-})
-
-describe('newItemKeys', () => {
-  it('counts the fresh page’s items newer than any shown, on markets it knows', () => {
-    const shown = activityItems(
-      page({
-        bets: [bet('b1', 'm1', 10)],
-        relatedContracts: [market('m1')],
-        resolvedContracts: [market('m1', { resolution: 'YES', resolutionTime: 15 })],
-      })
-    )
-    const fresh = page({
-      bets: [bet('b1', 'm1', 10), bet('b2', 'm1', 20), bet('b3', 'gone', 30)],
-      relatedContracts: [market('m1')],
-      resolvedContracts: [market('m1', { resolution: 'YES', resolutionTime: 40 })],
-    })
-    expect(newItemKeys(fresh, shown)).toEqual(['bet-b2', 'result-m1-40'])
-  })
-
-  it('doesn’t count an older item the fresh page reaches when a shown one is hidden', () => {
-    const comments = (...list: CommentWithTotalReplies[]) =>
-      page({ comments: list, relatedContracts: [market('m1')] })
-    // The page showed c2 and c1. c2 was hidden, so the first page reaches c0.
-    const shown = activityItems(comments(comment('c2', 'm1', 12), comment('c1', 'm1', 8)))
-    const fresh = comments(comment('c1', 'm1', 8), comment('c0', 'm1', 5))
-    expect(newItemKeys(fresh, shown)).toEqual([])
-  })
-
-  it('counts an item as new as the newest shown, which isn’t shown', () => {
-    const shown = activityItems(page({ bets: [bet('b1', 'm1', 10)], relatedContracts: [market('m1')] }))
-    const fresh = page({
-      bets: [bet('b2', 'm1', 10), bet('b1', 'm1', 10)],
-      relatedContracts: [market('m1')],
-    })
-    expect(newItemKeys(fresh, shown)).toEqual(['bet-b2'])
-  })
-
-  it('counts everything when nothing is shown', () => {
-    const fresh = page({ bets: [bet('b1', 'm1', 10)], relatedContracts: [market('m1')] })
-    expect(newItemKeys(fresh, [])).toEqual(['bet-b1'])
   })
 })
 
