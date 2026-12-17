@@ -130,7 +130,9 @@ export function usePlainTextComposer(props: {
     setUploading(true)
     try {
       const urls = await Promise.all(images.map((file) => uploadPublicImage('default', file)))
-      for (const url of urls) insertLine(url.startsWith('/') ? instanceUrl(url) : url)
+      // One insert: each reads the text as last rendered, so a second would
+      // overwrite the first.
+      insertLine(urls.map((url) => (url.startsWith('/') ? instanceUrl(url) : url)).join('\n'))
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e))
     } finally {

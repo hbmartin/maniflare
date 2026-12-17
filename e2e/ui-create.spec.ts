@@ -124,9 +124,14 @@ test('each template fills the question, answer format, rules and example', async
 
     const chooser = page.waitForEvent('filechooser')
     await page.getByRole('button', { name: 'Add image', exact: true }).click()
-    await (await chooser).setFiles(joinPath(__dirname, '../web/public/logo.png'))
-    // An image goes in as its address, on a line of its own.
-    await expect(rules).toHaveValue(/\n\S+\/media\/\S+\n$/)
+    await (
+      await chooser
+    ).setFiles([
+      joinPath(__dirname, '../web/public/logo.png'),
+      joinPath(__dirname, '../web/public/logo-banner.png'),
+    ])
+    // Each image goes in as its address, on a line of its own.
+    await expect(rules).toHaveValue(/\n\S+\/media\/\S+\n\S+\/media\/\S+\n$/)
   })
 })
 

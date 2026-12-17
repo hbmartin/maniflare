@@ -44,6 +44,16 @@ test('invalid local timestamps and duplicate choices have actionable errors', ()
   assert.equal(validateContractForm(data).isValid, true)
 })
 
+test('rules count their characters, as the server does', () => {
+  const lines = (count: number) => Array.from({ length: count }, () => 'x'.repeat(99)).join('\n')
+  // 160 lines of 99, with 159 line breaks: 15,999 characters, under 16,000.
+  assert.equal(
+    validateContractForm({ ...data, description: lines(160) }).errors.description,
+    undefined
+  )
+  assert.ok(validateContractForm({ ...data, description: lines(162) }).errors.description)
+})
+
 test('saving and reopening a draft keeps odds and cost independent from the current form', () => {
   const parsed = API['save-market-draft'].props.parse({
     data: {

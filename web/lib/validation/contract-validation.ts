@@ -78,9 +78,9 @@ export function validateContractForm(
   }
 
   // Description validation
+  // Counted as the server does: the trimmed text's characters.
   if (description) {
-    const descriptionText = JSON.stringify(description)
-    if (descriptionText.length > MAX_DESCRIPTION_LENGTH) {
+    if (description.trim().length > MAX_DESCRIPTION_LENGTH) {
       errors.description = `Description is too long (max ${MAX_DESCRIPTION_LENGTH} characters)`
     }
   }

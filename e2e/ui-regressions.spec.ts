@@ -789,7 +789,12 @@ test('Browse resumes visible pagination after a live refresh', async ({ page }) 
   const empty = page.getByText('No matching markets')
   await page.goto('/?f=open')
   await expect(page.locator(`[data-market-id="${id}"]`)).toBeVisible()
-  await expect(end).toBeVisible()
+  // Other specs' markets may fill the server's first page, whose end loads
+  // the next, from the stand-in, once a Member scrolls to it.
+  await expect(async () => {
+    await page.mouse.wheel(0, 10_000)
+    await expect(end).toBeVisible({ timeout: 1_000 })
+  }).toPass({ timeout: 15_000 })
 
   // A failed refresh must keep the last page available. A successful retry
   // may extend the exhausted window even when its first row is unchanged.
