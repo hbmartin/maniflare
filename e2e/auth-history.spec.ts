@@ -130,6 +130,9 @@ test(
         } finally {
           releaseJoin()
         }
+        // The welcome page, once, on the way (decision Q29).
+        await expect(member).toHaveURL('/welcome?next=' + encodeURIComponent(DESTINATION))
+        await member.getByRole('button', { name: 'Skip', exact: true }).click()
         await expect(member).toHaveURL(DESTINATION)
         await expect(member.getByTestId('sign-in-confetti')).toHaveCount(0)
         await expect(member.getByTestId('auth-background')).toHaveCount(0)

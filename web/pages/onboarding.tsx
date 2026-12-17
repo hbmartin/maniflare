@@ -10,8 +10,9 @@ import { api } from 'web/lib/api/api'
 import { onboardingPageProps } from 'web/lib/api/server-api'
 import { finishOnboarding, signOut } from 'web/lib/auth/client'
 
-// An invitee's first sign-in: they pick a username, which makes their
-// account and grants the mana their Invitation set aside.
+// An invitee's first sign-in: they pick a username, which makes them a
+// Member and grants the mana their Invitation set aside. The welcome page
+// comes next, once (decision Q29).
 
 // A member who already has a username goes straight on.
 export const getServerSideProps = onboardingPageProps
@@ -39,8 +40,8 @@ export default function OnboardingPage() {
     setBusy(true)
     setError(undefined)
     try {
-      await api('createuser', { username: trimmedUsername })
-      finishOnboarding(router.query.next)
+      const { user } = await api('createuser', { username: trimmedUsername })
+      finishOnboarding(router.query.next, !!user.shouldShowWelcome)
     } catch (err) {
       setError(errorMessage(err))
       setBusy(false)
