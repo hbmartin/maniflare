@@ -27,8 +27,8 @@ export function BettingSection() {
       </p>
       <p>
         Liquidity is the mana a market holds to take the other side of bets. The more it has, the
-        less each bet moves the chance. The creator puts in the first, and any member can add more
-        from the market’s menu.
+        less each bet moves the chance. Its creator puts in the first liquidity, and any member can
+        add more from the market’s menu.
       </p>
       <BetSimulator />
     </LearnSection>
