@@ -7,6 +7,7 @@ import type { Group } from 'common/group'
 import { MAX_QUESTION_LENGTH } from 'common/contract'
 import { Modal } from 'web/components/layout/modal'
 import { ContractTopicsList } from 'web/components/topics/contract-topics-list'
+import { NoTopicsYet, useClubHasTopics } from 'web/components/topics/no-topics'
 import { TopicTag } from 'web/components/topics/topic-tag'
 import { TextEditor } from 'web/components/widgets/editor'
 import { InfoTip } from 'web/components/widgets/info-tip'
@@ -228,19 +229,25 @@ export function MarketTopics({
   update: (value: Group[]) => void
 }) {
   const [open, setOpen] = useState(false)
+  const hasTopics = useClubHasTopics()
   return (
     <>
       <div className="flex flex-wrap items-center gap-1">
         {groups.map((topic) => (
           <TopicTag key={topic.id} topic={topic} location="create page" />
         ))}
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="text-primary-700 inline-flex min-h-11 items-center gap-1 font-semibold"
-        >
-          <PlusIcon className="h-4 w-4" /> {groups.length ? 'Edit topics' : 'Add topics'}
-        </button>
+        {hasTopics === false && groups.length === 0 ? (
+          // Nothing to add yet: make the Club's first topic, and add it.
+          <NoTopicsYet onCreate={(topic) => update([...groups, topic])} />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="text-primary-700 inline-flex min-h-11 items-center gap-1 font-semibold"
+          >
+            <PlusIcon className="h-4 w-4" /> {groups.length ? 'Edit topics' : 'Add topics'}
+          </button>
+        )}
         <InfoTip title="Topics">
           Choose topics to help members find this market alongside related markets.
         </InfoTip>

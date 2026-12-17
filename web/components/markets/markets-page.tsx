@@ -1,3 +1,4 @@
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useEffect, useRef, useState } from 'react'
@@ -24,6 +25,11 @@ import { MarketControls } from './market-controls'
 import { MarketRowView } from './market-row'
 import { MemberAvatar } from './member-avatar'
 import { useMarketRowSnapshots } from './use-market-row-snapshots'
+
+// Only an empty topics directory shows it.
+const TopicsDirectoryEmpty = dynamic(() =>
+  import('web/components/topics/no-topics').then((m) => m.TopicsDirectoryEmpty)
+)
 
 export function MarketsPage({ initialMarkets }: { initialMarkets?: InitialMarketPage }) {
   const user = useUser()
@@ -158,6 +164,8 @@ function Markets({
 
   const title = directory ? (params.t === 'Topics' ? 'Topics' : 'Members') : 'Markets'
   const pending = !contracts && !searchError
+  // The whole topics directory, empty: the Club has no topics yet.
+  const noTopicsYet = params.t === 'Topics' && !params.q
   const count = directory ? ((users ?? topics)?.length ?? 0) : (contracts?.length ?? 0)
   const change: typeof update = (changes) => {
     update(changes)
@@ -256,7 +264,10 @@ function Markets({
               </ul>
             )}
             {ready && shouldLoadMore && <LoadMoreUntilNotVisible loadMore={loadMoreContracts} />}
-            {!searchError && !shouldLoadMore && count === 0 && (
+            {!searchError && !shouldLoadMore && count === 0 && noTopicsYet && (
+              <TopicsDirectoryEmpty />
+            )}
+            {!searchError && !shouldLoadMore && count === 0 && !noTopicsYet && (
               <div className="bg-canvas-0 border-ink-200 flex flex-col items-center gap-3 border-y px-5 py-12 text-center sm:rounded-2xl sm:border">
                 <h2 className="text-xl font-bold">
                   {following && !params.q
