@@ -1,6 +1,7 @@
-import { ArrowRightIcon, RefreshIcon, SearchIcon } from '@heroicons/react/outline'
+import { RefreshIcon, SearchIcon } from '@heroicons/react/outline'
 import clsx from 'clsx'
 import { sortBy } from 'lodash'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -10,15 +11,16 @@ import { useEvent } from 'client-common/hooks/use-event'
 import { APIError } from 'common/api/utils'
 import type { User } from 'common/user'
 import type { ApiCaller } from 'common/util/api'
-import { formatMoney } from 'common/util/format'
 import { Page } from 'web/components/layout/page'
 import { NavIcon } from 'web/components/nav/nav-icons'
 import { BetListItem } from 'web/components/portfolio/bet-list-item'
+import { MoneySummary } from 'web/components/portfolio/money-summary'
 import {
   betView,
   isClosed,
   loadBetRows,
   matchesBet,
+  totalsLine,
   type BetRow,
   type BetView,
 } from 'web/components/portfolio/my-bets'
@@ -29,6 +31,12 @@ import { useNowAtDeadlines } from 'web/hooks/use-now-at-deadlines'
 import { useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 import { withServerApi } from 'web/lib/api/server-api'
+
+// The balance log reads itself page by page, so it loads only on History.
+const BalanceChangeTable = dynamic(
+  () => import('web/components/portfolio/balance-change-table').then((m) => m.BalanceChangeTable),
+  { loading: () => <p role="status">Loading your history…</p> }
+)
 
 async function getSnapshot(call: ApiCaller, userId: string, view: BetView) {
   const [portfolio, rows] = await Promise.all([
@@ -55,6 +63,7 @@ const views = [
   ['orders', 'Orders'],
   ['created', 'Created'],
   ['settled', 'Settled'],
+  ['history', 'History'],
 ] as const
 
 type PageProps = {
@@ -67,21 +76,12 @@ export default function MyBetsPage(props: PageProps | { failed: true }) {
   const router = useRouter()
   return (
     <Page trackPageView="my bets" className="px-4 pb-10 pt-4 sm:px-6 lg:pt-8" hideFooter>
-      <SEO title="My bets" description="Track your bets, limit orders and markets." shouldIgnore />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">My bets</h1>
-        <Link
-          href="/me?tab=summary"
-          prefetch={false}
-          className="text-primary-700 group flex min-h-11 items-center gap-1.5 font-semibold hover:underline"
-        >
-          Balance & net worth
-          <ArrowRightIcon
-            className="h-4 w-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
-            aria-hidden
-          />
-        </Link>
-      </div>
+      <SEO
+        title="My bets"
+        description="Your net worth, bets, limit orders, markets and history."
+        shouldIgnore
+      />
+      <h1 className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">My bets</h1>
       {'failed' in props ? (
         <div className="my-6 text-center" role="alert">
           Couldn’t load your bets.{' '}
@@ -99,22 +99,6 @@ export default function MyBetsPage(props: PageProps | { failed: true }) {
           {...props}
         />
       )}
-      <div className="border-ink-200 mt-6 flex flex-wrap gap-x-5 border-t pt-2">
-        {[
-          ['Bet history', 'trades'],
-          ['Balance log', 'balance-changes'],
-          ['Transfers', 'payments'],
-        ].map(([label, tab]) => (
-          <Link
-            key={tab}
-            href={'/me?tab=' + tab}
-            prefetch={false}
-            className="text-primary-700 inline-flex min-h-11 items-center font-semibold hover:underline"
-          >
-            {label}
-          </Link>
-        ))}
-      </div>
     </Page>
   )
 }
@@ -168,32 +152,8 @@ function BetDashboard({ auth, view, snapshot }: PageProps) {
 
   return (
     <>
-      <dl className="bg-primary-50 mt-3 grid grid-cols-2 gap-2 rounded-2xl px-4 pb-4 pt-2.5 sm:px-6 sm:pb-5 sm:pt-3">
-        <div>
-          <dt className="text-ink-700 flex items-center text-sm font-semibold">
-            Balance
-            <InfoTip title="Balance">
-              Mana you have available to spend on bets or new markets.
-            </InfoTip>
-          </dt>
-          <dd className="text-ink-1000 text-2xl font-bold tabular-nums leading-tight tracking-tight wrap-anywhere sm:text-3xl">
-            {formatMoney(portfolio.balance)}
-          </dd>
-        </div>
-        <div className="border-primary-200 border-l pl-4 sm:pl-6">
-          <dt className="text-ink-700 flex items-center text-sm font-semibold">
-            Net worth
-            <InfoTip title="Net worth">
-              Your balance plus the value of your positions, minus loans. This changes as market
-              chances move.
-            </InfoTip>
-          </dt>
-          <dd className="text-primary-700 text-2xl font-bold tabular-nums leading-tight tracking-tight wrap-anywhere sm:text-3xl">
-            {formatMoney(portfolio.balance + portfolio.investmentValue)}
-          </dd>
-        </div>
-      </dl>
-      <nav aria-label="Bet views" className="border-ink-200 mt-3 grid grid-cols-4 border-b">
+      <MoneySummary portfolio={portfolio} user={auth} />
+      <nav aria-label="Bet views" className="border-ink-200 mt-4 grid grid-cols-5 border-b">
         {views.map(([tab, label]) => (
           <Link
             key={tab}
@@ -202,7 +162,7 @@ function BetDashboard({ auth, view, snapshot }: PageProps) {
             prefetch={false}
             aria-current={view === tab ? 'page' : undefined}
             className={clsx(
-              'flex min-h-12 items-center justify-center border-b-[3px] font-semibold motion-safe:transition-colors',
+              'flex min-h-12 items-center justify-center border-b-[3px] text-sm font-semibold motion-safe:transition-colors sm:text-base',
               view === tab
                 ? 'text-primary-700 border-primary-500'
                 : 'text-ink-600 hover:text-ink-900 hover:border-ink-300 border-transparent'
@@ -220,23 +180,31 @@ function BetDashboard({ auth, view, snapshot }: PageProps) {
           </button>
         </div>
       )}
-      <BetList
-        rows={rows}
-        user={auth}
-        view={view}
-        refresh={refresh}
-        busy={busy}
-        onCancelled={onCancelled}
-      />
+      {view === 'history' ? (
+        <section className={clsx(styles.enter, 'mt-4')} aria-label="History">
+          <BalanceChangeTable user={auth} />
+        </section>
+      ) : (
+        <BetList
+          rows={rows}
+          user={auth}
+          view={view}
+          refresh={refresh}
+          busy={busy}
+          onCancelled={onCancelled}
+        />
+      )}
     </>
   )
 }
 
 const pageSize = 25
+type RowView = Exclude<BetView, 'history'>
+
 function BetList(props: {
   rows: BetRow[]
   user: User
-  view: BetView
+  view: RowView
   refresh: () => void
   onCancelled: (id: string) => void
   busy: boolean
@@ -311,23 +279,12 @@ function BetList(props: {
       )}
       <div className="text-ink-600 flex min-h-12 items-center justify-between gap-2 text-sm font-semibold">
         <div className="flex items-center">
-          <span role="status">
-            {filtered.length}{' '}
-            {positions
-              ? filtered.length === 1
-                ? 'bet'
-                : 'bets'
-              : view === 'created'
-                ? 'markets & drafts'
-                : filtered.length === 1
-                  ? 'open limit order'
-                  : 'open limit orders'}
-          </span>
+          <span role="status">{totalsLine(filtered, view, now)}</span>
           {positions && (
-            <InfoTip title="Profit">
-              Profit includes any earlier sales and the value of your remaining shares, minus what
-              you spent. Open bets are estimates at current chances. Selling can move the chance.
-              Cancelled bets count as zero profit.
+            <InfoTip title="Betting profit">
+              Each position’s profit is what it’s worth now, plus anything you sold, minus what you
+              spent. Open positions are valued at today’s chances, and selling can move the chance.
+              A cancelled market counts as zero.
             </InfoTip>
           )}
           {view === 'orders' && (
@@ -391,7 +348,7 @@ function BetList(props: {
   )
 }
 
-function EmptyBets({ view, user }: { view: BetView; user: User }) {
+function EmptyBets({ view, user }: { view: RowView; user: User }) {
   const message = {
     open: user.lastBetTime ? 'No open bets' : 'Your first bet will appear here',
     orders: 'No open limit orders',

@@ -1,9 +1,10 @@
 import dayjs from 'dayjs'
 import { Col } from 'web/components/layout/col'
-import { formatMoney, formatWithToken } from 'common/util/format'
+import { formatMoney, formatMoneyChange, formatWithToken } from 'common/util/format'
 import { Row } from 'web/components/layout/row'
 import clsx from 'clsx'
 import { User } from 'common/user'
+import { sumBy } from 'lodash'
 import { ReactNode, useEffect, useState } from 'react'
 import {
   AnyBalanceChangeType,
@@ -210,13 +211,15 @@ export const BalanceChangeTable = (props: { user: User }) => {
         </Row>
       </Row>
 
-      <span className="text-ink-700 text-sm">
+      <span className="text-ink-700 text-sm" role="status">
         {balanceChanges.length > 0
-          ? isSearching
-            ? `Showing ${balanceChanges.length} result${balanceChanges.length === 1 ? '' : 's'}`
-            : `Showing ${page * BALANCE_CHANGES_PER_PAGE + 1}–${
-                page * BALANCE_CHANGES_PER_PAGE + balanceChanges.length
-              }`
+          ? (isSearching
+              ? `Showing ${balanceChanges.length} result${balanceChanges.length === 1 ? '' : 's'}`
+              : `Showing ${page * BALANCE_CHANGES_PER_PAGE + 1}–${
+                  page * BALANCE_CHANGES_PER_PAGE + balanceChanges.length
+                }`) +
+            // The totals line: what the changes shown add up to.
+            ` · Net change ${formatMoneyChange(sumBy(balanceChanges, 'amount'))}`
           : loading
             ? 'Loading balance changes…'
             : 'No balance changes found'}

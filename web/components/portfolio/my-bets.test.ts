@@ -4,7 +4,17 @@ import type { Answer } from 'common/answer'
 import type { LimitBet } from 'common/bet'
 import { getDefaultMetric } from 'common/calculate-metrics'
 import type { MarketContract } from 'common/contract'
-import { isClosed, matchesBet, orders, positions, sideLabel } from './my-bets'
+import {
+  betView,
+  chanceOf,
+  isClosed,
+  matchesBet,
+  orders,
+  positions,
+  sideLabel,
+  totalsLine,
+  type BetRow,
+} from './my-bets'
 
 const binary = {
   id: 'c',
@@ -138,5 +148,67 @@ describe('My bets', () => {
     })
     expect(sideLabel(stake.outcomeType, 'NO')).toBe('SHORT')
     expect(stake.shares[0][1]).toBeLessThan(2500)
+  })
+
+  it('reads ?tab= in any case, and History', () => {
+    expect(betView('Settled')).toBe('settled')
+    expect(betView('HISTORY')).toBe('history')
+    expect(betView(['orders'])).toBe('open')
+    expect(betView('trades')).toBe('open')
+  })
+
+  it('shows the Chance and its 24h move until the market or answer resolves', () => {
+    const open = { ...binary, outcomeType: 'BINARY', prob: 0.62, probChanges: { day: 0.041 } }
+    expect(chanceOf(open as MarketContract)).toEqual({ chance: 0.62, move: 4 })
+    // A move under a point isn't one.
+    expect(chanceOf({ ...open, probChanges: { day: -0.004 } } as MarketContract)).toEqual({
+      chance: 0.62,
+      move: 0,
+    })
+    expect(chanceOf({ ...open, isResolved: true } as MarketContract).chance).toBeNull()
+    const multi = {
+      ...binary,
+      mechanism: 'cpmm-multi-2',
+      outcomeType: 'MULTIPLE_CHOICE',
+      answers: [
+        { id: 'a', prob: 0.3, probChanges: { day: -0.05 }, resolution: 'NO' },
+        { id: 'b', prob: 0.7, probChanges: { day: -0.05 } },
+      ] as Answer[],
+    } as MarketContract
+    expect(chanceOf(multi, 'b')).toEqual({ chance: 0.7, move: -5 })
+    expect(chanceOf(multi, 'a').chance).toBeNull()
+    // A whole multiple-choice market has no one Chance.
+    expect(chanceOf(multi).chance).toBeNull()
+    const [row] = positions({
+      contracts: [open as MarketContract],
+      metricsByContract: { c: [holding] },
+    })
+    expect(row).toMatchObject({ chance: 0.62, move: 4 })
+  })
+
+  it('adds up each tab in its totals line', () => {
+    const [held] = positions({ contracts: [binary], metricsByContract: { c: [holding] } })
+    const other = { ...held, key: 'd', payout: 30, profit: -8 }
+    expect(totalsLine([held, other], 'open', 0)).toBe(
+      '2 open positions · Value now Ṁ36 · Betting profit \u2212Ṁ8'
+    )
+    expect(totalsLine([], 'settled', 0)).toBe('0 settled positions')
+    const [order] = orders({
+      contracts: [binary],
+      bets: [{ id: 'bet', contractId: 'c', orderAmount: 10, fills: [] } as unknown as LimitBet],
+    })
+    expect(totalsLine([order], 'orders', 0)).toBe('1 limit order · Ṁ10 unfilled')
+    const market = {
+      type: 'market',
+      key: 'm',
+      closeTime: 50,
+      resolved: false,
+      canResolve: true,
+    } as BetRow
+    const draft = { type: 'draft', key: 'd', closeTime: null } as BetRow
+    expect(totalsLine([market, draft], 'created', 100)).toBe(
+      '1 market · 1 needs a result · 1 draft'
+    )
+    expect(totalsLine([market], 'created', 10)).toBe('1 market')
   })
 })
