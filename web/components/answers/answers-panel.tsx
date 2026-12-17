@@ -41,7 +41,7 @@ import { debounce, groupBy, sumBy } from 'lodash'
 import Link from 'next/link'
 import { memo, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Button, buttonClass } from 'web/components/buttons/button'
+import { Button } from 'web/components/buttons/button'
 import { TradesModal, TradesNumber } from 'web/components/contract/trades-button'
 import { MODAL_CLASS, Modal, SCROLLABLE_MODAL_CLASS } from 'web/components/layout/modal'
 import { Row } from 'web/components/layout/row'
@@ -57,12 +57,10 @@ import { useDisplayUserByIdOrAnswer } from 'web/hooks/use-users'
 import { api, editAnswerCpmm, updateMarket } from 'web/lib/api/api'
 import { OrderBookPanel, YourOrders, getOrderBookButtonLabel } from '../bet/order-book'
 import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
-import { AnswerColorSwatches } from './answer-color-swatches'
 import { AddLiquidityModal } from '../contract/market-dialogs'
 import { Col } from '../layout/col'
 import { RelativeTimestamp } from '../relative-timestamp'
 import { UserHovercard } from '../user/user-hovercard'
-import { CustomizeableDropdown } from '../widgets/customizeable-dropdown'
 import DropdownMenu from '../widgets/dropdown-menu'
 import { InfoTooltip } from '../widgets/info-tooltip'
 import { Tooltip } from '../widgets/tooltip'
@@ -373,40 +371,12 @@ export const EditAnswerModal = (props: {
   setOpen: (show: boolean) => void
   contract: Contract
   answer: Answer
-  color: string
 }) => {
-  const { answer, color, contract, open, setOpen } = props
+  const { answer, contract, open, setOpen } = props
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const [text, setText] = useState(answer.text)
-  const [customHex, setCustomHex] = useState(color)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => setCustomHex(color), [color])
-
-  const saveColor = async (rawColor: string, close?: () => void) => {
-    const normalizedColor = rawColor.trim().startsWith('#')
-      ? rawColor.trim()
-      : `#${rawColor.trim()}`
-
-    if (!/^#[0-9a-fA-F]{6}$/.test(normalizedColor)) {
-      setError('Enter a valid 6-digit hex color, like #11b981.')
-      return
-    }
-
-    try {
-      await editAnswerCpmm({
-        answerId: answer.id,
-        contractId: contract.id,
-        color: normalizedColor,
-      })
-      setError(null)
-      close?.()
-    } catch (error) {
-      console.error(error)
-      setError('Error saving color')
-    }
-  }
 
   const editAnswer = async () => {
     if (isSubmitting) return
@@ -440,40 +410,6 @@ export const EditAnswerModal = (props: {
             Save
           </Button>
         </Row>
-        <span className={'font-semibold'}>Color</span>
-        <CustomizeableDropdown
-          menuWidth="200px"
-          buttonClass={clsx(buttonClass('sm', 'gray-outline'), 'h-full')}
-          buttonContent={() => (
-            <div className="h-5 w-5 rounded-full" style={{ background: color }} />
-          )}
-          dropdownMenuContent={(close) => (
-            <Col className="gap-2 p-2">
-              <AnswerColorSwatches
-                selected={color}
-                onSelect={(swatch) => saveColor(swatch, close)}
-              />
-              <Row className="border-ink-200 items-center gap-2 border-t pt-2">
-                <Input
-                  value={customHex}
-                  onChange={(e) => setCustomHex(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      saveColor(customHex, close)
-                    }
-                  }}
-                  placeholder="#RRGGBB"
-                  className="h-8! px-2! text-sm"
-                  maxLength={7}
-                />
-                <Button size="2xs" color="gray-outline" onClick={() => saveColor(customHex, close)}>
-                  Apply
-                </Button>
-              </Row>
-            </Col>
-          )}
-        />
 
         {error ? <span className="text-error">{error}</span> : null}
       </Col>
@@ -738,7 +674,6 @@ export function AnswerComponent(props: {
           setOpen={() => setEditingAnswer(undefined)}
           contract={contract}
           answer={editingAnswer}
-          color={color}
         />
       )}
       {tradesModalOpen && (

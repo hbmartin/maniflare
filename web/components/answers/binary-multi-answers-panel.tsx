@@ -129,13 +129,7 @@ const BetButton = (props: {
           />
         </button>
       )}
-      <EditAnswerModal
-        open={editing}
-        setOpen={setEditing}
-        contract={contract}
-        answer={answer}
-        color={color ?? getAnswerColor(answer)}
-      />
+      <EditAnswerModal open={editing} setOpen={setEditing} contract={contract} answer={answer} />
     </div>
   )
 }
@@ -151,7 +145,6 @@ function BinaryMultiChoiceBetPanel(props: {
   const location = useAnswerBetTrackingLocation()
 
   const [editing, setEditing] = useState(false)
-  const color = getAnswerColor(answer)
   const user = useUser()
   const canEdit = canEditAnswer(answer, contract, user)
   const isModEdit = isModAnswerEdit(answer, contract, user)
@@ -209,7 +202,6 @@ function BinaryMultiChoiceBetPanel(props: {
                 setOpen={setEditing}
                 contract={contract}
                 answer={answer}
-                color={color}
               />
             </>
           )}
