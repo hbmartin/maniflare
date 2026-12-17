@@ -15,10 +15,14 @@ export type ClubLeaderboardEntry = {
   userId: string
   username: string
   avatarUrl?: string
-  /** Betting profit or Total gain over the period, in Mana. */
-  score: number
-  /** 1 for the best; Members who show the same whole Mana share a rank. */
-  rank: number
+  /**
+   * Betting profit or Total gain over the period, in Mana. Null when the
+   * Member had bet before the period began but no figure from then exists:
+   * they are listed after everyone ranked.
+   */
+  score: number | null
+  /** 1 for the best; only Members with exactly the same score share a rank. */
+  rank: number | null
   /** Whether the Member has bet at all (in the topic, with one). */
   hasBets: boolean
   /**
@@ -35,18 +39,22 @@ export type ClubLeaderboard = {
 }
 
 /**
- * Ranks of `scores` sorted best first: one more than the number of Members
- * whose whole-Mana score is higher, so Members who show the same amount
- * share a rank (as shared/member-money's rankAt does).
+ * Scores closer than this are the same score: sums of Mana in floating point
+ * can differ in their last bits.
+ */
+export const SAME_SCORE = 1e-9
+
+/**
+ * `scores` sorted best first, each with its rank: one more than the number of
+ * Members with a higher score. Only Members with exactly the same score share
+ * a rank (1, 1, 3); Ṁ10.4 ranks above Ṁ10.1 although both show as Ṁ10.
  */
 export function rankScores<T extends { userId: string; score: number }>(scores: T[]) {
   const sorted = [...scores].sort((a, b) => b.score - a.score || a.userId.localeCompare(b.userId))
-  const shown = sorted.map((s) => Math.round(s.score))
+  let rank = 0
   return sorted.map((s, i) => {
-    // The first index showing this amount: everyone before it shows more.
-    let first = i
-    while (first > 0 && shown[first - 1] === shown[i]) first--
-    return { ...s, rank: first + 1 }
+    if (i === 0 || sorted[i - 1].score - s.score > SAME_SCORE) rank = i + 1
+    return { ...s, rank }
   })
 }
 
@@ -73,4 +81,14 @@ export function startOfMonthMs(now: Date, timeZone: string): number {
   const dayOfMonth = Number(dateTimeFormat('en-US', { timeZone, day: 'numeric' }).format(now))
   const today = startOfDayMs(now, timeZone)
   return startOfDayMs(new Date(today - (dayOfMonth - 1) * DAY_MS + 12 * HOUR_MS), timeZone)
+}
+
+/** The month `now` falls in, in `timeZone`, as YYYY-MM: a "This month" request names it. */
+export function monthOf(now: Date, timeZone: string) {
+  return dateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit' }).format(now)
+}
+
+/** Midnight on the first of `month` (YYYY-MM) in `timeZone`, in epoch ms. */
+export function startOfNamedMonthMs(month: string, timeZone: string) {
+  return startOfMonthMs(new Date(`${month}-15T12:00:00Z`), timeZone)
 }

@@ -3,20 +3,46 @@ import { describe, expect, it } from 'vitest'
 import { rankChanges, rankScores, startOfMonthMs } from './club-leaderboard'
 
 describe('rankScores', () => {
-  it('ranks best first, and Members showing the same Mana share a rank', () => {
+  it('ranks best first by exact value: only exactly equal scores share a rank', () => {
     const ranked = rankScores([
       { userId: 'c', score: -20 },
       { userId: 'b', score: 0 },
       { userId: 'a', score: 50.2 },
       { userId: 'd', score: 0.4 },
+      { userId: 'e', score: 0 },
     ])
     expect(ranked.map((r) => [r.userId, r.rank])).toEqual([
       ['a', 1],
-      // 0.4 shows as Ṁ0, as 0 does.
+      // 0.4 shows as Ṁ0 but is more than 0.
       ['d', 2],
-      ['b', 2],
-      ['c', 4],
+      ['b', 3],
+      ['e', 3],
+      ['c', 5],
     ])
+  })
+
+  it('separates figures that show the same whole Mana', () => {
+    const rank = (scores: number[]) =>
+      rankScores(scores.map((score, i) => ({ userId: String(i), score }))).map((r) => r.rank)
+    expect(rank([10.4, 10.1])).toEqual([1, 2])
+    expect(rank([-1.4, -1.5])).toEqual([1, 2])
+    expect(rank([0, -0.5])).toEqual([1, 2])
+  })
+
+  it('ties sums that differ only in floating-point noise', () => {
+    const ranked = rankScores([
+      { userId: 'a', score: 0.1 + 0.2 },
+      { userId: 'b', score: 0.3 },
+    ])
+    expect(ranked.map((r) => r.rank)).toEqual([1, 1])
+  })
+
+  it('gives a large group of equal scores one rank, in one pass', () => {
+    const zeros = Array.from({ length: 50_000 }, (_, i) => ({ userId: `z${i}`, score: 0 }))
+    const ranked = rankScores([{ userId: 'top', score: 5 }, ...zeros, { userId: 'low', score: -1 }])
+    expect(ranked[0].rank).toBe(1)
+    expect(ranked.slice(1, -1).every((r) => r.rank === 2)).toBe(true)
+    expect(ranked.at(-1)?.rank).toBe(50_002)
   })
 
   it('keeps each entry’s other fields', () => {

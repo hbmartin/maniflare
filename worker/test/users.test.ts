@@ -742,15 +742,34 @@ describe('users', () => {
         await apiCall(bob, 'club-leaderboard', { topicId: 'g-past' })
       )
       expect(topic.entries[0]).toMatchObject({ userId: alice.id, score: 10, hasBets: true })
-      expect(topic.entries.find((e) => e.userId === bob.id)).toMatchObject({
-        score: 0,
-        hasBets: false,
-      })
-      // A topic ranks all time only.
+      // Only Members who bet on the topic's markets are ranked in it.
+      expect(topic.entries.find((e) => e.userId === bob.id)).toBeUndefined()
+      // A topic ranks all time only, by Betting profit only.
       await json(
         await apiCall(bob, 'club-leaderboard', { topicId: 'g-past', period: 'month' }),
         400
       )
+      await json(
+        await apiCall(bob, 'club-leaderboard', { topicId: 'g-past', kind: 'total-gain' }),
+        400
+      )
+
+      // A request names its month, so a cached board can't outlive it.
+      const named = await json<{ since: number }>(
+        await apiCall(bob, 'club-leaderboard', {
+          period: 'month',
+          month: '2026-02',
+          timeZone: 'UTC',
+        })
+      )
+      expect(named.since).toBe(Date.UTC(2026, 1, 1))
+      const next = new Date(now)
+      const future = `${next.getUTCFullYear() + 1}-01`
+      await json(
+        await apiCall(bob, 'club-leaderboard', { period: 'month', month: future, timeZone: 'UTC' }),
+        400
+      )
+      await json(await apiCall(bob, 'club-leaderboard', { month: '2026-02' }), 400)
     })
 
     it('has only a mana leaderboard', async () => {

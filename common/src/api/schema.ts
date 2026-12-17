@@ -574,19 +574,30 @@ export const API = (_apiTypeCheck = {
     method: 'GET',
     visibility: 'undocumented',
     // Every Member, ranked by live Betting profit or Total gain: all time,
-    // or since the month began in `timeZone` (the Instance timezone if
-    // none). Within a topic, profit on its markets, all time only.
+    // or since `month` (YYYY-MM, else the current one) began in `timeZone`
+    // (the Instance timezone if none). Within a topic, Betting profit on its
+    // markets, all time only: Total gain covers all of a Member's Mana.
     returns: {} as ClubLeaderboard,
     props: z
       .object({
         kind: z.enum(CLUB_LEADERBOARD_KINDS).default('profit'),
         period: z.enum(CLUB_LEADERBOARD_PERIODS).default('all-time'),
+        month: z
+          .string()
+          .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'A month is YYYY-MM')
+          .optional(),
         timeZone: z.string().refine(isValidTimezone, 'Unknown timezone').optional(),
         topicId: z.string().optional(),
       })
       .strict()
       .refine((p) => !(p.topicId && p.period === 'month'), {
         message: 'A topic ranks all time only',
+      })
+      .refine((p) => !(p.topicId && p.kind === 'total-gain'), {
+        message: 'A topic ranks by Betting profit only',
+      })
+      .refine((p) => !(p.month && p.period !== 'month'), {
+        message: 'A month goes with the month period',
       }),
   },
   'bet/cancel/:betId': {
