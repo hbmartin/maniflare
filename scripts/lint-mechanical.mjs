@@ -70,9 +70,11 @@ export const mechanicalRules = {
         if (typeof node.value === 'string' && /M\$\d/.test(node.value))
           context.report({ node, message })
       },
+      // The glyph, then anything but text: an amount in braces, or in an
+      // element of its own (an animated number, say).
       JSXText(node) {
         const next = node.parent?.children?.[node.parent.children.indexOf(node) + 1]
-        if (endsWithGlyph(node.value) && next?.type === 'JSXExpressionContainer')
+        if (endsWithGlyph(node.value) && next && next.type !== 'JSXText')
           context.report({ node, message })
       },
       BinaryExpression(node) {

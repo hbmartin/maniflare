@@ -13,12 +13,19 @@ const DAY = 86_400_000
 const INVITER = 'ui-welcome-inviter@e2e.test'
 const NEWCOMER = 'ui-welcome-newcomer@e2e.test'
 const SKIPPER = 'ui-welcome-skipper@e2e.test'
+const EARLY = 'ui-welcome-early@e2e.test'
 // Each visitor has a sign-in rate limit of its own (e2e/ui-members.ts).
 const ADDRESSES = {
   [INVITER]: '10.0.11.1',
   [NEWCOMER]: '10.0.11.2',
   [SKIPPER]: '10.0.11.3',
+  [EARLY]: '10.0.11.4',
 }
+
+// The pageview trackers, served locally (e2e/page-analytics.spec.ts): the
+// welcome page's `next` can carry a Mana Link, so neither may load on it.
+const TRACKER =
+  /^https:\/\/(static\.cloudflareinsights\.com\/beacon\.min\.js|analytics\.umami\.is\/script\.js)$/
 
 type Email = keyof typeof ADDRESSES
 
@@ -79,6 +86,7 @@ async function setUp(inviter: Page) {
   for (const [email, startingMana] of [
     [NEWCOMER, 500],
     [SKIPPER, 800],
+    [EARLY, 300],
   ] as const) {
     if (invited.includes(email)) continue
     const response = await inviter.request.post('/api/admin-create-invitation', {
@@ -162,49 +170,82 @@ test('a new Member picks a username, reads the welcome, bets, and never sees it 
   }
 })
 
+/** Signs `email` in through the API and gives them a username. */
+async function joinAs(page: Page, email: Email, username: string) {
+  await signIn(page, email)
+  if (!(await me(page))) {
+    const joined = await page.request.post('/api/createuser', { data: { username } })
+    expect(joined.ok(), await joined.text()).toBe(true)
+  }
+}
+
 test('a new Member can skip the welcome, and it stays skipped', async ({ browser, baseURL }) => {
   const inviter = await visitor(browser, baseURL, INVITER)
   const page = await visitor(browser, baseURL, SKIPPER)
   try {
     await setUp(inviter)
-    await signIn(page, SKIPPER)
-    if (!(await me(page))) {
-      const joined = await page.request.post('/api/createuser', {
-        data: { username: 'ui_welcome_skipper' },
-      })
-      expect(joined.ok(), await joined.text()).toBe(true)
-    }
+    await joinAs(page, SKIPPER, 'ui_welcome_skipper')
     expect((await me(page))?.shouldShowWelcome).toBe(true)
 
-    // Before the page's script runs, Skip is a link: it goes on, and the
-    // welcome stays for later.
-    const noScript = await browser.newContext({
-      baseURL,
-      javaScriptEnabled: false,
-      storageState: await page.context().storageState(),
-      extraHTTPHeaders: { 'cf-connecting-ip': ADDRESSES[SKIPPER] },
+    let beacons = 0
+    await page.route(TRACKER, (route) => {
+      beacons++
+      return route.fulfill({ contentType: 'text/javascript', body: '' })
     })
-    try {
-      const early = await noScript.newPage()
-      await early.goto('/welcome?next=%2Fhow-it-works')
-      await early.getByRole('link', { name: 'Skip', exact: true }).click()
-      await expect(early).toHaveURL('/how-it-works')
-      expect((await me(page))?.shouldShowWelcome).toBe(true)
-    } finally {
-      await noScript.close()
-    }
-
-    await page.goto('/welcome')
+    const welcome = await page.goto('/welcome?next=%2Flink%2Fsecret-slug')
+    // Its address can carry a Mana Link: no referrer path, and no tracker.
+    expect(welcome?.headers()['referrer-policy']).toBe('strict-origin')
     await expect(page.getByText('Ṁ800', { exact: true })).toBeVisible()
     await hydrated(page)
+    expect(beacons).toBe(0)
+    // Rendering it was seeing it.
+    expect((await me(page))?.shouldShowWelcome).toBe(false)
+
     await page.getByRole('link', { name: 'Skip', exact: true }).click()
-    await expect(page).toHaveURL('/')
-    await expect(page.getByRole('heading', { level: 1, name: 'Markets' })).toBeVisible()
+    await expect(page).toHaveURL('/link/secret-slug')
     // No bet was placed.
     expect((await me(page))?.balance).toBe(800)
 
     await page.goto('/welcome')
     await expect(page).toHaveURL('/')
+    await expect(page.getByRole('heading', { level: 1, name: 'Markets' })).toBeVisible()
+  } finally {
+    await inviter.context().close()
+    await page.context().close()
+  }
+})
+
+test('Skip before the page’s script loads leaves the welcome seen', async ({
+  browser,
+  baseURL,
+}) => {
+  const inviter = await visitor(browser, baseURL, INVITER)
+  const page = await visitor(browser, baseURL, EARLY)
+  try {
+    await setUp(inviter)
+    await joinAs(page, EARLY, 'ui_welcome_early')
+    expect((await me(page))?.shouldShowWelcome).toBe(true)
+
+    // Before the page's script runs, Skip is a plain link. The server
+    // cleared the welcome as it rendered the page, so it stays seen.
+    const noScript = await browser.newContext({
+      baseURL,
+      javaScriptEnabled: false,
+      storageState: await page.context().storageState(),
+      extraHTTPHeaders: { 'cf-connecting-ip': ADDRESSES[EARLY] },
+    })
+    try {
+      const early = await noScript.newPage()
+      await early.goto('/welcome?next=%2Fhow-it-works')
+      await expect(early.getByText('Ṁ300', { exact: true })).toBeVisible()
+      await early.getByRole('link', { name: 'Skip', exact: true }).click()
+      await expect(early).toHaveURL('/how-it-works')
+      expect((await me(page))?.shouldShowWelcome).toBe(false)
+      await early.goto('/welcome?next=%2Fhow-it-works')
+      await expect(early).toHaveURL('/how-it-works')
+    } finally {
+      await noScript.close()
+    }
   } finally {
     await inviter.context().close()
     await page.context().close()

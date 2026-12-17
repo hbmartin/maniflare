@@ -12,9 +12,9 @@ const cases = [
   ],
   [
     'mana-format',
-    'const a = ENV_CONFIG.moneyMoniker + n; const b = `Ṁ${n}`; const c = "M$100+"; const d = "Ṁ" + n; const e = <p>Cost: Ṁ{n}</p>',
-    5,
-    'const a = formatMoney(n); const b = { token: "M$" }; const c = "Each share pays Ṁ1"; const d = <p>Mana (Ṁ) is play money</p>',
+    'const a = ENV_CONFIG.moneyMoniker + n; const b = `Ṁ${n}`; const c = "M$100+"; const d = "Ṁ" + n; const e = <p>Cost: Ṁ{n}</p>; const f = <p>Ṁ<animated.span>{n}</animated.span></p>; const g = <p>Ṁ <b>{n}</b></p>',
+    7,
+    'const a = formatMoney(n); const b = { token: "M$" }; const c = "Each share pays Ṁ1"; const d = <p>Mana (Ṁ) is play money</p>; const e = <p><span>Ṁ</span></p>',
   ],
   [
     'persistent-local-storage',

@@ -29,6 +29,9 @@
     "web/components/bet/user-bet-summary.tsx": {
       "profit": "Profit on the Member's Position in this one market: a single Position's figure."
     },
+    "web/components/bet/user-bets-table.tsx": {
+      "profit": "Profit columns and sorts on My bets are each row's figure for the Member's single Position in that market, which GLOSSARY.md allows."
+    },
     "web/components/contract/bountied-question.tsx": {
       "award": "The verb for paying out a Bounty ('Award bounty'), as GLOSSARY.md's Bounty entry says 'awarded to the authors'; not an Achievement."
     },
@@ -43,6 +46,9 @@
     },
     "web/components/contract/editable-question-title.tsx": {
       "question": "'Save question' edits a market's question text (its title), the field the Manage bar's Edit → Question opens; not a Market."
+    },
+    "web/components/contract/manage-bar.tsx": {
+      "question": "The Edit menu's Question item opens the market's question text (its title), as 'Save question' does; not a Market."
     },
     "web/components/contract/user-positions-table.tsx": {
       "profit": "Holders sorted by Profit/Loss on their Position in this one market, which GLOSSARY.md allows."

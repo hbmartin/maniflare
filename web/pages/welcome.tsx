@@ -8,8 +8,12 @@ import { withServerApi } from 'web/lib/api/server-api'
 // (decision Q29). Everything it shows comes with it: their starting mana and
 // the example market with its chance. Once read or skipped, it goes on to
 // `next` (Home unless they were on their way somewhere).
+//
+// Rendering it is what counts as seeing it: the server clears the Member's
+// welcome flag here, so Skip before the page's script loads, a closed tab
+// and a slow network all leave it seen. A later visit goes straight on.
 
-type Props = { auth: User; welcome: Welcome; next: string }
+type Props = { auth: User; welcome: Welcome; next: string; cleared: boolean }
 
 export const getServerSideProps = withServerApi<Props>(async (ctx, api) => {
   const next = afterWelcome(ctx.query.next)
@@ -22,16 +26,25 @@ export const getServerSideProps = withServerApi<Props>(async (ctx, api) => {
     }),
   ])
   if (!user.shouldShowWelcome) return { redirect: { destination: next, permanent: false } }
+  // If this fails, the page clears the flag itself when the Member leaves.
+  const cleared = await api('me/update', { shouldShowWelcome: false }).then(
+    () => true,
+    (e: unknown) => {
+      console.error('Could not clear the welcome', e)
+      return false
+    }
+  )
   return {
     props: {
-      auth: user,
+      auth: { ...user, shouldShowWelcome: !cleared },
       welcome: welcome ?? { startingMana: user.totalDeposits, market: null },
       next,
+      cleared,
     },
   }
 })
 
 export default function WelcomeRoute(props: Props) {
-  const { auth, welcome, next } = props
-  return <WelcomePage user={auth} welcome={welcome} next={next} />
+  const { auth, welcome, next, cleared } = props
+  return <WelcomePage user={auth} welcome={welcome} next={next} cleared={cleared} />
 }

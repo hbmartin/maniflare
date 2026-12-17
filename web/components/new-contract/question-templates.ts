@@ -1,4 +1,5 @@
 import type { CreateableOutcomeType } from 'common/contract'
+import type { FormState } from './contextual-editor-panel'
 
 // The four ways to start a question on Create (Q25). Picking one fills the
 // question with its pattern, sets the answer format, starts the rules, and
@@ -73,3 +74,47 @@ export const canReplaceQuestion = (question: string) =>
 /** Whether this text is a template's rules, as it filled them in. */
 export const isTemplateRules = (text: string) =>
   QUESTION_TEMPLATES.some((t) => t.rules === text.trim())
+
+const USES_ANSWERS: readonly (CreateableOutcomeType | null)[] = ['MULTIPLE_CHOICE', 'POLL']
+const USES_RANGE: readonly (CreateableOutcomeType | null)[] = [
+  'MULTI_NUMERIC',
+  'DATE',
+  'PSEUDO_NUMERIC',
+]
+
+/**
+ * What the Member has filled in that switching the draft to `to` would
+ * clear, in words ("your 3 answers"), for a confirmation to name. The same
+ * fields the Create panel's type change resets.
+ */
+export function formatWorkLost(
+  state: Pick<
+    FormState,
+    'outcomeType' | 'answers' | 'answerProbs' | 'minString' | 'maxString' | 'unit'
+  >,
+  to: CreateableOutcomeType
+): string[] {
+  const { outcomeType, answers, answerProbs, minString, maxString, unit } = state
+  if (outcomeType === to) return []
+  const lost: string[] = []
+  const written = answers.filter((a) => a.trim()).length
+  if (USES_ANSWERS.includes(outcomeType) && !USES_ANSWERS.includes(to) && written > 0)
+    lost.push(written === 1 ? 'your answer' : `your ${written} answers`)
+  if (answerProbs?.length) lost.push('the starting chances you set')
+  if (!USES_RANGE.includes(to) && (minString?.trim() || maxString?.trim())) lost.push('the range')
+  if (to !== 'MULTI_NUMERIC' && unit?.trim()) lost.push('the unit')
+  return lost
+}
+
+/** Whether switching the draft to `to` would clear anything the Member wrote. */
+export const hasFormatWork = (
+  state: Parameters<typeof formatWorkLost>[0],
+  to: CreateableOutcomeType
+) => formatWorkLost(state, to).length > 0
+
+/** "Your 3 answers and the unit will be cleared." */
+export function lostSentence(lost: string[]) {
+  const list =
+    lost.length < 2 ? lost.join('') : `${lost.slice(0, -1).join(', ')} and ${lost[lost.length - 1]}`
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)} will be cleared.`
+}

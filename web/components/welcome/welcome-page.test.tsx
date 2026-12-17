@@ -44,11 +44,15 @@ afterEach(() => {
   root = undefined
 })
 
-function mount(welcome: Welcome, next = '/', balance = user.balance) {
+function mount(welcome: Welcome, next = '/', balance = user.balance, cleared = false) {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  act(() => root!.render(<WelcomePage user={{ ...user, balance }} welcome={welcome} next={next} />))
+  act(() =>
+    root!.render(
+      <WelcomePage user={{ ...user, balance }} welcome={welcome} next={next} cleared={cleared} />
+    )
+  )
 }
 
 const text = () => host.textContent ?? ''
@@ -135,4 +139,29 @@ test('without mana, offers no bet', () => {
   expect(text()).toContain('Your invitation came without mana.')
   expect(button('Bet YES')).toBeUndefined()
   expect(button('Go to Markets')).toBeDefined()
+})
+
+test('once the server has cleared the welcome, leaving asks nothing more', async () => {
+  mount({ startingMana: 750, market }, '/', user.balance, true)
+  await click('Bet YES')
+  await click('Go to Markets')
+  expect(updates()).toEqual([])
+  expect(leaveWelcome).toHaveBeenCalledWith('/')
+})
+
+test('leaving straight after the first bet waits for its clear to finish', async () => {
+  let finish = () => {}
+  api.mockImplementation(async (path: string) => {
+    if (path === 'bet') return { amount: 10, probAfter: 0.66, betId: 'b1' }
+    await new Promise<void>((resolve) => (finish = resolve))
+    return {}
+  })
+  mount({ startingMana: 750, market })
+  await click('Bet YES')
+  await click('Go to Markets')
+  // Navigating now would cancel the request still in flight.
+  expect(leaveWelcome).not.toHaveBeenCalled()
+  await act(async () => finish())
+  expect(leaveWelcome).toHaveBeenCalledWith('/')
+  expect(updates()).toHaveLength(1)
 })

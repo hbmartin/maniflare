@@ -862,8 +862,8 @@ export const BuyPanelBody = (
                 {capitalize(TRADE_TERM)} amount
                 <InfoTip title="Bet amount" className="-my-1">
                   Mana (Ṁ) is the club’s play money. The amount you enter is the most you can lose
-                  on this bet. Quick bets fill right away at the current chance. A limit order lets
-                  you choose a chance and wait.
+                  on this bet. Quick bets fill right away, starting at the current chance; a bigger
+                  bet moves it more. A limit order lets you choose a chance and wait.
                 </InfoTip>
               </div>
             </Row>

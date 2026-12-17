@@ -76,4 +76,31 @@ describe('readText', () => {
       'No orders',
     ])
   })
+
+  it('reads a phrase wrapped across lines as one, so it matches', () => {
+    const source = `export const A = () => (
+      <p>
+        Place a limit
+        bet now
+      </p>
+    )`
+    const [[, text]] = readText(source)
+    expect(text.trim()).toBe('Place a limit bet now')
+    expect(findWords(text, avoidedWords(glossary), new Set()).map((h) => h.word)).toEqual([
+      'limit bet',
+    ])
+  })
+
+  it('reads the label, name and title of an object, in .ts files too', () => {
+    const source = `
+      const sorts: { label: string }[] = [{ label: 'Highest profit', field: 'profit' }]
+      export const items = [{ name: 'Your trades', 'title': \`\${n} orders\` }]
+      const toggle = createToggle<boolean>('x', { label: 'Hide API trades', key: 'user' })`
+    expect(readText(source, 'web/hooks/example.ts').map(([, text]) => text)).toEqual([
+      'Highest profit',
+      'Your trades',
+      ' orders',
+      'Hide API trades',
+    ])
+  })
 })
