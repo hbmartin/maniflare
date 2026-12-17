@@ -3,7 +3,7 @@ import { BinaryContract, Contract } from 'common/contract'
 
 import { MODAL_CLASS, Modal, SCROLLABLE_MODAL_CLASS } from '../layout/modal'
 import { Row } from '../layout/row'
-import { LoadingIndicator } from '../widgets/loading-indicator'
+import { SkeletonRows } from 'web/components/widgets/skeleton'
 import { UserPositionsTable } from 'web/components/contract/user-positions-table'
 import { UncontrolledTabs } from 'web/components/layout/tabs'
 import { Col } from 'web/components/layout/col'
@@ -89,7 +89,7 @@ function VotesModalContent(props: { contract: Contract }) {
   return (
     <Col className="mt-4 gap-3">
       {!voters ? (
-        <LoadingIndicator />
+        <SkeletonRows rows={3} />
       ) : voters.length == 0 ? (
         'No votes yet...'
       ) : (
@@ -138,7 +138,7 @@ function BetsModalContent(props: {
         {
           title: 'Recent bets',
           content: !bets ? (
-            <LoadingIndicator />
+            <SkeletonRows rows={3} />
           ) : (
             <Col className={'mt-2'}>
               <BetsTabContent contract={contract} bets={bets} totalBets={bets.length} />

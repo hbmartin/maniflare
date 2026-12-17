@@ -5,7 +5,7 @@ import { FollowButton } from './buttons/follow-button'
 import { Col } from './layout/col'
 import { Row } from './layout/row'
 import { UserLink } from 'web/components/widgets/user-link'
-import { LoadingIndicator } from './widgets/loading-indicator'
+import { SkeletonRows } from 'web/components/widgets/skeleton'
 import { UserHovercard } from './user/user-hovercard'
 import { useDisplayUserById } from 'web/hooks/use-users'
 
@@ -14,7 +14,7 @@ export function FollowList(props: { userIds?: string[] }) {
   const currentUser = useUser()
 
   if (userIds == null) {
-    return <LoadingIndicator className="py-4" />
+    return <SkeletonRows rows={4} className="py-1" />
   }
 
   return (

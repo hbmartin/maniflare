@@ -41,7 +41,7 @@ import { BinaryOutcomeLabel, MultiOutcomeLabel } from '../outcome-label'
 import { RelativeTimestamp } from '../relative-timestamp'
 import { DeadlineText } from '../widgets/countdown'
 import { DateTime } from '../widgets/date-time'
-import { LoadingIndicator } from '../widgets/loading-indicator'
+import { SkeletonRows } from 'web/components/widgets/skeleton'
 import { Tooltip } from '../widgets/tooltip'
 import { LoadMoreUntilNotVisible } from '../widgets/visibility-observer'
 import { LimitOrdersTable } from './limit-orders-table'
@@ -1116,13 +1116,7 @@ const ExpandedBetRow = (props: {
     (bet) => bet.limitProb !== undefined && !bet.isCancelled && !bet.isFilled
   ) as LimitBet[]
 
-  if (bets === undefined) {
-    return (
-      <Col className={'w-full items-center justify-center'}>
-        <LoadingIndicator />
-      </Col>
-    )
-  }
+  if (bets === undefined) return <SkeletonRows rows={4} className="w-full" />
   return (
     <Col className={'mt-1 w-full gap-1'}>
       {areYourBets && signedInUser ? (

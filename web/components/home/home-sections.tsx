@@ -138,7 +138,10 @@ function Figure({ label, children }: { label: string; children: ReactNode }) {
       <dt className="text-ink-600 order-last truncate text-xs leading-4">{label}</dt>
       <dd className="text-ink-1000 h-7 truncate text-lg font-bold leading-7 tabular-nums">
         {children ?? (
-          <span aria-hidden className="bg-ink-100 inline-block h-4 w-16 max-w-full rounded-sm" />
+          <span
+            aria-hidden
+            className="motion-shimmer bg-ink-100 inline-block h-4 w-16 max-w-full rounded-sm"
+          />
         )}
       </dd>
     </div>

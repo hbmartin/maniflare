@@ -238,10 +238,10 @@ function LeaderboardSkeleton() {
     >
       {SKELETON_ROWS.map((i) => (
         <div key={i} className="flex items-center gap-3 px-4 py-3">
-          <div className="bg-ink-200 h-4 w-6 animate-pulse rounded-sm" />
-          <div className="bg-ink-200 h-8 w-8 animate-pulse rounded-full" />
-          <div className="bg-ink-200 h-4 w-32 animate-pulse rounded-sm" />
-          <div className="bg-ink-200 ml-auto h-4 w-16 animate-pulse rounded-sm" />
+          <div className="bg-ink-200 h-4 w-6 motion-shimmer rounded-sm" />
+          <div className="bg-ink-200 h-8 w-8 motion-shimmer rounded-full" />
+          <div className="bg-ink-200 h-4 w-32 motion-shimmer rounded-sm" />
+          <div className="bg-ink-200 ml-auto h-4 w-16 motion-shimmer rounded-sm" />
         </div>
       ))}
     </div>
