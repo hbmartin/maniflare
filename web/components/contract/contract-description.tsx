@@ -111,7 +111,7 @@ function RulesText(props: { content: JSONContent | string }) {
   }, [])
 
   return (
-    <div>
+    <div className="relative">
       <div
         id={id}
         ref={box}
@@ -129,10 +129,24 @@ function RulesText(props: { content: JSONContent | string }) {
           type="button"
           aria-expanded={expanded}
           aria-controls={id}
-          className="text-primary-700 min-h-11 text-sm font-semibold hover:underline"
+          className={clsx(
+            'text-primary-700 text-md font-semibold leading-relaxed hover:underline',
+            expanded
+              ? 'min-h-11'
+              : // Over the end of the last line shown: More is only known once
+                // the page has measured the rules, so it takes no room and
+                // nothing moves when it appears. Its target is 44px tall.
+                'bg-primary-50 absolute bottom-0 right-0 pl-1 before:absolute before:inset-x-0 before:-inset-y-[9px]'
+          )}
           onClick={() => setExpanded((open) => !open)}
         >
-          {expanded ? 'Less' : 'More'}
+          {expanded ? (
+            'Less'
+          ) : (
+            <>
+              <span aria-hidden>… </span>More
+            </>
+          )}
         </button>
       )}
     </div>

@@ -1,30 +1,32 @@
 import clsx from 'clsx'
-import { useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 
 import { Button } from 'web/components/buttons/button'
-import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
+import { memberListCookie } from 'web/lib/member-list-cookie'
+
+/** The Members who have seen the note in this browser. */
+export const playMoneyNoteSeen = memberListCookie('maniflare-play-money-seen')
+
+/** Who has seen the note, as the request's cookie said: see `_app`. */
+export const PlayMoneyNoteSeenContext = createContext<string[]>([])
 
 /**
  * A one-time note beside the Balance that Ṁ is play money. It shows on the
- * first page a Member sees with their Balance, and never again on this
- * device: it counts as seen as soon as it shows, and Got it hides it.
+ * first page a Member sees with their Balance, and never again in this
+ * browser: it counts as seen as soon as it shows, and Got it hides it. The
+ * server renders it, from a cookie, so the page doesn't move to make room.
  *
  * `sidebar` sits in the sidebar, above the Balance; `header` sits under the
  * phone header, which shows the Balance.
  */
 export function PlayMoneyNote(props: { userId: string; layout: 'sidebar' | 'header' }) {
   const { userId, layout } = props
-  const [seen, setSeen, ready] = usePersistentLocalState(false, `play-money-note-seen-${userId}`, {
-    immediate: true,
-  })
-  const [showing, setShowing] = useState(false)
+  const seen = useContext(PlayMoneyNoteSeenContext).includes(userId)
+  const [showing, setShowing] = useState(!seen)
 
   useEffect(() => {
-    if (ready && !seen) {
-      setShowing(true)
-      setSeen(true)
-    }
-  }, [ready, seen, setSeen])
+    if (!seen) playMoneyNoteSeen.add(userId)
+  }, [seen, userId])
 
   if (!showing) return null
   return (
