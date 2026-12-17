@@ -28,6 +28,14 @@ import { ReactNode, useContext, useState } from 'react'
 import { Page } from 'web/components/layout/page'
 import { ControlledTabs } from 'web/components/layout/tabs'
 import { NotificationSettings } from 'web/components/notification-settings'
+import { BonusRollup } from 'web/components/notifications/bonus-rollup'
+import {
+  INBOX_TABS,
+  inboxTabFor,
+  isBonusRollup,
+  repeatsPreviousMarket,
+  type InboxTab,
+} from 'web/components/notifications/inbox-items'
 import {
   MarkNotificationSeenContext,
   useMarkNotificationSeen,
@@ -45,7 +53,7 @@ import { Pagination } from 'web/components/widgets/pagination'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { useIsAuthorized, usePrivateUser, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
-import { DateContext } from 'web/lib/member-timezone'
+import { DateContext, isHydrated } from 'web/lib/member-timezone'
 
 const notificationPage = createParser<number>({
   parse: (value) => {
@@ -62,7 +70,7 @@ export default function InboxPage() {
   const user = useUser()
   const router = useRouter()
   return (
-    <Page trackPageView="notifications page" hideFooter>
+    <Page trackPageView="notifications page">
       <SEO title="Inbox" description="Updates from your markets and other club members." />
       <div className="mx-auto w-full max-w-3xl px-4 pb-8">
         {privateUser && user && router.isReady ? (
@@ -75,10 +83,9 @@ export default function InboxPage() {
   )
 }
 
-const sections = ['general', 'mentions', 'following']
 const markSeenError = 'Couldn’t mark an update as read. Open it again to retry.'
 const inboxTab = parseAsString
-  .withDefault('general')
+  .withDefault('all')
   .withOptions({ history: 'push', scroll: true, clearOnDefault: false })
 
 function NotificationsContent(props: { privateUser: PrivateUser; user: User }) {
@@ -87,7 +94,7 @@ function NotificationsContent(props: { privateUser: PrivateUser; user: User }) {
   const [requestedPage, setPage] = useQueryState('p', notificationPage)
   const [tab, setTab] = useQueryState('tab', inboxTab)
   const [section] = useQueryState('section')
-  const [previousTab, setPreviousTab] = useState('general')
+  const [previousTab, setPreviousTab] = useState<InboxTab>('all')
   const [marking, setMarking] = useState(false)
   const [status, setStatus] = useState('')
   const {
@@ -113,8 +120,12 @@ function NotificationsContent(props: { privateUser: PrivateUser; user: User }) {
     },
     () => setStatus(markSeenError)
   )
-  const settings = tab.toLowerCase() === 'settings'
-  const activeIndex = Math.max(0, sections.indexOf(tab.toLowerCase()))
+  const current = inboxTabFor(tab)
+  const settings = current === 'settings'
+  const activeIndex = Math.max(
+    0,
+    INBOX_TABS.findIndex((t) => t === current)
+  )
   const pagination = { requestedPage, setPage, loadFailed }
   const hasUnread =
     groupedNotifications?.some((group) => !group.isSeen) ||
@@ -151,7 +162,7 @@ function NotificationsContent(props: { privateUser: PrivateUser; user: User }) {
           type="button"
           className="text-primary-700 hover:bg-primary-50 flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-semibold"
           onClick={() => {
-            if (!settings) setPreviousTab(sections[activeIndex])
+            if (!settings) setPreviousTab(INBOX_TABS[activeIndex])
             changeTab(settings ? previousTab : 'settings')
           }}
         >
@@ -206,18 +217,19 @@ function NotificationsContent(props: { privateUser: PrivateUser; user: User }) {
             onClick={changeTab}
             tabs={[
               {
-                queryString: 'general',
-                title: 'Activity',
+                queryString: 'all',
+                title: 'All',
                 content: (
                   <NotificationsList
                     {...pagination}
                     groups={groupedNotifications}
                     pinned={pinnedNotifications}
-                    tab="general"
+                    tab="all"
                   />
                 ),
               },
               {
+                queryString: 'mentions',
                 title: 'Mentions',
                 content: (
                   <NotificationsList
@@ -228,13 +240,17 @@ function NotificationsContent(props: { privateUser: PrivateUser; user: User }) {
                 ),
               },
               {
-                title: 'Following',
+                queryString: 'new-markets',
+                title: 'New markets',
                 content: (
-                  <NotificationsList
-                    {...pagination}
-                    groups={groupedNewMarketNotifications}
-                    tab="following"
-                  />
+                  <>
+                    <p className="text-ink-700 mt-3">New markets from members you follow.</p>
+                    <NotificationsList
+                      {...pagination}
+                      groups={groupedNewMarketNotifications}
+                      tab="new-markets"
+                    />
+                  </>
                 ),
               },
             ]}
@@ -292,26 +308,39 @@ function PinnedNotifications({ items }: { items: Notification[] }) {
           Couldn’t dismiss these updates. Try again.
         </p>
       )}
-      {expanded &&
-        items.map((notification) => (
-          <NotificationItem key={notification.id} notification={notification} />
-        ))}
+      {expanded && <NotificationItems items={items} />}
     </section>
   )
 }
 
+// Single updates in a row, each naming its market unless the one before it did.
+function NotificationItems({ items }: { items: Notification[] }) {
+  const repeats = repeatsPreviousMarket(items.map((n) => [n]))
+  return (
+    <>
+      {items.map((notification, i) => (
+        <NotificationItem
+          key={notification.id}
+          notification={notification}
+          isChildOfGroup={repeats[i]}
+        />
+      ))}
+    </>
+  )
+}
+
 const emptyStates = {
-  general: ['No updates yet', 'Bets, replies and results will appear here.', '/', 'Browse markets'],
+  all: ['No updates yet', 'Bets, replies and results will appear here.', '/', 'Browse markets'],
   mentions: [
     'No mentions yet',
     'When someone mentions you with @yourname or comments on your market, you’ll see it here.',
     '/',
     'Browse markets',
   ],
-  following: [
+  'new-markets': [
     'No new markets yet',
     'Follow a member to see the markets they create here.',
-    '/?t=Users',
+    '/club/leaderboard',
     'Find members',
   ],
 }
@@ -328,6 +357,7 @@ function NotificationsList(props: {
   // Seen notifications are grouped by day in the Member's timezone, with the
   // year when it isn't the one the page was rendered in.
   const { timeZone, renderedAt } = useContext(DateContext)
+  const [now] = useState(() => (isHydrated() ? Date.now() : renderedAt))
   if (!groups) return loadFailed ? null : <LoadingIndicator />
   const [title, explanation, href, action] = emptyStates[tab]
   const lastPage = Math.max(0, Math.ceil(groups.length / NOTIFICATIONS_PER_PAGE) - 1)
@@ -354,21 +384,7 @@ function NotificationsList(props: {
         </div>
       )}
       {Object.entries(grouped).map(([heading, items]) => (
-        <section key={heading} className="mt-5">
-          <h2 className="text-ink-700 mb-2 font-semibold">{heading}</h2>
-          <ul className="bg-canvas-0 border-ink-200 divide-ink-200 divide-y rounded-xl border">
-            {items.map((group) => (
-              <li key={group.groupedById} className="isolate wrap-anywhere">
-                {group.notifications.length === 1 &&
-                group.notifications[0].reason !== 'market_movements' ? (
-                  <NotificationItem notification={group.notifications[0]} />
-                ) : (
-                  <NotificationGroupItem notificationGroup={group} />
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
+        <NotificationSection key={heading} heading={heading} items={items} now={now} />
       ))}
       {groups.length > NOTIFICATIONS_PER_PAGE && (
         <Pagination
@@ -382,11 +398,37 @@ function NotificationsList(props: {
   )
 }
 
+// One day's updates (or the unread ones), each group naming its market unless
+// the one before it did.
+function NotificationSection(props: { heading: string; items: NotificationGroup[]; now: number }) {
+  const { heading, items, now } = props
+  const repeats = repeatsPreviousMarket(items.map((group) => group.notifications))
+  return (
+    <section className="mt-5">
+      <h2 className="text-ink-700 mb-2 font-semibold">{heading}</h2>
+      <ul className="bg-canvas-0 border-ink-200 divide-ink-200 divide-y rounded-xl border">
+        {items.map((group, i) => (
+          <li key={group.groupedById} className="isolate wrap-anywhere">
+            {isBonusRollup(group.notifications) ? (
+              <BonusRollup group={group} now={now} />
+            ) : group.notifications.length === 1 &&
+              group.notifications[0].reason !== 'market_movements' ? (
+              <NotificationItem notification={group.notifications[0]} isChildOfGroup={repeats[i]} />
+            ) : (
+              <NotificationGroupItem notificationGroup={group} sameMarket={repeats[i]} />
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function NotificationGroupItem(props: {
   notificationGroup: NotificationGroup
-  className?: string
+  sameMarket: boolean
 }) {
-  const { notificationGroup } = props
+  const { notificationGroup, sameMarket } = props
   const { notifications } = notificationGroup
   const groupHighlighted = !notificationGroup.isSeen
   const { sourceTitle, sourceContractTitle } = notifications[0]
@@ -410,8 +452,6 @@ function NotificationGroupItem(props: {
       ),
     'createdTime'
   ).reverse()
-  const questNotifs = notifications.some((n) => n.reason === 'quest_payout')
-
   return (
     <NotificationGroupItemComponent
       notifications={combinedNotifs}
@@ -422,14 +462,14 @@ function NotificationGroupItem(props: {
             <>
               {notifications.length} new markets from {notifications[0].sourceUserName}
             </>
-          ) : questNotifs ? (
-            <>
-              {notifications.length} {maybePluralize('quest', notifications.length)} completed
-            </>
           ) : notifications[0].reason === 'market_movements' ? (
             <>
               {notifications.length} notable 24-hour market{' '}
               {maybePluralize('movement', notifications.length)}
+            </>
+          ) : sameMarket ? (
+            <>
+              {uniques} {maybePluralize('member', uniques)} on the same market
             </>
           ) : sourceTitle || sourceContractTitle ? (
             <>

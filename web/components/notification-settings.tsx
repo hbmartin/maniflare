@@ -2,8 +2,6 @@ import dynamic from 'next/dynamic'
 import {
   CashIcon,
   ChatIcon,
-  ChevronDownIcon,
-  ChevronUpIcon,
   CurrencyDollarIcon,
   ExclamationIcon,
   LightBulbIcon,
@@ -11,7 +9,6 @@ import {
   UserAddIcon,
   UserIcon,
 } from '@heroicons/react/outline'
-import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import clsx from 'clsx'
 import { NOTIFICATION_DESCRIPTIONS } from 'common/notification'
 import { PrivateUser } from 'common/user'
@@ -20,7 +17,7 @@ import {
   notification_destination_types,
   notification_preference,
 } from 'common/user-notification-preferences'
-import { createContext, ReactNode, useContext, useEffect, useState } from 'react'
+import { createContext, ReactNode, useContext, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { InfoTip } from 'web/components/widgets/info-tip'
 import { Col } from 'web/components/layout/col'
@@ -216,9 +213,15 @@ function NotificationSettingLine(props: {
   const navigateToSection = useContext(SectionRoutingContext)
   const highlight = navigateToSection === subscriptionTypeKey
   const isOptOutSection = subscriptionTypeKey === 'opt_out_all'
+  // An email's settings link names the line it's about: bring it into view.
+  const line = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (highlight) line.current?.scrollIntoView({ block: 'center' })
+  }, [highlight])
 
   return (
     <Row
+      ref={line}
       className={clsx('text-ink-300 my-1 gap-1', highlight ? 'bg-primary-100 rounded-md p-1' : '')}
     >
       <Col className="ml-3 gap-2 text-sm">
@@ -279,45 +282,19 @@ function NotificationSettingLine(props: {
   )
 }
 
+// Every section shows its settings: there's nothing to open.
 const NotificationSection = (props: { icon: ReactNode; data: NotificationSectionData }) => {
   const { icon, data } = props
   const { label, subscriptionTypes } = data
   const privateUser = usePrivateUser()!
-  const navigateToSection = useContext(SectionRoutingContext)
-
-  const expand =
-    !!navigateToSection && subscriptionTypes.includes(navigateToSection as notification_preference)
-
-  // Not sure how to prevent re-render (and collapse of an open section)
-  // due to a private user settings change. Just going to persist expanded state here
-  const [expanded, setExpanded] = usePersistentInMemoryState(
-    expand ?? false,
-    'notifs-section-open-' + subscriptionTypes.join('-')
-  )
-
-  // Not working as the default value for expanded, so using a useEffect
-  useEffect(() => {
-    if (expand) setExpanded(true)
-  }, [expand, setExpanded])
 
   return (
-    <Col className="bg-canvas-0 border-ink-200 rounded-xl border">
-      <button
-        type="button"
-        aria-expanded={expanded}
-        className="text-ink-900 hover:bg-canvas-50 flex min-h-12 items-center gap-3 rounded-xl px-3 text-left font-semibold"
-        onClick={() => setExpanded(!expanded)}
-      >
+    <section className="bg-canvas-0 border-ink-200 flex flex-col rounded-xl border">
+      <h3 className="text-ink-900 flex min-h-12 items-center gap-3 px-3 font-semibold">
         {icon}
-        <span className="flex-1">{label}</span>
-
-        {expanded ? (
-          <ChevronUpIcon className="text-ink-500 h-5 w-5 text-xs">Hide</ChevronUpIcon>
-        ) : (
-          <ChevronDownIcon className="text-ink-500 h-5 w-5 text-xs">Show</ChevronDownIcon>
-        )}
-      </button>
-      <Col className={clsx(!expanded && 'hidden', 'divide-ink-200 divide-y px-2 pb-2')}>
+        {label}
+      </h3>
+      <Col className="divide-ink-200 divide-y px-2 pb-2">
         {subscriptionTypes.map((subType) => (
           <NotificationSettingLine
             key={subType}
@@ -332,7 +309,7 @@ const NotificationSection = (props: { icon: ReactNode; data: NotificationSection
           />
         ))}
       </Col>
-    </Col>
+    </section>
   )
 }
 

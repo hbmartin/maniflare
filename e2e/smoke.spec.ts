@@ -740,7 +740,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       [marketPath, question],
       ['/operator', tab.getByText('@operator', { exact: true }).first()],
       // Shown once the signed-in notifications have mounted.
-      ['/inbox', tab.getByRole('tab', { name: 'Activity' })],
+      ['/inbox', tab.getByRole('tab', { name: 'All' })],
       ['/explore', question],
       // The member's profile.
       ['/invite', tab.getByText('@invite', { exact: true }).first()],

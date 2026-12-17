@@ -1261,7 +1261,13 @@ function FollowsOnYourMarketNotification(props: {
           name={sourceUserName}
           username={sourceUserUsername}
         />{' '}
-        followed your market <QuestionOrGroupLink notification={notification} />
+        followed your market
+        {!isChildOfGroup && (
+          <>
+            {' '}
+            <QuestionOrGroupLink notification={notification} />
+          </>
+        )}
       </>
     </NotificationFrame>
   )

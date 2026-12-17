@@ -443,6 +443,19 @@ export function getSourceUrl(notification: Notification) {
   return ''
 }
 
+/**
+ * Mana bonuses: those for new traders on a Member's markets, and quest
+ * payouts (the betting streak's among them). The Inbox rolls a day's up
+ * into one line.
+ */
+export function isManaBonus(notification: Pick<Notification, 'sourceType' | 'reason'>) {
+  return (
+    notification.sourceType === 'bonus' ||
+    notification.sourceType === 'quest_reward' ||
+    notification.reason === 'quest_payout'
+  )
+}
+
 export const ReactionNotificationTypes: Partial<notification_source_types>[] = [
   'comment_like',
   'contract_like',
