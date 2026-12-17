@@ -87,6 +87,9 @@ const vars = {
     'ui-layout-card@e2e.test',
     'ui-layout-send@e2e.test',
     'ui-layout-invite@e2e.test',
+    // Stage 4: the market chart (e2e/ui-chart.spec.ts).
+    'ui-chart@e2e.test',
+    'ui-chart-choice@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
   ANALYTICS_SQL_DISABLED: 'true',

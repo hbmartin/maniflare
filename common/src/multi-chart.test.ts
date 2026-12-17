@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 
 import { Answer } from './answer'
 import { getAnswerProbability } from './calculate'
+import { thinPoints } from './chart'
 import { MultiContract } from './contract'
 import {
   addLivePoints,
@@ -23,7 +24,6 @@ import {
   latestDefined,
   MAX_DEFAULT_GRAPHED_ANSWERS,
   movedProbability,
-  thinPoints,
   WholeHistoryLines,
   widerHistory,
   withFurtherLines,

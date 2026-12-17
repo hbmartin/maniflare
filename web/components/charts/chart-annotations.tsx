@@ -1,21 +1,24 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
-import { FaArrowTrendDown, FaArrowTrendUp } from 'react-icons/fa6'
+import {
+  ArrowTrendingDownIcon,
+  ArrowTrendingUpIcon,
+  PencilSquareIcon,
+} from '@heroicons/react/24/outline'
 import toast from 'react-hot-toast'
-import { TbPencilPlus } from 'react-icons/tb'
 
 import { ControlledCarousel, useCarousel } from 'web/components/widgets/carousel'
 import { ReadChartAnnotationModal } from 'web/components/annotate-chart'
 import { useEvent } from 'client-common/hooks/use-event'
 import { Avatar } from 'web/components/widgets/avatar'
 import { UserHovercard } from '../user/user-hovercard'
-import { useIsClient } from 'web/hooks/use-is-client'
-import { formatChartAnnotationDate, type ChartAnnotation } from 'common/chart-annotation'
+import { DateTime } from 'web/components/widgets/date-time'
+import { type ChartAnnotation } from 'common/chart-annotation'
 import { formatPercent } from 'common/util/format'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 import { Button } from '../buttons/button'
-import { PointerMode } from './helpers'
+import type { PointerMode } from './helpers'
 import { useDisplayUserById } from 'web/hooks/use-users'
 import { MOD_ACTION_TEXT_CLASS } from '../moderation/mod-action'
 
@@ -63,7 +66,6 @@ const ChartAnnotation = (props: {
 
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
-  const isClient = useIsClient()
 
   const scrollIntoView = useEvent(() => {
     const card = ref.current
@@ -95,7 +97,7 @@ const ChartAnnotation = (props: {
     <Col
       className={clsx(
         'cursor-pointer rounded-md border-2',
-        hovered ? 'border-indigo-600' : 'dark:border-ink-500 border-ink-200'
+        hovered ? 'border-primary-600' : 'dark:border-ink-500 border-ink-200'
       )}
       ref={ref}
       onMouseOver={() => setHoveredAnnotation?.(id)}
@@ -121,32 +123,23 @@ const ChartAnnotation = (props: {
             prob_change !== null ? 'pl-2 pr-1' : 'px-1'
           )}
         >
-          <Row className={'text-ink-500 items-center'}>
+          <Row className={'text-ink-600 items-center text-xs'}>
             {prob_change !== null && (
-              <Row className={'gap-1 text-xs'}>
-                <Row
-                  className={clsx(
-                    'items-center gap-1',
-                    prob_change > 0 ? 'text-green-500' : 'text-red-500'
-                  )}
-                >
+              <Row className={'gap-1'}>
+                <Row className="text-ink-700 items-center gap-1 tabular-nums">
                   {prob_change > 0 ? (
-                    <FaArrowTrendUp className={'h-3.5 w-3.5'} />
+                    <ArrowTrendingUpIcon className={'h-3.5 w-3.5'} aria-hidden />
                   ) : (
-                    <FaArrowTrendDown className={'h-3.5 w-3.5'} />
+                    <ArrowTrendingDownIcon className={'h-3.5 w-3.5'} aria-hidden />
                   )}
-                  {prob_change > 0 ? '+' : ''}
-                  {formatPercent(prob_change)}
+                  {prob_change > 0 ? '+' : '−'}
+                  {formatPercent(Math.abs(prob_change))}
                 </Row>{' '}
                 on
               </Row>
             )}
-            <span className={'ml-1 shrink-0 text-xs'}>
-              {isClient &&
-                formatChartAnnotationDate(event_time, {
-                  month: 'short',
-                  day: 'numeric',
-                })}
+            <span className={'ml-1 shrink-0'}>
+              <DateTime time={event_time} format="date" />
             </span>
           </Row>
         </div>
@@ -165,23 +158,25 @@ export const EditChartAnnotationsButton = (props: {
   modAction?: boolean
 }) => {
   const { pointerMode, setPointerMode, modAction } = props
+  const annotating = pointerMode === 'annotate'
   return (
     <Button
-      color={pointerMode === 'annotate' ? 'yellow' : 'gray-white'}
+      color={annotating ? 'indigo' : 'gray-white'}
+      aria-label={annotating ? 'Stop adding an annotation' : 'Add an annotation'}
+      aria-pressed={annotating}
+      className="min-h-11 min-w-11"
       onClick={() => {
-        setPointerMode(pointerMode === 'annotate' ? 'zoom' : 'annotate')
-        if (pointerMode !== 'annotate')
+        setPointerMode(annotating ? 'zoom' : 'annotate')
+        if (!annotating)
           toast('Click on the chart to add an annotation.', {
-            icon: <TbPencilPlus className={'h-5 w-5 text-green-500'} />,
+            icon: <PencilSquareIcon className={'text-ink-700 h-5 w-5'} aria-hidden />,
           })
       }}
       size={'xs'}
     >
-      <TbPencilPlus
-        className={clsx(
-          'h-[1.2rem] w-[1.2rem]',
-          modAction && pointerMode !== 'annotate' && MOD_ACTION_TEXT_CLASS
-        )}
+      <PencilSquareIcon
+        aria-hidden
+        className={clsx('h-5 w-5', modAction && !annotating && MOD_ACTION_TEXT_CLASS)}
       />
     </Button>
   )

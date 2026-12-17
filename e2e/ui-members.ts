@@ -49,6 +49,9 @@ const visitorAddresses = {
   'layout-invite': '10.0.8.5',
   // Joins on an invitation from layout-invite, so not an initial Admin.
   'layout-invitee': '10.0.8.6',
+  // Stage 4, the market chart (e2e/ui-chart.spec.ts).
+  chart: '10.0.9.1',
+  'chart-choice': '10.0.9.2',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {

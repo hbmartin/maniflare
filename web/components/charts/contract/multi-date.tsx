@@ -3,13 +3,10 @@ import { last, map, sum, zip, keyBy, sortBy } from 'lodash'
 import { scaleLinear, scaleTime } from 'd3-scale'
 import { MultiDateContract } from 'common/contract'
 import { NUMERIC_GRAPH_COLOR } from 'common/numeric-constants'
-import {
-  getEndDate,
-  getRightmostVisibleDate,
-  getVisibleNumericYRange,
-  ZoomParams,
-} from '../helpers'
-import { SingleValueHistoryChart } from '../generic-charts'
+import { getVisibleNumericYRange } from '../helpers'
+import { getEndDate, getRightmostVisibleDate } from '../chart-zoom'
+import type { ZoomParams } from '../chart-zoom'
+import { SingleValueHistoryChart } from '../svg-charts'
 import { SingleContractChartTooltip } from './single-value'
 
 import { MultiPoints } from 'common/chart'

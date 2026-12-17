@@ -1,6 +1,6 @@
 import { XMarkIcon } from '@heroicons/react/20/solid'
+import { MagnifyingGlassIcon, UserCircleIcon } from '@heroicons/react/24/outline'
 import { useState } from 'react'
-import { TbUserSearch } from 'react-icons/tb'
 
 import { DisplayUser } from 'common/api/user-types'
 import { Contract } from 'common/contract'
@@ -63,7 +63,7 @@ export const UserPositionSearchButton = (props: {
               },
             },
             {
-              icon: <TbUserSearch className={'h-4 w-4'} />,
+              icon: <MagnifyingGlassIcon className={'h-4 w-4'} />,
               name: 'Change member',
               onClick: () => {
                 setSearchUsers(true)
@@ -92,7 +92,7 @@ export const UserPositionSearchButton = (props: {
             <XMarkIcon className={'h-5 w-5'} />
           ) : (
             <Tooltip text={'Graph member positions'}>
-              <TbUserSearch className={'h-5 w-5'} />
+              <UserCircleIcon className={'h-5 w-5'} aria-hidden />
             </Tooltip>
           )}
         </IconButton>

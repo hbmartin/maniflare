@@ -227,7 +227,7 @@ test('Markets separates deadlines and personal follows and opens one link per ro
     await expect(page.getByText(rule)).toBeVisible()
     const history = page.getByRole('img', { name: /^Yes · / })
     await expect(history).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Explore chart' })).toBeVisible()
+    await expect(page.getByRole('radio', { name: 'All', exact: true })).toBeChecked()
     // Market tools load on demand and should still work on the first visit.
     await page
       .getByRole('main')

@@ -134,7 +134,6 @@ function Graph(props: {
         </div>
       )}
       areaClassName="opacity-20"
-      noWatermark
     />
   )
 }

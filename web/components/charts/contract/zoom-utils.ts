@@ -1,6 +1,6 @@
-import { HistoryPoint, maxMinBin, MultiPoints } from 'common/chart'
-import { debounce, maxBy, minBy } from 'lodash'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { HistoryPoint, MAX_PAGE_CHART_POINTS, MultiPoints, thinToLimit } from 'common/chart'
+import { maxBy } from 'lodash'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ScaleTime } from 'd3-scale'
 import { ServerMessage } from 'common/api/websockets'
 import { Bet } from 'common/bet'
@@ -35,73 +35,97 @@ import { getMultiBetPointsFromBets } from 'client-common/lib/choice'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { ValueStore } from 'web/hooks/use-value-store'
 
+// The stretch of time a chart is showing, in milliseconds. Undefined until the
+// chart has been laid out.
+const getViewWindow = (viewXScale: ScaleTime<number, number> | undefined) => {
+  if (!viewXScale) return undefined
+  const [minX, maxX] = viewXScale.range()
+  if (Math.abs(minX - maxX) <= 1) return undefined
+  return [viewXScale.invert(minX).valueOf(), viewXScale.invert(maxX).valueOf()] as const
+}
+
+// How long the view must hold still before a zoomed window is fetched.
+// Zooming and panning move it many times a second.
+const ZOOM_FETCH_DELAY_MS = 100
+
 async function getPointsBetween(contract: MarketContract, min: number, max: number) {
   const points = await getBetPointsBetween(contract, {
     beforeTime: max,
     afterTime: min,
     filterRedemptions: true,
   })
-
-  const compressed = maxMinBin(points, 500)
-
-  return compressed
+  return thinToLimit(points, MAX_PAGE_CHART_POINTS)
 }
 
 // only for single value contracts
+//
+// The page's points show the whole history. A window is fetched only when the
+// Member picks a range or zooms in, once the view settles, in more detail.
+// Bets made since the window was fetched come from the page's points.
 export const useDataZoomFetcher = <T>(props: {
   contract: CPMMContract
   viewXScale?: ScaleTime<number, number>
   points: HistoryPoint<T>[]
+  // Whether the chart shows part of the market's life.
+  isZoomed: boolean
 }) => {
-  const { contract, viewXScale } = props
-  const { id: contractId, createdTime } = contract
-  const lastBetTime = contract.lastBetTime ?? createdTime
-  const [data, setData] = useState(props.points)
+  const { contract, viewXScale, isZoomed } = props
+  const { createdTime } = contract
+  const [zoomed, setZoomed] = useState<{ points: HistoryPoint<T>[]; max: number }>()
   const [loading, setLoading] = useState(false)
+  // Each fetch takes the next number, and only the latest one's response is
+  // used: a slow response can't overwrite a newer one.
+  const latestRequest = useRef(0)
 
-  const onZoomData = useEvent(
-    debounce(async (min: number, max: number) => {
-      if (min && max) {
-        setLoading(true)
-        const zoomedPoints = await getPointsBetween(contract, min, max)
-        const pointsAfterMax = data.filter((p) => p.x >= max)
-        const pointsBeforeMin = data.filter((p) => p.x <= min)
-        const latestPointBeforeMin = maxBy(pointsBeforeMin, 'x')
-        const earliestPointAfterMax = minBy(pointsAfterMax, 'x')
-        setData(
-          buildArray(
-            zoomedPoints.length > 0
-              ? (zoomedPoints as HistoryPoint<T>[])
-              : [latestPointBeforeMin, earliestPointAfterMax]
-          ).sort((a, b) => a.x - b.x)
-        )
-
-        setLoading(false)
-      } else {
-        setData(props.points)
-      }
-    }, 100)
-  )
-
-  useLayoutEffect(() => {
-    setData(props.points)
-  }, [contractId])
-
-  useEffect(() => {
-    if (viewXScale) {
-      const [minX, maxX] = viewXScale.range()
-      if (Math.abs(minX - maxX) <= 1) return
-      const min = viewXScale.invert(minX).valueOf()
-      const max = viewXScale.invert(maxX).valueOf()
-      const fixedMin = Math.max(min, createdTime)
-      const fixedMax = Math.min(max, lastBetTime) + 1
-      onZoomData(fixedMin, fixedMax)
-    } else {
-      onZoomData(createdTime, lastBetTime)
+  const fetchWindow = useEvent(async (min: number, max: number) => {
+    const request = ++latestRequest.current
+    setLoading(true)
+    try {
+      const fetched = (await getPointsBetween(contract, min, max)) as HistoryPoint<T>[]
+      if (request !== latestRequest.current) return
+      // A window with no bet in it is level at the chance it opened with.
+      const before = maxBy(
+        props.points.filter((p) => p.x <= min),
+        'x'
+      )
+      setZoomed({
+        points: fetched.length > 0 ? fetched : buildArray(before && { ...before, x: min }),
+        max,
+      })
+    } catch (e) {
+      // Leave what is on screen. The next pick or zoom tries again.
+      console.error('Failed to load chart points', e)
+    } finally {
+      if (request === latestRequest.current) setLoading(false)
     }
-  }, [viewXScale])
+  })
 
-  return { points: data, loading }
+  const view = getViewWindow(viewXScale)
+  const viewMin = view?.[0]
+  const viewMax = view?.[1]
+  useEffect(() => {
+    if (!isZoomed || viewMin === undefined || viewMax === undefined) {
+      // Back to the whole history: drop any window on its way.
+      latestRequest.current++
+      setZoomed(undefined)
+      setLoading(false)
+      return
+    }
+    const timer = setTimeout(() => {
+      const lastBetTime = contract.lastBetTime ?? createdTime
+      fetchWindow(Math.max(viewMin, createdTime), Math.min(viewMax, lastBetTime) + 1)
+    }, ZOOM_FETCH_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [isZoomed, viewMin, viewMax])
+
+  const points = useMemo(
+    () =>
+      isZoomed && zoomed
+        ? [...zoomed.points, ...props.points.filter((p) => p.x >= zoomed.max)]
+        : props.points,
+    [isZoomed, zoomed, props.points]
+  )
+  return { points, loading }
 }
 
 async function getMultichoicePointsBetween(
@@ -125,18 +149,6 @@ async function getMultichoicePointsBetween(
   return { multiPoints: getMultiBetPoints(points, contract), latestBetTime }
 }
 
-// The stretch of time a chart is showing, in milliseconds. Undefined until the
-// chart has been laid out.
-const getViewWindow = (viewXScale: ScaleTime<number, number> | undefined) => {
-  if (!viewXScale) return undefined
-  const [minX, maxX] = viewXScale.range()
-  if (Math.abs(minX - maxX) <= 1) return undefined
-  return [viewXScale.invert(minX).valueOf(), viewXScale.invert(maxX).valueOf()] as const
-}
-
-// How long the view must hold still before a zoomed window is fetched.
-// Zooming and panning move it many times a second.
-const ZOOM_FETCH_DELAY_MS = 100
 // How far before the left edge of a view, or before the market opened, a
 // fetch starts.
 const FETCH_LEAD_MS = 1000

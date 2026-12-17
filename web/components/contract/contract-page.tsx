@@ -13,7 +13,6 @@ import { movedProbability } from 'common/multi-chart'
 import { base64toPoints } from 'common/chart'
 import { maxBy, uniqBy } from 'lodash'
 import Image from 'next/image'
-import { useRouter } from 'next/router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BetsSummary } from 'web/components/bet/user-bet-summary'
 import { ScrollToTopButton } from 'web/components/buttons/scroll-to-top-button'
@@ -127,10 +126,8 @@ export function ContractPageContent(props: ContractParams) {
     outcomeType: liveContract.outcomeType,
     // The multiple choice chart draws the bets made since the page was
     // rendered by itself, from a feed that also has the rows that move the
-    // other answers. A market of two answers is drawn as a binary one, by
-    // a chart that does not.
-    chartAddsNewBets:
-      liveContract.outcomeType === 'MULTIPLE_CHOICE' && !isBinaryMulti(liveContract),
+    // other answers.
+    chartAddsNewBets: liveContract.outcomeType === 'MULTIPLE_CHOICE',
     userId: user?.id,
     lastBetTime: props.lastBetTime,
     totalBets: props.totalBets,
@@ -179,22 +176,7 @@ export function ContractPageContent(props: ContractParams) {
   const tabsContainerRef = useRef<null | HTMLDivElement>(null)
   const [activeTabIndex, setActiveTabIndex] = useState<number>(0)
 
-  const { graphUser, setGraphUser: updateGraphUser } = useGraphUserFromUrl()
-  // Every market shows its history. Deep links and holder selections also
-  // open the zoom, annotation and position controls.
-  const [exploreChart, setExploreChart] = useState<boolean>()
-  const showChartTools = exploreChart ?? (!!graphUser || chartAnnotations.length > 0)
-  // Clearing the trader who opened the controls (by link or from the holders)
-  // leaves them open.
-  const setGraphUser = useEvent((user: Parameters<typeof updateGraphUser>[0]) => {
-    if (!user && graphUser && exploreChart === undefined) setExploreChart(true)
-    updateGraphUser(user)
-  })
-  const setHideGraph = useEvent((hide: boolean) => setExploreChart(!hide))
-  const router = useRouter()
-  useEffect(() => {
-    if (router.isReady && router.query.graph != null) setHideGraph(false)
-  }, [router.isReady, router.query.graph])
+  const { graphUser, setGraphUser } = useGraphUserFromUrl()
 
   useEffect(() => {
     if (replyTo) {
@@ -343,8 +325,6 @@ export function ContractPageContent(props: ContractParams) {
                   setShowUnresolver={setShowUnresolver}
                   onAnswerCommentClick={setReplyTo}
                   chartAnnotations={chartAnnotations}
-                  showChartTools={showChartTools}
-                  setShowChartTools={setExploreChart}
                   userHasBet={!!myContractMetrics}
                   graphUser={graphUser}
                   setGraphUser={setGraphUser}
@@ -486,7 +466,6 @@ export function ContractPageContent(props: ContractParams) {
               pinnedComments={pinnedComments}
               totalComments={totalComments}
               setGraphUser={setGraphUser}
-              setHideGraph={setHideGraph}
             />
           </div>
           <RelatedContracts contracts={relatedMarkets} loadMore={loadMore} />
