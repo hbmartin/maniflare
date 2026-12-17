@@ -27,7 +27,7 @@ export function SelectMarkets(props: {
 
   async function toggleContract(contract: Contract) {
     if (props.publicOnly && (contract.visibility !== 'public' || contract.deleted)) {
-      toast.error('Only public markets can be attached')
+      toast.error('Only listed markets can be attached')
       return
     }
     if (contracts.some((c) => c.id === contract.id)) {
@@ -88,7 +88,7 @@ export function SelectMarkets(props: {
               disabled={!onCancel && contracts.length <= 0}
               loading={loading}
             >
-              {contracts.length > 0 || onCancel ? submitLabel(contracts.length) : 'Add questions'}
+              {contracts.length > 0 || onCancel ? submitLabel(contracts.length) : 'Add markets'}
             </Button>
           </>
         )}

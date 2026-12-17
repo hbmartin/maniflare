@@ -208,7 +208,7 @@ export function SellPanel(props: {
 
   const warning =
     probChange >= 0.3
-      ? `Are you sure you want to move the probability by ${displayedDifference}?`
+      ? `Are you sure you want to move the chance by ${displayedDifference}?`
       : undefined
 
   const onAmountChange = (displayAmount: number | undefined) => {
@@ -283,7 +283,7 @@ export function SellPanel(props: {
 
         <Row className="items-center justify-between">
           <span className="text-ink-500">
-            {isPseudoNumeric ? 'Estimated value' : isStonk ? 'Stock price' : 'Probability'}
+            {isPseudoNumeric ? 'Estimated value' : isStonk ? 'Stock price' : 'Chance'}
           </span>
           <span className="text-ink-600 inline-flex items-center gap-1.5 tabular-nums">
             <span>{getFormattedMappedValue(contract, initialProb)}</span>
@@ -296,11 +296,10 @@ export function SellPanel(props: {
 
         <Row className="items-center justify-between">
           <span className="text-ink-900 font-medium">
-            Payout
+            You receive
             <InfoTip title="Selling shares">
-              Selling gives up the future payout on these shares. This estimate shows what returns
-              to your balance now, after fees and any loan repayment. Profit also takes into account
-              what you paid.
+              Selling gives up the future payout on these shares. This estimate is what goes back to
+              your balance now, after fees and any loan repayment. Profit also counts what you paid.
             </InfoTip>
           </span>
           <span className="text-ink-900 text-lg font-semibold tabular-nums">
@@ -332,9 +331,7 @@ export function SellPanel(props: {
         inModal={true}
       />
 
-      {wasSubmitted && (
-        <div className="mt-4 text-sm font-medium text-teal-600">Sell submitted!</div>
-      )}
+      {wasSubmitted && <div className="mt-4 text-sm font-medium text-teal-600">Sale submitted</div>}
     </>
   )
 }

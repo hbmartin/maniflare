@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic'
 import { Source_Sans_3 } from 'next/font/google'
 import Head from 'next/head'
 import { NuqsAdapter } from 'nuqs/adapters/next/pages'
+import { useMemo } from 'react'
 
 import { isAuthPage } from 'common/auth/auth-pages'
 import { ENV_CONFIG } from 'common/envs/constants'
@@ -21,6 +22,12 @@ import { useMobileScrollRestoration } from 'web/hooks/use-mobile-scroll-restorat
 import { ThemeProvider } from 'web/hooks/use-theme'
 import { DEFAULT_INSTANCE, InstanceContext, readInstance, type Instance } from 'web/lib/instance'
 import { instanceAccentStyles } from 'web/lib/instance-accent'
+import {
+  DateContext,
+  readTimezoneCookie,
+  useTimezoneState,
+  type SavedTimezone,
+} from 'web/lib/member-timezone'
 import '../styles/globals.css'
 // See https://nextjs.org/docs/basic-features/font-optimization#google-fonts
 // and if you add a font, you must add it to tailwind config as well for it to work.
@@ -38,15 +45,24 @@ const mainFont = Source_Sans_3({
 // specially treated props that may be present in the server/static props
 type ManifoldPageProps = { auth?: User | null }
 
+type DateProps = { timezone?: SavedTimezone; renderedAt: number }
+
 function MyApp({
   Component,
   pageProps,
   router,
   instance,
-}: AppProps<ManifoldPageProps> & { instance: Instance }) {
+  timezone,
+  renderedAt,
+}: AppProps<ManifoldPageProps> & { instance: Instance } & DateProps) {
   // Before any page renders a date: the same for every request, so setting
   // it again is harmless.
   setInstanceTimezoneSource(() => instance.timezone)
+  const { timeZone, chosen, chooseTimezone } = useTimezoneState(timezone, instance.timezone)
+  const dates = useMemo(
+    () => ({ timeZone, chosen, renderedAt, chooseTimezone }),
+    [timeZone, chosen, renderedAt, chooseTimezone]
+  )
   useHasLoaded()
   useIOSBodyFix()
   useMobileScrollRestoration()
@@ -58,71 +74,83 @@ function MyApp({
 
   return (
     <InstanceContext.Provider value={instance}>
-      <Head>
-        <title>{title}</title>
-        <link rel="icon" href={instance.faviconUrl ?? ENV_CONFIG.faviconPath} />
+      <DateContext.Provider value={dates}>
+        <Head>
+          <title>{title}</title>
+          <link rel="icon" href={instance.faviconUrl ?? ENV_CONFIG.faviconPath} />
 
-        <meta property="og:title" content={title} key="title" />
-        <meta name="description" content={description} key="description1" />
-        <meta property="og:description" content={description} key="description2" />
-        <meta property="og:site_name" content={instance.name} />
-        {/* Members only: nothing here is for search engines. */}
-        <meta name="robots" content="noindex, nofollow" />
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        {/* set safari overscroll/address bar to canvas-0. TODO: change based on site theme preference */}
-        <meta name="theme-color" content="#101e32" media="(prefers-color-scheme: dark)" />
-        <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-        <style key="font-main">
-          {`html {
+          <meta property="og:title" content={title} key="title" />
+          <meta name="description" content={description} key="description1" />
+          <meta property="og:description" content={description} key="description2" />
+          <meta property="og:site_name" content={instance.name} />
+          {/* Members only: nothing here is for search engines. */}
+          <meta name="robots" content="noindex, nofollow" />
+          <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+          {/* set safari overscroll/address bar to canvas-0. TODO: change based on site theme preference */}
+          <meta name="theme-color" content="#101e32" media="(prefers-color-scheme: dark)" />
+          <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+          <style key="font-main">
+            {`html {
           --font-main: ${mainFont.style.fontFamily};
         }`}
-        </style>
-        {instance.accentColor && (
-          <style key="instance-accent">{instanceAccentStyles(instance.accentColor)}</style>
-        )}
-      </Head>
-      <ThemeProvider>
-        <a
-          href="#main-content"
-          className="focus:bg-primary-500 focus:text-white sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-9999 focus:rounded-sm focus:px-4 focus:py-2"
-        >
-          Skip to main content
-        </a>
-        <AppErrorBoundary resetKey={router.asPath}>
-          <GridCardsRenderer.Provider value={GridCards}>
-            {router.pathname === '/sign-in' ? (
-              page
-            ) : (
-              <AuthProvider serverUser={pageProps.auth}>
-                <NuqsAdapter>
-                  {isAuthPage(router.pathname) ? page : <AppNavigation>{page}</AppNavigation>}
-                </NuqsAdapter>
-              </AuthProvider>
-            )}
-          </GridCardsRenderer.Provider>
-        </AppErrorBoundary>
-      </ThemeProvider>
+          </style>
+          {instance.accentColor && (
+            <style key="instance-accent">{instanceAccentStyles(instance.accentColor)}</style>
+          )}
+        </Head>
+        <ThemeProvider>
+          <a
+            href="#main-content"
+            className="focus:bg-primary-500 focus:text-white sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-9999 focus:rounded-sm focus:px-4 focus:py-2"
+          >
+            Skip to main content
+          </a>
+          <AppErrorBoundary resetKey={router.asPath}>
+            <GridCardsRenderer.Provider value={GridCards}>
+              {router.pathname === '/sign-in' ? (
+                page
+              ) : (
+                <AuthProvider serverUser={pageProps.auth}>
+                  <NuqsAdapter>
+                    {isAuthPage(router.pathname) ? page : <AppNavigation>{page}</AppNavigation>}
+                  </NuqsAdapter>
+                </AuthProvider>
+              )}
+            </GridCardsRenderer.Provider>
+          </AppErrorBoundary>
+        </ThemeProvider>
 
-      <PageAnalytics
-        pathname={router.pathname}
-        asPath={router.asPath}
-        webAnalyticsToken={instance.webAnalyticsToken}
-        umamiWebsiteId={instance.umamiWebsiteId}
-      />
+        <PageAnalytics
+          pathname={router.pathname}
+          asPath={router.asPath}
+          webAnalyticsToken={instance.webAnalyticsToken}
+          umamiWebsiteId={instance.umamiWebsiteId}
+        />
+      </DateContext.Provider>
     </InstanceContext.Provider>
   )
 }
 
 // The branding is read from the Worker's vars on the server; later
 // navigations in the browser keep the one the page was rendered with.
+// The Member's timezone comes from their cookie (web/lib/member-timezone), and
+// dates count from when the page was rendered: the browser hydrates from both.
 let browserInstance: Instance | undefined
 MyApp.getInitialProps = async (context: AppContext) => {
   const props = await App.getInitialProps(context)
-  if (typeof window === 'undefined') return { ...props, instance: readInstance() }
+  if (typeof window === 'undefined') {
+    const timezone = readTimezoneCookie(context.ctx.req?.headers.cookie)
+    return {
+      ...props,
+      instance: readInstance(),
+      renderedAt: Date.now(),
+      ...(timezone && { timezone }),
+    }
+  }
   browserInstance ??=
     (window as { __NEXT_DATA__?: { props?: { instance?: Instance } } }).__NEXT_DATA__?.props
       ?.instance ?? DEFAULT_INSTANCE
-  return { ...props, instance: browserInstance }
+  return { ...props, instance: browserInstance, renderedAt: Date.now() }
 }
 
 export default MyApp

@@ -9,7 +9,6 @@ import {
   PseudoNumericContract,
   StonkContract,
 } from 'common/contract'
-import { ENV_CONFIG } from 'common/envs/constants'
 import { formatExpectedDate, getExpectedDate } from 'common/multi-date'
 import { formatExpectedValue, getExpectedValue } from 'common/multi-numeric'
 import { getMappedValue } from 'common/pseudo-numeric'
@@ -247,8 +246,7 @@ export function StonkPrice(props: { contract: StonkContract; className?: string 
   return (
     <Row className={clsx('text-ink-1000 items-baseline text-3xl', className)}>
       <Row>
-        {ENV_CONFIG.moneyMoniker}
-        <animated.div>{spring.to((val) => Math.round(val))}</animated.div>
+        Ṁ<animated.div>{spring.to((val) => Math.round(val))}</animated.div>
       </Row>
       <div className="ml-2 text-base">per share</div>
     </Row>

@@ -29,13 +29,13 @@ export function TopicLeaderboard(props: { topicId: string }) {
   return (
     <Row className="flex-col gap-6 lg:flex-row">
       <LeaderboardPanel
-        title="Top Traders"
+        title="Top members"
         loading={profitResult.loading}
         entries={profitResult.data}
         columns={PROFIT_COLUMNS}
       />
       <LeaderboardPanel
-        title="Top Creators"
+        title="Top creators"
         loading={creatorResult.loading}
         entries={creatorResult.data}
         columns={CREATOR_COLUMNS}
@@ -45,7 +45,7 @@ export function TopicLeaderboard(props: { topicId: string }) {
 }
 
 const PROFIT_COLUMNS: LeaderboardColumn[] = [
-  { header: 'Profit', renderCell: (c) => formatMoney(c.score) },
+  { header: 'Betting profit', renderCell: (c) => formatMoney(c.score) },
 ]
 const CREATOR_COLUMNS: LeaderboardColumn[] = [
   { header: 'Traders', renderCell: (c) => formatWithCommas(c.score) },

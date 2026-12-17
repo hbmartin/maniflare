@@ -16,6 +16,7 @@ import { last, mapValues, range } from 'lodash'
 import { ReactNode, useCallback, useId, useLayoutEffect, useMemo, useState } from 'react'
 import { AnnotateChartModal, ReadChartAnnotationModal } from 'web/components/annotate-chart'
 import { DistributionChartTooltip } from 'web/components/charts/distribution-chart-tooltip'
+import { useMemberTimezone } from 'web/lib/member-timezone'
 import { roundToNearestFive } from 'web/lib/util/roundToNearestFive'
 import {
   AreaPath,
@@ -25,6 +26,7 @@ import {
   PointerMode,
   SliceMarker,
   SVGChart,
+  timeAxis,
   TooltipProps,
   ZoomParams,
 } from './helpers'
@@ -375,16 +377,17 @@ export const MultiValueHistoryChart = <P extends HistoryPoint>(props: {
   const px = useCallback((p: P) => xScale(p.x), [xScale])
   const py = useCallback((p: P) => yScale(p.y), [yScale])
 
+  const timeZone = useMemberTimezone()
   const { xAxis, yAxis } = useMemo(() => {
     const [min, max] = yScale.domain()
     const yTickValues = getOptimalTickValues(min, max)
-    const xAxis = axisBottom<Date>(xScale).ticks(w / 100)
+    const xAxis = timeAxis(xScale, w / 100, timeZone)
     const yAxis = axisRight<number>(yScale)
       .tickValues(yTickValues)
       .tickFormat((n) => (yKind === 'percent' ? formatPct(n) : formatWithCommas(Math.round(n))))
 
     return { xAxis, yAxis }
-  }, [w, h, xScale, yScale, yKind])
+  }, [w, h, xScale, yScale, yKind, timeZone])
 
   const sortedLines = useMemo(
     () =>
@@ -694,11 +697,12 @@ export const SingleValueHistoryChart = <P extends HistoryPoint>(props: {
   const px = useCallback((p: P) => xScale(p.x), [xScale])
   const py0 = yScale(negativeThreshold)
   const py1 = useCallback((p: P) => yScale(p.y), [yScale])
+  const timeZone = useMemberTimezone()
   const { xAxis, yAxis } = useMemo(() => {
     const [min, max] = yScale.domain()
     const yTickValues = getOptimalTickValues(min, max)
 
-    const xAxis = axisBottom<Date>(xScale).ticks(w / 120)
+    const xAxis = timeAxis(xScale, w / 120, timeZone)
     const yAxis = axisRight<number>(yScale)
     if (yKind === 'percent' || negativeThreshold) {
       yAxis.tickValues(yTickValues)
@@ -731,7 +735,7 @@ export const SingleValueHistoryChart = <P extends HistoryPoint>(props: {
     )
 
     return { xAxis, yAxis }
-  }, [w, h, yKind, yTickFormat, xScale, yScale])
+  }, [w, h, yKind, yTickFormat, xScale, yScale, timeZone])
 
   const xRangeSelector = dataAtXSelector(data, xScale)
   const allTimeSelector = dataAtTimeSelector(data)
@@ -957,17 +961,18 @@ export const SingleValueStackedHistoryChart = <P extends HistoryPoint>(props: {
   const pyMid = useCallback((p: P) => yScale(p.y), [yScale])
   const py1 = yScale(1)
 
+  const timeZone = useMemberTimezone()
   const { xAxis, yAxis } = useMemo(() => {
     const [min, max] = yScale.domain()
     const nTicks = h < 200 ? 3 : 5
     const customTickValues = getTickValues(min, max, nTicks)
-    const xAxis = axisBottom<Date>(xScale).ticks(w / 120)
+    const xAxis = timeAxis(xScale, w / 120, timeZone)
     const yAxis = axisRight<number>(yScale)
       .tickValues(customTickValues)
       .tickFormat((n) => formatPct(n))
 
     return { xAxis, yAxis }
-  }, [w, h, xScale, yScale])
+  }, [w, h, xScale, yScale, timeZone])
 
   const xRangeSelector = dataAtXSelector(data, xScale)
   const allTimeSelector = dataAtTimeSelector(data)

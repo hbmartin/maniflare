@@ -51,7 +51,7 @@ function AppErrorFallback(props: { onRetry: () => void }) {
         </button>
         {/* A full page load: the client-side router may be what failed. */}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-        <a href="/home" className={buttonClass('md', 'gray-outline')}>
+        <a href="/" className={buttonClass('md', 'gray-outline')}>
           Home
         </a>
       </div>

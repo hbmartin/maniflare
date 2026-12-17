@@ -4,7 +4,7 @@ import { withServerApi } from 'web/lib/api/server-api'
 export const getServerSideProps = withServerApi(async (_ctx, api) => {
   const { username } = await api('me', {})
   return {
-    redirect: { destination: `/${username}/calibration`, permanent: false },
+    redirect: { destination: `/${username}/performance`, permanent: false },
   }
 })
 

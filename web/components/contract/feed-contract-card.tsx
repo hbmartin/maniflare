@@ -3,10 +3,9 @@ import Link from 'next/link'
 import Router from 'next/router'
 import { Contract, contractPath, isBinaryMulti, isMultiCpmm } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
-import { ENV_CONFIG } from 'common/envs/constants'
 import { ContractCardView } from 'common/events'
 import { User } from 'common/user'
-import { formatWithToken, shortFormatNumber } from 'common/util/format'
+import { formatWithToken } from 'common/util/format'
 import { removeUndefinedProps } from 'common/util/object'
 import { removeEmojis } from 'common/util/string'
 import { TbMoneybag } from 'react-icons/tb'
@@ -298,10 +297,7 @@ const BottomActionRow = (props: {
         <BottomRowButtonWrapper>
           <div className="text-ink-500 z-10 flex items-center gap-1.5 text-sm">
             <TbMoneybag className="h-6 w-6 stroke-2" />
-            <div>
-              {ENV_CONFIG.moneyMoniker}
-              {shortFormatNumber(contract.bountyLeft)}
-            </div>
+            <div>{formatWithToken({ amount: contract.bountyLeft, token: 'M$', short: true })}</div>
           </div>
         </BottomRowButtonWrapper>
       )}

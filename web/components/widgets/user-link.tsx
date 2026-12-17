@@ -65,7 +65,7 @@ export function UserLink(props: {
   const { user, className, short, maxLength, noLink, hideBadge, marketCreator } = props
 
   if (user?.name === 'Unknown user' && !user.username)
-    return <span className={className}>Unknown user</span>
+    return <span className={className}>Unknown member</span>
 
   if (!user?.username) {
     // skeleton

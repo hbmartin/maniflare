@@ -42,7 +42,7 @@ export const AnswerProbInput = (props: {
         }}
         onBlur={() => setText(formatAnswerProb(prob))}
         className="w-9 border-none bg-transparent p-0 text-right font-semibold focus:outline-hidden focus:ring-0"
-        aria-label={props.label ?? 'Starting probability'}
+        aria-label={props.label ?? 'Starting chance'}
       />
       <span className="text-ink-500 font-semibold">%</span>
     </label>

@@ -1,11 +1,10 @@
 import clsx from 'clsx'
 import Link from 'next/link'
 import { toast } from 'react-hot-toast'
+import { useDateText } from 'web/components/widgets/date-time'
 import { DateTimeTooltip } from 'web/components/widgets/datetime-tooltip'
-import { useIsClient } from 'web/hooks/use-is-client'
 import { trackShareEvent } from 'web/lib/service/analytics'
 import { copyToClipboard } from 'web/lib/util/copy'
-import { shortenedFromNow } from 'web/lib/util/shortenedFromNow'
 
 export function copyLinkToComment(
   contractCreatorUsername: string,
@@ -14,7 +13,7 @@ export function copyLinkToComment(
 ) {
   const commentUrl = getCommentLink(contractCreatorUsername, contractSlug, commentId)
   copyToClipboard(commentUrl)
-  toast('Link copied to clipboard!')
+  toast('Link copied to clipboard')
   trackShareEvent('copy comment link', commentUrl)
 }
 
@@ -39,7 +38,7 @@ export function CopyLinkDateTimeComponent(props: {
   size?: 'xs' | 'sm'
 }) {
   const { prefix, slug, elementId, createdTime, className, linkClassName, size = 'xs' } = props
-  const isClient = useIsClient()
+  const when = useDateText(createdTime)
 
   return (
     <DateTimeTooltip className={className} time={createdTime} noTap>
@@ -53,7 +52,7 @@ export function CopyLinkDateTimeComponent(props: {
           size == 'xs' ? 'text-xs' : 'text-sm'
         )}
       >
-        {isClient && shortenedFromNow(createdTime)}
+        <time dateTime={new Date(createdTime).toISOString()}>{when}</time>
       </Link>
     </DateTimeTooltip>
   )

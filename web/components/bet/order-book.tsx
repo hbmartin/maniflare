@@ -1,6 +1,5 @@
 import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/outline'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
-import { getCountdownString } from 'client-common/lib/time'
 import clsx from 'clsx'
 import { Answer } from 'common/answer'
 import { DisplayUser } from 'common/api/user-types'
@@ -41,7 +40,7 @@ import { UserHovercard } from '../user/user-hovercard'
 import { Avatar } from '../widgets/avatar'
 import { InfoTip } from '../widgets/info-tip'
 import { Table } from '../widgets/table'
-import { Tooltip } from '../widgets/tooltip'
+import { DateTime } from '../widgets/date-time'
 import { UserLink } from '../widgets/user-link'
 import { MoneyDisplay } from './money-display'
 
@@ -75,9 +74,9 @@ export function YourOrders(props: {
       {/* Header */}
       <div className="px-4 pb-1 pt-3">
         {deemphasizedHeader ? (
-          <span className="text-ink-700 text-base font-medium">Your orders</span>
+          <span className="text-ink-700 text-base font-medium">Your limit orders</span>
         ) : (
-          <span className="text-ink-900 text-base font-semibold">Your orders</span>
+          <span className="text-ink-900 text-base font-semibold">Your limit orders</span>
         )}
       </div>
 
@@ -103,8 +102,8 @@ export function YourOrders(props: {
               <ChevronDownIcon className="h-4 w-4" />
             )}
             {isExpanded
-              ? 'Show fewer orders'
-              : `Show ${moreOrders} more order${moreOrders === 1 ? '' : 's'}`}
+              ? 'Show fewer limit orders'
+              : `Show ${moreOrders} more limit order${moreOrders === 1 ? '' : 's'}`}
           </Row>
         </button>
       )}
@@ -156,7 +155,7 @@ export function OrderTable(props: {
                     <tr className="text-ink-500 text-xs uppercase tracking-wide">
                       {!isYou && <th className="pb-2 font-medium"></th>}
                       <th className="pb-2 font-medium">Outcome</th>
-                      <th className="pb-2 font-medium">{isPseudoNumeric ? 'Value' : 'Prob'}</th>
+                      <th className="pb-2 font-medium">{isPseudoNumeric ? 'Value' : 'Chance'}</th>
                       <th className="pb-2 font-medium">Amount</th>
                       <th className="pb-2 font-medium">
                         <Row className="items-center justify-between gap-2">
@@ -198,7 +197,7 @@ export function OrderTable(props: {
         <tr className="text-ink-500 text-xs uppercase tracking-wide">
           {!isYou && <th className="pb-2 font-medium"></th>}
           <th className="pb-2 font-medium">Outcome</th>
-          <th className="pb-2 font-medium">{isPseudoNumeric ? 'Value' : 'Prob'}</th>
+          <th className="pb-2 font-medium">{isPseudoNumeric ? 'Value' : 'Chance'}</th>
           <th className="pb-2 font-medium">Amount</th>
           <th className="pb-2 font-medium">
             <Row className="items-center justify-between gap-2">
@@ -300,13 +299,7 @@ function OrderRow(props: {
               ) : cancelled ? (
                 'Cancelled'
               ) : bet.expiresAt ? (
-                <Tooltip
-                  text={`${new Date(bet.expiresAt).toLocaleDateString()} ${new Date(
-                    bet.expiresAt
-                  ).toLocaleTimeString()}`}
-                >
-                  {getCountdownString(new Date(bet.expiresAt))}
-                </Tooltip>
+                <DateTime time={bet.expiresAt} format="deadline" />
               ) : (
                 'Never'
               )}
@@ -352,7 +345,7 @@ export function calculateOrderFillParams(clickedOrder: OrderClickData) {
 export function getOrderBookButtonLabel(limitBets: LimitBet[]) {
   return `${limitBets.length === 0 ? 'Currently' : 'View'} ${
     limitBets.length
-  } order${limitBets.length === 1 ? '' : 's'}`
+  } limit order${limitBets.length === 1 ? '' : 's'}`
 }
 
 export function OrderBookPanel(props: {
@@ -413,11 +406,10 @@ export function OrderBookPanel(props: {
       {/* Header */}
       <div className="border-ink-200 border-b px-5 py-4">
         <Row className="items-center gap-2">
-          <h2 className="text-lg font-semibold">Order Book</h2>
-          <InfoTip title="Order book">
-            These are offers to trade at particular prices. They wait for a match, so the amounts
-            shown haven’t been traded yet. You can find and cancel your own offers in My bets under
-            Orders.
+          <h2 className="text-lg font-semibold">Limit orders</h2>
+          <InfoTip title="Limit orders">
+            These are offers to bet at a chosen chance. They wait for a match, so the amounts shown
+            haven’t been bet yet. You can find and cancel your own in My bets under Limit orders.
           </InfoTip>
         </Row>
         {showTitle && isCPMMMulti && answer && (
@@ -453,7 +445,7 @@ export function OrderBookPanel(props: {
       {!isPseudoNumeric && yesBets.length >= 2 && noBets.length >= 2 && (
         <div className="border-ink-200 border-t px-5 py-4">
           <h3 className="text-ink-600 mb-3 text-center text-xs font-medium uppercase tracking-wide">
-            Market Depth
+            Market depth
           </h3>
           <SizedContainer className="h-[140px] w-full sm:h-[180px]">
             {(w, h) => (
@@ -518,7 +510,7 @@ function OrderBookSide(props: {
       </Row>
 
       {limitBets.length === 0 ? (
-        <div className="text-ink-400 py-4 text-center text-sm">No orders</div>
+        <div className="text-ink-400 py-4 text-center text-sm">No limit orders</div>
       ) : (
         <div className="space-y-1">
           {Object.entries(groupedBets).map(([prob, bets]) => (

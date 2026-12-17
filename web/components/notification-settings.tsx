@@ -146,7 +146,7 @@ const leagues: NotificationSectionData = {
   subscriptionTypes: ['league_changed'],
 }
 const optOutAll: NotificationSectionData = {
-  label: 'Opt Out',
+  label: 'Opt out',
   subscriptionTypes: ['opt_out_all'],
 }
 
@@ -179,7 +179,7 @@ export function NotificationSettings(props: {
         <h2 className="text-ink-900 mt-3 text-lg font-semibold">Balance changes</h2>
         <NotificationSection icon={<CurrencyDollarIcon className={'h-6 w-6'} />} data={bonuses} />
         <NotificationSection icon={<CashIcon className={'h-6 w-6'} />} data={otherBalances} />
-        <h2 className="text-ink-900 mt-3 text-lg font-semibold">Community</h2>
+        <h2 className="text-ink-900 mt-3 text-lg font-semibold">Club</h2>
         <NotificationSection icon={<TrophyIcon className={'h-6 w-6'} />} data={leagues} />
         <NotificationSection icon={<UserIcon className={'h-6 w-6'} />} data={userInteractions} />
         <NotificationSection

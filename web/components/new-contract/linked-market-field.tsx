@@ -1,11 +1,11 @@
 import { LinkIcon, XIcon } from '@heroicons/react/solid'
-import dayjs from 'dayjs'
 import { useEffect, useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { Contract, contractPath } from 'common/contract'
 import { MARKET_LINK_RELATION_LABELS, MarketLinkRelation } from 'common/market-links'
 import { removeEmojis } from 'common/util/string'
 import { SelectMarkets } from 'web/components/contract-select-modal'
+import { DeadlineText } from 'web/components/widgets/countdown'
 import { Col } from 'web/components/layout/col'
 import { Modal } from 'web/components/layout/modal'
 import { Row } from 'web/components/layout/row'
@@ -94,9 +94,12 @@ export function LinkedMarketField(props: {
                 <div className="bg-ink-100 h-5 w-2/3 animate-pulse rounded-sm" />
               )}
               {parent?.closeTime && (
-                <span className="text-ink-500 text-xs">
-                  Closes {dayjs(parent.closeTime).format('ddd, MMM D, h:mma')}
-                </span>
+                <DeadlineText
+                  time={parent.closeTime}
+                  verbs={['Closes', 'Closed']}
+                  withTime
+                  className="text-ink-500 text-xs"
+                />
               )}
             </Col>
             <button

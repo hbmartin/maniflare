@@ -27,7 +27,7 @@ export const AccountSettings = (props: { user: User; privateUser: PrivateUser })
         <label className="mb-1 block">
           {capitalize(TRADE_TERM)} warnings{' '}
           <InfoTooltip
-            text={`Warnings before you place a ${TRADE_TERM} that is either 1. a large portion of your balance, or 2. going to move the probability by a large amount`}
+            text={`Warnings before you place a ${TRADE_TERM} that is either 1. a large portion of your balance, or 2. going to move the chance by a large amount`}
           />
         </label>
         <ShortToggle
@@ -40,8 +40,8 @@ export const AccountSettings = (props: { user: User; privateUser: PrivateUser })
       </div>
 
       <div>
-        <div className="mb-1 block">Notifications & Emails </div>
-        <Link href="/notifications?tab=settings">
+        <div className="mb-1 block">Notifications & emails </div>
+        <Link href="/inbox?tab=settings">
           <Button>Edit settings</Button>
         </Link>
       </div>
@@ -56,7 +56,7 @@ export const AccountSettings = (props: { user: User; privateUser: PrivateUser })
         </div>
       )}
       <div>
-        <div className="mb-1 block">Delete Account </div>
+        <div className="mb-1 block">Deactivation </div>
         <div className="flex  items-center  ">
           <DeleteYourselfButton username={user.username} />
         </div>
@@ -86,7 +86,7 @@ function MarkSelfAsBotButton(props: { user: User }) {
     setSubmitting(true)
     try {
       await api('set-bot-status', { userId: user.id, isBot: true })
-      toast.success('Account marked as bot')
+      toast.success('Marked as a bot')
       router.reload()
     } catch (e: any) {
       toast.error(e.message ?? 'Failed to update bot status')
@@ -98,27 +98,27 @@ function MarkSelfAsBotButton(props: { user: User }) {
   return (
     <>
       <Button color="yellow" size="xs" onClick={() => setShowModal(true)}>
-        Mark my account as a bot
+        Mark me as a bot
       </Button>
       <Modal open={showModal} setOpen={setShowModal} size="md">
         <Col className="bg-canvas-0 gap-4 rounded-xl p-6">
-          <Title className="mb-0!">Mark account as bot</Title>
+          <Title className="mb-0!">Mark yourself as a bot</Title>
           <div className="text-ink-700 space-y-3 text-sm leading-relaxed">
             <p>
-              This will <b>permanently</b> mark your account as a bot. This action{' '}
-              <b>cannot be undone</b> without contacting a moderator.
+              This will <b>permanently</b> mark you as a bot. This action <b>cannot be undone</b>{' '}
+              without contacting a Mod.
             </p>
-            <p className="font-semibold">Bot accounts:</p>
+            <p className="font-semibold">Bots:</p>
             <ul className="list-disc space-y-1 pl-5">
               <li>Display a "Bot" badge next to your name</li>
               <li>Are excluded from leagues and placed in the Silicon division</li>
-              <li>Do not count toward unique bettor bonuses for market creators</li>
+              <li>Do not earn market creators a bonus when they bet</li>
               <li>Are excluded from importance score calculations</li>
-              <li>Cannot earn bettor bonuses for other users</li>
+              <li>Cannot earn bonuses for other members</li>
             </ul>
             <p>
-              Only do this if your account is operated by an automated system (trading bot, API
-              script, etc.), not a human.
+              Only do this if you are an automated system (a betting bot, an API script, etc.), not
+              a human.
             </p>
           </div>
           <Row className="mt-2 justify-end gap-3">

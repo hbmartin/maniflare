@@ -1,11 +1,17 @@
-import type { GetServerSideProps } from 'next'
+import { MarketsPage } from 'web/components/markets/markets-page'
+import { useUser } from 'web/hooks/use-user'
+import { homePageProps, type HomePageProps } from 'web/lib/api/server-api'
 
-// Only members get this far (the Worker sends anyone else to sign-in), and a
-// member's front page is their home feed.
-export const getServerSideProps: GetServerSideProps = async () => ({
-  redirect: { destination: '/home', permanent: false },
-})
+export const getServerSideProps = homePageProps
 
-export default function Index() {
-  return null
+export default function Home({ auth, initialMarkets }: HomePageProps) {
+  const user = useUser()
+  if (auth === null || user === null)
+    return (
+      <main id="main-content" className="mx-auto max-w-lg p-6">
+        <p role="status">Redirecting to sign in…</p>
+      </main>
+    )
+
+  return <MarketsPage initialMarkets={initialMarkets} />
 }

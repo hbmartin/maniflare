@@ -197,7 +197,7 @@ export const AnswersPanel = memo(function AnswersPanel(props: {
   const setDefaultSort = async () => {
     await toast.promise(updateMarket({ contractId: contract.id, sort }), {
       loading: 'Updating sort order...',
-      success: 'Sort order updated for all users',
+      success: 'Sort order updated for everyone',
       error: 'Failed to update sort order',
     })
   }
@@ -666,7 +666,7 @@ export function AnswerComponent(props: {
     },
     {
       icon: <UserIcon className="h-4 w-4" />,
-      name: 'Trades',
+      name: 'Traders',
       buttonContent: (
         <Row>
           See
@@ -901,7 +901,7 @@ function AnswerOrdersButton(props: {
   return (
     <>
       <button className={buttonClassName} onClick={() => setOpen(true)}>
-        Your Orders
+        Your limit orders
       </button>
       <Modal open={open} setOpen={setOpen} size="sm">
         <Col className={clsx(MODAL_CLASS, SCROLLABLE_MODAL_CLASS)}>

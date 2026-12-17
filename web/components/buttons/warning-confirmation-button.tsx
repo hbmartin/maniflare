@@ -76,7 +76,7 @@ export function WarningConfirmationButton(props: {
   return (
     <>
       {warning && !userOptedOutOfWarning && (
-        <AlertBox title="Whoa, there!">
+        <AlertBox title="Whoa, there">
           <div>{warning}</div>
         </AlertBox>
       )}

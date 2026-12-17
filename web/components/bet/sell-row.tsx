@@ -130,16 +130,16 @@ export function SellSharesModal(props: {
       <Col className={clsx('bg-canvas-0 rounded-xl px-6 py-5 sm:px-8 sm:py-6', className)}>
         <h2 className="text-ink-900 mb-4 text-xl font-semibold">
           {sellForUserId && <ModActionTag admin className="mr-2" />}
-          {sellForUserId ? 'Sell user position' : 'Sell position'}
+          {sellForUserId ? 'Sell member’s position' : 'Sell position'}
         </h2>
 
         {quote?.status === 'loading' ? (
           <p role="status" className="text-ink-600 text-sm">
-            Loading current position and prices…
+            Loading current position and chance…
           </p>
         ) : quote?.status === 'failed' ? (
           <div role="alert" className="text-ink-600 text-sm">
-            Couldn’t load current position and prices.{' '}
+            Couldn’t load current position and chance.{' '}
             <button type="button" className="min-h-11 underline" onClick={quote.refresh}>
               Try again
             </button>
@@ -149,7 +149,7 @@ export function SellSharesModal(props: {
             <p className="text-ink-600 mb-5 text-sm leading-relaxed">
               {isStonk ? (
                 <>
-                  {sellForUserId ? 'User has' : 'You have'}{' '}
+                  {sellForUserId ? 'This member has' : 'You have'}{' '}
                   <span className="text-ink-900 font-medium">
                     {getStonkDisplayShares(contract, shares)} shares
                   </span>{' '}
@@ -157,13 +157,13 @@ export function SellSharesModal(props: {
                 </>
               ) : (
                 <>
-                  {sellForUserId ? 'User has' : 'You have'}{' '}
+                  {sellForUserId ? 'This member has' : 'You have'}{' '}
                   <span className="text-ink-900 font-medium">{formatShares(shares)} shares</span>{' '}
                   worth{' '}
                   <span className="text-ink-900 font-medium">
                     <MoneyDisplay amount={shares} />
                   </span>{' '}
-                  if this {answerId ? 'answer' : 'question'} resolves{' '}
+                  if this {answerId ? 'answer' : 'market'} resolves{' '}
                 </>
               )}
               <OutcomeLabel

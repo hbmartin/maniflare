@@ -13,6 +13,7 @@ import {
   ReviewNotificationData,
 } from 'common/notification'
 import { MANIFOLD_AVATAR_URL, MANIFOLD_USER_NAME, MANIFOLD_USER_USERNAME } from 'common/user'
+import { formatDeadline } from 'common/util/dates'
 import { formatMoney } from 'common/util/format'
 import { floatingEqual } from 'common/util/math'
 import { removeUndefinedProps } from 'common/util/object'
@@ -58,6 +59,7 @@ import {
   QuestionOrGroupLink,
 } from './notification-helpers'
 import { useInstance } from 'web/lib/instance'
+import { useMemberTimezone } from 'web/lib/member-timezone'
 import { MultipleAvatarIcons } from 'web/components/notifications/multiple-avatar-icons'
 import { unseenNotificationIds } from './mark-notification-seen'
 
@@ -382,7 +384,7 @@ function LimitOrderCancelledNotification(props: {
       ) : (
         <span className={clsx(color)}>{outcome}</span>
       )}{' '}
-      limit order for {amountRemaining} at {limitAt} was cancelled due to insufficient funds.
+      limit order for {amountRemaining} at {limitAt} was cancelled because your balance was too low.
     </span>
   )
   return (
@@ -403,34 +405,6 @@ function LimitOrderCancelledNotification(props: {
       </div>
     </NotificationFrame>
   )
-}
-// Helper function to format duration into a human-readable string
-function formatDuration(milliseconds: number): string {
-  if (milliseconds <= 0) return 'less than a minute'
-
-  const seconds = milliseconds / 1000
-  const minutes = seconds / 60
-  const hours = minutes / 60
-  const days = hours / 24
-  const months = days / 30 // Approximation using 30 days per month
-
-  if (months >= 1) {
-    const roundedMonths = Math.round(months)
-    return `about ${roundedMonths} month${roundedMonths !== 1 ? 's' : ''}`
-  } else if (days >= 1) {
-    const roundedDays = Math.round(days)
-    return `about ${roundedDays} day${roundedDays !== 1 ? 's' : ''}`
-  } else if (hours >= 1) {
-    const roundedHours = Math.round(hours)
-    return `about ${roundedHours} hour${roundedHours !== 1 ? 's' : ''}`
-  } else {
-    const roundedMinutes = Math.round(minutes)
-    if (roundedMinutes >= 1) {
-      return `about ${roundedMinutes} minute${roundedMinutes !== 1 ? 's' : ''}`
-    } else {
-      return 'less than a minute'
-    }
-  }
 }
 
 function LimitOrderExpiredNotification(props: {
@@ -454,6 +428,7 @@ function LimitOrderExpiredNotification(props: {
   } = (data as BetFillData) ?? {}
 
   const [isLoading, setIsLoading] = useState(false)
+  const timeZone = useMemberTimezone()
 
   const amountRemaining = formatMoney(parseInt(sourceText ?? '0'))
   const limitAt = dataLimitAt !== undefined ? dataLimitAt : Math.round(probability * 100) + '%'
@@ -469,7 +444,7 @@ function LimitOrderExpiredNotification(props: {
 
   const handleRefreshOrder = async () => {
     if (!canShowRefreshButton || !expiresAt || !createdTime) {
-      toast.error('Could not duplicate order: missing required data.')
+      toast.error('Could not duplicate limit order: missing required data.')
       return
     }
     setIsLoading(true)
@@ -486,13 +461,13 @@ function LimitOrderExpiredNotification(props: {
           answerId: betAnswerId,
         })
       )
-      // Format the duration for the success message
-      const formattedDuration = formatDuration(expiresMillisAfter)
-      toast.success(`Duplicate order placed! Expires in ${formattedDuration}`)
+      const now = Date.now()
+      const expires = formatDeadline(now + expiresMillisAfter, now, timeZone)
+      toast.success(`Limit order placed again. Expires ${expires}`)
     } catch (error) {
       console.error('Error duplicating limit order:', error)
       toast.error(
-        `Error duplicating order: ${error instanceof Error ? error.message : 'Unknown error'}`
+        `Error duplicating limit order: ${error instanceof Error ? error.message : 'Unknown error'}`
       )
     } finally {
       setIsLoading(false)
@@ -568,7 +543,7 @@ function LimitOrderExpiredNotification(props: {
           loading={isLoading}
           className="mt-1 self-start"
         >
-          Duplicate order
+          Duplicate limit order
         </Button>
       )}
     </NotificationFrame>
@@ -609,8 +584,8 @@ function BetFillNotification(props: {
     creatorOutcome && probability ? (
       <span>
         <span className="font-semibold">{amount}</span> of your{' '}
-        <span className={clsx(color)}>{outcome}</span> {betAnswer && <span>{betAnswer}</span>} limit
-        order at <span className="font-semibold">{limitAt}</span> was filled{' '}
+        <span className={clsx(color)}>{outcome}</span> {betAnswer && <span>{betAnswer}</span>}{' '}
+        {'limit order'} at <span className="font-semibold">{limitAt}</span> was filled{' '}
       </span>
     ) : (
       <span>{amount} of your limit order was filled</span>
@@ -626,7 +601,7 @@ function BetFillNotification(props: {
       {!!limitOrderRemaining && (
         <>
           You have {formatMoney(limitOrderRemaining)}
-          {limitOrderTotal && <>/{formatMoney(limitOrderTotal)}</>} remaining in your order
+          {limitOrderTotal && <>/{formatMoney(limitOrderTotal)}</>} remaining in your limit order
         </>
       )}
     </>
@@ -680,17 +655,17 @@ function MarketResolvedNotification(props: {
   const betterThan = (totalShareholders ?? 0) - (profitRank ?? 0)
   const comparison =
     profitRank && totalShareholders && betterThan > 0
-      ? `you outperformed ${betterThan} other${betterThan > 1 ? 's' : ''}!`
+      ? `you outperformed ${betterThan} other${betterThan > 1 ? 's' : ''}`
       : ''
   const secondaryTitle =
     sourceText === 'CANCEL' && userInvestment > 0 ? (
-      <>Your {formatMoney(userInvestment)} invested has been returned to you</>
+      <>The {formatMoney(userInvestment)} you spent has been returned to you</>
     ) : sourceText === 'CANCEL' && Math.abs(userPayout) > 0 ? (
-      <>Your {formatMoney(-userPayout)} in profit has been removed</>
+      <>The {formatMoney(-userPayout)} you won has been taken back</>
     ) : profitable ? (
       <>
         Your {formatMoney(userInvestment)} won{' '}
-        <span className="text-teal-600">+{formatMoney(profit)}</span> in profit
+        <span className="text-teal-600">+{formatMoney(profit)}</span>
         {comparison ? `, and ${comparison}` : ``} 🎉🎉🎉
       </>
     ) : userInvestment > 0 ? (
@@ -737,7 +712,7 @@ function MarketResolvedNotification(props: {
     sourceText === 'CANCEL' ? (
       <>
         <NotificationUserLink userId={sourceId} name={resolverName} username={resolverUsername} />{' '}
-        cancelled {isChildOfGroup && <span>the question</span>}
+        cancelled {isChildOfGroup && <span>the market</span>}
         {!isChildOfGroup && (
           <span>
             {' '}
@@ -748,7 +723,7 @@ function MarketResolvedNotification(props: {
     ) : (
       <>
         <NotificationUserLink userId={sourceId} name={resolverName} username={resolverUsername} />{' '}
-        resolved {isChildOfGroup && <span>the question</span>}
+        resolved {isChildOfGroup && <span>the market</span>}
         {!isChildOfGroup && (
           <span>
             <PrimaryNotificationLink text={sourceContractTitle} truncatedLength={'xl'} />
@@ -897,8 +872,8 @@ function MarketClosedNotification(props: {
           : traders === 0
             ? 'No one bet on it.'
             : traders === 1
-              ? '1 Member is waiting for your answer.'
-              : `${traders} Members are waiting for your answer.`}
+              ? '1 member is waiting for your answer.'
+              : `${traders} members are waiting for your answer.`}
       </span>
     </NotificationFrame>
   )
@@ -1097,7 +1072,7 @@ function TaggedUserNotification(props: {
           name={sourceUserName}
           username={sourceUserUsername}
         />{' '}
-        tagged you{' '}
+        mentioned you{' '}
         {!isChildOfGroup && (
           <span>
             on <PrimaryNotificationLink text={sourceTitle} />
@@ -1134,7 +1109,7 @@ function UserLikeNotification(props: {
       subtitle={sourceType === 'comment_like' ? <Linkify text={sourceText} /> : <></>}
     >
       {reactorsText && <PrimaryNotificationLink text={reactorsText} />} liked your
-      {sourceType === 'comment_like' ? ' comment ' + (isChildOfGroup ? '' : 'on ') : ' question '}
+      {sourceType === 'comment_like' ? ' comment ' + (isChildOfGroup ? '' : 'on ') : ' market '}
       {!isChildOfGroup && <QuestionOrGroupLink notification={notification} />}
       <MultiUserReactionModal
         similarNotifications={relatedNotifications}
@@ -1383,8 +1358,8 @@ function FollowSuggestionNotification(props: {
           }
         />
       }
-      link={`/home`}
-      subtitle={`Or, tap here to find other people to follow!`}
+      link={`/`}
+      subtitle={`Or, tap here to find other people to follow.`}
     >
       <>
         <span>
@@ -1394,7 +1369,7 @@ function FollowSuggestionNotification(props: {
             name={sourceUserName}
             username={sourceUserUsername}
           />{' '}
-          to get notified when they make new questions.
+          to get notified when they make new markets.
         </span>
       </>
     </NotificationFrame>
@@ -1465,7 +1440,7 @@ function BountyAddedNotification(props: {
           <span className="font-semibold text-teal-600">
             {formatMoney(+notification?.sourceText)}
           </span>{' '}
-          to your bountied question{' '}
+          to your bountied market{' '}
           {!isChildOfGroup && (
             <span>
               <PrimaryNotificationLink text={notification.sourceContractTitle} />
@@ -1627,7 +1602,7 @@ function PollClosedNotification(props: {
               <PrimaryNotificationLink text={notification.sourceContractTitle} />
             </span>
           )}{' '}
-          has autoclosed!
+          has autoclosed.
         </span>
       </>
     </NotificationFrame>
@@ -1651,9 +1626,9 @@ function AirdropNotification(props: {
       icon={<GiftIcon className="text-primary-500 h-8 w-8" />}
       subtitle={<></>}
     >
-      Congratulations! You just received{' '}
-      <span className="font-semibold">{formatMoney(amount)}</span>as a gift from
-      {name} for being active for 30 days this year!
+      Congratulations. You just received{' '}
+      <span className="font-semibold">{formatMoney(amount)}</span> from {name} for being active for
+      30 days this year.
     </NotificationFrame>
   )
 }
@@ -1703,7 +1678,7 @@ function MarketMovementNotification(props: {
           <>
             <PrimaryNotificationLink text={sourceContractTitle} truncatedLength="xl" />
             <br />
-            Probability moved{' '}
+            Chance moved{' '}
             <span className={newProbClass}>
               {startProbText} →<span>{endProbText}</span>
             </span>

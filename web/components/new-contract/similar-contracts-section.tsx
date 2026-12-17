@@ -26,13 +26,13 @@ export const SimilarContractsSection = (props: {
   return (
     <Col className={'space-y-1 '}>
       <Row className={'justify-between px-1'}>
-        <Link className={linkClass} href={'/browse?q=' + encodeURIComponent(question)}>
+        <Link className={linkClass} href={'/?q=' + encodeURIComponent(question)}>
           {similarContracts.length > DUPES_TO_SHOW ? `${DUPES_TO_SHOW}+` : similarContracts.length}{' '}
-          Existing {outcomeType == 'POLL' ? 'poll(s)' : 'question(s)'}
+          existing {outcomeType == 'POLL' ? 'poll(s)' : 'market(s)'}
         </Link>
         <IconButton
           size={'2xs'}
-          aria-label="Dismiss similar questions"
+          aria-label="Dismiss similar markets"
           onClick={() => {
             setSimilarContracts([])
             setDismissedSimilarContractTitles((titles) =>

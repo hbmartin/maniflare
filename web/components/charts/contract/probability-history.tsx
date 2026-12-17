@@ -1,9 +1,10 @@
-import { useId } from 'react'
+import { useContext, useId } from 'react'
 
 import { HistoryPoint } from 'common/chart'
-import { instanceTimezone } from 'common/instance-timezone'
+import { formatDate, formatDateAndTime } from 'common/util/dates'
 import { formatPercent } from 'common/util/format'
-import { dateTimeFormat } from 'common/util/intl'
+import { DAY_MS } from 'common/util/time'
+import { DateContext } from 'web/lib/member-timezone'
 
 // The page already carries the market's sampled history. Plot it in the server
 // response, without measuring a container, listening for gestures or fetching
@@ -16,11 +17,11 @@ export function ProbabilityHistory(props: {
 }) {
   const { name, totalBets, isResolved } = props
   const gradient = useId()
+  const { timeZone, renderedAt } = useContext(DateContext)
   const points = props.points.filter(({ x, y }) => Number.isFinite(x) && y >= 0 && y <= 1)
   const first = points[0]
   const last = points.at(-1)
-  if (!first || !last)
-    return <p className="text-ink-600 text-sm">No probability history available.</p>
+  if (!first || !last) return <p className="text-ink-600 text-sm">No chance history available.</p>
 
   const single = points.length === 1
   const range = last.x - first.x
@@ -34,6 +35,12 @@ export function ProbabilityHistory(props: {
     .join('')
   const firstChance = formatPercent(first.y)
   const lastChance = formatPercent(last.y)
+  // The axis rule, but a lone time would leave out the day: dates past a day,
+  // otherwise the date and time.
+  const chartTime = (time: number) =>
+    range > DAY_MS
+      ? formatDate(time, renderedAt, timeZone)
+      : formatDateAndTime(time, renderedAt, timeZone)
   const start = chartTime(first.x)
   const end = chartTime(last.x)
   const distinctTimes = start !== end
@@ -117,7 +124,7 @@ export function ProbabilityHistory(props: {
       </div>
       {!single && (
         <table className="sr-only">
-          <caption>{name} probability history</caption>
+          <caption>{name} chance history</caption>
           <thead>
             <tr>
               <th scope="col">First</th>
@@ -139,14 +146,3 @@ export function ProbabilityHistory(props: {
     </figure>
   )
 }
-
-const chartTime = (time: number) =>
-  dateTimeFormat('en-US', {
-    timeZone: instanceTimezone(),
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  }).format(time)

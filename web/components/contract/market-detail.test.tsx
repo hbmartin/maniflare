@@ -5,6 +5,7 @@ import { afterEach, test, vi } from 'vitest'
 import type { Contract } from 'common/contract'
 import { setInstanceTimezoneSource } from 'common/instance-timezone'
 import { DAY_MS, HOUR_MS } from 'common/util/time'
+import { DateContext } from 'web/lib/member-timezone'
 import { TimeRangePicker } from '../charts/time-range-picker'
 import { ContractSummaryStats } from './contract-summary-stats'
 
@@ -20,7 +21,7 @@ vi.mock('web/hooks/use-user', () => ({
 
 afterEach(() => setInstanceTimezoneSource(() => undefined))
 
-function status(closeTime: number, resolvedAt?: number) {
+function status(closeTime: number, resolvedAt?: number, timeZone = 'America/Los_Angeles') {
   const contract = {
     outcomeType: 'BINARY',
     closeTime,
@@ -28,27 +29,35 @@ function status(closeTime: number, resolvedAt?: number) {
     isResolved: resolvedAt != null,
     uniqueBettorCount: 1,
   } as Contract
-  return renderToStaticMarkup(<ContractSummaryStats contract={contract} isClosed={false} />)
+  const dates = {
+    timeZone,
+    renderedAt: Date.parse('2026-12-01T00:00:00Z'),
+    chosen: false,
+    chooseTimezone: () => {},
+  }
+  return renderToStaticMarkup(
+    <DateContext.Provider value={dates}>
+      <ContractSummaryStats contract={contract} isClosed={false} />
+    </DateContext.Provider>
+  )
 }
 
-test('the server gives the club deadline, including the year and the applicable time zone', () => {
+test("the deadline is written in the Member's timezone", () => {
   const closeTime = Date.parse('2027-01-01T07:59:00Z')
-  setInstanceTimezoneSource(() => 'America/Los_Angeles')
   const pacific = status(closeTime)
   assert.match(pacific, /Closes/)
   assert.match(pacific, /2027-01-01T07:59:00.000Z/)
-  assert.match(pacific, /Dec 31, 2026, 11:59 PM PST/)
-  setInstanceTimezoneSource(() => 'America/New_York')
-  assert.match(status(closeTime), /Jan 1, 2027, 2:59 AM EST/)
+  assert.match(pacific, /Dec 31, 11:59 PM/)
+  // Another year is written out.
+  assert.match(status(closeTime, undefined, 'America/New_York'), /Jan 1, 2027, 2:59 AM/)
 })
 
-test('a resolved market reports resolution time including the daylight-saving offset', () => {
-  setInstanceTimezoneSource(() => 'America/Los_Angeles')
+test('a resolved market says when, and no longer when it closes', () => {
   const time = Date.parse('2026-11-01T08:30:00Z')
-  assert.match(status(time), /Nov 1, 2026, 1:30 AM PDT/)
+  assert.match(status(time), /Closed.*Nov 1/)
   const resolved = status(time, time + HOUR_MS)
   assert.match(resolved, /Resolved/)
-  assert.match(resolved, /Nov 1, 2026, 1:30 AM PST/)
+  assert.match(resolved, /2026-11-01T09:30:00.000Z/)
   assert.doesNotMatch(resolved, /Closes/)
 })
 

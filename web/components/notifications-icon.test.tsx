@@ -426,7 +426,7 @@ test('opening Inbox invalidates an older cutoff before the next badge request', 
     )
   }
   const inboxOpened = Date.now()
-  await show('/notifications')
+  await show('/inbox')
   await show('/home')
   await act(async () => stalled.resolve(Response.json({ count: 9 })))
   assert.deepEqual(cutoffs, [0, inboxOpened])

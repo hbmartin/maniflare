@@ -9,7 +9,7 @@ export const FeeDisplay = (props: { totalFees: number; amount: number | undefine
       <span className="text-ink-700 font-semibold">
         <MoneyDisplay amount={totalFees} numberType="toDecimal" />
       </span>
-      <InfoTip title="Trading fees">
+      <InfoTip title="Bet fees">
         {`${(amount ? (100 * totalFees) / amount : 0).toFixed(
           2
         )}% fee. Fees range from 0% to 7% of your ${TRADE_TERM} amount increasing the more unlikely your ${TRADE_TERM} is to pay out.`}

@@ -4,7 +4,7 @@ export const SEARCH_SORT_OPTIONS = [
   { label: 'Best', value: 'score' },
   { label: 'Hot', value: 'freshness-score' },
   { label: 'Liquidity', value: 'liquidity' },
-  { label: 'Subsidy', value: 'subsidy' },
+  { label: 'Total liquidity', value: 'subsidy' },
   { label: 'New', value: 'newest' },
   { label: 'Closing soon', value: 'close-date' },
   { label: 'Daily change', value: 'daily-score' },
@@ -16,7 +16,7 @@ export const SEARCH_SORT_OPTIONS = [
   { label: 'High %', value: 'prob-descending' },
   { label: 'Low %', value: 'prob-ascending' },
   { label: 'Mid %', value: 'prob-50' },
-  { label: '🎲 Random!', value: 'random' },
+  { label: '🎲 Random', value: 'random' },
 ] as const
 
 export const predictionMarketSorts = new Set([
@@ -69,7 +69,7 @@ export type Filter = NonNullable<APIParams<'search-markets-full'>['filter']>
 export const CONTRACT_TYPES = [
   { label: 'Any type', value: 'ALL' },
   { label: 'Yes/No', value: 'BINARY' },
-  { label: 'Multiple Choice', value: 'MULTIPLE_CHOICE' },
+  { label: 'Multiple choice', value: 'MULTIPLE_CHOICE' },
   { label: 'Set', value: 'INDEPENDENT_MULTIPLE_CHOICE' },
   { label: 'Dependent MC', value: 'DEPENDENT_MULTIPLE_CHOICE' },
   { label: 'Numeric', value: 'PSEUDO_NUMERIC' },

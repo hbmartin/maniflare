@@ -1,11 +1,10 @@
 import { type Contract } from 'common/contract'
-import { instanceTimezone } from 'common/instance-timezone'
-import { dateTimeFormat } from 'common/util/intl'
 import { useAdmin, useTrusted } from 'web/hooks/use-admin'
 import { useUser } from 'web/hooks/use-user'
 import { Button } from '../buttons/button'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
+import { DateTime } from '../widgets/date-time'
 
 /** Whether someone resolves this market: not a poll, bounty or stock. */
 export function canBeResolved(contract: Contract) {
@@ -31,7 +30,11 @@ export function ClosedMarketBanner(props: {
   if (!isClosed || isResolved || !closeTime || !canBeResolved(contract)) return null
 
   const isCreator = !!user && user.id === creatorId
-  const closed = `Closed ${formatCloseDate(closeTime)}.`
+  const closed = (
+    <>
+      Closed <DateTime time={closeTime} format="date" />.
+    </>
+  )
   const traders = uniqueBettorCount ?? 0
 
   return (
@@ -47,8 +50,8 @@ export function ClosedMarketBanner(props: {
               {traders === 0
                 ? 'No one bet on it.'
                 : traders === 1
-                  ? '1 Member is waiting for your answer.'
-                  : `${traders} Members are waiting for your answer.`}
+                  ? '1 member is waiting for your answer.'
+                  : `${traders} members are waiting for your answer.`}
             </p>
             <p className="text-sm">
               Resolve it to pay out, or extend the close date if it closed too early.
@@ -75,16 +78,4 @@ export function ClosedMarketBanner(props: {
       )}
     </div>
   )
-}
-
-/** "Dec 24", with the year when it isn't this year's. */
-function formatCloseDate(time: number) {
-  const timeZone = instanceTimezone()
-  const year = (t: number) => dateTimeFormat('en-US', { timeZone, year: 'numeric' }).format(t)
-  return dateTimeFormat('en-US', {
-    timeZone,
-    month: 'short',
-    day: 'numeric',
-    ...(year(time) === year(Date.now()) ? {} : { year: 'numeric' }),
-  }).format(time)
 }

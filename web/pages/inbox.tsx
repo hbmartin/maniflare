@@ -5,7 +5,6 @@ import {
   CogIcon,
   InboxIcon,
 } from '@heroicons/react/solid'
-import dayjs from 'dayjs'
 import Link from 'next/link'
 import {
   NOTIFICATIONS_PER_PAGE,
@@ -20,11 +19,12 @@ import {
   ReactionNotificationTypes,
 } from 'common/notification'
 import { PrivateUser, User } from 'common/user'
+import { formatDate } from 'common/util/dates'
 import { maybePluralize } from 'common/util/format'
 import { groupBy, sortBy } from 'lodash'
 import { useRouter } from 'next/router'
 import { createParser, parseAsString, useQueryState } from 'nuqs'
-import { ReactNode, useState } from 'react'
+import { ReactNode, useContext, useState } from 'react'
 import { Page } from 'web/components/layout/page'
 import { ControlledTabs } from 'web/components/layout/tabs'
 import { NotificationSettings } from 'web/components/notification-settings'
@@ -45,6 +45,7 @@ import { Pagination } from 'web/components/widgets/pagination'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { useIsAuthorized, usePrivateUser, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
+import { DateContext } from 'web/lib/member-timezone'
 
 const notificationPage = createParser<number>({
   parse: (value) => {
@@ -56,7 +57,7 @@ const notificationPage = createParser<number>({
   .withDefault(0)
   .withOptions({ history: 'push', scroll: true, clearOnDefault: false })
 
-export default function NotificationsPage() {
+export default function InboxPage() {
   const privateUser = usePrivateUser()
   const user = useUser()
   const router = useRouter()
@@ -300,22 +301,17 @@ function PinnedNotifications({ items }: { items: Notification[] }) {
 }
 
 const emptyStates = {
-  general: [
-    'No updates yet',
-    'Bets, replies and results will appear here.',
-    '/home',
-    'Browse markets',
-  ],
+  general: ['No updates yet', 'Bets, replies and results will appear here.', '/', 'Browse markets'],
   mentions: [
     'No mentions yet',
-    'When someone tags you with @yourname or comments on your market, you’ll see it here.',
-    '/home',
+    'When someone mentions you with @yourname or comments on your market, you’ll see it here.',
+    '/',
     'Browse markets',
   ],
   following: [
     'No new markets yet',
     'Follow a member to see the markets they create here.',
-    '/browse?t=Users',
+    '/?t=Users',
     'Find members',
   ],
 }
@@ -329,6 +325,9 @@ function NotificationsList(props: {
   tab: keyof typeof emptyStates
 }) {
   const { groups, pinned, requestedPage, setPage, tab, loadFailed } = props
+  // Seen notifications are grouped by day in the Member's timezone, with the
+  // year when it isn't the one the page was rendered in.
+  const { timeZone, renderedAt } = useContext(DateContext)
   if (!groups) return loadFailed ? null : <LoadingIndicator />
   const [title, explanation, href, action] = emptyStates[tab]
   const lastPage = Math.max(0, Math.ceil(groups.length / NOTIFICATIONS_PER_PAGE) - 1)
@@ -336,7 +335,7 @@ function NotificationsList(props: {
   const start = page * NOTIFICATIONS_PER_PAGE
   const ordered = [...groups.filter((g) => !g.isSeen), ...groups.filter((g) => g.isSeen)]
   const grouped = groupBy(ordered.slice(start, start + NOTIFICATIONS_PER_PAGE), (group) =>
-    group.isSeen ? dayjs(group.latestCreatedTime).format('MMMM D, YYYY') : 'Unread'
+    group.isSeen ? formatDate(group.latestCreatedTime, renderedAt, timeZone) : 'Unread'
   )
   return (
     <>

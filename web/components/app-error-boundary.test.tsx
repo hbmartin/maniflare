@@ -39,7 +39,7 @@ test('shows a way on when a page throws, and recovers', () => {
   broken = true
   render('/a')
   assert.match(host.textContent ?? '', /Something went wrong/)
-  assert.equal(host.querySelector('a')?.getAttribute('href'), '/home')
+  assert.equal(host.querySelector('a')?.getAttribute('href'), '/')
 
   // Try again renders the page again.
   broken = false

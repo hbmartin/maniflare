@@ -31,7 +31,7 @@ export default function Custom500() {
         </Row>
         <p className="text-ink-700">
           Or go to{' '}
-          <Link href="/home" className="text-primary-700 underline">
+          <Link href="/" className="text-primary-700 underline">
             Markets
           </Link>{' '}
           or{' '}

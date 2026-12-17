@@ -8,6 +8,7 @@ import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import { DisplayUser } from 'common/api/user-types'
 import { Bet } from 'common/bet'
 import { Contract, CPMMNumericContract, MarketContract } from 'common/contract'
+import { formatMoney } from 'common/util/format'
 import { groupBy, minBy, sortBy, uniqBy } from 'lodash'
 import { Fragment, memo, useEffect, useRef, useState } from 'react'
 import { FeedBet, FeedBetWithGraphAction } from 'web/components/feed/feed-bets'
@@ -96,9 +97,9 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
   // Min amount filter options
   const minAmountOptions = [
     { label: 'Any amount', value: undefined },
-    { label: 'M$100+', value: 100 },
-    { label: 'M$1,000+', value: 1000 },
-    { label: 'M$10,000+', value: 10000 },
+    { label: `${formatMoney(100)}+`, value: 100 },
+    { label: `${formatMoney(1000)}+`, value: 1000 },
+    { label: `${formatMoney(10000)}+`, value: 10000 },
   ]
   const selectedMinAmount = minAmountOptions[minAmountFilterIndex].value
 
@@ -266,7 +267,7 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
 
         {/* User filter */}
         <Row className="items-center gap-1.5">
-          <span className="text-ink-500 text-xs font-medium uppercase tracking-wide">Trader</span>
+          <span className="text-ink-500 text-xs font-medium uppercase tracking-wide">Member</span>
           {selectedUser ? (
             <Row className="bg-primary-100 dark:bg-primary-900/30 border-primary-200 dark:border-primary-700/50 items-center gap-1.5 rounded-full border py-0.5 pl-1 pr-2">
               <Avatar
@@ -298,7 +299,7 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
                 <Input
                   ref={userSearchInputRef}
                   type="text"
-                  placeholder="Search traders..."
+                  placeholder="Search members..."
                   className="h-7 w-32 text-sm sm:w-40"
                   value={userSearchTerm}
                   onChange={(e) => setUserSearchTerm(e.target.value)}
@@ -406,7 +407,7 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
         {/* API trades filter */}
         <Row className="items-center gap-2">
           <span className="text-ink-500 text-xs font-medium uppercase tracking-wide">
-            Hide API trades
+            Hide API bets
           </span>
           <ShortToggle
             on={hideApiTrades}
@@ -427,7 +428,7 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
       <Col className="mb-4 gap-2">
         {allItems.length === 0 && !shouldLoadMore && (
           <div className="text-ink-500 py-8 text-center text-sm">
-            No trades found with the selected filters.
+            No bets found with the selected filters.
           </div>
         )}
         {allItems.map((item) =>

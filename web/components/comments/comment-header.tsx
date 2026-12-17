@@ -117,7 +117,7 @@ export function FeedCommentHeader(props: {
                 contract={playContract}
                 truncate="short"
               />{' '}
-              at {formatPercent(betLimitProb)} order
+              limit order at {formatPercent(betLimitProb)}
             </span>
           ) : (
             <span>

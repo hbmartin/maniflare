@@ -21,17 +21,17 @@ export const BlockUser = (props: {
   const onBlock = async () => {
     await toast.promise(api('user/by-id/:id/block', { id: user.id }), {
       loading: 'Blocking...',
-      success: `You'll no longer see content from this user`,
-      error: 'Error blocking user',
+      success: `You'll no longer see content from this member`,
+      error: 'Error blocking member',
     })
   }
 
   return (
     <Col>
       <Col className={'mb-6 gap-2'}>
-        <span>· You {isBlocked ? "can't" : "won't"} see their questions on home and search.</span>
+        <span>· You {isBlocked ? "can't" : "won't"} see their markets on home and search.</span>
         <span>· You {isBlocked ? "can't" : "won't"} see their comments</span>
-        <span>· They {isBlocked ? "can't" : "won't"} see your questions on home and search.</span>
+        <span>· They {isBlocked ? "can't" : "won't"} see your markets on home and search.</span>
         <span>· They {isBlocked ? "can't" : "won't"} add new comments on your content.</span>
       </Col>
       <Row className={'justify-between'}>

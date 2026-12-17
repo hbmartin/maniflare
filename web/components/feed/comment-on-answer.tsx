@@ -54,7 +54,7 @@ function AnswerSectionForCommentOnAnswer(props: { answer: Answer; color: string 
                 answered
               </>
             )}
-            <RelativeTimestamp time={answer.createdTime} shortened={true} />
+            <RelativeTimestamp time={answer.createdTime} />
           </div>
         </Row>
         <div className="line-clamp-2 text-sm">{text}</div>

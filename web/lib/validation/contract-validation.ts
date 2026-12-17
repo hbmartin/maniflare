@@ -2,6 +2,7 @@ import { OutcomeType, PollType } from 'common/contract'
 import dayjs from 'dayjs'
 import { JSONContent } from '@tiptap/core'
 import { getAnswerProbsError } from 'common/new-contract'
+import { formatMoney } from 'common/util/format'
 
 type ContractFormState = {
   question: string
@@ -243,7 +244,7 @@ export function validateContractForm(
 
     case 'BOUNTIED_QUESTION':
       if (!totalBounty || totalBounty < MIN_BOUNTY) {
-        errors.totalBounty = `Bounty must be at least M$${MIN_BOUNTY}`
+        errors.totalBounty = `Bounty must be at least ${formatMoney(MIN_BOUNTY)}`
       }
       break
 

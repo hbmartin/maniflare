@@ -18,7 +18,7 @@ export function WebAnalyticsCard() {
         {webAnalyticsExcluded
           ? 'Cloudflare Web Analytics is configured. The regional exclusion applies to this visit.'
           : webAnalyticsToken
-            ? 'Cloudflare Web Analytics is on. The beacon skips sign-in and Mana Links.'
+            ? 'Cloudflare Web Analytics is on. The beacon skips sign-in and Manalinks.'
             : 'Cloudflare Web Analytics is off. Set WEB_ANALYTICS_TOKEN to turn it on.'}
       </span>
       <a

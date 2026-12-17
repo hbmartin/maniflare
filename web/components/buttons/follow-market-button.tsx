@@ -102,7 +102,7 @@ export const FollowMarketButton = (props: {
 export async function unfollowMarket(contractId: string, contractSlug: string) {
   await toast.promise(api('follow-contract', { contractId, follow: false }), {
     loading: 'Unfollowing...',
-    success: 'Unfollowed market!',
+    success: 'Unfollowed market',
     error: 'Failed to unfollow',
   })
   track('Unwatch Market', {
@@ -113,7 +113,7 @@ export async function unfollowMarket(contractId: string, contractSlug: string) {
 export async function followMarket(contractId: string, contractslug: string) {
   await toast.promise(api('follow-contract', { contractId, follow: true }), {
     loading: 'Following...',
-    success: 'Followed market!',
+    success: 'Followed market',
     error: 'Failed to follow',
   })
   track('Watch Market', {

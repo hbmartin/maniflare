@@ -7,6 +7,7 @@ import { CPMMMultiContract, MultiContract, resolution, tradingAllowed } from 'co
 import { getVersusAnswers } from 'common/versus'
 
 import { User } from 'common/user'
+import { formatFullDateTime } from 'common/util/dates'
 import { formatPercent } from 'common/util/format'
 import { HOUR_MS } from 'common/util/time'
 
@@ -15,7 +16,7 @@ import { useAnimatedNumber } from 'web/hooks/use-animated-number'
 import { useUser } from 'web/hooks/use-user'
 import { track } from 'web/lib/service/analytics'
 import { goToSignIn } from 'web/lib/auth/client'
-import { formatTime } from 'client-common/lib/time'
+import { useMemberTimezone } from 'web/lib/member-timezone'
 import { MoneyDisplay } from '../bet/money-display'
 import { SellSharesModal } from '../bet/sell-row'
 import { TradeDialog } from '../bet/trade-ticket'
@@ -133,7 +134,8 @@ export const CreatorAndAnswerLabel = (props: {
 
   const answerTextTooltip = truncated === text ? false : text
 
-  const dateText = `created ${formatTime(createdTime)}`
+  const timeZone = useMemberTimezone()
+  const dateText = `created ${formatFullDateTime(createdTime, timeZone)}`
   const dateTooltip = creator ? `${creator.name} ${dateText}` : dateText
 
   return (

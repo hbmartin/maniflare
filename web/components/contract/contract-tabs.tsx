@@ -61,7 +61,7 @@ export function ContractTabs(props: {
     maybePluralize('Comment', totalComments)
 
   const tradesTitle =
-    (totalBets > 0 ? `${shortFormatNumber(totalBets)} ` : '') + maybePluralize('Trade', totalBets)
+    (totalBets > 0 ? `${shortFormatNumber(totalBets)} ` : '') + maybePluralize('Bet', totalBets)
 
   const positionsTitle =
     (totalPositions > 0 ? `${shortFormatNumber(totalPositions)} ` : '') +

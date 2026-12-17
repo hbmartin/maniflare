@@ -4,9 +4,7 @@ import { toast } from 'react-hot-toast'
 import { ChevronDownIcon, ChevronUpIcon, InformationCircleIcon } from '@heroicons/react/outline'
 import { User, UserBan, BanType } from 'common/user'
 import {
-  formatBanTimeRemaining,
   getActiveBan,
-  getBanTimeRemaining,
   getActiveBanRecords,
   getActiveBlockingBans,
   getActiveModAlerts,
@@ -19,6 +17,7 @@ import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { Modal, SCROLLABLE_MODAL_CLASS } from 'web/components/layout/modal'
+import { DateTime } from 'web/components/widgets/date-time'
 import { Input } from 'web/components/widgets/input'
 import { Title } from 'web/components/widgets/title'
 import { Tooltip } from 'web/components/widgets/tooltip'
@@ -172,7 +171,7 @@ export function BanModal({
         userId: user.id,
         bans: { [unbanBanType]: false },
       })
-      toast.success(`Removed ${unbanBanType} ban`)
+      toast.success('Ban removed')
       setUnbanModalOpen(false)
       window.location.reload()
     } catch (error) {
@@ -239,7 +238,7 @@ export function BanModal({
       <Col className={clsx(SCROLLABLE_MODAL_CLASS, 'gap-4 p-6')}>
         <Title>
           <ModActionTag className="mr-2" />
-          Ban User: {user.name}
+          Ban {user.name}
         </Title>
 
         {/* Current Bans/Alerts Section */}
@@ -251,7 +250,7 @@ export function BanModal({
                 onClick={() => setShowCurrentBans(!showCurrentBans)}
               >
                 <span className="font-semibold">
-                  Current Bans/Alerts ({activeBanTypes.length} ban
+                  Current bans and alerts ({activeBanTypes.length} ban
                   {activeBanTypes.length !== 1 ? 's' : ''}
                   {activeModAlerts.length > 0
                     ? `, ${activeModAlerts.length} alert${activeModAlerts.length !== 1 ? 's' : ''}`
@@ -274,14 +273,14 @@ export function BanModal({
                     setRemoveAllBansModalOpen(true)
                   }}
                 >
-                  Remove All
+                  Remove all
                 </Button>
               )}
             </div>
             {showCurrentBans && (
               <div className="border-ink-200 space-y-3 border-t p-3">
                 {activeBanRecords.map((ban) => {
-                  const timeRemaining = getBanTimeRemaining(bans, ban.ban_type)
+                  const endTime = getActiveBan(bans, ban.ban_type)?.end_time
                   const modName = ban.created_by
                     ? modNames[ban.created_by] || ban.created_by
                     : 'Unknown'
@@ -293,9 +292,13 @@ export function BanModal({
                         </span>
                         <Row className="items-center gap-2">
                           <span className="text-sm text-red-700">
-                            {timeRemaining
-                              ? `Expires in ${formatBanTimeRemaining(timeRemaining)}`
-                              : 'Permanent'}
+                            {endTime ? (
+                              <>
+                                Expires <DateTime time={endTime} format="deadline" />
+                              </>
+                            ) : (
+                              'Permanent'
+                            )}
                           </span>
                           <Button
                             color="gray-outline"
@@ -310,7 +313,7 @@ export function BanModal({
                         Reason: {ban.reason || 'No reason provided'}
                       </p>
                       <p className="text-ink-500 mt-1 text-xs">
-                        Banned by: @{modName} on {new Date(ban.created_at).toLocaleDateString()}
+                        Banned by: @{modName} on <DateTime time={ban.created_at} format="date" />
                       </p>
                     </div>
                   )
@@ -325,7 +328,7 @@ export function BanModal({
                       className="rounded-sm border border-yellow-300 bg-yellow-50 p-2"
                     >
                       <Row className="items-center justify-between">
-                        <span className="font-medium text-yellow-900">Active Mod Alert</span>
+                        <span className="font-medium text-yellow-900">Active mod alert</span>
                         <Button
                           color="gray-outline"
                           size="2xs"
@@ -337,7 +340,7 @@ export function BanModal({
                       </Row>
                       <p className="mt-1 text-sm text-yellow-800">Message: {alert.reason}</p>
                       <p className="text-ink-500 mt-1 text-xs">
-                        Sent by: @{modName} on {new Date(alert.created_at).toLocaleDateString()}
+                        Sent by: @{modName} on <DateTime time={alert.created_at} format="date" />
                       </p>
                     </div>
                   )
@@ -346,7 +349,7 @@ export function BanModal({
                   <div className="rounded-sm border border-orange-300 bg-orange-50 p-2">
                     <Row className="items-center justify-between">
                       <span className="font-medium text-orange-900">
-                        @username Changes Restricted
+                        @username changes restricted
                       </span>
                       <Button
                         color="gray-outline"
@@ -358,7 +361,7 @@ export function BanModal({
                       </Button>
                     </Row>
                     <p className="mt-1 text-sm text-orange-800">
-                      This user cannot change their @username.
+                      This member can’t change their @username.
                     </p>
                   </div>
                 )}
@@ -383,7 +386,7 @@ export function BanModal({
             {/* Ban Type Toggles */}
             <div className="border-ink-200 space-y-3 rounded-sm border p-4">
               <Row className="items-center gap-1">
-                <h3 className="font-semibold">Ban Types</h3>
+                <h3 className="font-semibold">Ban types</h3>
                 <Tooltip
                   text="New bans stack with existing bans. Each ban type retains its own reason and expiry time."
                   placement="top"
@@ -393,7 +396,7 @@ export function BanModal({
               </Row>
 
               <BanTypeToggle
-                label="Posting Ban"
+                label="Posting ban"
                 description="No commenting, creating posts, or messaging"
                 checked={banTypes.posting}
                 onChange={(checked) => setBanTypes({ ...banTypes, posting: checked })}
@@ -402,7 +405,7 @@ export function BanModal({
               />
 
               <BanTypeToggle
-                label="Market Control Ban"
+                label="Market control ban"
                 description="No creating, editing, resolving markets, or hiding comments"
                 checked={banTypes.marketControl}
                 onChange={(checked) => setBanTypes({ ...banTypes, marketControl: checked })}
@@ -411,8 +414,8 @@ export function BanModal({
               />
 
               <BanTypeToggle
-                label="Trading Ban"
-                description="No trading, managrams, or liquidity changes"
+                label="Betting ban"
+                description="No bets, transfers or liquidity changes"
                 checked={banTypes.trading}
                 onChange={(checked) => setBanTypes({ ...banTypes, trading: checked })}
                 tempDays={tempBanDays.trading}
@@ -420,7 +423,7 @@ export function BanModal({
               />
 
               <BanTypeToggle
-                label="Purchase Ban"
+                label="Purchase ban"
                 description="No buying mana"
                 checked={banTypes.purchase}
                 onChange={(checked) => setBanTypes({ ...banTypes, purchase: checked })}
@@ -441,7 +444,7 @@ export function BanModal({
                   />
                   <span className="font-medium text-orange-900">Restrict @username changes</span>
                   <Tooltip
-                    text="Any ban will permanently remove this user's ability to change their @username until it is manually re-enabled by a mod."
+                    text="Any ban will permanently remove this member's ability to change their @username until a Mod re-enables it."
                     placement="top"
                   >
                     <InformationCircleIcon className="h-4 w-4 text-orange-700" />
@@ -455,7 +458,7 @@ export function BanModal({
         {/* Ban Reason / Mod Alert */}
         <Col className="gap-2">
           <label className="text-ink-800 font-medium">
-            {modAlertOnly ? 'Mod Alert Message' : 'Ban Reason (shown to user)'}
+            {modAlertOnly ? 'Mod alert message' : 'Ban reason (shown to the member)'}
             <span className="text-red-600">*</span>
           </label>
           <textarea
@@ -463,8 +466,8 @@ export function BanModal({
             onChange={(e) => setReason(e.target.value)}
             placeholder={
               modAlertOnly
-                ? 'Enter message to show user...'
-                : 'Explain why this user is being banned...'
+                ? 'Enter a message to show the member...'
+                : 'Explain why this member is being banned...'
             }
             className="bg-canvas-0 text-ink-1000 placeholder-ink-400 border-ink-300 min-h-[100px] rounded-sm border p-2"
           />
@@ -473,7 +476,7 @@ export function BanModal({
         {/* Preview */}
         {(anyBanSelected || modAlertOnly) && reason.trim() && (
           <Col className="gap-2">
-            <h4 className="text-ink-700 font-semibold">Preview (User will see):</h4>
+            <h4 className="text-ink-700 font-semibold">Preview (what the member will see):</h4>
             <div className="bg-canvas-50 rounded-sm border p-3">
               <BanBannerPreview
                 banTypes={banTypes}
@@ -493,7 +496,7 @@ export function BanModal({
             onClick={() => setShowBanHistory(!showBanHistory)}
           >
             <span className="font-semibold">
-              Ban History ({historicalBans.length} record
+              Ban history ({historicalBans.length} record
               {historicalBans.length !== 1 ? 's' : ''})
             </span>
             {showBanHistory ? (
@@ -523,7 +526,7 @@ export function BanModal({
             loading={isSubmitting}
             onClick={handleSubmit}
           >
-            {modAlertOnly ? 'Send Alert' : 'Apply Ban'}
+            {modAlertOnly ? 'Send alert' : 'Apply ban'}
           </Button>
           <Button color="gray-white" onClick={onClose}>
             Cancel
@@ -534,23 +537,23 @@ export function BanModal({
       {/* Unban Confirmation Modal */}
       <Modal open={unbanModalOpen} setOpen={setUnbanModalOpen}>
         <Col className="bg-canvas-0 gap-4 rounded-md p-6">
-          <Title>Remove Ban</Title>
+          <Title>Remove ban</Title>
           <p className="text-ink-700">
             Remove the{' '}
             <strong>
               {unbanBanType === 'posting'
                 ? 'Posting'
                 : unbanBanType === 'marketControl'
-                  ? 'Market Control'
+                  ? 'Market control'
                   : unbanBanType === 'trading'
-                    ? 'Trading'
+                    ? 'Betting'
                     : 'Purchase'}
             </strong>{' '}
             ban from {user.name}?
           </p>
           <Row className="gap-2">
             <Button color="green" loading={isSubmitting} onClick={handleUnban}>
-              Remove Ban
+              Remove ban
             </Button>
             <Button color="gray-white" onClick={() => setUnbanModalOpen(false)}>
               Cancel
@@ -562,21 +565,19 @@ export function BanModal({
       {/* Remove All Bans Confirmation Modal */}
       <Modal open={removeAllBansModalOpen} setOpen={setRemoveAllBansModalOpen}>
         <Col className="bg-canvas-0 gap-4 rounded-md p-6">
-          <Title>Remove All Bans</Title>
+          <Title>Remove all bans</Title>
           <p className="text-ink-700">
             Remove all {activeBanTypes.length} bans from {user.name}?
           </p>
           <p className="text-ink-500 text-sm">
-            This will remove: {activeBanTypes.join(', ')} bans.
+            This will remove: {activeBanTypes.map(getBanTypeDisplayName).join(', ')} bans.
             {isUsernameChangeRestricted && (
-              <span className="mt-1 block">
-                Note: @username change restriction will NOT be removed.
-              </span>
+              <span className="mt-1 block">Note: the @username change restriction stays.</span>
             )}
           </p>
           <Row className="gap-2">
             <Button color="green" loading={isSubmitting} onClick={handleRemoveAllBans}>
-              Remove All Bans
+              Remove all bans
             </Button>
             <Button color="gray-white" onClick={() => setRemoveAllBansModalOpen(false)}>
               Cancel
@@ -689,7 +690,7 @@ function BanBannerPreview({
             <div className="flex h-6 w-6 items-center justify-center rounded-full bg-red-100">
               <span className="text-xs text-red-600">!</span>
             </div>
-            <h3 className="font-semibold">Active Restrictions</h3>
+            <h3 className="font-semibold">Active restrictions</h3>
           </Row>
 
           {/* New bans being added */}
@@ -753,11 +754,15 @@ function BanBannerPreview({
                               : 'bg-orange-100 text-orange-800'
                           }`}
                         >
-                          {isPermanent
-                            ? 'Permanent'
-                            : timeRemaining !== undefined && timeRemaining > 0
-                              ? formatBanTimeRemaining(timeRemaining)
-                              : 'Active'}
+                          {endTime && timeRemaining !== undefined && timeRemaining > 0 ? (
+                            <>
+                              Expires <DateTime time={endTime} format="deadline" />
+                            </>
+                          ) : isPermanent ? (
+                            'Permanent'
+                          ) : (
+                            'Active'
+                          )}
                         </span>
                         {!modAlertOnly && (
                           <span className="rounded-full bg-gray-400 px-2 py-0.5 text-xs font-medium text-white">
@@ -790,7 +795,7 @@ function BanBannerPreview({
               <div className="flex h-6 w-6 items-center justify-center rounded-full bg-yellow-100">
                 <span className="text-xs text-yellow-600">!</span>
               </div>
-              <h3 className="font-semibold">Moderator Alerts</h3>
+              <h3 className="font-semibold">Mod alerts</h3>
             </Row>
           )}
 
@@ -811,7 +816,7 @@ function BanBannerPreview({
                 </Col>
                 <button
                   className="shrink-0 cursor-not-allowed rounded-full p-1 text-yellow-600 opacity-50"
-                  title="User can dismiss"
+                  title="The member can dismiss this"
                   disabled
                 >
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -841,7 +846,7 @@ function BanBannerPreview({
                 </Col>
                 <button
                   className="shrink-0 cursor-not-allowed rounded-full p-1 text-yellow-600 opacity-50"
-                  title="User can dismiss"
+                  title="The member can dismiss this"
                   disabled
                 >
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -901,7 +906,7 @@ function BanHistoryRecord({
       </Row>
       <div className="text-ink-600 mt-1 space-y-1 text-xs">
         <p>
-          <strong>Banned:</strong> {new Date(record.created_at).toLocaleDateString()} by @
+          <strong>Banned:</strong> <DateTime time={record.created_at} format="date" /> by @
           {bannedByName}
         </p>
         <p>
@@ -909,7 +914,7 @@ function BanHistoryRecord({
         </p>
         {record.ended_at && (
           <p>
-            <strong>Unbanned:</strong> {new Date(record.ended_at).toLocaleDateString()} by{' '}
+            <strong>Unbanned:</strong> <DateTime time={record.ended_at} format="date" /> by{' '}
             {unbannedByName}
           </p>
         )}

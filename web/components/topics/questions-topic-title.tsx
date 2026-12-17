@@ -78,7 +78,7 @@ export const QuestionsTopicTitle = forwardRef(
                 onClick={() => setShowAddContract(true)}
               >
                 <PlusCircleIcon className="h-4 w-4" />
-                Add questions
+                Add markets
               </Button>
               {showAddContract && (
                 <AddContractToGroupModal

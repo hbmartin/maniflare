@@ -67,7 +67,7 @@ export function MarketTypeSuggestionBanner(props: {
                 >
                   Enable adding answers later
                 </button>
-                , which adds a built-in "other" answer. Traders can then buy and sell shares in the
+                , which adds a built-in "other" answer. Members can then buy and sell shares in the
                 "Other" option and keep those shares across any answers added later.
               </>
             ) : (

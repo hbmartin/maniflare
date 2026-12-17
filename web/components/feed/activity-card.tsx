@@ -17,9 +17,8 @@ import {
   isMultiCpmm,
   PollContract,
 } from 'common/contract'
-import { ENV_CONFIG } from 'common/envs/constants'
 import { PrivateUser, User } from 'common/user'
-import { shortFormatNumber } from 'common/util/format'
+import { formatWithToken } from 'common/util/format'
 import { removeEmojis } from 'common/util/string'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
@@ -209,8 +208,7 @@ export const ActivityCard = memo(function ActivityCard(props: {
             <div className="text-ink-500 z-10 flex items-center gap-1.5 text-sm">
               <TbMoneybag className="h-6 w-6 stroke-2" />
               <div>
-                {ENV_CONFIG.moneyMoniker}
-                {shortFormatNumber(contract.bountyLeft)}
+                {formatWithToken({ amount: contract.bountyLeft, token: 'M$', short: true })}
               </div>
             </div>
           </BottomRowButtonWrapper>
@@ -352,7 +350,7 @@ const BetLog = memo(function BetLog(props: { bet: Bet; contract: Contract }) {
               <span className="text-ink-900 font-semibold">{toProb}</span>
             </span>
           )}
-          <RelativeTimestamp time={createdTime} shortened className="text-ink-400" />
+          <RelativeTimestamp time={createdTime} className="text-ink-400" />
         </Row>
       </Col>
     </Row>
@@ -365,7 +363,7 @@ const MarketCreatedLog = memo(function MarketCreatedLog(props: { contract: Contr
   return (
     <Row className="text-ink-500 items-center gap-1.5 py-1 text-sm">
       <span>Created</span>
-      <RelativeTimestamp time={createdTime} shortened className="text-ink-400" />
+      <RelativeTimestamp time={createdTime} className="text-ink-400" />
     </Row>
   )
 })
@@ -414,7 +412,7 @@ const CommentLog = memo(function CommentLog(props: {
           <Row className="flex-wrap items-baseline gap-x-1.5 text-sm">
             <span className="text-ink-900 font-semibold">{commenter?.name ?? userName}</span>
             <span className="text-ink-500">{isReply ? 'replied' : 'commented'}</span>
-            <RelativeTimestamp time={createdTime} shortened className="text-ink-400 text-xs" />
+            <RelativeTimestamp time={createdTime} className="text-ink-400 text-xs" />
           </Row>
           <div className="text-ink-600 line-clamp-2 text-sm">
             <Content size="sm" content={content} />

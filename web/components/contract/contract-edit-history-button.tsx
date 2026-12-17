@@ -6,13 +6,12 @@ import { Col } from 'web/components/layout/col'
 import { Title } from 'web/components/widgets/title'
 import { CloseDate } from 'web/components/contract/contract-details'
 import { isEqual, uniqBy } from 'lodash'
-import { formatTimeShort } from 'client-common/lib/time'
 import { Row } from '../layout/row'
 import { UserFromId } from 'web/components/user-from-id'
 import { CollapsibleContent } from '../widgets/collapsible-content'
 import { JSONContent } from '@tiptap/core'
 import { filterDefined } from 'common/util/array'
-import { DateTimeTooltip } from '../widgets/datetime-tooltip'
+import { DateTime } from '../widgets/date-time'
 import { api } from 'web/lib/api/api'
 
 type ContractEdit = {
@@ -138,7 +137,7 @@ export const ContractHistoryButton = (props: { contract: Contract; className?: s
       </Button>
       <Modal size={'lg'} open={showEditHistory} setOpen={setShowEditHistory}>
         <div className={'bg-canvas-50 rounded-sm p-4'}>
-          <Title>Question History</Title>
+          <Title>Edit history</Title>
 
           <Col className="gap-4 px-2">
             {edits?.map((edit, i) => {
@@ -149,9 +148,7 @@ export const ContractHistoryButton = (props: { contract: Contract; className?: s
 
                     <div className="text-ink-500 flex gap-1 ">
                       {i === edits.length - 1 ? 'created' : 'updated'}
-                      <DateTimeTooltip time={edit.editCreated}>
-                        <span>on {formatTimeShort(edit.editCreated)}</span>
-                      </DateTimeTooltip>
+                      <DateTime time={edit.editCreated} />
                     </div>
                   </Row>
 
@@ -186,7 +183,9 @@ export const ContractHistoryButton = (props: { contract: Contract; className?: s
                       ))}
 
                     {edit.updatedKeys?.includes('isRanked') && <div>Toggled ranked</div>}
-                    {edit.updatedKeys?.includes('isSubsidized') && <div>Toggled subsidized</div>}
+                    {edit.updatedKeys?.includes('isSubsidized') && (
+                      <div>Toggled liquidity bonuses</div>
+                    )}
                   </Col>
                 </div>
               )

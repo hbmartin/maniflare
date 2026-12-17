@@ -117,7 +117,7 @@ export function PayBackLoanForm(props: {
           <h3 className="text-ink-900 mb-1 text-base font-semibold">Pay back loan</h3>
           <p className="text-ink-600 text-xs">
             {description ??
-              'Repay any amount of your outstanding loan. Payments are distributed proportionally by loan amount across all markets.'}
+              'Repay any amount of your outstanding loan. Repayments are split across your markets in proportion to each loan.'}
           </p>
         </div>
         <Col className="gap-3">
@@ -167,7 +167,7 @@ export function PayBackLoanForm(props: {
             onClick={handleRepay}
             className="w-full"
           >
-            Pay Back Loan
+            Pay back loan
           </Button>
         </Col>
       </Col>

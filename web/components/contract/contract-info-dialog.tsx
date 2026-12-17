@@ -1,14 +1,13 @@
-import { formatTimeWithTimezone } from 'client-common/lib/time'
 import clsx from 'clsx'
 import { ELASTICITY_BET_AMOUNT } from 'common/calculate-metrics'
 import { Contract, contractPool, isMultiCpmm } from 'common/contract'
-import { ENV_CONFIG, TRADED_TERM } from 'common/envs/constants'
+import { TRADED_TERM } from 'common/envs/constants'
 import { UNRANKED_GROUP_ID } from 'common/group'
-import { BETTORS, User } from 'common/user'
+import { User } from 'common/user'
 import { formatWithCommas } from 'common/util/format'
 import dayjs from 'dayjs'
 import duration from 'dayjs/plugin/duration'
-import { capitalize, sumBy } from 'lodash'
+import { sumBy } from 'lodash'
 import { useEffect, useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { useAdmin, useDev, useTrusted } from 'web/hooks/use-admin'
@@ -27,6 +26,8 @@ import { InfoTooltip } from '../widgets/info-tooltip'
 import ShortToggle from '../widgets/short-toggle'
 import { Table } from '../widgets/table'
 import { ContractHistoryButton } from './contract-edit-history-button'
+import { DateTime } from '../widgets/date-time'
+import { useHasPassed } from '../widgets/countdown'
 
 dayjs.extend(duration)
 
@@ -66,6 +67,7 @@ const Stats = (props: {
     id,
     elasticity,
   } = contract
+  const closed = useHasPassed(closeTime ?? 0)
 
   const typeDisplay =
     outcomeType === 'BINARY'
@@ -84,17 +86,17 @@ const Stats = (props: {
     mechanism === 'cpmm-1'
       ? {
           label: 'Fixed',
-          desc: `Each YES share is worth ${ENV_CONFIG.moneyMoniker}1 if YES wins`,
+          desc: `Each YES share is worth Ṁ1 if YES wins`,
         }
       : isMultiCpmm(contract)
         ? contract.shouldAnswersSumToOne
           ? {
               label: 'Dependent',
-              desc: `Each share in an outcome is worth ${ENV_CONFIG.moneyMoniker}1 if it is chosen. Only one outcome can be chosen`,
+              desc: `Each share in an outcome is worth Ṁ1 if it is chosen. Only one outcome can be chosen`,
             }
           : {
               label: 'Independent',
-              desc: `Each answer is a separate binary contract with shares worth ${ENV_CONFIG.moneyMoniker}1 if chosen. Any number of answers can be chosen`,
+              desc: `Each answer is a separate binary market with shares worth Ṁ1 if chosen. Any number of answers can be chosen`,
             }
         : mechanism == 'none'
           ? undefined
@@ -125,8 +127,10 @@ const Stats = (props: {
         </tr>
 
         <tr>
-          <td>Question created</td>
-          <td>{formatTimeWithTimezone(createdTime)}</td>
+          <td>Market created</td>
+          <td>
+            <DateTime time={createdTime} format="date-time" />
+          </td>
         </tr>
 
         {contract.outcomeType == 'BOUNTIED_QUESTION' && (
@@ -152,21 +156,27 @@ const Stats = (props: {
 
         {closeTime && (isBettingContract || contract.outcomeType == 'BOUNTIED_QUESTION') && (
           <tr>
-            <td>Question close{closeTime > Date.now() ? 's' : 'd'}</td>
+            <td>Market close{closed ? 'd' : 's'}</td>
 
             <td>
               {!closeTime ||
-              dayjs(closeTime).isAfter(dayjs(contract.createdTime).add(dayjs.duration(900, 'year')))
-                ? 'Never'
-                : formatTimeWithTimezone(closeTime)}
+              dayjs(closeTime).isAfter(
+                dayjs(contract.createdTime).add(dayjs.duration(900, 'year'))
+              ) ? (
+                'Never'
+              ) : (
+                <DateTime time={closeTime} format="deadline" />
+              )}
             </td>
           </tr>
         )}
 
         {resolutionTime && isBettingContract && (
           <tr>
-            <td>Question resolved</td>
-            <td>{formatTimeWithTimezone(resolutionTime)}</td>
+            <td>Market resolved</td>
+            <td>
+              <DateTime time={resolutionTime} format="date-time" />
+            </td>
           </tr>
         )}
 
@@ -206,7 +216,7 @@ const Stats = (props: {
             </tr> */}
 
             <tr>
-              <td>{capitalize(BETTORS)}</td>
+              <td>Traders</td>
               <td>{formatWithCommas(uniqueBettorCount ?? 0)}</td>
             </tr>
 
@@ -245,7 +255,7 @@ const Stats = (props: {
         {isBettingContract && (
           <>
             <tr>
-              <td>Liquidity subsidies</td>
+              <td>Liquidity</td>
               <td>
                 {drizzler ? (
                   <>
@@ -273,7 +283,7 @@ const Stats = (props: {
 
         {!hideAdvanced && isBettingContract && (
           <tr>
-            <td>Pool</td>
+            <td>Liquidity shares</td>
             <td>
               {mechanism === 'cpmm-1' && outcomeType === 'BINARY'
                 ? `${formatWithCommas(
@@ -316,7 +326,7 @@ const Stats = (props: {
           <tr className={clsx(modOverridesCreator && 'bg-purple-500/30')}>
             <td className={clsx(modOverridesCreator && MOD_ACTION_TEXT_CLASS)}>
               {modOverridesCreator && <ModActionBadge className="mr-1 inline align-middle" />}🔎
-              Publicly listed{' '}
+              Listed{' '}
               <InfoTooltip
                 text={
                   isPublic ? 'Visible on home page and search results' : 'Only visible via link'
@@ -343,7 +353,7 @@ const Stats = (props: {
           <tr className={clsx(isMod && 'bg-purple-500/30')}>
             <td className={clsx(isMod && MOD_ACTION_TEXT_CLASS)}>
               {isMod && <ModActionBadge className="mr-1 inline align-middle" />}🏆 Ranked{' '}
-              <InfoTooltip text={'Profit from this market count towards leagues'} />
+              <InfoTooltip text={'Betting profit on this market counts toward leagues'} />
             </td>
             <td>
               <CheckOrSwitch
@@ -358,10 +368,8 @@ const Stats = (props: {
                       remove: on,
                     }),
                     {
-                      loading: `${on ? 'Removing' : 'Adding'} question to the unranked topic...`,
-                      success: `Successfully ${
-                        on ? 'removed' : 'added'
-                      } question to the unranked topic!`,
+                      loading: `${on ? 'Removing market from' : 'Adding market to'} the unranked topic...`,
+                      success: `${on ? 'Removed market from' : 'Added market to'} the unranked topic.`,
                       error: `Error ${on ? 'removing' : 'adding'} topic. Try again?`,
                     }
                   )
@@ -378,7 +386,7 @@ const Stats = (props: {
               Disable creator betting{' '}
               <InfoTooltip
                 text={
-                  'Prevent the creator from placing bets on this market. This cannot be undone except by a moderator or admin.'
+                  'Prevent the creator from placing bets on this market. This cannot be undone except by a Mod or Admin.'
                 }
               />
             </td>
@@ -456,7 +464,7 @@ const Stats = (props: {
                 <span className="truncate">select * from contracts...</span>
                 <CopyLinkOrShareButton
                   url={`select * from contracts where id = '${id}';`}
-                  tooltip="Copy sql query to contract id"
+                  tooltip="Copy SQL query for this market"
                   eventTrackingName={'admin copy contract id'}
                   className="py-0! align-middle"
                   trackingInfo={{ contractId: id }}
@@ -571,14 +579,23 @@ function AdminHomePageScoreAdjustmentRows(props: { contract: Contract; canEdit: 
               {hasActiveAdjustment ? (
                 <span>
                   {contract.homePageScoreAdjustment?.toFixed(3)}
-                  {hasValidExpiry ? ` until ${formatTimeWithTimezone(expiresAt)}` : ''}
+                  {hasValidExpiry && (
+                    <>
+                      , expires <DateTime time={expiresAt} format="deadline" />
+                    </>
+                  )}
                 </span>
               ) : contract.homePageScoreAdjustment !== undefined ? (
                 <span>
                   {contract.homePageScoreAdjustment.toFixed(3)}
-                  {hasValidExpiry
-                    ? ` (expired ${formatTimeWithTimezone(expiresAt)})`
-                    : ' (expired)'}
+                  {hasValidExpiry ? (
+                    <>
+                      {' '}
+                      (expired <DateTime time={expiresAt} format="date" />)
+                    </>
+                  ) : (
+                    ' (expired)'
+                  )}
                 </span>
               ) : (
                 'None'
@@ -702,8 +719,8 @@ export function ContractInfoDialog(props: {
           <h3 className="text-ink-1000 text-lg font-semibold">Block yourself from betting?</h3>
           <p className="text-ink-700 text-sm">
             You are about to block yourself from betting on this market. This action{' '}
-            <strong>cannot be undone</strong> except by a moderator or admin. Your existing limit
-            orders will be cancelled and you will not be able to buy or sell any shares.
+            <strong>cannot be undone</strong> except by a Mod or Admin. Your existing limit orders
+            will be cancelled and you will not be able to buy or sell any shares.
           </p>
           <Row className="justify-end gap-2">
             <Button color="gray" onClick={() => setShowCreatorBanConfirm(false)}>

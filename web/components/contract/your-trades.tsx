@@ -70,7 +70,7 @@ function TradeHistory(props: {
   return (
     <Col className="bg-canvas-0 overflow-hidden">
       <Row className="items-center justify-between px-4 pb-1 pt-3">
-        <span className="text-ink-900 text-base font-semibold">Your trades</span>
+        <span className="text-ink-900 text-base font-semibold">Your bets</span>
         {showLoanButton && <LoanButton contractId={contract.id} user={user} />}
       </Row>
       <div className="overflow-x-auto px-4 pb-2">

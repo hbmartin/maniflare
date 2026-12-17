@@ -5,10 +5,8 @@ import { Col } from 'web/components/layout/col'
 import { Title } from 'web/components/widgets/title'
 import { Content } from 'web/components/widgets/read-content'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
-import { formatTimeShort } from 'client-common/lib/time'
-import { shortenedFromNow } from 'web/lib/util/shortenedFromNow'
-import { useIsClient } from 'web/hooks/use-is-client'
 import { DateTimeTooltip } from '../widgets/datetime-tooltip'
+import { DateTime, useDateText } from '../widgets/date-time'
 import { api } from 'web/lib/api/api'
 
 type EditHistory = Comment & {
@@ -18,8 +16,6 @@ export const CommentEditHistoryButton = (props: { comment: Comment }) => {
   const { comment } = props
   const [showEditHistory, setShowEditHistory] = useState(false)
   const [edits, setEdits] = useState<EditHistory[] | undefined>(undefined)
-
-  const isClient = useIsClient()
 
   const loadEdits = async () => {
     const data = await api('comment-edits', { commentId: comment.id })
@@ -52,23 +48,23 @@ export const CommentEditHistoryButton = (props: { comment: Comment }) => {
           }
           onClick={() => setShowEditHistory(true)}
         >
-          (edited) {isClient && shortenedFromNow(comment.editedTime)}
+          (edited) <EditedTime time={comment.editedTime} />
         </button>
       </DateTimeTooltip>
       <Modal size={'md'} open={showEditHistory} setOpen={setShowEditHistory}>
         <div className={'bg-canvas-50 rounded-2xl p-4'}>
-          <Title className="w-full text-center">Edit History</Title>
+          <Title className="w-full text-center">Edit history</Title>
           {!edits ? (
             <LoadingIndicator />
           ) : (
             <Col className="gap-4">
               {edits.map((edit) => (
                 <Col key={edit.id} className={'bg-ink-100 gap-2 rounded-xl rounded-tl-none p-2'}>
-                  <DateTimeTooltip time={edit.editCreatedTime}>
-                    <div className="text-ink-500 text-sm">
-                      {formatTimeShort(edit.editCreatedTime)}
-                    </div>
-                  </DateTimeTooltip>
+                  <DateTime
+                    time={edit.editCreatedTime}
+                    format="date-time"
+                    className="text-ink-500 text-sm"
+                  />
                   <Content size="sm" className="mt-1 grow" content={edit.content || edit.text} />
                 </Col>
               ))}
@@ -78,4 +74,10 @@ export const CommentEditHistoryButton = (props: { comment: Comment }) => {
       </Modal>
     </>
   )
+}
+
+// Inside the button, whose tooltip already gives the full date.
+function EditedTime(props: { time: number }) {
+  const { time } = props
+  return <time dateTime={new Date(time).toISOString()}>{useDateText(time)}</time>
 }

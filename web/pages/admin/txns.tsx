@@ -7,13 +7,13 @@ import { Col } from 'web/components/layout/col'
 import { Page } from 'web/components/layout/page'
 import { Row } from 'web/components/layout/row'
 import { Avatar } from 'web/components/widgets/avatar'
+import { DateTime } from 'web/components/widgets/date-time'
 import { Table } from 'web/components/widgets/table'
 import { Title } from 'web/components/widgets/title'
 import { UserLink } from 'web/components/widgets/user-link'
 import { useAdmin } from 'web/hooks/use-admin'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useDisplayUserById } from 'web/hooks/use-users'
-import { formatTime } from 'client-common/lib/time'
 import { uniq } from 'lodash'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 
@@ -42,7 +42,7 @@ export default function TxnsPage() {
     <Page trackPageView={false}>
       <Col className="gap-4">
         <Row className="items-start justify-between">
-          <Title>Bank Mana Transactions</Title>
+          <Title>Bank mana transactions</Title>
           <div className="flex gap-1">
             <Button onClick={() => setPage(page - 1)} disabled={page === 0}>
               Previous
@@ -51,7 +51,7 @@ export default function TxnsPage() {
           </div>
         </Row>
         <Row className="gap-2">
-          <span>Ignored Categories:</span>
+          <span>Hidden types:</span>
           <span>{ignoredCategories.join(', ')}</span>
         </Row>
         <Table className="w-full">
@@ -61,8 +61,8 @@ export default function TxnsPage() {
               <th>From</th>
               <th>To</th>
               <th>Amount</th>
-              <th>Category</th>
-              <th>Created At</th>
+              <th>Type</th>
+              <th>Created</th>
             </tr>
           </thead>
           <tbody>
@@ -130,7 +130,9 @@ const TxnRow = ({
           </IconButton>
         </Row>
       </td>
-      <td>{formatTime(txn.createdTime)}</td>
+      <td>
+        <DateTime time={txn.createdTime} format="date-time" />
+      </td>
     </tr>
   )
 }

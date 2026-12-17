@@ -281,7 +281,7 @@ export function BuyAmountInput(props: {
         )}
         {error ? (
           <div className="text-scarlet-500 mt-2 flex-wrap text-sm" role="alert">
-            {error === 'Insufficient balance' ? 'Not enough funds.' : error}
+            {error === 'Insufficient balance' ? 'Your balance is too low.' : error}
           </div>
         ) : (
           showBalance &&

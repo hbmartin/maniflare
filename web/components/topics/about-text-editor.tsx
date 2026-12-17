@@ -14,7 +14,7 @@ export function AboutTextEditor(props: {
   const editor = useTextEditor({
     size: 'lg',
     max: MAX_DESCRIPTION_LENGTH,
-    placeholder: `Background info, question inclusion criteria, moderation policy.\nBe thorough or don't write at all.`,
+    placeholder: `Background info, market inclusion criteria, moderation policy.\nBe thorough or don't write at all.`,
     defaultValue: initialContent,
     autofocus: true,
   })

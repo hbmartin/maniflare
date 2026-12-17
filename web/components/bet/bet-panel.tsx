@@ -161,7 +161,7 @@ export function BuyPanel(
       {isCreatorBanned ? (
         <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
           <span className="font-medium">Betting disabled:</span> You have blocked yourself from
-          betting on this market. Contact a moderator if you need this reversed.
+          betting on this market. Contact a Mod if you need this reversed.
         </div>
       ) : !isPanelBodyVisible ? (
         <Col>
@@ -638,7 +638,7 @@ export const BuyPanelBody = (
   const warning = highBankrollSpend
     ? `You might not want to spend ${formatPercent(
         bankrollFraction
-      )} of your balance on a single trade. \n\nCurrent balance: ${formatWithToken({
+      )} of your balance on a single bet. \n\nCurrent balance: ${formatWithToken({
         amount: balance,
         token: 'M$',
       })}`
@@ -764,7 +764,7 @@ export const BuyPanelBody = (
         />
       )}
       {compact && activeOrderCount === 0 && (
-        <p className="text-ink-500 py-4 text-center text-sm">No open orders yet.</p>
+        <p className="text-ink-500 py-4 text-center text-sm">No open limit orders yet.</p>
       )}
       <OrderBookPanel
         contract={contract}
@@ -859,8 +859,8 @@ export const BuyPanelBody = (
                 {capitalize(TRADE_TERM)} amount
                 <InfoTip title="Bet amount" className="-my-1">
                   Mana (Ṁ) is the club’s play money. The amount you enter is the most you can lose
-                  on this bet. Quick bets trade right away at available prices. A limit order lets
-                  you choose a price and wait.
+                  on this bet. Quick bets fill right away at the current chance. A limit order lets
+                  you choose a chance and wait.
                 </InfoTip>
               </div>
             </Row>
@@ -892,10 +892,10 @@ export const BuyPanelBody = (
                           ? 'New chance'
                           : 'New Yes chance'}
                     {!isStonk && !isPseudoNumeric && (
-                      <InfoTip title="Price movement" className="-my-1">
-                        This is how your bet could change the odds. Bigger bets usually move them
-                        more. The lock limits the price movement to 10 percentage points, so only
-                        part of your bet may go through.
+                      <InfoTip title="Chance movement" className="-my-1">
+                        This is how your bet could change the chance. Bigger bets usually move it
+                        more. The lock limits the movement to 10 percentage points, so only part of
+                        your bet may go through.
                       </InfoTip>
                     )}
                   </span>
@@ -917,11 +917,11 @@ export const BuyPanelBody = (
                         </span>
 
                         <button
-                          aria-label="Limit price movement to ten percentage points"
+                          aria-label="Limit chance movement to ten percentage points"
                           aria-pressed={slippageProtection}
                           onClick={() => {
                             toast.success(
-                              `Slippage protection ${!slippageProtection ? 'enabled' : 'disabled'}!`
+                              `Slippage protection ${!slippageProtection ? 'enabled' : 'disabled'}`
                             )
                             setSlippageProtection(!slippageProtection)
                           }}
@@ -931,7 +931,7 @@ export const BuyPanelBody = (
                             autoHideDuration={isMobile ? 3000 : undefined}
                             text={
                               slippageProtection
-                                ? `Your trades won't move the question probability more than 10 percentage points from displayed probability.`
+                                ? `Your bets won't move the chance more than 10 percentage points from the one shown.`
                                 : 'Slippage protection is off.'
                             }
                           >
@@ -1022,7 +1022,7 @@ export const BuyPanelBody = (
                       )}
                       . If wrong, lose {formatMoney(partialFill ? estimatedCost : betAmount)}.
                     </p>
-                    <p className="text-ink-600">Payout includes your stake.</p>
+                    <p className="text-ink-600">Payout includes the amount you bet.</p>
                   </div>
                 )}
               </Col>
@@ -1134,7 +1134,7 @@ export const BuyPanelBody = (
                 </svg>
               </div>
               <span className="text-ink-600 text-sm">
-                {isSubmitting ? 'Placing trade...' : 'Trade placed'}
+                {isSubmitting ? 'Placing bet...' : 'Bet placed'}
               </span>
             </Row>
             <button
@@ -1208,7 +1208,7 @@ export const BuyPanelBody = (
                 }}
                 className="text-primary-700 hover:bg-primary-50 -mr-2 ml-auto flex shrink-0 items-center gap-1 rounded-md px-2 py-1 font-medium"
               >
-                Order book ({activeOrderCount})
+                Limit orders ({activeOrderCount})
                 <ChevronDownIcon
                   className={clsx('h-4 w-4 transition-transform', showOrders && 'rotate-180')}
                   aria-hidden

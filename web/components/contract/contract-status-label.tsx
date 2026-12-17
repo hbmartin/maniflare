@@ -2,10 +2,9 @@ import { EyeOffIcon } from '@heroicons/react/solid'
 import clsx from 'clsx'
 import { getDisplayProbability } from 'common/calculate'
 import { Contract, dayProbChange } from 'common/contract'
-import { ENV_CONFIG } from 'common/envs/constants'
 import { getFormattedExpectedDate } from 'common/multi-date'
 import { getFormattedExpectedValue } from 'common/multi-numeric'
-import { getFormattedMappedValue } from 'common/pseudo-numeric'
+import { getFormattedMappedValue, getMappedValue } from 'common/pseudo-numeric'
 import { getFormattedNumberExpectedValue } from 'common/src/number'
 import { formatMoney, formatPercentShort } from 'common/util/format'
 import { FaArrowDown, FaArrowUp } from 'react-icons/fa6'
@@ -40,7 +39,7 @@ export function ContractStatusLabel(props: {
         <span className={clsx(probTextColor, 'whitespace-nowrap', className)}>
           {formatPercentShort(getDisplayProbability(contract))}
           {showProbChange && !!dayProbChange(contract) && (
-            <Tooltip text={`1-day probability change`}>
+            <Tooltip text={`1-day change in chance`}>
               <Row
                 className={clsx(
                   ' mx-1 mb-0.5 inline-flex items-center rounded-full px-1 align-middle text-xs',
@@ -66,7 +65,7 @@ export function ContractStatusLabel(props: {
       const val = getDisplayProbability(contract)
       return (
         <span className={clsx(probTextColor, className)}>
-          {ENV_CONFIG.moneyMoniker + getFormattedMappedValue(contract, val)}
+          {formatMoney(getMappedValue(contract, val))}
         </span>
       )
     }

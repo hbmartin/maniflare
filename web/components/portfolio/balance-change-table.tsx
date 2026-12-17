@@ -25,7 +25,6 @@ import { linkClass } from 'web/components/widgets/site-link'
 import { ScaleIcon } from '@heroicons/react/outline'
 import { CalendarIcon } from '@heroicons/react/solid'
 import { Input } from 'web/components/widgets/input'
-import { customFormatTime, formatJustDateShort } from 'client-common/lib/time'
 import { assertUnreachable } from 'common/util/types'
 import { AnyTxnCategory } from 'common/txn'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
@@ -33,6 +32,7 @@ import { Button } from 'web/components/buttons/button'
 import { QuestType } from 'common/quest'
 import { PaginationNextPrev } from '../widgets/pagination'
 import { SelectDropdown } from '../widgets/select-dropdown'
+import { DateTime } from '../widgets/date-time'
 
 const BALANCE_CHANGES_PER_PAGE = 50
 
@@ -122,12 +122,6 @@ export const BalanceChangeTable = (props: { user: User }) => {
       betText.toLowerCase().includes(query.toLowerCase())
     )
   })
-  const dateFilterText =
-    after || before
-      ? `${after ? formatJustDateShort(after) : 'Any date'} – ${
-          before ? formatJustDateShort(before) : 'Today'
-        }`
-      : 'Any date'
 
   return (
     <Col className={'w-full justify-center gap-4 py-1'}>
@@ -192,7 +186,9 @@ export const BalanceChangeTable = (props: { user: User }) => {
             </Row>
           ) : (
             <Row className="items-center gap-2">
-              <span className="text-ink-700 text-sm">{dateFilterText}</span>
+              <span className="text-ink-700 text-sm">
+                <DateRangeText after={after} before={before} />
+              </span>
               <Button
                 color="gray-outline"
                 size="xs"
@@ -421,7 +417,7 @@ const BetBalanceChangeRow = (props: {
               {'·'}
             </>
           )}{' '}
-          {customFormatTime(change.createdTime)}
+          <DateTime time={change.createdTime} format="date-time" />
         </Row>
       </Col>
     </Row>
@@ -526,10 +522,21 @@ const TxnBalanceChangeRow = (props: {
               {' · '}
             </>
           )}
-          {customFormatTime(change.createdTime)}
+          <DateTime time={change.createdTime} format="date-time" />
         </Row>
       </Col>
     </Row>
+  )
+}
+
+function DateRangeText(props: { after?: number; before?: number }) {
+  const { after, before } = props
+  if (!after && !before) return <>Any date</>
+  return (
+    <>
+      {after ? <DateTime time={after} format="date" /> : 'Any date'} –{' '}
+      {before ? <DateTime time={before} format="date" /> : 'Today'}
+    </>
   )
 }
 
@@ -541,7 +548,7 @@ const betChangeToText = (change: BetBalanceChange) => {
     : type === 'loan_payment'
       ? `Pay back loan`
       : type === 'fill_bet'
-        ? `Fill ${outcome} order`
+        ? `Fill ${outcome} limit order`
         : type === 'sell_shares'
           ? `Sell ${outcome} shares`
           : `Buy ${outcome}`
@@ -568,11 +575,11 @@ const txnTitle = (change: TxnBalanceChange) => {
     case 'LOAN':
       return 'Loan'
     case 'MARGIN_LOAN':
-      return 'Margin Loan'
+      return 'Margin loan'
     case 'LEAGUE_PRIZE':
       return 'League prize'
     case 'SIGNUP_BONUS':
-      return change.description ?? 'Signup bonus'
+      return change.description ?? 'Starting mana'
     default:
       return type
   }
@@ -585,11 +592,11 @@ const txnTypeToDescription = (txnCategory: string) => {
     case 'CONTRACT_RESOLUTION_PAYOUT':
       return 'Payout'
     case 'CREATE_CONTRACT_ANTE':
-      return 'Ante'
+      return 'Liquidity'
     case 'UNIQUE_BETTOR_BONUS':
       return 'Trader bonus'
     case 'SIGNUP_BONUS':
-      return 'New user bonuses'
+      return 'Starting mana'
     case 'ADMIN_REWARD':
       return 'Admin grants'
     case 'QUEST_REWARD':
@@ -597,13 +604,13 @@ const txnTypeToDescription = (txnCategory: string) => {
     case 'CONTRACT_UNDO_RESOLUTION_PAYOUT':
       return 'Unresolve'
     case 'ADD_SUBSIDY':
-      return 'Subsidy'
+      return 'Added liquidity'
     case 'BOUNTY_POSTED':
-      return 'Ante'
+      return 'Bounty posted'
     case 'BOUNTY_AWARDED':
       return 'Bounty awarded'
     case 'MANA_PAYMENT':
-      return 'User payment'
+      return 'Transfer'
     case 'LOAN':
       return ''
     case 'MARGIN_LOAN':
@@ -620,7 +627,7 @@ const questTypeToDescription = (questType: QuestType) => {
     case 'MARKETS_CREATED':
       return 'Creation bonus'
     case 'MARKETS_CREATED_3':
-      return '3-question creation bonus'
+      return '3-market creation bonus'
     default:
       return 'questType'
   }

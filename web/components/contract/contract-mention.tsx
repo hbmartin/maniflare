@@ -1,10 +1,11 @@
-import { formatTime } from 'client-common/lib/time'
 import clsx from 'clsx'
 import { Contract, contractPath } from 'common/contract'
 import { TRADED_TERM } from 'common/envs/constants'
+import { formatDate, formatDeadline, formatPast } from 'common/util/dates'
 import { formatWithToken } from 'common/util/format'
 import Link from 'next/link'
 import { useIsClient } from 'web/hooks/use-is-client'
+import { useMemberTimezone } from 'web/lib/member-timezone'
 import { track } from 'web/lib/service/analytics'
 import { ContractStatusLabel } from 'web/components/contract/contract-status-label'
 import { getTextColor } from './text-color'
@@ -20,12 +21,13 @@ export function ContractMention(props: {
   const { contract, probChange, className, textClassName, trackingLocation } = props
   const probTextColor = getTextColor(contract)
   const isClient = useIsClient()
+  const timeZone = useMemberTimezone()
 
   return (
     <Link
       href={contractPath(contract)}
       className={clsx('group/mention inline whitespace-nowrap rounded-xs', className)}
-      title={isClient ? tooltipLabel(contract) : undefined}
+      title={isClient ? tooltipLabel(contract, timeZone) : undefined}
       onClick={() => {
         track('contract mention click', {
           contractId: contract.id,
@@ -65,13 +67,17 @@ export function ContractMention(props: {
   )
 }
 
-function tooltipLabel(contract: Contract) {
+// Only in the browser (the title waits for the client), so it may read the clock.
+function tooltipLabel(contract: Contract, timeZone: string) {
   const { resolutionTime, creatorName, volume, closeTime } = contract
+  const now = Date.now()
   const dateFormat = resolutionTime
-    ? `Resolved ${formatTime(resolutionTime)}`
+    ? `Resolved ${formatPast(resolutionTime, now, timeZone)}`
     : closeTime == null
       ? 'Never closes'
-      : `${closeTime < Date.now() ? 'Closed' : 'Closes'} ${formatTime(closeTime)}`
+      : closeTime < now
+        ? `Closed ${formatDate(closeTime, now, timeZone)}`
+        : `Closes ${formatDeadline(closeTime, now, timeZone)}`
 
   return `By ${creatorName}. ${formatWithToken({
     amount: volume,

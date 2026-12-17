@@ -6,9 +6,8 @@ import toast from 'react-hot-toast'
 
 import { clearAPIGetterCache } from 'client-common/hooks/use-api-getter'
 import type { Bet } from 'common/bet'
-import { instanceTimezone } from 'common/instance-timezone'
 import { formatMoney, formatMoneyChange, formatNumber, getMoneyNumber } from 'common/util/format'
-import { dateTimeFormat } from 'common/util/intl'
+import { DateTime } from 'web/components/widgets/date-time'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { api } from 'web/lib/api/api'
 import {
@@ -67,7 +66,7 @@ function Status({ row, now }: { row: BetRow; now: number }) {
   if (row.type === 'draft')
     return (
       <span>
-        Draft · Saved <DateLabel time={row.time} />
+        Draft · Saved <DateTime time={row.time} />
       </span>
     )
   if (row.type === 'order')
@@ -76,7 +75,7 @@ function Status({ row, now }: { row: BetRow; now: number }) {
         Buy {sideLabel(row.outcomeType, row.outcome)} ·{' '}
         {row.expiresAt ? (
           <>
-            Expires <DateLabel time={row.expiresAt} exact />
+            Expires <DateTime time={row.expiresAt} format="deadline" />
           </>
         ) : (
           'No expiry'
@@ -101,7 +100,7 @@ function Status({ row, now }: { row: BetRow; now: number }) {
             )
           ) : row.closeTime ? (
             <>
-              Closes <DateLabel time={row.closeTime} />
+              Closes <DateTime time={row.closeTime} format="deadline" />
             </>
           ) : (
             'Open'
@@ -118,7 +117,7 @@ function Status({ row, now }: { row: BetRow; now: number }) {
     return (
       <span>
         {row.status === 'cancelled' ? 'Cancelled' : row.status === 'sold' ? 'Sold' : 'Resolved'} ·{' '}
-        <DateLabel time={row.time} />
+        <DateTime time={row.time} />
       </span>
     )
   if (isClosed(row, now))
@@ -127,24 +126,13 @@ function Status({ row, now }: { row: BetRow; now: number }) {
     <span>
       {row.closeTime ? (
         <>
-          Closes <DateLabel time={row.closeTime} />
+          Closes <DateTime time={row.closeTime} format="deadline" />
         </>
       ) : (
         'Open'
       )}
     </span>
   )
-}
-
-function DateLabel({ time, exact }: { time: number; exact?: boolean }) {
-  const text = dateTimeFormat('en-US', {
-    timeZone: instanceTimezone(),
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    ...(exact && { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }),
-  }).format(time)
-  return <time dateTime={new Date(time).toISOString()}>{text}</time>
 }
 
 function sharesLabel(amount: number) {
@@ -178,7 +166,7 @@ function PositionDetails({ position, userId }: { position: Position; userId: str
           onClick={() => setExpanded((old) => !old)}
           className="text-primary-700 ml-auto flex min-h-11 items-center gap-1 text-sm font-semibold hover:underline"
         >
-          {expanded ? 'Hide trades' : 'View trades'}
+          {expanded ? 'Hide bets' : 'View bets'}
           <ChevronDownIcon
             className={clsx('h-4 w-4 motion-safe:transition-transform', expanded && 'rotate-180')}
             aria-hidden
@@ -254,14 +242,14 @@ function Trades({ position, userId }: { position: Position; userId: string }) {
   if (error)
     return (
       <div role="alert">
-        Couldn’t load trades.{' '}
+        Couldn’t load bets.{' '}
         <button type="button" className="min-h-11 underline" onClick={refresh}>
           Try again
         </button>
       </div>
     )
-  if (!data) return <p role="status">Loading trades…</p>
-  if (!data.length) return <p className="text-ink-600 pt-2">No trades to show.</p>
+  if (!data) return <p role="status">Loading bets…</p>
+  if (!data.length) return <p className="text-ink-600 pt-2">No bets to show.</p>
   return (
     <div className={clsx(styles.enter, 'text-sm')}>
       <ol className="divide-ink-100 divide-y">
@@ -273,7 +261,7 @@ function Trades({ position, userId }: { position: Position; userId: string }) {
                 {sharesLabel(Math.abs(displayShares(position.outcomeType, bet.shares)))}
               </div>
               <span className="text-ink-600">
-                <DateLabel time={bet.createdTime} exact />
+                <DateTime time={bet.createdTime} format="date-time" />
               </span>
             </div>
             <span className="font-semibold tabular-nums">{formatMoney(Math.abs(bet.amount))}</span>
@@ -287,7 +275,7 @@ function Trades({ position, userId }: { position: Position; userId: string }) {
           className="text-primary-700 min-h-11 font-semibold hover:underline"
           onClick={() => setLimit((n) => n + 10)}
         >
-          {loading ? 'Loading…' : 'Show older trades'}
+          {loading ? 'Loading…' : 'Show older bets'}
         </button>
       )}
     </div>
@@ -298,7 +286,7 @@ function tradeType(bet: Bet) {
   if (bet.isRedemption || bet.isAutoRedemption) return 'Redeemed'
   if (bet.isRebalance) return 'Rebalanced'
   if (bet.amount === 0 && bet.limitProb)
-    return bet.isCancelled ? 'Cancelled order' : 'Unfilled order'
+    return bet.isCancelled ? 'Cancelled limit order' : 'Unfilled limit order'
   return bet.amount < 0 ? 'Sold' : 'Bought'
 }
 
@@ -313,7 +301,7 @@ function OrderDetails({ order, onCancelled }: { order: Order; onCancelled: (id: 
       await api('bet/cancel/:betId', { betId: order.key })
       clearAPIGetterCache('get-user-limit-orders-with-contracts')
       onCancelled(order.key)
-      toast.success('Order cancelled')
+      toast.success('Limit order cancelled')
     } catch {
       setFailed(true)
       setBusy(false)
@@ -350,7 +338,7 @@ function OrderDetails({ order, onCancelled }: { order: Order; onCancelled: (id: 
                 setFailed(false)
               }}
             >
-              Keep order
+              Keep limit order
             </button>
             <button
               type="button"
@@ -367,13 +355,13 @@ function OrderDetails({ order, onCancelled }: { order: Order; onCancelled: (id: 
             className="text-primary-700 min-h-11 hover:underline"
             onClick={() => setConfirm(true)}
           >
-            Cancel order
+            Cancel limit order
           </button>
         )}
       </div>
       {failed && (
         <p className="text-scarlet-700" role="alert">
-          Couldn’t cancel the order. Refresh to check its status, then try again.
+          Couldn’t cancel the limit order. Refresh to check its status, then try again.
         </p>
       )}
     </>

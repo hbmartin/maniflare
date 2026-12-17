@@ -92,7 +92,7 @@ export function UserContractsList(props: {
         )}
         <MarketStats title={'Rank'} total={`#${shortFormatNumber(creatorRank ?? 0)}`} />
         <MarketStats
-          title={'Questions'}
+          title={'Markets'}
           total={shortFormatNumber(marketsCreated ?? 0)}
           subTitle={
             unresolvedMarkets === 0 ? null : (
@@ -130,9 +130,7 @@ export function UserContractsList(props: {
           value={query}
           setValue={setQuery}
           placeholder={
-            creator.id === user?.id
-              ? 'Search your questions'
-              : `Search questions by ${creator.name}`
+            creator.id === user?.id ? 'Search your markets' : `Search markets by ${creator.name}`
           }
           // eslint-disable-next-line jsx-a11y/no-autofocus
           autoFocus={true}
@@ -146,7 +144,7 @@ export function UserContractsList(props: {
           <LoadingContractResults />
         ) : !contracts || contracts.length === 0 ? (
           <>
-            <div className="text-ink-700 mx-2 mt-3 text-center">No questions found</div>
+            <div className="text-ink-700 mx-2 mt-3 text-center">No markets found</div>
             {creator.id === user?.id && (
               <Row className={'mt-6 justify-center'}>
                 <CreateQuestionButton className={'w-full max-w-60'} />

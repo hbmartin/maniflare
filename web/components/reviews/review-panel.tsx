@@ -79,7 +79,7 @@ export const ReviewPanel = (props: {
     try {
       // 1. Submit the review directly
       await leaveReview(reviewData)
-      toast.success('Review saved!')
+      toast.success('Review saved')
       // 2. If tip is selected, send the managram
       if (tipAmountToSend && tipAmountToSend > 0 && creatorUser) {
         await toast
@@ -92,7 +92,7 @@ export const ReviewPanel = (props: {
             }),
             {
               loading: `Sending tip to ${creatorUser.name}...`,
-              success: `Sent ${formatMoney(tipAmountToSend)} tip to ${creatorUser.name}!`,
+              success: `Sent ${formatMoney(tipAmountToSend)} tip to ${creatorUser.name}`,
               error: (tipError: any) =>
                 `Failed to send tip: ${tipError?.message ?? 'Unknown error'}`,
             }
@@ -118,7 +118,7 @@ export const ReviewPanel = (props: {
           <h2 className="text-primary-500 text-xl">
             {existingReview ? 'Update your rating of' : 'Rate'} {author}
           </h2>
-          <span className="text-sm italic">Did they honestly resolve the question?</span>
+          <span className="text-sm italic">Did they honestly resolve the market?</span>
 
           <StarRating
             rating={rating}

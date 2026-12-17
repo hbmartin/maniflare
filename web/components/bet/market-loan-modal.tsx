@@ -52,7 +52,7 @@ export function MarketLoanModal(props: {
           <>
             {/* Loan Breakdown Section */}
             <Col className="border-ink-200 gap-4 border-b px-6 py-5">
-              <h3 className="text-ink-900 text-sm font-semibold">Loan Breakdown</h3>
+              <h3 className="text-ink-900 text-sm font-semibold">Loan breakdown</h3>
 
               {/* Daily Loan Card */}
               <div className="rounded-lg border border-green-200 bg-green-50 p-4 dark:border-green-800 dark:bg-green-900/20">
@@ -61,7 +61,7 @@ export function MarketLoanModal(props: {
                     <Row className="items-center gap-2">
                       <span className="text-lg">🎁</span>
                       <span className="font-semibold text-green-800 dark:text-green-200">
-                        Daily Loan
+                        Daily loan
                       </span>
                     </Row>
                     <p className="text-sm text-green-700 dark:text-green-300">No interest</p>
@@ -82,7 +82,7 @@ export function MarketLoanModal(props: {
                     <Row className="items-center gap-2">
                       <span className="text-lg">📈</span>
                       <span className="font-semibold text-amber-800 dark:text-amber-200">
-                        Margin Loans
+                        Margin loans
                       </span>
                     </Row>
                     <p className="text-sm text-amber-700 dark:text-amber-300">
@@ -101,7 +101,7 @@ export function MarketLoanModal(props: {
               {/* Total */}
               <div className="bg-canvas-50 rounded-lg border p-4">
                 <Row className="items-center justify-between">
-                  <span className="text-ink-700 font-medium">Total Outstanding Loan</span>
+                  <span className="text-ink-700 font-medium">Total outstanding loan</span>
                   <span className="text-ink-900 text-2xl font-bold">
                     {formatMoney(totalOutstandingLoan)}
                   </span>

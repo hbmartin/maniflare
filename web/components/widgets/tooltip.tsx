@@ -7,6 +7,7 @@ import {
   safePolygon,
   shift,
   useFloating,
+  useFocus,
   useHover,
   useInteractions,
   useRole,
@@ -84,6 +85,8 @@ export function Tooltip({
       mouseOnly: noTap,
       handleClose: hasSafePolygon ? safePolygon({ buffer: -0.5 }) : null,
     }),
+    // Keyboard focus shows it too, as hover does.
+    useFocus(context),
     useRole(context, { role: 'label' }),
   ])
 

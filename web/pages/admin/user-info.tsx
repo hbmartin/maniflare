@@ -47,7 +47,7 @@ export default function AdminUserInfoPage() {
         if (user) {
           setSelectedUser(user)
         } else {
-          toast.error('User not found')
+          toast.error('Member not found')
         }
       })
     }
@@ -104,7 +104,7 @@ export default function AdminUserInfoPage() {
         })
         .catch((error) => {
           console.error('Error fetching user info:', error)
-          toast.error('Failed to fetch user info')
+          toast.error('Failed to load member details')
         })
         .finally(() => {
           setIsLoadingUserInfo(false)
@@ -127,17 +127,17 @@ export default function AdminUserInfoPage() {
       <NoSEO />
       <div className="mx-8">
         <Title>
-          Admin - User Info
+          Member details
           <ModActionTag admin className="ml-2 align-middle" />
         </Title>
 
         <Col className="gap-6">
           {/* User Search Section */}
           <div>
-            <h2 className="mb-4 text-lg font-semibold">Search for User</h2>
+            <h2 className="mb-4 text-lg font-semibold">Find a member</h2>
             <p className="text-ink-600 mb-4 text-sm">
-              Search by username, user ID, or email address. Deleted accounts will still appear in
-              search results.
+              Search by username, member ID or email address. Deleted members still appear in the
+              results.
             </p>
             <div className="relative">
               <Input
@@ -193,7 +193,7 @@ export default function AdminUserInfoPage() {
           {/* Selected User Info */}
           {selectedUser && (
             <div className="border-ink-200 rounded-lg border p-6">
-              <h2 className="mb-4 text-lg font-semibold">Selected User</h2>
+              <h2 className="mb-4 text-lg font-semibold">Selected member</h2>
               <Row className="mb-4 items-center gap-4">
                 <Avatar
                   username={selectedUser.username}
@@ -214,7 +214,7 @@ export default function AdminUserInfoPage() {
 
               {/* Account Status */}
               <div className="border-ink-200 mb-4 space-y-2 rounded-sm border p-4">
-                <h3 className="font-semibold">Account Status</h3>
+                <h3 className="font-semibold">Status</h3>
                 <Row className="gap-4">
                   <div>
                     <span className="text-ink-600 text-sm">Deleted: </span>
@@ -250,7 +250,7 @@ export default function AdminUserInfoPage() {
 
               {/* Email Status */}
               <div className="border-ink-200 mb-4 space-y-3 rounded-sm border p-4">
-                <h3 className="font-semibold">Email Status</h3>
+                <h3 className="font-semibold">Email status</h3>
                 {isLoadingUserInfo ? (
                   <div className="text-ink-600 text-sm">Loading email status...</div>
                 ) : userInfo ? (

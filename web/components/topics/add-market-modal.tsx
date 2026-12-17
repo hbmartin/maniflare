@@ -44,13 +44,13 @@ export function AddMarketToGroupModal(props: {
       <Col className="bg-canvas-0 gap-4 overflow-hidden rounded-md">
         <div className="bg-primary-100 text-primary-800 px-8 py-2">
           {modAction && <ModActionTag className="mr-2" />}
-          Add questions to {group.name}
+          Add markets to {group.name}
         </div>
         {addPermission === 'none' && (
           <Col className="w-full">
             <div className="px-2 pb-4">
-              Sorry, you don't have permission to add questions to this{' '}
-              <span className={'font-bold'}>{group.privacyStatus}</span> group.
+              Sorry, you don't have permission to add markets to this{' '}
+              <span className={'font-bold'}>{group.privacyStatus}</span> topic.
             </div>
           </Col>
         )}
@@ -64,20 +64,20 @@ export function AddMarketToGroupModal(props: {
             <UncontrolledTabs
               tabs={[
                 {
-                  title: 'New question',
+                  title: 'New market',
                   content: <NewContractFromGroup group={group} user={user} />,
                 },
                 {
-                  title: 'Existing question',
+                  title: 'Existing market',
                   titleElement: modActionExisting ? (
                     <span className={clsx('inline-flex items-center gap-1', MOD_ACTION_TEXT_CLASS)}>
                       <ModActionBadge />
-                      Existing question
+                      Existing market
                     </span>
                   ) : undefined,
                   content: (
                     <SelectMarkets
-                      submitLabel={(len) => `Add ${len} question${len !== 1 ? 's' : ''}`}
+                      submitLabel={(len) => `Add ${len} market${len !== 1 ? 's' : ''}`}
                       onSubmit={async (contracts) => {
                         if (contracts.length) await onAddMarkets(contracts)
                         setOpen(false)

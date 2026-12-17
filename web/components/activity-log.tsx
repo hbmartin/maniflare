@@ -6,6 +6,7 @@ import { ContractComment } from 'common/comment'
 import { Contract, MarketContract } from 'common/contract'
 import { Group } from 'common/group'
 import { buildArray, filterDefined } from 'common/util/array'
+import { formatMoney } from 'common/util/format'
 import { groupBy, keyBy, orderBy, partition, range, sortBy, uniq, uniqBy } from 'lodash'
 import {
   Dispatch,
@@ -85,9 +86,9 @@ export function ActivityLog(props: {
   )
   const minAmountOptions = [
     { label: 'Any amount', value: undefined },
-    { label: 'M$100+', value: 100 },
-    { label: 'M$1,000+', value: 1000 },
-    { label: 'M$10,000+', value: 10000 },
+    { label: `${formatMoney(100)}+`, value: 100 },
+    { label: `${formatMoney(1000)}+`, value: 1000 },
+    { label: `${formatMoney(10000)}+`, value: 10000 },
   ]
   const selectedMinAmount = showHideApiTrades
     ? minAmountOptions[minAmountFilterIndex].value
@@ -339,7 +340,7 @@ export function ActivityLog(props: {
           {groups.length === 0 ? (
             <div className="text-ink-500 py-8 text-center text-sm">
               {pill === 'trades'
-                ? 'No trades found with the selected filters.'
+                ? 'No bets found with the selected filters.'
                 : 'No activity found.'}
             </div>
           ) : (
@@ -390,9 +391,9 @@ const LivePillOptions = (props: {
 
   const tabs = buildArray(
     { pill: 'all' as const, label: 'All' },
-    !hideQuestions && { pill: 'questions' as const, label: 'Questions' },
+    !hideQuestions && { pill: 'questions' as const, label: 'Markets' },
     { pill: 'comments' as const, label: 'Comments' },
-    { pill: 'trades' as const, label: 'Trades' }
+    { pill: 'trades' as const, label: 'Bets' }
   )
 
   return (
@@ -529,7 +530,7 @@ const LiveTradeFilters = (props: {
       <div className="bg-ink-300 hidden h-4 w-px sm:block" />
 
       <Row className="items-center gap-1.5">
-        <span className="text-ink-500 text-xs font-medium uppercase tracking-wide">Trader</span>
+        <span className="text-ink-500 text-xs font-medium uppercase tracking-wide">Member</span>
         {selectedUser ? (
           <Row className="bg-primary-100 dark:bg-primary-900/30 border-primary-200 dark:border-primary-700/50 items-center gap-1.5 rounded-full border py-0.5 pl-1 pr-2">
             <Avatar
@@ -557,7 +558,7 @@ const LiveTradeFilters = (props: {
               <Input
                 ref={userSearchInputRef}
                 type="text"
-                placeholder="Search traders..."
+                placeholder="Search members..."
                 className="h-7 w-32 text-sm sm:w-40"
                 value={userSearchTerm}
                 onChange={(e) => setUserSearchTerm(e.target.value)}
@@ -659,7 +660,7 @@ const LiveTradeFilters = (props: {
 
       <Row className="items-center gap-2">
         <span className="text-ink-500 text-xs font-medium uppercase tracking-wide">
-          Hide API trades
+          Hide API bets
         </span>
         <ShortToggle
           on={hideApiTrades}

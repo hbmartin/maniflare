@@ -345,7 +345,7 @@ function HideableContent(props: { comment: ContractComment; blockedUserIds?: str
         setShowHidden(!showHidden)
       }}
     >
-      {isBlocked ? 'Commentor blocked' : 'Comment hidden'}
+      {isBlocked ? 'Commenter blocked' : 'Comment hidden'}
     </div>
   ) : (
     <Content size="sm" className="mt-1 grow" content={content || text} />

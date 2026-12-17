@@ -18,6 +18,8 @@ import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-i
 import { OrderTable } from './order-book'
 import { OutcomeLabel } from '../outcome-label'
 import { RelativeTimestamp } from '../relative-timestamp'
+import { DateTime } from '../widgets/date-time'
+import { DateTimeTooltip } from '../widgets/datetime-tooltip'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import type { BetFilter } from './user-bets-table'
 import { LoadingMetricRow } from 'web/components/bet/loading-metric-row'
@@ -285,7 +287,7 @@ export function LimitOrdersTable(props: {
   return (
     <Col className={clsx(className, 'w-full')}>
       <div className="bg-canvas-0 grid-cols-16 sticky top-10 z-10 mb-1 grid gap-2 text-sm font-semibold sm:top-0">
-        <div className="col-span-3">Price</div>
+        <div className="col-span-3">Chance</div>
         <button
           type="button"
           className="col-span-2 mr-1 flex cursor-pointer items-center justify-end sm:mr-0 "
@@ -327,7 +329,7 @@ export function LimitOrdersTable(props: {
           className="col-span-2 hidden cursor-pointer items-center justify-end sm:flex"
           onClick={() => onSetSort('priceDiff')}
         >
-          Price ∆
+          Chance ∆
           {sort.field === 'priceDiff' &&
             (sort.direction === 'asc' ? <BiCaretUp /> : <BiCaretDown />)}
         </button>
@@ -387,43 +389,25 @@ export function LimitOrdersTable(props: {
               </Col>
 
               <div className="col-span-2 text-right">
-                <Tooltip text={new Date(bet.createdTime).toLocaleString()}>
-                  <span>
-                    <RelativeTimestamp time={bet.createdTime} shortened className="text-ink-500" />
-                  </span>
-                </Tooltip>
+                <RelativeTimestamp time={bet.createdTime} className="text-ink-500" />
               </div>
 
               <div className="col-span-2 text-right ">
                 {bet.expiresAt ? (
-                  <Tooltip text={new Date(bet.expiresAt).toLocaleString()}>
-                    <span className="text-ink-500">
-                      {bet.timeToExpiry <= 0 ? (
-                        'Expired'
-                      ) : (
-                        <RelativeTimestamp
-                          time={bet.expiresAt}
-                          shortened
-                          className="text-ink-800"
-                        />
-                      )}
-                    </span>
-                  </Tooltip>
+                  bet.timeToExpiry <= 0 ? (
+                    <DateTimeTooltip time={bet.expiresAt} className="text-ink-500">
+                      Expired
+                    </DateTimeTooltip>
+                  ) : (
+                    <DateTime time={bet.expiresAt} format="deadline" className="text-ink-800" />
+                  )
                 ) : (
                   <span className="text-ink-500">-</span>
                 )}
               </div>
               <div className="col-span-2 text-right">
                 {lastFillTime(bet) ? (
-                  <Tooltip text={new Date(lastFillTime(bet)!).toLocaleString()}>
-                    <span>
-                      <RelativeTimestamp
-                        time={lastFillTime(bet)!}
-                        shortened
-                        className="text-ink-800"
-                      />
-                    </span>
-                  </Tooltip>
+                  <RelativeTimestamp time={lastFillTime(bet)!} className="text-ink-800" />
                 ) : (
                   <span className="text-ink-500">-</span>
                 )}
@@ -451,10 +435,10 @@ export function LimitOrdersTable(props: {
                 {isYourBets && (isFilledOrCancelled || isExpired) && isOpen && (
                   <IconButton
                     size="2xs"
-                    aria-label="Reload order with same parameters"
+                    aria-label="Place this limit order again"
                     onClick={() => setShowLimitModal(bet)}
                   >
-                    <Tooltip text="Reload order with same parameters">
+                    <Tooltip text="Place this limit order again">
                       <span className="text-ink-500">
                         <DocumentDuplicateIcon className="h-4 w-4" />
                       </span>
@@ -464,10 +448,10 @@ export function LimitOrdersTable(props: {
                 {isYourBets && !isFilledOrCancelled && !isExpired && isOpen && (
                   <IconButton
                     size="2xs"
-                    aria-label="Place a new order with same parameters"
+                    aria-label="Place another limit order like this one"
                     onClick={() => setShowLimitModal(bet)}
                   >
-                    <Tooltip text="Place a new order with same parameters">
+                    <Tooltip text="Place another limit order like this one">
                       <span className="text-ink-500">
                         <DocumentDuplicateIcon className="h-4 w-4" />
                       </span>
@@ -477,10 +461,10 @@ export function LimitOrdersTable(props: {
 
                 <IconButton
                   size="2xs"
-                  aria-label="Edit orders for this market"
+                  aria-label="Edit limit orders for this market"
                   onClick={() => openContractModal(contract.id)}
                 >
-                  <Tooltip text="Edit orders for this market">
+                  <Tooltip text="Edit limit orders for this market">
                     <span className="text-ink-500">
                       <PencilIcon className="h-4 w-4" />
                     </span>
@@ -503,7 +487,7 @@ export function LimitOrdersTable(props: {
       {contractModalId && (
         <Modal open={!!contractModalId} setOpen={closeContractModal}>
           <div className={MODAL_CLASS}>
-            <h3 className="mb-4 text-lg font-bold">All orders</h3>
+            <h3 className="mb-4 text-lg font-bold">All limit orders</h3>
             {contractModalId && contractsById[contractModalId] && (
               <OrderTable
                 contract={contractsById[contractModalId]}

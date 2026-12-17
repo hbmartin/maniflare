@@ -13,7 +13,6 @@ import { Page } from 'web/components/layout/page'
 import { formatMoney, formatWithCommas } from 'common/util/format'
 import { useEffect, useState } from 'react'
 import { SEO } from 'web/components/SEO'
-import { BETTORS } from 'common/user'
 import { useUser } from 'web/hooks/use-user'
 import { useInstance } from 'web/lib/instance'
 import { api } from 'web/lib/api/api'
@@ -99,7 +98,7 @@ export default function Leaderboards() {
     <Page trackPageView={'leaderboards'}>
       <SEO
         title="Leaderboards"
-        description={`Leaderboards of the top ${BETTORS} and question creators.`}
+        description="Leaderboards of the top members and market creators."
         url="/leaderboards"
       />
 

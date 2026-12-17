@@ -45,7 +45,7 @@ export default function Create() {
         <div className="mx-auto w-full max-w-2xl">
           <div className="rounded-lg px-6 py-4 sm:py-0">
             <Title>Create market</Title>
-            <p>Your account can’t create markets. Contact a club admin if you need help.</p>
+            <p>You can’t create markets. Contact an Admin if you need help.</p>
           </div>
         </div>
       </Page>
@@ -55,7 +55,7 @@ export default function Create() {
     <Page trackPageView={'create page'} hideFooter>
       <SEO
         title="Create market"
-        description="Ask your club a question and set the rules for deciding the result."
+        description="Create a market for your club and set the rules for deciding the result."
       />
       {user && <NewContractPanel params={params} creator={user} />}
     </Page>

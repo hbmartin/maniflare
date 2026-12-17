@@ -66,10 +66,10 @@ export function AddLiquidityModal(props: {
           <h2 className="text-primary-700 text-2xl font-semibold tracking-tight">Liquidity</h2>
           <p className="text-ink-500 mt-1 text-sm">
             {answerId
-              ? `Subsidize "${
+              ? `Add liquidity to "${
                   answerText ?? 'this answer'
-                }" to incentivize more accurate predictions`
-              : 'Subsidize this market to incentivize more accurate predictions'}
+                }" to encourage more accurate predictions`
+              : 'Add liquidity to this market to encourage more accurate predictions'}
           </p>
         </div>
 
@@ -140,7 +140,7 @@ function LiquidityStats(props: {
           <MoneyDisplay amount={contract.totalLiquidity} />
         </span>
         <InfoTooltip
-          text="Subsidies trickle in over time to prevent manipulation. Shows active / total liquidity."
+          text="Added liquidity trickles in over time to prevent manipulation. Shows active / total liquidity."
           size="sm"
         />
       </Row>
@@ -150,7 +150,7 @@ function LiquidityStats(props: {
           <span className="text-ink-900 font-medium">
             <MoneyDisplay amount={answer.subsidyPool} />
           </span>
-          <InfoTooltip text="Subsidy for this answer trickles into its pool over time." size="sm" />
+          <InfoTooltip text="Liquidity added to this answer trickles in over time." size="sm" />
         </Row>
       )}
       {yourPending > 0 && (
@@ -159,12 +159,12 @@ function LiquidityStats(props: {
           <span className="text-ink-900 font-medium">
             <MoneyDisplay amount={yourPending} />
           </span>
-          <InfoTooltip text="Comes back to you whole until it goes into the pool." size="sm" />
+          <InfoTooltip text="Comes back to you whole until it trickles in." size="sm" />
         </Row>
       )}
       {contract.mechanism === 'cpmm-1' && (
         <Row className="items-center gap-1.5">
-          <span className="text-ink-500">Pool:</span>
+          <span className="text-ink-500">Liquidity shares:</span>
           <span className="text-ink-900 font-medium">
             {formatWithCommas(Math.round(contract.pool.YES))} YES,{' '}
             {formatWithCommas(Math.round(contract.pool.NO))} NO shares
@@ -293,7 +293,7 @@ function AddLiquidityControl(props: {
         })
         toast.success(
           <>
-            Success! Added <MoneyDisplay amount={amount} /> subsidy.
+            Added <MoneyDisplay amount={amount} /> liquidity.
           </>
         )
       } else {
@@ -303,7 +303,7 @@ function AddLiquidityControl(props: {
         })
         toast.success(
           <>
-            Success! Withdrew liquidity, of which{' '}
+            Withdrew liquidity, of which{' '}
             <MoneyDisplay amount={returned.userId === user?.id ? -returned.amount : 0} /> came back
             to you.
           </>
@@ -367,8 +367,8 @@ function AddLiquidityControl(props: {
 
       {mode === 'remove' && (
         <p className="text-ink-500 text-sm">
-          A withdrawal first returns all pending liquidity to whoever added it, then pays out the
-          pool to every provider by their share. They're notified, and can add theirs back.
+          A withdrawal first gives all pending liquidity back to whoever added it, then pays out the
+          rest to every provider by their share. They're notified, and can add theirs back.
         </p>
       )}
 
@@ -401,7 +401,7 @@ function AddLiquidityControl(props: {
             />
             {newTrickleQueue != undefined && !floatingEqual(newTrickleQueue, pendingNow) && (
               <PreviewRow
-                label="Pending subsidy"
+                label="Pending liquidity"
                 from={<MoneyDisplay amount={pendingNow} />}
                 to={<MoneyDisplay amount={newTrickleQueue} />}
               />
@@ -421,7 +421,7 @@ function AddLiquidityControl(props: {
             )}
             {newPool && contract.mechanism === 'cpmm-1' && (
               <PreviewRow
-                label="Pool"
+                label="Liquidity shares"
                 from={
                   <>
                     {formatWithCommas(Math.round(contract.pool.YES))} /{' '}

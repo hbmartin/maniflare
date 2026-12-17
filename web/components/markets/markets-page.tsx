@@ -25,26 +25,12 @@ import { MarketRowView } from './market-row'
 import { MemberAvatar } from './member-avatar'
 import { useMarketRowSnapshots } from './use-market-row-snapshots'
 
-export function MarketsPage({
-  home = false,
-  initialMarkets,
-}: {
-  home?: boolean
-  initialMarkets?: InitialMarketPage
-}) {
+export function MarketsPage({ initialMarkets }: { initialMarkets?: InitialMarketPage }) {
   const user = useUser()
   const initialPage = initialMarkets?.memberId === user?.id ? initialMarkets : undefined
   return (
-    <Page
-      trackPageView={home ? 'home' : 'questions page'}
-      className="min-w-0 sm:px-4 lg:pb-10 lg:pl-8"
-      hideFooter
-    >
-      <SEO
-        title="Markets"
-        description="Explore markets and see what your club predicts."
-        url={home ? '/home' : '/browse'}
-      />
+    <Page trackPageView="home" className="min-w-0 sm:px-4 lg:pb-10 lg:pl-8" hideFooter>
+      <SEO title="Markets" description="Explore markets and see what your club predicts." url="/" />
       <MobileClubHeader />
       <DowntimeBanner />
       <HomeQuestions hasServerResults={!!initialPage}>
@@ -282,7 +268,7 @@ function Markets({
                     ? 'Open a market and select Follow. Betting or commenting follows it too.'
                     : reset
                       ? 'Try a different search or clear your filters.'
-                      : 'Be the first to ask a question.'}
+                      : 'Be the first to create a market.'}
                 </p>
                 {reset ? (
                   <button className="text-primary-700 min-h-11 font-semibold" onClick={reset}>

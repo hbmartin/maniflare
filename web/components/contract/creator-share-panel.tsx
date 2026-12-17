@@ -24,7 +24,7 @@ export function CreatorSharePanel(props: { contract: Contract }) {
           {contract.outcomeType == 'BOUNTIED_QUESTION' && <AddBountyButton contract={contract} />}
           <ShareLinkButton contract={contract} preferLink={true} />
           <TweetButton
-            tweetText={'I created a question. ' + getShareUrl(contract, contract.creatorUsername)}
+            tweetText={'I created a market. ' + getShareUrl(contract, contract.creatorUsername)}
           />
           {contract.outcomeType == 'BOUNTIED_QUESTION' && (
             <CancelBountyButton contract={contract} />
@@ -40,7 +40,7 @@ export function CreatorSharePanel(props: { contract: Contract }) {
                 'answers' in contract ? contract.answers.length : 0
               )
             )}{' '}
-            for each new trader.
+            for each new member who bets.
           </div>
         )}
       </Col>
@@ -76,7 +76,7 @@ const ShareLinkButton = (props: {
   const onClick = () => {
     if (!url) return
     copyToClipboard(url)
-    toast.success('Link copied!')
+    toast.success('Link copied')
 
     trackShareEvent('copy market link', url, { contractId: contract.id })
   }

@@ -97,27 +97,27 @@ module.exports = {
       },
       {
         source: '/this-month',
-        destination: '/browse?f=closing-this-month&s=most-popular',
+        destination: '/?f=closing-this-month&s=most-popular',
         permanent: true,
       },
       {
         source: '/search',
-        destination: '/browse',
+        destination: '/',
         permanent: true,
       },
       {
         source: '/browse/for-you',
-        destination: '/browse',
+        destination: '/',
         permanent: true,
       },
       {
         source: '/find',
-        destination: '/browse',
+        destination: '/',
         permanent: true,
       },
       {
         source: '/groups',
-        destination: '/browse?t=Topics',
+        destination: '/?t=Topics',
         permanent: true,
       },
       {
@@ -132,7 +132,7 @@ module.exports = {
       },
       {
         source: '/questions',
-        destination: '/browse',
+        destination: '/',
         permanent: true,
       },
       {
@@ -153,6 +153,15 @@ module.exports = {
         permanent: true,
         destination: '/browse/:topic', // Using the captured value here
       },
+      // The pages' current addresses (the UI review's Stage 2). Query strings
+      // carry over, so old ?tab values still open their tab.
+      { source: '/home', destination: '/', permanent: true },
+      { source: '/browse', destination: '/', permanent: true },
+      { source: '/notifications', destination: '/inbox', permanent: true },
+      { source: '/payments', destination: '/send-mana', permanent: true },
+      { source: '/me/account', destination: '/settings', permanent: true },
+      { source: '/calculator', destination: '/how-it-works#simulator', permanent: true },
+      { source: '/:username/calibration', destination: '/:username/performance', permanent: true },
       // NOTE: add any external redirects at common/envs/constants.ts and update native apps.
     ]
   },

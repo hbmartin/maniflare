@@ -75,7 +75,7 @@ export function ContractsTable(props: {
             <Row className="grid grow grid-cols-4 text-right">
               <Col className="col-span-1">Value</Col>
               <Col className="col-span-1">Profit</Col>
-              <Col className="col-span-1">1d Profit</Col>
+              <Col className="col-span-1">1d profit</Col>
               <Col className="col-span-1">To win</Col>
             </Row>
             {/* Placeholder for Action Columns space */}

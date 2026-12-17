@@ -26,7 +26,7 @@ export function PrizesModal(props: { open: boolean; setOpen: (open: boolean) => 
       <Col className="bg-canvas-0 text-ink-1000 gap-0 overflow-hidden rounded-lg">
         {/* Header */}
         <div className="border-ink-200 border-b px-6 py-5">
-          <h2 className="text-ink-900 text-lg font-semibold">Season Prizes</h2>
+          <h2 className="text-ink-900 text-lg font-semibold">Season prizes</h2>
           <p className="text-ink-500 mt-1 text-sm">
             Prizes awarded at the end of each season based on your division and final rank
           </p>

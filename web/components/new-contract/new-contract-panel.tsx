@@ -314,7 +314,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
     })
 
   const getSubmitButtonText = () => {
-    return isFreeMarket ? `Create for free!` : `Create for ${formatMoney(cost)}`
+    return isFreeMarket ? `Create for free` : `Create for ${formatMoney(cost)}`
   }
 
   // Default the close time from the creator's range, unless they linked the

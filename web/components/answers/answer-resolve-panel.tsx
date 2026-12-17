@@ -11,7 +11,6 @@ import { ChooseCancelSelector } from '../bet/yes-no-selector'
 import { ResolveConfirmationButton } from '../buttons/confirmation-button'
 import { removeUndefinedProps } from 'common/util/object'
 import { searchInAny } from 'common/util/search-text'
-import { BETTORS } from 'common/user'
 import { Button } from '../buttons/button'
 import { useUser } from 'web/hooks/use-user'
 import { Answer, OTHER_TOOLTIP_TEXT } from 'common/answer'
@@ -156,7 +155,7 @@ function AnswersResolveOptions(props: {
           setError('The server is busy. Please try resolving again in a moment.')
         } else {
           console.error(e)
-          setError('Error resolving question')
+          setError('Error resolving market')
         }
       }
     }
@@ -200,7 +199,9 @@ function AnswersResolveOptions(props: {
 
       {!!error && <div className="text-scarlet-500">{error}</div>}
       {resolveOption === 'CANCEL' && (
-        <div className="text-warning">{`Cancel all trades and return mana back to ${BETTORS}. You repay earned fees.`}</div>
+        <div className="text-warning">
+          Cancel all bets and refund the mana members spent. You repay earned fees.
+        </div>
       )}
     </>
   )
@@ -493,7 +494,7 @@ export const IndependentAnswersResolvePanel = (props: {
         }
         if (outcome === 'MKT') {
           if (!resolutionProbs[answerId]) {
-            setError(`Please set a probability for ${answers.find((a) => a.id === answerId)?.text}`)
+            setError(`Please set a chance for ${answers.find((a) => a.id === answerId)?.text}`)
             break
           }
         }
@@ -593,12 +594,12 @@ export const IndependentAnswersResolvePanel = (props: {
         <Col className="gap-3">
           <div className="text-lg font-semibold">
             {!isProcessing && !hasCompletedAll && !hasPartiallyCompleted
-              ? 'Confirm Resolution'
+              ? 'Confirm resolution'
               : !isProcessing && hasPartiallyCompleted
-                ? 'Continue Resolution'
+                ? 'Continue resolution'
                 : isProcessing
-                  ? 'Processing Resolutions...'
-                  : 'Resolutions Complete'}
+                  ? 'Processing resolutions...'
+                  : 'Resolutions complete'}
           </div>
 
           <div>
@@ -671,7 +672,7 @@ export const IndependentAnswersResolvePanel = (props: {
 
             {!isSubmitting && !hasCompletedAll && (
               <Button color="indigo" onClick={submitBatchResolutions}>
-                {hasPartiallyCompleted ? 'Continue Resolving' : 'Submit All Resolutions'}
+                {hasPartiallyCompleted ? 'Continue resolving' : 'Submit all resolutions'}
               </Button>
             )}
 
@@ -742,7 +743,7 @@ export const IndependentAnswersResolvePanel = (props: {
               disabled={selectedCount === 0}
               onClick={() => setIsShowingConfirmation(true)}
             >
-              Review & Submit
+              Review & submit
             </Button>
           </Row>
         </div>
@@ -828,12 +829,12 @@ export const IndependentAnswersUnresolvePanel = (props: {
         <Col className="gap-3">
           <div className="text-lg font-semibold">
             {!isSubmitting && !hasCompletedAll && !hasPartiallyCompleted
-              ? 'Confirm Unresolution'
+              ? 'Confirm unresolution'
               : !isSubmitting && hasPartiallyCompleted
-                ? 'Continue Unresolution'
+                ? 'Continue unresolution'
                 : isSubmitting
-                  ? 'Processing Unresolutions...'
-                  : 'Unresolutions Complete'}
+                  ? 'Processing unresolutions...'
+                  : 'Unresolutions complete'}
           </div>
 
           <div>
@@ -891,7 +892,7 @@ export const IndependentAnswersUnresolvePanel = (props: {
                 color={hasPartiallyCompleted ? 'indigo' : 'red-outline'}
                 onClick={unresolveAnswers}
               >
-                {hasPartiallyCompleted ? 'Continue Unresolving' : 'Submit All Unresolutions'}
+                {hasPartiallyCompleted ? 'Continue unresolving' : 'Submit all unresolutions'}
               </Button>
             )}
             {hasCompletedAll && (
@@ -965,7 +966,7 @@ export const IndependentAnswersUnresolvePanel = (props: {
               disabled={selectedAnswerIds.length === 0}
               onClick={() => setIsShowingConfirmation(true)}
             >
-              Review & Submit
+              Review & submit
             </Button>
           </Row>
         </div>

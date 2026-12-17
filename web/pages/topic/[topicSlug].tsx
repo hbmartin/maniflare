@@ -64,7 +64,7 @@ export default function TopicPage(props: { topic: Group; above: LiteGroup[]; bel
     >
       <SEO
         title={topic.name}
-        description={`${removeEmojis(topic.name)} odds on ${instanceName}`}
+        description={`${removeEmojis(topic.name)} markets on ${instanceName}`}
         url={groupPath(topic.slug)}
       />
       <Col className="col-span-7 px-4 pt-4">

@@ -131,7 +131,7 @@ export function DangerZone(props: {
 
       {canUpdateReview && !showReview && (
         <Button color="gray" size="2xs" className="self-end" onClick={() => setShowReview(true)}>
-          Update Review
+          Update review
         </Button>
       )}
 

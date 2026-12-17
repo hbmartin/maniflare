@@ -3,7 +3,9 @@ import { useState, useMemo } from 'react'
 
 import { scaleLinear } from 'd3-scale'
 
+import { formatDate } from 'common/util/dates'
 import { dateTimeFormat } from 'common/util/intl'
+import { DAY_MS } from 'common/util/time'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { Title } from 'web/components/widgets/title'
@@ -11,6 +13,7 @@ import { Page } from 'web/components/layout/page'
 import { SEO } from 'web/components/SEO'
 import { SizedContainer } from 'web/components/sized-container'
 import { withServerApi } from 'web/lib/api/server-api'
+import { useMemberTimezone } from 'web/lib/member-timezone'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { formatMoney, formatWithCommas } from 'common/util/format'
 import Custom404 from '../404'
@@ -30,7 +33,7 @@ export const getServerSideProps = withServerApi(async (ctx, api) => {
   return { props: { user } }
 })
 
-export default function CalibrationPage(props: { user: User | null }) {
+export default function PerformancePage(props: { user: User | null }) {
   const { user } = props
 
   if (!user) {
@@ -42,10 +45,10 @@ export default function CalibrationPage(props: { user: User | null }) {
   }
 
   return (
-    <Page trackPageView={'user calibration page'} trackPageProps={{ username: user.username }}>
+    <Page trackPageView={'user performance page'} trackPageProps={{ username: user.username }}>
       <SEO
-        title={`${user.name}'s Trading Performance`}
-        description="Trading performance, calibration, and analytics"
+        title={`${user.name}'s performance`}
+        description="Betting profit, calibration and betting by topic"
       />
       <Col className="mx-auto w-full max-w-4xl px-4 py-6">
         <UserCalibrationContent user={user} />
@@ -58,8 +61,8 @@ function DeletedUser() {
   return (
     <Page trackPageView={'deleted user calibration'}>
       <div className="flex h-full flex-col items-center justify-center">
-        <Title>Deleted account</Title>
-        <p>This user's account has been deleted.</p>
+        <Title>Deactivated member</Title>
+        <p>This member has been deactivated.</p>
       </div>
     </Page>
   )
@@ -74,7 +77,7 @@ function UserCalibrationContent({ user }: { user: User }) {
     return (
       <Col className="items-center justify-center py-20">
         <LoadingIndicator />
-        <span className="text-ink-500 mt-4">Loading trading data...</span>
+        <span className="text-ink-500 mt-4">Loading betting data...</span>
       </Col>
     )
   }
@@ -101,10 +104,10 @@ function UserCalibrationContent({ user }: { user: User }) {
         <Col>
           <Row className="flex-wrap items-center gap-2">
             <UserLink user={user} className="text-2xl font-bold" />
-            <h1 className="text-ink-900 text-xl font-bold">Trading performance</h1>
+            <h1 className="text-ink-900 text-xl font-bold">Performance</h1>
           </Row>
           <span className="text-ink-500 text-sm">
-            Calibration, performance metrics, and profit breakdown
+            Betting profit, calibration and betting by topic
           </span>
         </Col>
       </Row>
@@ -118,23 +121,23 @@ function UserCalibrationContent({ user }: { user: User }) {
           tooltip="What bets have won or lost, all time: net worth minus mana received any other way"
         />
         <StatCard
-          label="Total Volume"
+          label="Total volume"
           value={formatMoney(data.performanceStats.totalVolume)}
-          tooltip="Total amount traded (all-time)"
+          tooltip="Total amount bet, all time"
         />
         <StatCard
-          label="Win Rate"
+          label="Win rate"
           value={
             data.performanceStats.resolvedMarkets
               ? `${data.performanceStats.winRate.toFixed(1)}%`
               : 'No results yet'
           }
-          tooltip={`How often trades in a market ended in profit. Only resolved markets count. This includes ${formatWithCommas(data.performanceStats.resolvedMarkets)} resolved markets so far.`}
+          tooltip={`How often your bets in a market ended in profit. Only resolved markets count. This includes ${formatWithCommas(data.performanceStats.resolvedMarkets)} resolved markets so far.`}
         />
         <StatCard
-          label="Markets Traded"
+          label="Markets bet on"
           value={formatWithCommas(data.performanceStats.totalMarkets)}
-          tooltip="Total unique markets traded (all-time)"
+          tooltip="Markets you have bet on, all time"
         />
       </div>
 
@@ -146,7 +149,7 @@ function UserCalibrationContent({ user }: { user: User }) {
           tooltip="Betting profit gained or lost in the last 12 months"
         />
         <StatCard
-          label="Sharpe Ratio"
+          label="Sharpe ratio"
           value={data.performanceStats.sharpeRatio.toFixed(2)}
           color={
             data.performanceStats.sharpeRatio >= 1
@@ -155,15 +158,15 @@ function UserCalibrationContent({ user }: { user: User }) {
                 ? 'scarlet'
                 : undefined
           }
-          tooltip="Return above a 5% annual benchmark divided by volatility. A higher number means more return for the same swings in value. Uses the last year."
+          tooltip="Gain above a 5% annual benchmark divided by volatility. A higher number means more gain for the same swings in value. Uses the last year."
         />
         <StatCard
           label="Volatility"
           value={`${data.performanceStats.volatility.toFixed(1)}%`}
-          tooltip="How much daily returns varied over the last year, expressed as an annual rate. Higher means larger swings."
+          tooltip="How much daily gains and losses varied over the last year, expressed as an annual rate. Higher means larger swings."
         />
         <StatCard
-          label="Max Drawdown"
+          label="Max drawdown"
           value={`-${data.performanceStats.maxDrawdown.toFixed(1)}%`}
           color={
             data.performanceStats.maxDrawdown > 30
@@ -172,7 +175,7 @@ function UserCalibrationContent({ user }: { user: User }) {
                 ? 'teal'
                 : undefined
           }
-          tooltip="The largest decline from a previous high during the last year, as a percentage of the portfolio."
+          tooltip="The largest decline from a previous high during the last year, as a percentage of net worth."
         />
       </div>
 
@@ -183,7 +186,7 @@ function UserCalibrationContent({ user }: { user: User }) {
             <h2 className="text-ink-900 text-xl font-bold">Calibration</h2>
             <InfoTip title="Calibration">
               If predictions are well calibrated, events given a 70% chance happen about 7 times out
-              of 10. The closer the points are to the diagonal, the better the match.
+              of 10. The closer the dots are to the diagonal, the better the match.
             </InfoTip>
             <Link
               href="/calibration"
@@ -223,7 +226,7 @@ function UserCalibrationContent({ user }: { user: User }) {
                   {/* X-axis label */}
                   <div className="mt-2 text-center">
                     <span className="text-ink-500 text-xs font-medium uppercase tracking-wider">
-                      Predicted Probability
+                      Chance at the time of the bet
                     </span>
                   </div>
                 </div>
@@ -247,26 +250,26 @@ function UserCalibrationContent({ user }: { user: User }) {
                 </p>
                 <div className="space-y-2 text-sm leading-relaxed text-indigo-900 dark:text-indigo-200">
                   <p>
-                    Each dot represents your {TRADE_TERM}s at a specific probability. The{' '}
-                    <strong>X-axis</strong> shows the market probability when you placed your{' '}
+                    Each dot represents your {TRADE_TERM}s at a specific chance. The{' '}
+                    <strong>X-axis</strong> shows the market's chance when you placed your{' '}
                     {TRADE_TERM}, and the <strong>Y-axis</strong> shows how often those markets
                     actually resolved YES.
                   </p>
                   <p>
                     <span className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500" />{' '}
-                    <strong>Green dots (YES {TRADE_TERM}s):</strong> You profit when these are{' '}
-                    <em>above</em> the diagonal — the market resolved YES more often than the price
-                    you paid.
+                    <strong>Green dots (YES {TRADE_TERM}s):</strong> You win when these are{' '}
+                    <em>above</em> the diagonal — the market resolved YES more often than the chance
+                    you bet at.
                   </p>
                   <p>
                     <span className="inline-block h-2.5 w-2.5 rounded-full bg-rose-500" />{' '}
-                    <strong>Red dots (NO {TRADE_TERM}s):</strong> You profit when these are{' '}
-                    <em>below</em> the diagonal — the market resolved YES less often than the price
+                    <strong>Red dots (NO {TRADE_TERM}s):</strong> You win when these are{' '}
+                    <em>below</em> the diagonal — the market resolved YES less often than the chance
                     implied.
                   </p>
                   <p className="text-indigo-700 dark:text-indigo-300">
-                    <strong>Good trading</strong> = green dots above the line, red dots below. The
-                    further from the diagonal, the more edge you had at that probability.
+                    <strong>Good betting</strong> = green dots above the line, red dots below. The
+                    further from the diagonal, the more edge you had at that chance.
                   </p>
                 </div>
               </div>
@@ -289,10 +292,8 @@ function UserCalibrationContent({ user }: { user: User }) {
       {data.profitByTopic.length > 0 && (
         <Card className="overflow-hidden">
           <div className="bg-canvas-50 border-ink-200 border-b p-4">
-            <h2 className="text-ink-900 text-lg font-semibold">Profit by Topic</h2>
-            <p className="text-ink-500 mt-1 text-sm">
-              Your trading performance across different categories
-            </p>
+            <h2 className="text-ink-900 text-lg font-semibold">Betting profit by topic</h2>
+            <p className="text-ink-500 mt-1 text-sm">Your betting performance across topics</p>
           </div>
           <div className="p-6">
             <div className="space-y-4">
@@ -653,8 +654,8 @@ function PortfolioSection({
     <Card className="overflow-hidden">
       <div className="bg-canvas-50 border-ink-200 flex items-center justify-between border-b p-4">
         <div>
-          <h2 className="text-ink-900 text-lg font-semibold">Portfolio Performance</h2>
-          <p className="text-ink-500 mt-1 text-sm">Your portfolio profit over time</p>
+          <h2 className="text-ink-900 text-lg font-semibold">Betting profit over time</h2>
+          <p className="text-ink-500 mt-1 text-sm">How your betting profit has changed</p>
         </div>
         <Row className="gap-1">
           {TIME_PERIODS.map((period) => (
@@ -698,6 +699,7 @@ function PortfolioChart({
   width: number
   height: number
 }) {
+  const timeZone = useMemberTimezone()
   if (data.length === 0) return null
 
   // Increased right margin for Y-axis labels
@@ -732,11 +734,13 @@ function PortfolioChart({
   const lastProfit = data[data.length - 1].profit
   const isPositive = lastProfit >= 0
 
-  // Format dates for X axis
-  const formatDate = (ts: number) => {
-    const date = new Date(ts)
-    return dateTimeFormat('en-US', { month: 'short', year: '2-digit' }).format(date)
-  }
+  // Times for a range of a day or less, otherwise dates, with the year when
+  // it isn't the range's end's.
+  const withinDay = xExtent[1] - xExtent[0] <= DAY_MS
+  const axisDate = (ts: number) =>
+    withinDay
+      ? dateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }).format(ts)
+      : formatDate(ts, xExtent[1], timeZone)
 
   return (
     <svg width={width} height={height}>
@@ -775,7 +779,7 @@ function PortfolioChart({
 
         {/* X axis labels */}
         <text x={0} y={innerHeight + 20} className="fill-ink-400 text-[11px]" textAnchor="start">
-          {formatDate(xExtent[0])}
+          {axisDate(xExtent[0])}
         </text>
         <text
           x={innerWidth}
@@ -783,7 +787,7 @@ function PortfolioChart({
           className="fill-ink-400 text-[11px]"
           textAnchor="end"
         >
-          {formatDate(xExtent[1])}
+          {axisDate(xExtent[1])}
         </text>
       </g>
     </svg>

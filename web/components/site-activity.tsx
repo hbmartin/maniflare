@@ -34,6 +34,7 @@ import { YourMetricsFooter } from './contract/feed-contract-card'
 import Image from 'next/image'
 import { CheckIcon } from '@heroicons/react/solid'
 import { filterDefined } from 'common/util/array'
+import { formatMoney } from 'common/util/format'
 import { useSearchGroups } from './topics/topic-selector'
 
 type FilterMode =
@@ -199,12 +200,12 @@ export function SiteActivity(props: { className?: string }) {
             <DropdownMenu
               buttonContent={(open) => (
                 <DropdownPill open={open}>
-                  ≥ {minBetAmount !== undefined ? `M$${minBetAmount}` : 'Any'}
+                  ≥ {minBetAmount !== undefined ? formatMoney(minBetAmount) : 'Any'}
                 </DropdownPill>
               )}
               items={[
                 ...PRESET_BET_AMOUNTS.map((amount) => ({
-                  name: `M$${amount}`,
+                  name: formatMoney(amount),
                   onClick: () => {
                     updateActivityState({ minBetAmount: amount })
                     track('site activity bet amount change', {
@@ -215,7 +216,7 @@ export function SiteActivity(props: { className?: string }) {
                 {
                   name: (
                     <Row className="items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                      M$
+                      Ṁ
                       <Input
                         type="number"
                         className="h-8! w-32"
@@ -251,7 +252,7 @@ export function SiteActivity(props: { className?: string }) {
                   closeOnClickOverride: false,
                 } as DropdownItem,
                 {
-                  name: 'M$0',
+                  name: formatMoney(0),
                   onClick: () => {
                     updateActivityState({ minBetAmount: 0 })
                   },
@@ -425,7 +426,7 @@ const MarketCreatedLog = memo((props: { contract: Contract; showDescription?: bo
         </UserHovercard>
         <div className="-ml-1">created this market</div>
         <Row className="text-ink-400">
-          <RelativeTimestamp time={createdTime} shortened />
+          <RelativeTimestamp time={createdTime} />
         </Row>
       </Row>
 
@@ -631,7 +632,7 @@ const CommentLog = memo(function FeedComment(props: {
         </UserHovercard>
         <div className="-ml-1">{isReply ? 'replied' : 'commented'}</div>
         <Row className="text-ink-400">
-          <RelativeTimestamp time={createdTime} shortened />
+          <RelativeTimestamp time={createdTime} />
         </Row>
       </Row>
       <Content size="sm" className="grow" content={content} />

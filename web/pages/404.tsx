@@ -26,7 +26,7 @@ export default function Custom404(props: { customText?: string }) {
               ? 'This market may have been deleted, or the link may be mistyped.'
               : 'Nothing lives at this address. The link may be mistyped or out of date.')}
         </p>
-        <form action="/home" method="get" role="search" className="flex gap-2">
+        <form action="/" method="get" role="search" className="flex gap-2">
           <label htmlFor="not-found-search" className="sr-only">
             Search markets
           </label>
@@ -46,7 +46,7 @@ export default function Custom404(props: { customText?: string }) {
         </form>
         <p className="text-ink-700">
           Or go to{' '}
-          <Link href="/home" className="text-primary-700 underline">
+          <Link href="/" className="text-primary-700 underline">
             Markets
           </Link>{' '}
           or{' '}

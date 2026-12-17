@@ -6,7 +6,6 @@ import { celebrate } from 'web/lib/celebrate'
 import { APIError, api } from 'web/lib/api/api'
 import { getProbability } from 'common/calculate'
 import { BinaryContract, Contract, resolution } from 'common/contract'
-import { BETTORS } from 'common/user'
 import { Row } from 'web/components/layout/row'
 import { ProbabilityInput } from './widgets/probability-input'
 import { Button } from './buttons/button'
@@ -84,7 +83,7 @@ export function ResolutionPanel(props: {
           setError('The server is busy. Please try resolving again in a moment.')
         } else {
           console.error(e)
-          setError('Error resolving question')
+          setError('Error resolving market')
         }
       }
     } finally {
@@ -109,19 +108,20 @@ export function ResolutionPanel(props: {
       <Row className={'items-center justify-between gap-3'}>
         <div className="text-sm">
           {outcome === 'YES' ? (
-            <>Pay out {BETTORS} who bought YES.</>
+            <>Pay out members who bought YES.</>
           ) : outcome === 'NO' ? (
-            <>Pay out {BETTORS} who bought NO.</>
+            <>Pay out members who bought NO.</>
           ) : outcome === 'CANCEL' ? (
-            <>Cancel all trades and return mana back to {BETTORS}. You repay earned fees.</>
+            <>Cancel all bets and refund the mana members spent. You repay earned fees.</>
           ) : outcome === 'MKT' ? (
             <Col className="gap-2">
               <Col className=" gap-2">
-                <span>Pay out at this probability:</span>{' '}
+                <span>Pay out at this chance:</span>{' '}
                 <ProbabilityInput prob={prob} onChange={setProb} className="h-11! w-28" />
               </Col>
               <div className="text-ink-500">
-                Yes holders get this percent of the winnings and No holders get the rest.
+                Members with Yes shares get this percent of the payout, and those with No shares get
+                the rest.
               </div>
             </Col>
           ) : (
@@ -179,7 +179,7 @@ export function ResolveHeader(props: {
           <Col>
             <span className="mb-2 text-lg">
               {!isCreator && <ModActionTag className="mr-2" />}
-              If {isCreator ? 'your' : 'this'} question closed too early{' '}
+              If {isCreator ? 'your' : 'this'} market closed too early{' '}
             </span>
             <Button
               color={isCreator ? 'gray' : 'purple-outline'}
@@ -199,8 +199,8 @@ export function ResolveHeader(props: {
         {fullTitle
           ? `"${contract.question}"`
           : isCreator
-            ? 'your question'
-            : contract.creatorName + `'s question`}
+            ? 'your market'
+            : contract.creatorName + `'s market`}
       </div>
       <EditCloseTimeModal
         contract={contract}
@@ -217,12 +217,12 @@ export const ResolutionExplainer = (props: {
   pseudoNumeric?: boolean
 }) => {
   const { independentMulti, pseudoNumeric } = props
-  const answerOrQuestion = independentMulti ? 'answer' : 'question'
+  const answerOrQuestion = independentMulti ? 'answer' : 'market'
   return (
     <div className="text-ink-500 text-sm">
       {!pseudoNumeric && (
         <>
-          Resolves the {answerOrQuestion} and pays out {BETTORS} that got it right. <br />{' '}
+          Resolves the {answerOrQuestion} and pays out members who got it right. <br />{' '}
         </>
       )}
       If you need help, ask in the comments section below.

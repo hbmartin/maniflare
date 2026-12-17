@@ -1,4 +1,3 @@
-import { ENV_CONFIG } from './envs/constants'
 import type { notification_preferences } from './user-notification-preferences'
 
 // New normalized user_bans table schema
@@ -106,13 +105,6 @@ export type PrivateUser = {
   blockedContractIds: string[]
   blockedGroupSlugs: string[]
 }
-
-// TODO: remove. Hardcoding the strings would be better.
-// Different views require different language.
-export const BETTOR = ENV_CONFIG.bettor
-export const BETTORS = ENV_CONFIG.bettor + 's' // predictions (noun)
-// export const PRESENT_BET = ENV_CONFIG.presentBet ?? 'trade' // predict (verb)
-export const PAST_BET = ENV_CONFIG.verbPastBet // predicted (verb)
 
 export type UserAndPrivateUser = { user: User; privateUser: PrivateUser }
 export const MANIFOLD_USER_USERNAME = 'Manifold'

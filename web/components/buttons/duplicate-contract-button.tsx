@@ -31,7 +31,7 @@ export function duplicateContractHref(contract: Contract, hasAllAnswers: boolean
       content: [
         {
           type: 'text',
-          text: `This contract's description is too long to duplicate.`,
+          text: `This market's description is too long to duplicate.`,
         },
       ],
     })

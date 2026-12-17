@@ -122,7 +122,7 @@ export function HeaderActions(props: {
       <FollowMarketButton key={user?.id} contract={contract} user={user} />
       <CopyLinkOrShareButton
         url={getShareUrl(contract, user?.username)}
-        tooltip="Copy question share link"
+        tooltip="Copy market share link"
         className="text-ink-600 hover:text-primary-700 min-h-11 min-w-11"
         size="xs"
         eventTrackingName="copy market link"
@@ -157,7 +157,7 @@ export function HeaderActions(props: {
           setShow={setTippingOpen}
           show={tippingOpen}
           groupId={contract.id}
-          defaultMessage={`Thanks for making this market! "${
+          defaultMessage={`Thanks for making this market. "${
             contract.question
           }" ${contractUrl(contract)}`}
         />

@@ -1,6 +1,6 @@
 import { ChevronDoubleDownIcon } from '@heroicons/react/solid'
 import clsx from 'clsx'
-import { ENV_CONFIG, TRADE_TERM, TRADING_TERM } from 'common/envs/constants'
+import { TRADE_TERM, TRADING_TERM } from 'common/envs/constants'
 import Link from 'next/link'
 import React from 'react'
 import { GoGraph } from 'react-icons/go'
@@ -69,8 +69,8 @@ const WhatIsManifold = ({ onClick }: { onClick: (sectionTitle: string) => void }
       onClick={() => onClick('What is this?')}
     >
       <div className="pb-2">
-        {name} is a prediction market for its members. Ask a question, and members {TRADING_TERM} on
-        the answer; the price of each answer is the group's forecast of how likely it is.
+        {name} is a prediction market for its members. Create a market, and members {TRADING_TERM}{' '}
+        on the answer; the chance of each answer is the club's forecast of how likely it is.
       </div>
     </ExpandSection>
   )
@@ -80,13 +80,13 @@ const Accuracy = ({ onClick }: { onClick: (sectionTitle: string) => void }) => (
   <ExpandSection
     title={
       <>
-        <TbTargetArrow className="mr-2" /> Are the predictions accurate?
+        <TbTargetArrow className="mr-2" /> Are the predictions well calibrated?
       </>
     }
     onClick={() => onClick('Are our forecasts accurate?')}
   >
     <div className="pb-2">
-      Markets with more traders tend to be better calibrated. The{' '}
+      Markets that more members bet on tend to be better calibrated. The{' '}
       <Link className="text-primary-700 hover:underline" href="/calibration">
         calibration page
       </Link>{' '}
@@ -108,12 +108,12 @@ const PlayMoney = ({ onClick }: { onClick: (sectionTitle: string) => void }) => 
       onClick={() => onClick('Why play money?')}
     >
       <div className="pb-2">
-        Mana ({ENV_CONFIG.moneyMoniker}) is the play-money currency used to {TRADE_TERM} on {name}.
-        It cannot be converted to cash.
+        Mana (Ṁ) is the play-money currency used to {TRADE_TERM} on {name}. It can't be bought or
+        redeemed.
       </div>
       <div className="pb-2">
         Play money means anyone can try forecasting without any risk, and there's more freedom to
-        ask and {TRADE_TERM} on any question.
+        create and {TRADE_TERM} on any market.
       </div>
     </ExpandSection>
   )

@@ -39,12 +39,12 @@ export function AddContractToGroupModal(props: {
       )
     )
       .then(() =>
-        toast('Successfully added questions!', {
+        toast('Added markets', {
           icon: <CheckCircleIcon className={'h-5 w-5 text-green-500'} />,
         })
       )
       .catch(() =>
-        toast('Error adding questions. Try again?', {
+        toast('Error adding markets. Try again?', {
           icon: <XCircleIcon className={'text-error h-5 w-5'} />,
         })
       )
@@ -87,7 +87,7 @@ export const AddContractToGroupButton = (props: { groupSlug: string }) => {
       {addPermission !== 'none' && (
         <Button color={modAction ? 'purple' : undefined} onClick={() => setOpen(true)}>
           {modAction && <ModActionBadge className="mr-1" />}
-          Add a question
+          Add a market
         </Button>
       )}
       {group && user && (

@@ -18,6 +18,7 @@ import { Col } from '../layout/col'
 import { Modal, MODAL_CLASS } from '../layout/modal'
 import { Row } from '../layout/row'
 import { ProfitBadge } from '../profit-badge'
+import { DateTime } from '../widgets/date-time'
 import { LoadingIndicator } from '../widgets/loading-indicator'
 import { UserAvatarAndBadge } from '../widgets/user-link'
 
@@ -98,7 +99,7 @@ export const ManaEarnedBreakdown = (props: {
         {/* Summary Stats */}
         <div className="bg-canvas-50 divide-ink-100 border-ink-200 divide-y rounded-lg border">
           <Row className="items-center justify-between p-3">
-            <span className="text-ink-600 text-sm">Trading profit</span>
+            <span className="text-ink-600 text-sm">Betting profit</span>
             <span className="text-ink-900 font-medium">
               {formatMoney(mana_earned_breakdown?.profit ?? 0)}
             </span>
@@ -112,7 +113,8 @@ export const ManaEarnedBreakdown = (props: {
         </div>
 
         <p className="text-ink-500 text-xs">
-          Only counts profit on trades placed on or after {start.toLocaleDateString()}.
+          Only counts betting profit on bets placed on or after{' '}
+          <DateTime time={start.getTime()} format="date" />.
         </p>
 
         {contracts && contracts.length > 0 && (

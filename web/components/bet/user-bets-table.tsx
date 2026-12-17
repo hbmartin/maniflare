@@ -209,7 +209,7 @@ export function UserBetsTable(props: { user: User }) {
     { label: 'Closed', value: 'closed' },
     { label: 'Resolved', value: 'resolved' },
     {
-      label: 'Limit Orders',
+      label: 'Limit orders',
       value: 'limit_orders',
     },
   ]
@@ -233,37 +233,37 @@ export function UserBetsTable(props: { user: User }) {
   }[] = [
     { label: 'Newest', field: 'newest', direction: 'desc' },
     { label: 'Oldest', field: 'newest', direction: 'asc' },
-    { label: 'Highest Value', field: 'value', direction: 'desc' },
-    { label: 'Lowest Value', field: 'value', direction: 'asc' },
-    { label: 'Highest Position', field: 'position', direction: 'desc' },
-    { label: 'Lowest Position', field: 'position', direction: 'asc' },
-    { label: 'Highest Profit', field: 'profit', direction: 'desc' },
-    { label: 'Lowest Profit', field: 'profit', direction: 'asc' },
-    { label: 'Highest Probability', field: 'prob', direction: 'desc' },
-    { label: 'Lowest Probability', field: 'prob', direction: 'asc' },
-    { label: 'Highest 1d Change', field: 'day', direction: 'desc' },
-    { label: 'Lowest 1d Change', field: 'day', direction: 'asc' },
-    { label: 'Highest 1w Change', field: 'week', direction: 'desc' },
-    { label: 'Lowest 1w Change', field: 'week', direction: 'asc' },
-    { label: 'Closing Soon', field: 'closeTime', direction: 'asc' },
+    { label: 'Highest value', field: 'value', direction: 'desc' },
+    { label: 'Lowest value', field: 'value', direction: 'asc' },
+    { label: 'Highest position', field: 'position', direction: 'desc' },
+    { label: 'Lowest position', field: 'position', direction: 'asc' },
+    { label: 'Highest profit', field: 'profit', direction: 'desc' },
+    { label: 'Lowest profit', field: 'profit', direction: 'asc' },
+    { label: 'Highest chance', field: 'prob', direction: 'desc' },
+    { label: 'Lowest chance', field: 'prob', direction: 'asc' },
+    { label: 'Highest 1d change', field: 'day', direction: 'desc' },
+    { label: 'Lowest 1d change', field: 'day', direction: 'asc' },
+    { label: 'Highest 1w change', field: 'week', direction: 'desc' },
+    { label: 'Lowest 1w change', field: 'week', direction: 'asc' },
+    { label: 'Closing soon', field: 'closeTime', direction: 'asc' },
     {
-      label: 'Highest Loan',
+      label: 'Highest loan',
       field: 'loan',
       direction: 'desc',
     },
     {
-      label: 'Lowest Loan',
+      label: 'Lowest loan',
       field: 'loan',
       direction: 'asc',
     },
     {
-      label: '↓ ∆ Last Trade',
+      label: '↓ ∆ Last bet',
       field: 'priceDiff',
       direction: 'desc',
       hiddenUntilSorted: true,
     },
     {
-      label: '↑ ∆ Last Trade',
+      label: '↑ ∆ Last bet',
       field: 'priceDiff',
       direction: 'asc',
       hiddenUntilSorted: true,
@@ -304,7 +304,7 @@ export function UserBetsTable(props: { user: User }) {
                   <MenuButton className="bg-canvas-0 border-ink-200 hover:bg-canvas-50 inline-flex h-full w-32 items-center justify-between rounded-md border px-3 py-1.5 text-sm shadow-xs">
                     <span>
                       {showLimitOrders
-                        ? 'Limit Orders'
+                        ? 'Limit orders'
                         : filterOptions.find((opt) => opt.value === filter)?.label || 'Filter'}
                     </span>
                     <ChevronDownIcon className="ml-2 h-4 w-4" />
@@ -452,8 +452,8 @@ const NoBets = ({ user }: { user: User }) => {
   return (
     <>
       {user.id === me?.id && (
-        <Link href="/home" className="text-primary-500 mt-2 hover:underline">
-          Find a question to trade on!
+        <Link href="/" className="text-primary-500 mt-2 hover:underline">
+          Find a market to bet on
         </Link>
       )}
     </>
@@ -464,23 +464,23 @@ const availableColumns: { value: BetSort; label: string; tooltip?: string }[] = 
   { value: 'position', label: 'Position' },
   { value: 'profit', label: 'Profit' },
   { value: 'profitPercent', label: 'Profit %' },
-  { value: 'day', label: '1d Profit' },
-  { value: 'dayPctChange', label: '1d Profit %' },
-  { value: 'week', label: '1w Profit' },
-  { value: 'closeTime', label: 'Close Time' },
-  { value: 'costBasis', label: 'Cost Basis' },
+  { value: 'day', label: '1d profit' },
+  { value: 'dayPctChange', label: '1d profit %' },
+  { value: 'week', label: '1w profit' },
+  { value: 'closeTime', label: 'Close time' },
+  { value: 'costBasis', label: 'Spent' },
   {
     value: 'loan',
     label: 'Loan',
     tooltip: 'Outstanding loan amount on this position',
   },
-  { value: 'dayPriceChange', label: '1d Price' },
-  { value: 'volume24h', label: '1d Volume' },
+  { value: 'dayPriceChange', label: '1d chance' },
+  { value: 'volume24h', label: '1d volume' },
   { value: 'liquidity', label: 'Liquidity' },
   {
     value: 'priceDiff',
-    label: 'Last Trade ∆',
-    tooltip: 'Percent change in market probability since your last trade',
+    label: 'Last bet ∆',
+    tooltip: 'Percent change in the market’s chance since your last bet',
   },
 ]
 
@@ -612,7 +612,7 @@ function BetsTable(props: {
           </MenuButton>
           <MenuItems className="bg-canvas-0 border-ink-200 absolute right-0 z-20 mt-1 h-80 w-48 overflow-y-auto rounded-md border shadow-lg">
             <div className="border-ink-200 border-b px-4 py-2 text-xs font-semibold">
-              Customize Columns
+              Customize columns
             </div>
             {availableColumns.map((column) => (
               <MenuItem key={column.value}>
@@ -743,17 +743,12 @@ function BetsTable(props: {
                           <RelativeTimestamp
                             time={metric.lastBetTime}
                             className="text-ink-500 -ml-1 text-sm"
-                            shortened
                           />
                         </span>
                         {sortOption.field === 'closeTime' && closeDate ? (
                           <span className="text-ink-500 ml-1 whitespace-nowrap">
                             • {closeDate < Date.now() ? 'closed' : 'closes in'}{' '}
-                            <RelativeTimestamp
-                              time={closeDate}
-                              className="text-ink-500"
-                              shortened
-                            />
+                            <RelativeTimestamp time={closeDate} className="text-ink-500" />
                           </span>
                         ) : null}
                       </div>
@@ -945,7 +940,6 @@ function BetsTable(props: {
                                     <RelativeTimestamp
                                       time={closeDate}
                                       className="text-ink-900 font-semibold"
-                                      shortened
                                     />
                                   ) : (
                                     'No close'
@@ -1178,7 +1172,7 @@ function BetsTableHeaders(props: {
           'bg-canvas-0 sticky left-0 z-10'
         )}
       >
-        Question
+        Market
       </div>
 
       {/* Data columns headers container */}

@@ -45,7 +45,7 @@ export function ContractDescription(props: {
       ) : empty && isCreator && hasCriteria ? (
         <Row className="flex-wrap items-center justify-between gap-2">
           <p className="text-ink-700">
-            No rules yet. Say what counts as each outcome, so Members know what they’re betting on.
+            No rules yet. Say what counts as each outcome, so members know what they’re betting on.
           </p>
           <Button size="xs" color="indigo-outline" onClick={() => setEditing(true)}>
             Add rules

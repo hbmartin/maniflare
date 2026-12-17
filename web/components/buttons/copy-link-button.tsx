@@ -44,7 +44,7 @@ export function CopyLinkOrShareButton(props: {
     const link = getUrl?.() || url
     if (!link) return
     copyToClipboard(link)
-    toast.success('Link copied!')
+    toast.success('Link copied')
     trackShareEvent(eventTrackingName, link, trackingInfo)
   }
 
@@ -100,7 +100,7 @@ export const CopyLinkRow = (props: {
     setTimeout(() => setBgPressed(false), 300)
     setTimeout(() => setIconPressed(false), 1000)
     copyToClipboard(url)
-    toast.success('Link copied!')
+    toast.success('Link copied')
 
     trackShareEvent(eventTrackingName, url)
   }
@@ -137,7 +137,7 @@ export function SimpleCopyTextButton(props: {
   const onClick = () => {
     if (!text) return
     copyToClipboard(text)
-    toast.success('Link copied!')
+    toast.success('Link copied')
     track(eventTrackingName, { text })
   }
 

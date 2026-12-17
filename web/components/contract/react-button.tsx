@@ -275,7 +275,7 @@ function UserReactedFullList(props: {
             {titleName
               ? titleName
               : contentType === 'contract'
-                ? 'this question'
+                ? 'this market'
                 : `this ${contentType}`}
           </span>
         </span>

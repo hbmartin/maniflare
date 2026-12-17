@@ -92,7 +92,7 @@ export function DailyFreeLoanModal(props: {
                   alreadyClaimedToday ? 'text-ink-900' : 'text-white drop-shadow-xs'
                 )}
               >
-                Daily Loan
+                Daily loan
               </h2>
               <p
                 className={clsx('text-sm', alreadyClaimedToday ? 'text-ink-600' : 'text-white/80')}
@@ -108,7 +108,7 @@ export function DailyFreeLoanModal(props: {
           <Row className="gap-4">
             <Col className="flex-1 items-center gap-1 rounded-lg bg-linear-to-br from-green-50 to-emerald-50 p-3 dark:from-green-900/20 dark:to-emerald-900/20">
               <span className="text-xs font-medium text-green-600 dark:text-green-400">
-                CLAIMED TODAY
+                Claimed today
               </span>
               <span className="text-xl font-bold text-green-700 dark:text-green-300">
                 {formatMoney(todaysClaim)}
@@ -116,7 +116,7 @@ export function DailyFreeLoanModal(props: {
             </Col>
             <Col className="flex-1 items-center gap-1 rounded-lg bg-linear-to-br from-blue-50 to-indigo-50 p-3 dark:from-blue-900/20 dark:to-indigo-900/20">
               <span className="text-xs font-medium text-blue-600 dark:text-blue-400">
-                TOTAL LOAN
+                Total loan
               </span>
               <span className="text-xl font-bold text-blue-700 dark:text-blue-300">
                 {formatMoney(totalLoan)}
@@ -142,7 +142,7 @@ export function DailyFreeLoanModal(props: {
               <span className="inline-flex items-center gap-1">
                 <GiTwoCoins className="inline h-4 w-4" /> coins
               </span>{' '}
-              on the stats bar to claim!
+              on the stats bar to claim.
             </p>
           </div>
         )}
@@ -158,18 +158,18 @@ export function DailyFreeLoanModal(props: {
                 </>
               ) : noEligiblePositions ? (
                 <>
-                  📊 Invest in{' '}
+                  📊 Hold positions in{' '}
                   <Tooltip text="Listed, ranked markets with 10+ traders that are 24+ hours old">
                     <span className="cursor-help underline decoration-dotted">
                       eligible markets
                     </span>
                   </Tooltip>{' '}
-                  to start earning daily loans!
+                  to start earning daily loans.
                 </>
               ) : alreadyClaimedToday ? (
-                <>🌙 Next loan available after midnight PT</>
+                <>🌙 Next loan available tomorrow</>
               ) : (
-                <>⏰ Come back tomorrow!</>
+                <>⏰ Come back tomorrow.</>
               )}
             </p>
           </div>

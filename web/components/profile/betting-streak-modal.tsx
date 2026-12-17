@@ -38,19 +38,19 @@ export function BettingStreakModal(props: {
         <span className={clsx('text-8xl', getEmojiStyle())}>{showFrozen ? '🧊' : '🔥'}</span>
         {showFrozen && (
           <Col className="gap-2 text-center">
-            <span className="font-bold text-blue-500">Your streak was frozen! 🧊</span>
+            <span className="font-bold text-blue-500">Your streak was frozen 🧊</span>
             <span className="ml-2">
               A streak freeze was used to protect your {currentUser?.currentBettingStreak ?? 0}-day
-              streak. Make a prediction today to keep it going!
+              streak. Make a prediction today to keep it going.
             </span>
           </Col>
         )}
         {missingStreak && !showFrozen && (
           <Col className={' gap-2 text-center'}>
-            <span className={'font-bold'}>You haven't predicted yet today!</span>
+            <span className={'font-bold'}>You haven't predicted yet today</span>
             <span className={'ml-2'}>
-              If the fire icon is gray, this means you haven't predicted yet today. Get out there
-              and make a prediction!
+              If the fire icon is gray, this means you haven't predicted yet today. Make a
+              prediction to keep your streak going.
             </span>
           </Col>
         )}
@@ -59,7 +59,7 @@ export function BettingStreakModal(props: {
           <span className={'text-primary-700'}>• What are they?</span>
           <span className={'ml-2'}>
             Your streak counts the consecutive days on which you've made at least one prediction.
-            Predict every day to keep it going!
+            Predict every day to keep it going.
           </span>
           <span className={'text-primary-700'}>• Can I save my streak if I forget?</span>
           <span className={'ml-2'}>

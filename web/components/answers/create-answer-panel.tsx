@@ -225,7 +225,7 @@ export function SearchCreateAnswerPanel(props: {
               size="sm"
               text={`This sets the default sort order to ${
                 SORTS.find((s) => s.value === sort)?.label
-              } for all users`}
+              } for everyone`}
               tooltipParams={{ placement: 'bottom' }}
             />
           </div>

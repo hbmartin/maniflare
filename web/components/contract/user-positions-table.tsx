@@ -380,7 +380,7 @@ export const UserPositionsTable = memo(function UserPositionsTableContent(props:
         <Row className={'mb-2 mt-1 items-center justify-between gap-2'}>
           <Row className={'font-semibold '}>
             {sortBy === 'profit' ? (
-              <span className="text-ink-600">Overall Profit</span>
+              <span className="text-ink-600">Overall profit</span>
             ) : answers.length >= 4 ? (
               <Select
                 className="h-9 w-full max-w-sm"
@@ -773,7 +773,7 @@ const PositionRow = memo(function PositionRow(props: {
                 if (position.maxSharesOutcome === 'YES') {
                   return (
                     <Row className="justify-between">
-                      <span className="text-ink-500">Avg price</span>
+                      <span className="text-ink-500">Avg chance</span>
                       <span>{Math.round(yesPrice * 100)}%</span>
                     </Row>
                   )
@@ -781,11 +781,11 @@ const PositionRow = memo(function PositionRow(props: {
                 return (
                   <>
                     <Row className="justify-between">
-                      <span className="text-ink-500">Avg price</span>
+                      <span className="text-ink-500">Avg chance</span>
                       <span>{Math.round(yesPrice * 100)}%</span>
                     </Row>
                     <Row className="justify-between">
-                      <span className="text-ink-500">Avg price (N)</span>
+                      <span className="text-ink-500">Avg chance (N)</span>
                       <span>{Math.round(noPrice * 100)}%</span>
                     </Row>
                   </>
@@ -793,28 +793,24 @@ const PositionRow = memo(function PositionRow(props: {
               })()}
             {position.lastBetTime && (
               <Row className="justify-between">
-                <span className="text-ink-500">Last trade</span>
-                <RelativeTimestamp
-                  shortened
-                  time={position.lastBetTime}
-                  className="text-ink-1000 ml-0!"
-                />
+                <span className="text-ink-500">Last bet</span>
+                <RelativeTimestamp time={position.lastBetTime} className="text-ink-1000 ml-0!" />
               </Row>
             )}
             {position.lastProb != null &&
               (position.maxSharesOutcome === 'YES' ? (
                 <Row className="justify-between">
-                  <span className="text-ink-500">Last trade prob</span>
+                  <span className="text-ink-500">Chance at last bet</span>
                   <span>{Math.round(position.lastProb * 100)}%</span>
                 </Row>
               ) : (
                 <>
                   <Row className="justify-between">
-                    <span className="text-ink-500">Last trade prob</span>
+                    <span className="text-ink-500">Chance at last bet</span>
                     <span>{Math.round(position.lastProb * 100)}%</span>
                   </Row>
                   <Row className="justify-between">
-                    <span className="text-ink-500">Last trade prob (N)</span>
+                    <span className="text-ink-500">Chance at last bet (N)</span>
                     <span>{Math.round((1 - position.lastProb) * 100)}%</span>
                   </Row>
                 </>
@@ -826,7 +822,7 @@ const PositionRow = memo(function PositionRow(props: {
             className="text-primary-600 hover:bg-primary-100 flex w-fit cursor-pointer items-center gap-2 rounded-md py-1 text-sm font-medium transition-colors"
           >
             <FaArrowTrendUp className="h-4 w-4" />
-            Graph trades
+            Graph bets
           </button>
         </Col>
       )}

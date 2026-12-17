@@ -3,7 +3,6 @@ import { ContractToken, OutcomeType } from 'common/contract'
 import { groupBy } from 'lodash'
 import { groupPath } from './group'
 import type { league_user_info } from './leagues'
-import { PAST_BET } from './user'
 import type { notification_preference } from './user-notification-preferences'
 
 export type NotificationGroup = {
@@ -154,120 +153,120 @@ type notification_descriptions = {
 }
 export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
   all_answers_on_my_markets: {
-    simple: 'Answers on your questions',
-    detailed: 'Answers on your own questions',
-    verb: 'answered your question',
+    simple: 'Answers on your markets',
+    detailed: 'Answers on markets you created',
+    verb: 'answered your market',
   },
   all_comments_on_my_markets: {
-    simple: 'Comments on your questions',
-    detailed: 'Comments on your own questions',
+    simple: 'Comments on your markets',
+    detailed: 'Comments on markets you created',
     verb: 'commented on your market',
   },
   betting_streaks: {
-    simple: `Prediction streak expirations`,
-    detailed: `Expiration notices for prediction streaks made over consecutive days`,
+    simple: 'Betting streak endings',
+    detailed: 'When the streak of days you have bet in is about to end',
   },
   all_answers_on_watched_markets: {
     simple: 'All new answers',
-    detailed: "All new answers on questions you're watching",
+    detailed: "All new answers on markets you're watching",
   },
   quest_payout: {
-    simple: `Quest completion rewards`,
-    detailed: `Bonuses paid out for completing quests`,
+    simple: 'Quest bonuses',
+    detailed: 'Bonuses paid out for completing quests',
   },
   liquidity_returned: {
     simple: 'Your liquidity was returned',
-    detailed: 'When a question creator withdraws liquidity and your share of it is returned to you',
+    detailed: 'When a market creator withdraws liquidity and your share of it is returned to you',
   },
   contract_from_followed_user: {
-    simple: 'New questions from users you follow',
-    detailed: 'New questions from users you follow',
+    simple: 'New markets from members you follow',
+    detailed: 'New markets from members you follow',
   },
   limit_order_fills: {
     simple: 'Limit order fills, expirations, and cancellations',
     detailed: 'When your limit order fills, cancels, or expires',
   },
   loan_income: {
-    simple: 'Automatic loans from your predictions in unresolved questions',
-    detailed: 'Automatic loans from your predictions that are locked in unresolved questions',
+    simple: 'Loans on your positions in unresolved markets',
+    detailed: 'Automatic loans on the mana in your positions in unresolved markets',
   },
 
   on_new_follow: {
-    simple: 'A user followed you',
-    detailed: 'A user followed you',
+    simple: 'A Member followed you',
+    detailed: 'A Member followed you',
   },
   probability_updates_on_watched_markets: {
-    simple: 'Large changes in probability on questions that you watch',
-    detailed: 'Large changes in probability on questions that you watch',
+    simple: 'Large changes in chance on markets you watch',
+    detailed: 'Large changes in chance on markets you watch',
   },
   resolutions_on_watched_markets: {
-    simple: 'All question resolutions',
-    detailed: "All resolutions on questions that you're watching",
+    simple: 'All market resolutions',
+    detailed: "All resolutions of markets you're watching",
   },
   resolutions_on_watched_markets_with_shares_in: {
-    simple: `Only question resolutions that you've ${PAST_BET}`,
-    detailed: `Only resolutions of questions you're watching and that you've ${PAST_BET}`,
+    simple: "Only resolutions of markets you've bet on",
+    detailed: "Only resolutions of markets you're watching and have bet on",
   },
   subsidized_your_market: {
-    simple: 'Your question was subsidized',
-    detailed: 'When someone subsidizes your market',
+    simple: 'Liquidity added to your market',
+    detailed: 'When someone adds liquidity to your market',
   },
   tagged_user: {
-    simple: 'A user tagged you',
-    detailed: 'When another use tags you',
-    verb: 'tagged you',
+    simple: 'A Member mentioned you',
+    detailed: 'When another member mentions you',
+    verb: 'mentioned you',
   },
   tagged_all_traders: {
-    simple: 'A question creator tagged all traders (@traders)',
-    detailed: 'When a question creator or mod tags everyone who traded on a question with @traders',
-    verb: 'tagged all traders',
+    simple: 'A market creator mentioned everyone who bet (@traders)',
+    detailed: 'When a market creator or Mod mentions everyone who bet on a market with @traders',
+    verb: 'mentioned everyone who bet',
   },
   league_changed: {
     simple: 'Your league changed',
     detailed: 'When you join, move up, or move down a league',
   },
   unique_bettors_on_your_contract: {
-    simple: 'Unique predictors on your questions',
-    detailed: 'Bonuses for unique predictors on your questions',
+    simple: 'New traders on your markets',
+    detailed: 'Bonuses when members bet on your market for the first time',
   },
   your_contract_closed: {
-    simple: 'Your question has closed and you need to resolve it (necessary)',
-    detailed: 'Your question has closed and you need to resolve it (necessary)',
+    simple: 'Your market has closed and needs your answer (always on)',
+    detailed: 'Your market has closed and needs your answer (always on)',
     necessary: true,
   },
   all_comments_on_watched_markets: {
     simple: 'All new comments',
-    detailed: 'All new comments on questions you follow',
+    detailed: 'All new comments on markets you follow',
   },
   all_comments_on_contracts_with_shares_in_on_watched_markets: {
-    simple: `Only on questions you've ${PAST_BET}`,
-    detailed: `Comments on questions that you're watching and you've ${PAST_BET}`,
+    simple: "Only on markets you've bet on",
+    detailed: "Comments on markets you're watching and have bet on",
   },
   all_replies_to_my_comments_on_watched_markets: {
     simple: 'Only replies to your comments',
-    detailed: "Only replies to your comments on questions you're watching",
+    detailed: "Only replies to your comments on markets you're watching",
     verb: 'replied to you',
   },
   all_replies_to_my_answers_on_watched_markets: {
     simple: 'Only replies to your answers',
-    detailed: "Only replies to your answers on questions you're watching",
+    detailed: "Only replies to your answers on markets you're watching",
     verb: 'replied to you',
   },
   opt_out_all: {
-    simple: 'Opt out of all notifications (excludes when your questions close)',
-    detailed: 'Opt out of all notifications excluding your own question closure notifications',
+    simple: 'Turn off all notifications (except when your markets close)',
+    detailed: 'Turn off all notifications except when your own markets close',
   },
   user_liked_your_content: {
     simple: 'Likes',
-    detailed: 'A user liked your content',
+    detailed: 'A Member liked something you wrote',
   },
   bounty_awarded: {
     simple: 'Bounties you receive',
     detailed: 'When the creator awards you a bounty for your comment',
   },
   bounty_added: {
-    simple: 'Bounties added to your question',
-    detailed: 'When another user adds a bounty to your question',
+    simple: 'Bounties added to your market',
+    detailed: 'When another member adds a bounty to your market',
   },
   bounty_canceled: {
     simple: 'A bounty you follow is canceled',
@@ -275,11 +274,11 @@ export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
   },
   all_votes_on_watched_markets: {
     simple: 'Votes on polls you follow',
-    detailed: 'When a user votes on a poll you follow',
+    detailed: 'When a member votes on a poll you follow',
   },
   vote_on_your_contract: {
     simple: 'Votes on your polls',
-    detailed: 'When a user votes on a poll you created',
+    detailed: 'When a member votes on a poll you created',
   },
   poll_close_on_watched_markets: {
     simple: 'Polls you follow close',
@@ -290,20 +289,20 @@ export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
     detailed: 'When a poll you created closes',
   },
   review_on_your_market: {
-    simple: 'Reviews on your questions',
-    detailed: 'When a user reviews your question after resolution',
+    simple: 'Reviews on your markets',
+    detailed: 'When a member reviews your market after it resolves',
   },
   review_updated_on_your_market: {
-    simple: 'Review updates on your questions',
-    detailed: 'When a user updates their review on your question',
+    simple: 'Review updates on your markets',
+    detailed: 'When a member updates their review of your market',
   },
   airdrop: {
-    simple: 'You received a gift of mana',
-    detailed: 'Manifold has sent you a gift of mana',
+    simple: 'You received mana from the club',
+    detailed: 'The Admins sent mana to members',
   },
   market_movements: {
     simple: 'Market movements',
-    detailed: 'When the probability of a market that you follow changes by a large amount',
+    detailed: 'When the chance on a market you follow changes by a large amount',
   },
   market_follows: {
     simple: 'Someone followed your market',
@@ -312,7 +311,7 @@ export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
   },
   invitation_nominated: {
     simple: 'Someone was nominated for an invitation',
-    detailed: 'A User asked the Admins to invite someone (sent to Admins only)',
+    detailed: 'A Member asked the Admins to invite someone (sent to Admins only)',
     verb: 'nominated someone for an invitation',
   },
   invitee_joined: {
@@ -322,7 +321,7 @@ export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
   },
   admin: {
     simple: 'Admin notifications',
-    detailed: 'Notifications from the Manifold team',
+    detailed: 'Notifications from the Admins',
   },
 }
 

@@ -67,7 +67,7 @@ export default function MyBetsPage(props: PageProps | { failed: true }) {
   const router = useRouter()
   return (
     <Page trackPageView="my bets" className="px-4 pb-10 pt-4 sm:px-6 lg:pt-8" hideFooter>
-      <SEO title="My bets" description="Track your bets, orders and markets." shouldIgnore />
+      <SEO title="My bets" description="Track your bets, limit orders and markets." shouldIgnore />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-[28px] font-bold leading-tight tracking-tight sm:text-4xl">My bets</h1>
         <Link
@@ -75,7 +75,7 @@ export default function MyBetsPage(props: PageProps | { failed: true }) {
           prefetch={false}
           className="text-primary-700 group flex min-h-11 items-center gap-1.5 font-semibold hover:underline"
         >
-          Portfolio
+          Balance & net worth
           <ArrowRightIcon
             className="h-4 w-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
             aria-hidden
@@ -101,9 +101,9 @@ export default function MyBetsPage(props: PageProps | { failed: true }) {
       )}
       <div className="border-ink-200 mt-6 flex flex-wrap gap-x-5 border-t pt-2">
         {[
-          ['Advanced trades', 'trades'],
+          ['Bet history', 'trades'],
           ['Balance log', 'balance-changes'],
-          ['Payments', 'payments'],
+          ['Transfers', 'payments'],
         ].map(([label, tab]) => (
           <Link
             key={tab}
@@ -184,8 +184,8 @@ function BetDashboard({ auth, view, snapshot }: PageProps) {
           <dt className="text-ink-700 flex items-center text-sm font-semibold">
             Net worth
             <InfoTip title="Net worth">
-              Your balance plus the estimated value of your shares, after loans. This changes as
-              market prices move.
+              Your balance plus the value of your positions, minus loans. This changes as market
+              chances move.
             </InfoTip>
           </dt>
           <dd className="text-primary-700 text-2xl font-bold tabular-nums leading-tight tracking-tight wrap-anywhere sm:text-3xl">
@@ -320,19 +320,19 @@ function BetList(props: {
               : view === 'created'
                 ? 'markets & drafts'
                 : filtered.length === 1
-                  ? 'open order'
-                  : 'open orders'}
+                  ? 'open limit order'
+                  : 'open limit orders'}
           </span>
           {positions && (
             <InfoTip title="Profit">
               Profit includes any earlier sales and the value of your remaining shares, minus what
-              you spent. Open bets are estimates at current prices. Selling can move the price.
+              you spent. Open bets are estimates at current chances. Selling can move the chance.
               Cancelled bets count as zero profit.
             </InfoTip>
           )}
           {view === 'orders' && (
             <InfoTip title="Limit orders">
-              An order waits for the YES probability you set. It can fill in parts. Cancelling stops
+              A limit order waits for the YES chance you set. It can fill in parts. Cancelling stops
               only the unfilled portion.
             </InfoTip>
           )}
@@ -394,14 +394,14 @@ function BetList(props: {
 function EmptyBets({ view, user }: { view: BetView; user: User }) {
   const message = {
     open: user.lastBetTime ? 'No open bets' : 'Your first bet will appear here',
-    orders: 'No open orders',
+    orders: 'No open limit orders',
     created: 'No markets or drafts yet',
     settled: 'No settled bets yet',
   }
   const hints = {
     open: 'Choose a market and make a prediction to track it here.',
-    orders: 'Set a limit order on a market to buy only at a price you choose.',
-    created: 'Start a question for the club or save a draft to finish later.',
+    orders: 'Set a limit order on a market to buy only at a chance you choose.',
+    created: 'Start a market for the club or save a draft to finish later.',
     settled: 'See your final profit here when a market resolves or you sell all your shares.',
   }
   const create = view === 'created' && !user.isBannedFromPosting
@@ -413,7 +413,7 @@ function EmptyBets({ view, user }: { view: BetView; user: User }) {
       <h2 className="mt-4 text-xl font-bold leading-tight">{message[view]}</h2>
       <p className="text-ink-600 mt-1">{hints[view]}</p>
       <Link
-        href={create ? '/create' : '/home'}
+        href={create ? '/create' : '/'}
         prefetch={false}
         className="bg-primary-500 hover:bg-primary-solid-hover mt-5 inline-flex min-h-11 items-center rounded-xl px-5 font-semibold text-white motion-safe:transition-colors"
       >

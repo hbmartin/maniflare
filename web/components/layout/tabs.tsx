@@ -11,7 +11,7 @@ import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-i
 import { useEvent } from 'client-common/hooks/use-event'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 
-type Tab = {
+export type Tab = {
   title: string
   titleElement?: ReactNode
   content: ReactNode

@@ -101,7 +101,7 @@ export function ReplyToBetRow(props: {
               contract={contract}
               truncate="short"
             />{' '}
-            at {formatPercent(betLimitProb)} order
+            limit order at {formatPercent(betLimitProb)}
           </>
         ) : (
           <>
@@ -118,7 +118,7 @@ export function ReplyToBetRow(props: {
         {clearReply && (
           <button
             type="button"
-            aria-label="Stop replying to this trade"
+            aria-label="Stop replying to this bet"
             onClick={clearReply}
             className={
               'bg-canvas-0 text-ink-500 hover:text-ink-600 absolute -right-2 -top-1.5 rounded-full'

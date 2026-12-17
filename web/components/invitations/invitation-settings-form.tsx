@@ -12,8 +12,8 @@ import { api } from 'web/lib/api/api'
 
 const POLICY_LABELS: Record<InvitationPolicy, string> = {
   admins: 'Admins only',
-  users: 'Any User',
-  approval: 'Any User, with an Admin’s approval',
+  users: 'Any member',
+  approval: 'Any member, with an Admin’s approval',
 }
 
 // The Admins' Invitation policy and the starting Mana of the Invitations
@@ -104,8 +104,8 @@ export function InvitationSettingsForm(props: {
           </Button>
         </div>
         <p className="text-ink-500 text-xs">
-          Mods can always invite. Invitations from Mods and Users, and approved nominations, start
-          their User with this amount and no role.
+          Mods can always invite. Invitations from Mods and members, and approved nominations, start
+          the new member with this amount and no role.
         </p>
         {message && (
           <p role="status" className="text-ink-600 text-sm">

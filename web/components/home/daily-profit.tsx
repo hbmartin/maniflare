@@ -5,7 +5,7 @@ import { TrendingUpIcon } from '@heroicons/react/outline'
 import { User } from 'common/user'
 import { withTracking } from 'web/lib/service/analytics'
 import { Row } from 'web/components/layout/row'
-import { MINUS, formatMoney, formatNumber, shortFormatNumber } from 'common/util/format'
+import { formatMoney, formatNumber, shortFormatNumber } from 'common/util/format'
 import { shortenNumber } from 'common/util/formatNumber'
 import { ContractMetric } from 'common/contract-metric'
 import { CPMMContract, MarketContract } from 'common/contract'
@@ -16,7 +16,7 @@ import { ContractMention } from 'web/components/contract/contract-mention'
 import { dailyStatsClass } from 'web/components/home/daily-stat-style'
 import { Pagination } from 'web/components/widgets/pagination'
 import { getFormattedMappedValue } from 'common/pseudo-numeric'
-import { ENV_CONFIG, TRADE_TERM } from 'common/envs/constants'
+import { TRADE_TERM } from 'common/envs/constants'
 import { isBusyError } from 'common/api/utils'
 import { api } from 'web/lib/api/api'
 import { APIResponse } from 'common/api/schema'
@@ -58,11 +58,6 @@ function formatSnapshotNumber(amount: number) {
   return formatNumber(amount || 0, {
     maximumFractionDigits: SNAPSHOT_PRECISION,
   })
-}
-
-function formatSnapshotMana(amount: number) {
-  const sign = amount < 0 ? MINUS : ''
-  return sign + ENV_CONFIG.moneyMoniker + formatSnapshotNumber(Math.abs(amount))
 }
 
 // Module-level so remounts (navigation, StrictMode) share one request per user
@@ -280,11 +275,11 @@ function DailyProfitModal(props: {
             {/* Net Worth */}
             <Col className="gap-1">
               <span className="text-ink-500 text-xs font-medium uppercase tracking-wider">
-                Net Worth
+                Net worth
               </span>
               <span className="text-ink-1000 text-3xl font-semibold tabular-nums tracking-tight sm:text-4xl">
                 {breakdown
-                  ? formatSnapshotMana(breakdown.total)
+                  ? formatMoney(breakdown.total)
                   : netWorth === undefined
                     ? '—'
                     : formatMoney(netWorth)}
@@ -332,11 +327,11 @@ function DailyProfitModal(props: {
             <dl className="text-ink-600 mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
               <div className="flex gap-1">
                 <dt>Balance at last refresh</dt>
-                <dd>{formatSnapshotMana(breakdown.balance)}</dd>
+                <dd>{formatMoney(breakdown.balance)}</dd>
               </div>
               <div className="flex gap-1">
                 <dt>Position value after loans</dt>
-                <dd>{formatSnapshotMana(breakdown.manaInvestmentValue)}</dd>
+                <dd>{formatMoney(breakdown.manaInvestmentValue)}</dd>
               </div>
             </dl>
           )}
@@ -420,7 +415,7 @@ function ProfitChangeTable(props: {
         <div className="bg-ink-100 mb-4 rounded-full p-4">
           <TrendingUpIcon className="text-ink-400 h-8 w-8" />
         </div>
-        <p className="text-ink-600 text-center font-medium">No profit changes yet</p>
+        <p className="text-ink-600 text-center font-medium">No position changes yet</p>
         <p className="text-ink-500 mt-1 text-center text-sm">
           Make some {TRADE_TERM}s and check back later
         </p>

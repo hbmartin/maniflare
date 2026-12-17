@@ -22,7 +22,7 @@ async function listReady(page: Page) {
         el.textContent?.includes(title)
       )
       return (
-        location.pathname === '/home' &&
+        location.pathname === '/' &&
         row &&
         row.getBoundingClientRect().height > 0 &&
         row.textContent?.includes('%') &&
@@ -42,7 +42,7 @@ async function journey(page: Page) {
   }
   page.on('request', count)
   const start = performance.now()
-  await page.goto('/home', { waitUntil: 'commit' })
+  await page.goto('/', { waitUntil: 'commit' })
   await listReady(page)
   const list = performance.now()
   page.off('request', count)
@@ -58,7 +58,7 @@ async function journey(page: Page) {
   await page.getByText(target, { exact: true }).first().click({ timeout: 10000 })
   await page.waitForFunction(
     (title) =>
-      location.pathname !== '/home' &&
+      location.pathname !== '/' &&
       document.body.innerText.includes(title) &&
       /\d+%/.test(document.body.innerText) &&
       Array.from(document.querySelectorAll('button')).some(

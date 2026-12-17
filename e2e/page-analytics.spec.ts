@@ -63,10 +63,10 @@ test('page trackers never see a Mana Link or sign-in', async ({ page, baseURL })
     return route.fulfill({ contentType: 'text/javascript', body: STAND_IN })
   })
 
-  const home = await page.goto('/home')
+  const home = await page.goto('/')
   expect(home?.headers()['referrer-policy']).toBe('strict-origin-when-cross-origin')
   await expect.poll(() => beacons).toBe(2)
-  await expect.poll(async () => (await seen(page)).map(({ address }) => address)).toContain('/home')
+  await expect.poll(async () => (await seen(page)).map(({ address }) => address)).toContain('/')
 
   // A client-side navigation to the link loads it as a new document.
   await mark(page)
@@ -82,8 +82,8 @@ test('page trackers never see a Mana Link or sign-in', async ({ page, baseURL })
 
   // A document that opened on the link loads no beacon, even after leaving it.
   await mark(page)
-  await navigate(page, '/home')
-  await expect(page).toHaveURL(/\/home$/)
+  await navigate(page, '/')
+  await expect(page).toHaveURL((url) => url.pathname === '/')
   expect(await marked(page)).toBe(true)
   // Back to the link reloads it too.
   await page.goBack()
@@ -97,7 +97,7 @@ test('page trackers never see a Mana Link or sign-in', async ({ page, baseURL })
   expect(beacons).toBe(2)
 
   // Keep a rejected cookie present so the SSR page runs past the Worker gate.
-  await page.goto('/home')
+  await page.goto('/')
   await expect.poll(() => beacons).toBe(4)
   await mark(page)
   await page.context().clearCookies()

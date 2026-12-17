@@ -11,13 +11,13 @@ export default function LivePage() {
     <Page trackPageView={'live page'}>
       <SEO
         title="Live"
-        description={`Watch all site activity live, including ${TRADE_TERM}s, comments, and new questions.`}
+        description={`Watch all club activity live, including ${TRADE_TERM}s, comments, and new markets.`}
         url="/live"
       />
 
       <Col className="w-full max-w-3xl gap-4 self-center sm:pb-4">
         <span className="text-primary-700 line-clamp-1 shrink px-1 pt-1 text-2xl">
-          {topic ? topic.name : 'Site'} activity feed
+          {topic ? topic.name : 'Club'} activity feed
         </span>
         <ActivityLog
           count={30}

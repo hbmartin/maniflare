@@ -644,7 +644,7 @@ function NextMarketRow(props: {
         )}
       </Col>
       {completed ? (
-        <span className="text-ink-500 shrink-0 text-xs">Traded ✓</span>
+        <span className="text-ink-500 shrink-0 text-xs">Bet placed ✓</span>
       ) : isBinary && yesProb !== undefined ? (
         <Row className="shrink-0 gap-1">
           <Button

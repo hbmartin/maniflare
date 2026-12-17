@@ -4,8 +4,8 @@ import dayjs from 'dayjs'
 import duration from 'dayjs/plugin/duration'
 import { Row } from '../layout/row'
 import { Contract } from 'common/contract'
-import { DateTimeTooltip } from '../widgets/datetime-tooltip'
-import { fromNow, getLocalTimezoneShort } from 'client-common/lib/time'
+import { formatFullDateTime } from 'common/util/dates'
+import { DeadlineText, useHasPassed } from '../widgets/countdown'
 import { useState } from 'react'
 import { Button } from 'web/components/buttons/button'
 import { Modal } from 'web/components/layout/modal'
@@ -21,6 +21,7 @@ import { MdLockClock } from 'react-icons/md'
 import { MOD_ACTION_TEXT_CLASS } from '../moderation/mod-action'
 import { UserHovercard } from '../user/user-hovercard'
 import { useDisplayUserById } from 'web/hooks/use-users'
+import { browserTimezone } from 'web/lib/member-timezone'
 
 dayjs.extend(duration)
 
@@ -82,11 +83,7 @@ export function CloseDate(props: {
   const { closeTime, contract, editable, modAction } = props
 
   const [isEditingCloseTime, setIsEditingCloseTime] = useState(false)
-  const dayJsCloseTime = dayjs(closeTime)
-  const dayJsNow = dayjs()
-  const isSameYear = dayJsCloseTime.isSame(dayJsNow, 'year')
-  const isSameDay = dayJsCloseTime.isSame(dayJsNow, 'day')
-  const isSoon = dayJsCloseTime.diff(dayJsNow, 'month') < 4
+  const passed = useHasPassed(closeTime ?? 0)
   const almostForeverTime = dayjs(contract.createdTime).add(dayjs.duration(900, 'year'))
   const neverCloses =
     !closeTime ||
@@ -103,23 +100,14 @@ export function CloseDate(props: {
           <div className="text-ink-500">Never closes</div>
         ) : (
           closeTime && (
-            <DateTimeTooltip
-              text={closeTime <= Date.now() ? 'Closed on ' : 'Closes on '}
-              time={closeTime}
-              placement="bottom-end"
-              className="flex flex-nowrap items-center gap-1 whitespace-nowrap"
-            >
-              {dayjs().isBefore(closeTime) ? (
-                <FaClock className="text-ink-500 h-3.5 w-3.5" />
+            <Row className="flex-nowrap items-center gap-1 whitespace-nowrap">
+              {passed ? (
+                <MdLockClock className="text-ink-500 h-5 w-5" aria-hidden />
               ) : (
-                <MdLockClock className="text-ink-500 h-5 w-5" />
+                <FaClock className="text-ink-500 h-3.5 w-3.5" aria-hidden />
               )}
-              {isSameDay
-                ? fromNow(closeTime)
-                : isSameYear || isSoon
-                  ? dayJsCloseTime.format('MMM D')
-                  : dayJsCloseTime.format('YYYY')}
-            </DateTimeTooltip>
+              <DeadlineText time={closeTime} verbs={['Closes', 'Closed']} placement="bottom-end" />
+            </Row>
           )
         )}
         {editable && (
@@ -162,7 +150,6 @@ export const EditCloseTimeModal = (props: {
   let newCloseTime = closeDate ? dayjs(`${closeDate}T${closeHoursMinutes}`).valueOf() : undefined
 
   const isPoll = contract.outcomeType === 'POLL'
-  const timezone = getLocalTimezoneShort()
   const isCurrentlyOpen = (contract.closeTime ?? Date.now() + 1) > Date.now()
   const hasChanges = newCloseTime !== closeTime
 
@@ -195,10 +182,10 @@ export const EditCloseTimeModal = (props: {
             </div>
             <Col className="gap-0.5">
               <h2 className="text-ink-900 text-lg font-semibold">
-                {isPoll ? 'Voting' : 'Trading'} close time
+                {isPoll ? 'Voting' : 'Betting'} close time
               </h2>
               <p className="text-ink-500 text-sm">
-                {isPoll ? 'Voting' : 'Trading'} will halt at this time
+                {isPoll ? 'Voting' : 'Betting'} will halt at this time
               </p>
             </Col>
           </Row>
@@ -242,17 +229,12 @@ export const EditCloseTimeModal = (props: {
               />
             </Col>
 
-            {/* Preview of selected time */}
-            {newCloseTime && (
+            {/* Preview of selected time, in the zone the inputs are in */}
+            {!!newCloseTime && (
               <div className="bg-canvas-50 text-ink-600 rounded-lg px-3 py-2 text-center text-sm">
                 {isPoll ? 'Voting closes' : 'Closes'}{' '}
                 <span className="text-ink-900 font-medium">
-                  {dayjs(newCloseTime).format('MMM D, YYYY')}
-                </span>{' '}
-                at{' '}
-                <span className="text-ink-900 font-medium">
-                  {dayjs(newCloseTime).format('h:mm A')}
-                  {timezone ? ` ${timezone}` : ''}
+                  {formatFullDateTime(newCloseTime, browserTimezone())}
                 </span>
               </div>
             )}

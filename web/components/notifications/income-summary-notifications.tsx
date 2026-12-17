@@ -202,11 +202,11 @@ export function BettingStreakExpiringNotification(props: {
         />
       }
       onClick={() => setOpen(true)}
-      subtitle={'Place a prediction in the next 3 hours to keep it.'}
+      subtitle={'Place a bet in the next 3 hours to keep it.'}
     >
       <span className="line-clamp-3">
         Don't let your <span>🔥 {streakInDays} day</span>{' '}
-        <PrimaryNotificationLink text="Prediction Streak" /> expire!
+        <PrimaryNotificationLink text="prediction streak" /> expire.
       </span>
       <BettingStreakModal isOpen={open} setOpen={setOpen} currentUser={user} />
     </NotificationFrame>
@@ -240,12 +240,12 @@ export function BettingStreakFreezeUsedNotification(props: {
           ? `You have ${freezesRemaining} streak freeze${
               freezesRemaining === 1 ? '' : 's'
             } remaining.`
-          : 'You have no streak freezes left — predict today to keep your streak!'
+          : 'You have no streak freezes left. Bet today to keep your streak.'
       }
     >
       <span className="line-clamp-3">
-        A <PrimaryNotificationLink text="Streak Freeze" /> was used to save your{' '}
-        <span>🔥 {streak} day</span> prediction streak!
+        A <PrimaryNotificationLink text="streak freeze" /> was used to save your{' '}
+        <span>🔥 {streak} day</span> prediction streak.
       </span>
       <BettingStreakModal isOpen={open} setOpen={setOpen} currentUser={user} />
     </NotificationFrame>
@@ -273,8 +273,8 @@ export function LoanIncomeNotification(props: {
       onClick={() => setOpen(true)}
     >
       <span>
-        <IncomeNotificationLabel notification={notification} /> of your invested predictions
-        returned as a{' '}
+        <IncomeNotificationLabel notification={notification} /> advanced against your open positions
+        as a{' '}
         <span>
           <PrimaryNotificationLink text="Loan" />
         </span>
@@ -336,16 +336,16 @@ export function LeagueChangedNotification(props: {
       subtitle={
         bonusAmount > 0 ? (
           <span>
-            You earned <IncomeNotificationLabel notification={notification} /> as a prize
-            {previousLeague && ` for placing Rank ${previousLeague.rank} this season`}.
+            You earned <IncomeNotificationLabel notification={notification} />
+            {previousLeague && ` for placing rank ${previousLeague.rank} this season`}.
           </span>
         ) : missedPrizeReason === 'silicon_min_mana_not_met' && previousLeague ? (
           <span>
-            You placed Rank {previousLeague.rank} this season but didn't earn the{' '}
-            {formatMoney(SILICON_PRIZE_MIN_MANA_EARNED)} minimum required for a Silicon prize.
+            You placed rank {previousLeague.rank} this season, but Silicon league pays only members
+            who earned at least {formatMoney(SILICON_PRIZE_MIN_MANA_EARNED)}.
           </span>
         ) : previousLeague ? (
-          <span>You placed Rank {previousLeague.rank} this season.</span>
+          <span>You placed rank {previousLeague.rank} this season.</span>
         ) : undefined
       }
       link={'/leagues'}
@@ -355,16 +355,16 @@ export function LeagueChangedNotification(props: {
           {previousLeague && promoted
             ? `You've been promoted from ${
                 DIVISION_NAMES[previousLeague.division]
-              } to ${DIVISION_NAMES[newLeague.division]} league!`
+              } to ${DIVISION_NAMES[newLeague.division]} league.`
             : previousLeague && demoted
               ? `You've been demoted from ${
                   DIVISION_NAMES[previousLeague.division]
                 } to ${DIVISION_NAMES[newLeague.division]} league.`
               : previousLeague
-                ? `You retained your spot in ${DIVISION_NAMES[previousLeague.division]} league!`
+                ? `You kept your spot in ${DIVISION_NAMES[previousLeague.division]} league.`
                 : `You were added to ${
                     DIVISION_NAMES[newLeague.division]
-                  } league! Tap here to check it out.`}
+                  } league. Tap here to check it out.`}
         </span>
       </div>
     </NotificationFrame>

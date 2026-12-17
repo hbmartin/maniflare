@@ -280,7 +280,7 @@ export const ShareBetModal = (
           [blob.type]: blob,
         }),
       ])
-      toast.success('Image copied to clipboard!')
+      toast.success('Image copied to clipboard')
     })
   }
 
@@ -300,7 +300,7 @@ export const ShareBetModal = (
             <Button color="gradient" onClick={handleCopy}>
               <Row className="items-center gap-1.5">
                 <DuplicateIcon className="h-5 w-5" aria-hidden />
-                Copy Image
+                Copy image
               </Row>
             </Button>
           </Row>
