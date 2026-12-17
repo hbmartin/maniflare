@@ -104,6 +104,10 @@ const vars = {
     // Stage 5: welcome (e2e/ui-welcome.spec.ts). The newcomers join on its
     // Invitations instead.
     'ui-welcome-inviter@e2e.test',
+    // Stage 5: Create (e2e/ui-create.spec.ts).
+    'ui-create-templates@e2e.test',
+    'ui-create-rules@e2e.test',
+    'ui-create-topics@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
   ANALYTICS_SQL_DISABLED: 'true',

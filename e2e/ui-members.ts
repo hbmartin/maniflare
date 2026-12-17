@@ -63,6 +63,10 @@ const visitorAddresses = {
   'learn-reader': '10.0.12.1',
   'learn-bettor': '10.0.12.2',
   'learn-simulator': '10.0.12.3',
+  // Stage 5, Create (ui-create.spec.ts).
+  'create-templates': '10.0.13.1',
+  'create-rules': '10.0.13.2',
+  'create-topics': '10.0.13.3',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {
