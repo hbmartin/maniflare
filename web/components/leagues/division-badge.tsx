@@ -91,9 +91,3 @@ export function getRankZoneStyles(
     classes: '',
   }
 }
-
-// A division's dot of colour, beside its name.
-export function DivisionDot(props: { division: number }) {
-  const style = DIVISION_STYLES[props.division] ?? DIVISION_STYLES[1]
-  return <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${style.accent}`} aria-hidden />
-}
