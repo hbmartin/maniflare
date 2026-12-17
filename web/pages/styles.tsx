@@ -1,8 +1,9 @@
 import { useState } from 'react'
+
+import { adminOnly } from 'web/components/admin/admin-only'
+import { AdminPage } from 'web/components/admin/admin-page'
 import { Button } from 'web/components/buttons/button'
 import { CopyLinkOrShareButton, CopyLinkRow } from 'web/components/buttons/copy-link-button'
-import { Page } from 'web/components/layout/page'
-import { PageHeader } from 'web/components/layout/page-header'
 import { SectionHeading } from 'web/components/layout/section-heading'
 import { type Rating, StarRating } from 'web/components/reviews/stars'
 import { ColorSection } from 'web/components/styles/colors'
@@ -17,20 +18,24 @@ import { Select } from 'web/components/widgets/select'
 import ShortToggle from 'web/components/widgets/short-toggle'
 import { RangeSlider, Slider } from 'web/components/widgets/slider'
 import { emailError, TextField } from 'web/components/widgets/text-field'
-import { SEO } from 'web/components/SEO'
+
+// The parts pages are built from, in each style and state: an Admin's
+// reference while building, so only Admins can open it.
+export const getServerSideProps = adminOnly()
 
 export default function StylePage() {
   return (
-    <Page trackPageView={'styles page'} className="gap-2 px-4 pb-10 lg:px-8">
-      <SEO title="Design system" description="The components pages are built from." url="/styles" />
-      <div>
-        <PageHeader title="Design system" />
-        <ol className="text-ink-900 list-inside list-decimal">
-          <li>keep line lengths between 45 and 75 ch</li>
-          <li>use classNames. say no to "just one more prop bro"</li>
-          <li>don't do anything that would make Inga scowl</li>
-        </ol>
-      </div>
+    <AdminPage
+      title="Design system"
+      description="The components pages are built from."
+      url="/styles"
+      trackPageView="styles page"
+      className="gap-2"
+    >
+      <p className="text-ink-700">
+        The parts pages are built from, in each style and state. How to write what goes in them is
+        in <code>dev-docs/ui-style-guide.md</code>.
+      </p>
       <ColorSection />
       <SectionHeading className="mt-6">Buttons</SectionHeading>
       <ButtonSection />
@@ -61,11 +66,11 @@ export default function StylePage() {
       />
       <div />
       <CopyLinkRow url="www.example.com" eventTrackingName={'copy styles link'} />
-      <SectionHeading className="mt-6">Other random stuff</SectionHeading>
+      <SectionHeading className="mt-6">Other parts</SectionHeading>
       <Rating />
       <AlertBox title="Alert box">This is a warning.</AlertBox>
       <AlertBox title="Alert box with no text" />
-    </Page>
+    </AdminPage>
   )
 }
 

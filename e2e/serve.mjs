@@ -108,6 +108,10 @@ const vars = {
     'ui-create-templates@e2e.test',
     'ui-create-rules@e2e.test',
     'ui-create-topics@e2e.test',
+    // Stage 5: Admin (e2e/ui-admin.spec.ts). ui-admin-member joins on an
+    // Invitation instead.
+    'ui-admin@e2e.test',
+    'ui-admin-danger@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
   ANALYTICS_SQL_DISABLED: 'true',

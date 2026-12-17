@@ -2,14 +2,12 @@ import { useState } from 'react'
 import { groupBy } from 'lodash'
 
 import { User } from 'common/user'
+import { adminOnly } from 'web/components/admin/admin-only'
+import { AdminPage } from 'web/components/admin/admin-page'
 import { Col } from 'web/components/layout/col'
-import { Page } from 'web/components/layout/page'
-import { PageHeader } from 'web/components/layout/page-header'
 import { SectionHeading } from 'web/components/layout/section-heading'
 import { Row } from 'web/components/layout/row'
 import { CreateLinksButton } from 'web/components/manalinks/create-links-button'
-import { SEO } from 'web/components/SEO'
-import { withServerApi } from 'web/lib/api/server-api'
 import { linkClaimed, ManalinkCardFromView } from 'web/components/manalink-card'
 import { Pagination } from 'web/components/widgets/pagination'
 import ShortToggle from 'web/components/widgets/short-toggle'
@@ -21,19 +19,17 @@ type LinkAndClaims = { link: ManalinkInfo; claims: ManalinkClaim[] }
 const LINKS_PER_PAGE = 24
 
 // Manalinks are an Admin tool: for anyone else the page isn't there.
-export const getServerSideProps = withServerApi(async (_ctx, api) => {
-  const [user, { manalinks, claims }] = await Promise.all([
-    api('me', {}),
-    api('get-my-manalinks', {}),
-  ])
-  if (user.role !== 'admin') return { notFound: true }
-  const claimsByLinkId = groupBy(claims, (c) => c.manalinkId)
-  const userLinks = manalinks.map((l) => ({
-    link: l,
-    claims: claimsByLinkId[l.slug] ?? [],
-  }))
-  return { props: { user, userLinks } }
-})
+export const getServerSideProps = adminOnly<{ user: User; userLinks: LinkAndClaims[] }>(
+  async (_ctx, api, user) => {
+    const { manalinks, claims } = await api('get-my-manalinks', {})
+    const claimsByLinkId = groupBy(claims, (c) => c.manalinkId)
+    const userLinks = manalinks.map((l) => ({
+      link: l,
+      claims: claimsByLinkId[l.slug] ?? [],
+    }))
+    return { props: { user, userLinks } }
+  }
+)
 
 export default function ManalinksPage(props: { user: User; userLinks: LinkAndClaims[] }) {
   const { user, userLinks } = props
@@ -45,26 +41,25 @@ export default function ManalinksPage(props: { user: User; userLinks: LinkAndCla
   const { canSend, message } = useCanSendMana(user)
 
   return (
-    <Page trackPageView={'manalinks page'}>
-      <SEO
-        title="Manalinks"
-        description="Links that pay mana to the member who claims them."
-        url="/admin/manalinks"
-      />
-      <Col className="w-full px-4 pb-10 lg:px-8">
-        <PageHeader title="Manalinks">
-          <CreateLinksButton
-            user={user}
-            highlightedSlug={highlightedSlug}
-            setHighlightedSlug={setHighlightedSlug}
-          />
-        </PageHeader>
-        <p>
-          Create links that pay mana to the member who opens one and selects Claim. Share them
-          anywhere members will see them.
-        </p>
-
-        <Row className="mb-2 mt-6 flex-wrap items-center justify-between gap-2">
+    <AdminPage
+      title="Manalinks"
+      description="Links that pay mana to the member who claims them."
+      url="/admin/manalinks"
+      trackPageView="manalinks page"
+      actions={
+        <CreateLinksButton
+          user={user}
+          highlightedSlug={highlightedSlug}
+          setHighlightedSlug={setHighlightedSlug}
+        />
+      }
+    >
+      <p>
+        Create links that pay mana to the member who opens one and selects Claim. Share them
+        anywhere members will see them.
+      </p>
+      <Col>
+        <Row className="mb-2 flex-wrap items-center justify-between gap-2">
           <SectionHeading>Your Manalinks</SectionHeading>
           <Row className="text-ink-600 items-center gap-4 text-sm">
             Include claimed and expired links
@@ -81,7 +76,7 @@ export default function ManalinksPage(props: { user: User; userLinks: LinkAndCla
           <p className="text-ink-600">{message}</p>
         )}
       </Col>
-    </Page>
+    </AdminPage>
   )
 }
 

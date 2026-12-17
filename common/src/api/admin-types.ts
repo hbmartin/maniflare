@@ -32,6 +32,19 @@ export type InstanceStats = {
   totalBalance: number
 }
 
+/** The Invitation a Member joined on, as the Admin's Member page shows it. */
+export type AdminMemberInvitation = {
+  id: string
+  email: string
+  startingMana: number
+  /** The role the Invitation gave, if any. */
+  role: 'admin' | 'mod' | null
+  createdTime: number
+  acceptedTime: number | null
+  /** Who made it; null for the Invitations INITIAL_ADMIN_EMAILS made. */
+  invitedBy: { id: string; username: string } | null
+}
+
 /** How far back Admin → Analytics looks. */
 export const ANALYTICS_PERIODS = ['day', 'week', 'month'] as const
 export type AnalyticsPeriod = (typeof ANALYTICS_PERIODS)[number]

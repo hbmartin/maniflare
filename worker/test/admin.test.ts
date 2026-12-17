@@ -269,14 +269,25 @@ describe('admin', () => {
   })
 
   describe('finding Users', () => {
-    it("shows an Admin a User's emails", async () => {
-      expect(
-        await json(await apiCall(operator, 'get-user-info', { userId: alice.id }))
-      ).toMatchObject({
+    it("shows an Admin a User's emails, profile and Invitation", async () => {
+      const info = await json(await apiCall(operator, 'get-user-info', { userId: alice.id }))
+      expect(info).toMatchObject({
+        user: { id: alice.id, username: 'alice' },
         signInEmail: 'alice@example.test',
         role: null,
         deactivatedTime: null,
+        invitation: {
+          email: 'alice@example.test',
+          role: null,
+          acceptedTime: expect.any(Number),
+          invitedBy: { id: operator.id, username: 'operator' },
+        },
       })
+      expect(info.invitation.startingMana).toBeGreaterThan(0)
+      // The Operator joined on the Invitation INITIAL_ADMIN_EMAILS made.
+      const own = await json(await apiCall(operator, 'get-user-info', { userId: operator.id }))
+      expect(own).toMatchObject({ role: 'admin', invitation: { role: 'admin', invitedBy: null } })
+      await json(await apiCall(operator, 'get-user-info', { userId: 'nobody' }), 404)
       await json(await apiCall(bob, 'get-user-info', { userId: alice.id }), 403)
     })
 
@@ -293,6 +304,40 @@ describe('admin', () => {
         await json(await apiCall(operator, 'admin-search-users-by-email', { email: '%' }))
       ).toEqual([])
       await json(await apiCall(bob, 'admin-search-users-by-email', { email: 'alice' }), 403)
+    })
+  })
+
+  describe('transactions', () => {
+    it("lets an Admin read one Member's transactions, by kind and date", async () => {
+      const ids = (rows: { id: string }[]) => rows.map((r) => r.id)
+      const txns = (props: Record<string, unknown>) =>
+        apiCall(operator, 'txns', props).then((r) => json<{ id: string; category: string }[]>(r))
+      const start = Date.now() - 1
+      const { txnId: granted } = await json(
+        await apiCall(operator, 'admin-grant-mana', { userId: frank.id, amount: 5 })
+      )
+      // Mana the Member sent counts as theirs too.
+      await seed('txns', {
+        id: 'frank-sent',
+        created_time: start - DAY_MS,
+        from_id: frank.id,
+        from_type: 'USER',
+        to_id: alice.id,
+        to_type: 'USER',
+        amount: 3,
+        category: 'MANA_PAYMENT',
+        data: {},
+      })
+      const mine = ids(await txns({ userId: frank.id }))
+      expect(mine).toEqual(expect.arrayContaining([granted, 'frank-sent']))
+      expect(mine.indexOf(granted)).toBeLessThan(mine.indexOf('frank-sent'))
+      const grants = await txns({ userId: frank.id, category: 'ADMIN_REWARD' })
+      expect(ids(grants)).toContain(granted)
+      expect(grants.every((t) => t.category === 'ADMIN_REWARD')).toBe(true)
+      expect(ids(await txns({ userId: frank.id, after: start }))).toEqual([granted])
+      expect(ids(await txns({ userId: frank.id, before: start }))).toContain('frank-sent')
+      expect(ids(await txns({ userId: frank.id, before: start }))).not.toContain(granted)
+      expect(ids(await txns({ userId: alice.id }))).not.toContain(granted)
     })
   })
 
