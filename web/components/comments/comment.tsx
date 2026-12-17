@@ -175,7 +175,7 @@ export const FeedComment = memo(function FeedComment(props: {
               : isPinned
                 ? 'bg-canvas-50 border-primary-300 border-2'
                 : comment.isModComment
-                  ? 'bg-canvas-50 border border-purple-300 dark:border-purple-700'
+                  ? 'bg-canvas-50 border-ink-300 border'
                   : 'bg-canvas-50'
           )}
         >

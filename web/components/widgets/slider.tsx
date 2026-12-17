@@ -11,7 +11,6 @@ const sliderColors = {
   ],
   red: ['bg-scarlet-400', 'focus:outline-scarlet-600/30 bg-scarlet-600'],
   indigo: ['bg-primary-300', 'focus:outline-primary-500/30 bg-primary-500'],
-  violet: ['bg-violet-300', 'focus:outline-violet-500/30 bg-violet-500'],
   azure: ['bg-azure-300', 'focus:outline-azure-500/30 bg-azure-500'],
   sienna: ['bg-sienna-300', 'focus:outline-sienna-500/30 bg-sienna-500'],
   gray: ['dark:bg-ink-500 bg-ink-600', 'focus:outline-ink-800/30 dark:bg-ink-700 bg-ink-700'],

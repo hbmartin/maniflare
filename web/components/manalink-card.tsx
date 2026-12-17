@@ -33,11 +33,11 @@ export function ManalinkCard(props: {
       <Col
         className={clsx(
           className,
-          'min-h-20 group rounded-lg bg-linear-to-br drop-shadow-xs transition-all',
-          getManalinkGradient(info, numClaims)
+          'min-h-20 group rounded-lg drop-shadow-xs transition-all',
+          getManalinkFill(info, numClaims)
         )}
       >
-        <Col className="text-ink-100 mx-4 -mb-4 mt-2 text-right text-sm">
+        <Col className="mx-4 -mb-4 mt-2 text-right text-sm">
           <div>
             {maxUses != null ? `${maxUses - numClaims}/${maxUses} uses left` : `Unlimited use`}
           </div>
@@ -47,16 +47,13 @@ export function ManalinkCard(props: {
         <Logo
           aria-hidden="true"
           className={clsx(
-            'block h-1/3 w-1/3 self-center stroke-white transition-all group-hover:rotate-12',
+            'block h-1/3 w-1/3 self-center stroke-current transition-all group-hover:rotate-12',
             preview ? 'my-2' : 'w-1/2 md:mb-6 md:h-1/2'
           )}
         />
         <Row className="bg-canvas-0 rounded-b-lg p-4">
           <div
-            className={clsx(
-              'text-primary-500 mb-1 text-xl',
-              getManalinkAmountColor(info, numClaims)
-            )}
+            className={clsx('mb-1 text-xl tabular-nums', getManalinkAmountColor(info, numClaims))}
           >
             {formatMoney(amount)}
           </div>
@@ -87,15 +84,15 @@ export function ManalinkCardFromView(props: {
       >
         <Col
           className={clsx(
-            'relative rounded-t-lg bg-linear-to-br transition-all',
-            getManalinkGradient(info, claims.length)
+            'relative rounded-t-lg transition-all',
+            getManalinkFill(info, claims.length)
           )}
           onClick={() => setShowDetails(!showDetails)}
         >
           {showDetails && (
             <ClaimsList className="bg-canvas-0 absolute h-full w-full opacity-90" claims={claims} />
           )}
-          <Col className="text-ink-100 mx-4 -mb-4 mt-2 text-right text-xs">
+          <Col className="mx-4 -mb-4 mt-2 text-right text-sm">
             <div>
               {maxUses != null
                 ? `${maxUses - claims.length}/${maxUses} uses left`
@@ -105,7 +102,7 @@ export function ManalinkCardFromView(props: {
           </Col>
           <Logo
             aria-hidden="true"
-            className="my-auto block w-1/3 select-none self-center stroke-white py-3"
+            className="my-auto block w-1/3 select-none self-center stroke-current py-3"
           />
         </Col>
         <Row className="bg-canvas-0 relative w-full rounded-b-lg px-4 py-2 align-middle text-lg">
@@ -171,36 +168,13 @@ function Claim(props: { claim: ManalinkClaim }) {
   )
 }
 
-function getManalinkGradient(info: ManalinkInfo, numClaims: number) {
-  if (linkClaimed(info, numClaims)) {
-    return 'from-ink-200 via-ink-400 to-ink-600'
-  }
-  const { amount } = info
-  if (amount < 200) {
-    return 'from-primary-200 via-primary-500 to-primary-800'
-  } else if (amount >= 200 && amount < 500) {
-    return 'from-fuchsia-200 via-fuchsia-500 to-fuchsia-800'
-  } else if (amount >= 500 && amount < 1000) {
-    return 'from-rose-100 via-rose-400 to-rose-700'
-  } else if (amount >= 1000) {
-    return 'from-amber-200 via-amber-500 to-amber-700'
-  }
+// A Manalink still to claim is in the instance's colour; a used-up one is grey.
+function getManalinkFill(info: ManalinkInfo, numClaims: number) {
+  return linkClaimed(info, numClaims) ? 'bg-ink-200 text-ink-700' : 'bg-primary-500 text-white'
 }
 
 function getManalinkAmountColor(info: ManalinkInfo, numClaims: number) {
-  if (linkClaimed(info, numClaims)) {
-    return 'text-ink-500'
-  }
-  const { amount } = info
-  if (amount < 200) {
-    return 'text-primary-500'
-  } else if (amount >= 200 && amount < 500) {
-    return 'text-fuchsia-600'
-  } else if (amount >= 500 && amount < 1000) {
-    return 'text-scarlet-500'
-  } else if (amount >= 1000) {
-    return 'text-amber-600'
-  }
+  return linkClaimed(info, numClaims) ? 'text-ink-500' : 'text-ink-1000'
 }
 
 function getManalinkUrl(slug: string) {

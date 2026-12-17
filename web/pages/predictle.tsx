@@ -10,7 +10,12 @@ import {
 } from '@hello-pangea/dnd'
 import clsx from 'clsx'
 import Link from 'next/link'
-import { ChevronUpIcon, ChevronDownIcon } from '@heroicons/react/20/solid'
+import {
+  CheckCircleIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  XCircleIcon,
+} from '@heroicons/react/20/solid'
 
 import { instanceDateString, instanceTimezone } from 'common/instance-timezone'
 import { movePuzzleCard } from 'web/lib/predictle'
@@ -61,6 +66,17 @@ const emptyGame: GameState = {
   attempts: [],
   completed: false,
   won: false,
+}
+
+// A guess's result in the game: a tick or a cross. The shared results
+// keep the emoji, which read anywhere they're pasted.
+function FeedbackMark(props: { correct: boolean; className: string }) {
+  const { correct, className } = props
+  return correct ? (
+    <CheckCircleIcon className={clsx('text-teal-700', className)} aria-hidden />
+  ) : (
+    <XCircleIcon className={clsx('text-ink-500', className)} aria-hidden />
+  )
 }
 
 function getFeedbackEmoji(feedback: Feedback): string {
@@ -428,9 +444,7 @@ function PredictleGame(props: {
       {/* Header */}
       <Col className="items-center gap-2 text-center">
         <img src="/predictle-logo.png" alt="" className="h-14 w-14" />
-        <h1 className="inline-block bg-linear-to-r from-violet-600 via-fuchsia-500 to-pink-500 bg-clip-text text-4xl font-black tracking-tight text-transparent [-webkit-background-clip:text]">
-          Predictle
-        </h1>
+        <h1 className="text-ink-1000 text-3xl font-bold">Predictle</h1>
         <div className="text-ink-700 max-w-sm text-sm">
           Sort these markets from <span className="font-semibold">highest</span> to{' '}
           <span className="font-semibold">lowest</span> chance of Yes.
@@ -451,9 +465,7 @@ function PredictleGame(props: {
                 key={i}
                 className={clsx(
                   'h-3 w-3 rounded-full motion-safe:transition-all',
-                  i <= attemptNumber
-                    ? 'bg-linear-to-br from-violet-500 to-fuchsia-500 shadow-md shadow-violet-200 dark:shadow-violet-500/50'
-                    : 'bg-slate-300 dark:bg-slate-600'
+                  i <= attemptNumber ? 'bg-primary-500' : 'bg-ink-300'
                 )}
               />
             ))}
@@ -462,7 +474,7 @@ function PredictleGame(props: {
 
         {/* Score indicator */}
         {attemptNumber > 0 && !gameState.completed && (
-          <div className="rounded-full bg-emerald-100 px-4 py-1.5 text-sm font-medium text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400 dark:ring-1 dark:ring-emerald-500/30">
+          <div className="rounded-full bg-teal-100 px-4 py-1.5 text-sm font-medium tabular-nums text-teal-700">
             {correctCount}/{orderedMarkets.length} correct
           </div>
         )}
@@ -485,12 +497,12 @@ function PredictleGame(props: {
               className={clsx(
                 'rounded-2xl border-2 p-3 motion-safe:transition-all duration-200',
                 snapshot.isDraggingOver
-                  ? 'border-fuchsia-300 bg-fuchsia-50 shadow-lg shadow-fuchsia-100 dark:border-fuchsia-500/50 dark:bg-fuchsia-500/10 dark:shadow-fuchsia-500/20'
-                  : 'border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/50'
+                  ? 'border-primary-300 bg-primary-50'
+                  : 'border-ink-200 bg-canvas-50'
               )}
             >
               <Col className="gap-2">
-                <Row className="items-center justify-center gap-1.5 py-1 text-xs font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                <Row className="items-center justify-center gap-1.5 py-1 text-ink-600 text-sm font-semibold">
                   <svg
                     className="h-3.5 w-3.5"
                     fill="none"
@@ -542,7 +554,7 @@ function PredictleGame(props: {
                   </Draggable>
                 ))}
                 {provided.placeholder}
-                <Row className="items-center justify-center gap-1.5 py-1 text-xs font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                <Row className="items-center justify-center gap-1.5 py-1 text-ink-600 text-sm font-semibold">
                   <svg
                     className="h-3.5 w-3.5"
                     fill="none"
@@ -567,10 +579,10 @@ function PredictleGame(props: {
           onClick={handleSubmit}
           disabled={attemptNumber >= GUESS_LIMIT}
           className={clsx(
-            'relative w-full overflow-hidden rounded-xl py-4 text-lg font-bold text-white shadow-lg motion-safe:transition-all',
+            'relative min-h-11 w-full rounded-md py-3 text-lg font-semibold transition-colors',
             attemptNumber >= GUESS_LIMIT
-              ? 'cursor-not-allowed bg-gray-400 dark:bg-slate-600'
-              : 'bg-linear-to-r from-violet-600 via-fuchsia-500 to-pink-500 shadow-fuchsia-200 motion-safe:hover:scale-[1.02] hover:shadow-xl hover:shadow-fuchsia-200 motion-safe:active:scale-[0.98] dark:shadow-fuchsia-500/30 dark:hover:shadow-fuchsia-500/40'
+              ? 'bg-ink-200 text-ink-500 cursor-not-allowed'
+              : 'bg-primary-500 hover:bg-primary-solid-hover text-white'
           )}
         >
           <span className="relative z-10">Submit guess</span>
@@ -579,10 +591,10 @@ function PredictleGame(props: {
         <Col className="gap-3">
           <div
             className={clsx(
-              'rounded-2xl p-6 text-center shadow-lg',
+              'rounded-lg border-2 p-6 text-center',
               gameState.won
-                ? 'bg-linear-to-br from-emerald-400 to-teal-500 text-white shadow-emerald-200 dark:from-emerald-600 dark:to-teal-600 dark:shadow-emerald-500/30'
-                : 'bg-linear-to-br from-amber-400 to-orange-500 text-white shadow-amber-200 dark:from-amber-600 dark:to-orange-600 dark:shadow-amber-500/30'
+                ? 'border-teal-600 bg-teal-50 text-teal-800'
+                : 'border-ink-300 bg-canvas-50 text-ink-900'
             )}
           >
             <div className="text-xl font-bold">
@@ -593,7 +605,7 @@ function PredictleGame(props: {
                 : 'Better luck tomorrow'}
             </div>
             {gameState.won && (
-              <div className="mt-1 text-sm opacity-90">
+              <div className="text-ink-700 mt-1 text-sm">
                 {percentileData && percentileData.totalUsers > 1
                   ? `You did better than ${percentileData.percentile}% of members today.`
                   : attemptNumber === 1
@@ -644,11 +656,11 @@ function MarketCard(props: {
       className={clsx(
         'group relative rounded-xl border-2 px-2 py-2 focus-within:ring-2 focus-within:ring-primary-500 motion-safe:transition-all duration-200',
         isDragging
-          ? 'motion-safe:scale-105 border-fuchsia-400 bg-fuchsia-50 shadow-xl shadow-fuchsia-200 dark:border-fuchsia-500 dark:bg-fuchsia-500/20 dark:shadow-fuchsia-500/30'
+          ? 'border-primary-500 bg-primary-50 shadow-lg'
           : isCorrect
-            ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-500/50 dark:bg-emerald-500/10'
-            : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-md dark:border-slate-600 dark:bg-slate-800 dark:hover:border-slate-500 dark:hover:bg-slate-700/80 dark:hover:shadow-none',
-        isLocked && 'ring-2 ring-emerald-200 dark:ring-1 dark:ring-emerald-500/50'
+            ? 'border-teal-300 bg-teal-50'
+            : 'border-ink-200 bg-canvas-0 hover:border-ink-300',
+        isLocked && 'ring-2 ring-teal-200'
       )}
     >
       <Row className="items-center gap-2">
@@ -683,52 +695,46 @@ function MarketCard(props: {
               })}
               className={clsx(
                 'text-sm font-semibold transition-colors',
-                isCorrect
-                  ? 'text-emerald-800 hover:text-emerald-600 dark:text-emerald-300 dark:hover:text-emerald-200'
-                  : 'text-slate-800 hover:text-fuchsia-600 dark:text-slate-200 dark:hover:text-fuchsia-400'
+                isCorrect ? 'text-teal-800 hover:underline' : 'text-ink-900 hover:underline'
               )}
               onClick={(e) => e.stopPropagation()}
             >
               {market.question}
             </Link>
           ) : (
-            <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-              {market.question}
-            </span>
+            <span className="text-ink-900 text-sm font-semibold">{market.question}</span>
           )}
           {feedback.length > 0 && (
-            <span
+            <Row
               role="img"
-              className="text-xs"
+              className="gap-0.5"
               aria-label={feedback.map((result, i) => 'Guess ' + (i + 1) + ' ' + result).join(', ')}
             >
-              {feedback.map(getFeedbackEmoji).join(' ')}
-            </span>
+              {feedback.map((result, i) => (
+                <FeedbackMark key={i} correct={result === 'correct'} className="h-4 w-4" />
+              ))}
+            </Row>
           )}
           {!gameOver && feedback.length > 0 && (
-            <span className="text-ink-700 text-xs font-semibold">
+            <span className="text-ink-700 text-sm font-semibold">
               {isLocked ? 'Correct · Locked' : 'Try another position'}
             </span>
           )}
           {showProb && (
             <div className="flex items-center gap-2">
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+              <div className="bg-ink-200 h-1.5 flex-1 overflow-hidden rounded-full">
                 <div
                   className={clsx(
                     'h-full rounded-full motion-safe:transition-all',
-                    isCorrect
-                      ? 'bg-linear-to-r from-emerald-400 to-teal-400 dark:from-emerald-500 dark:to-teal-500'
-                      : 'bg-linear-to-r from-violet-400 to-fuchsia-400 dark:from-violet-500 dark:to-fuchsia-500'
+                    isCorrect ? 'bg-teal-600' : 'bg-primary-500'
                   )}
                   style={{ width: `${Math.round(market.prob * 100)}%` }}
                 />
               </div>
               <span
                 className={clsx(
-                  'whitespace-nowrap text-xs font-bold',
-                  isCorrect
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-fuchsia-600 dark:text-fuchsia-400'
+                  'whitespace-nowrap text-sm font-semibold tabular-nums',
+                  isCorrect ? 'text-teal-700' : 'text-ink-700'
                 )}
               >
                 {Math.round(market.prob * 100)}% chance
@@ -760,12 +766,8 @@ function MarketCard(props: {
               </button>
             </>
           ) : (
-            <span
-              className="px-2 text-xl"
-              role="img"
-              aria-label={isCorrect ? 'Correct' : 'Incorrect'}
-            >
-              {getFeedbackEmoji(isCorrect ? 'correct' : 'incorrect')}
+            <span className="px-2" role="img" aria-label={isCorrect ? 'Correct' : 'Incorrect'}>
+              <FeedbackMark correct={isCorrect} className="h-6 w-6" />
             </span>
           )}
         </Col>
@@ -816,10 +818,10 @@ Play at ${url}`
       type="button"
       onClick={handleShare}
       className={clsx(
-        'w-full rounded-xl border-2 py-3 font-bold motion-safe:transition-all',
+        'min-h-11 w-full rounded-md py-3 font-semibold ring-1 ring-inset transition-colors',
         copied
-          ? 'border-emerald-300 bg-emerald-50 text-emerald-600 dark:border-emerald-500/50 dark:bg-emerald-500/20 dark:text-emerald-400'
-          : 'border-violet-200 bg-violet-50 text-violet-600 hover:border-violet-300 hover:bg-violet-100 dark:border-violet-500/50 dark:bg-violet-500/20 dark:text-violet-400 dark:hover:border-violet-400 dark:hover:bg-violet-500/30'
+          ? 'bg-teal-50 text-teal-700 ring-teal-300'
+          : 'bg-canvas-0 text-ink-800 ring-ink-300 hover:bg-ink-100'
       )}
     >
       {copyFailed ? 'Couldn’t copy. Try again' : copied ? 'Copied' : 'Copy results'}

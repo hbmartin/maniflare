@@ -446,7 +446,7 @@ function DotMenu(props: {
 
 function ModCommentLabel() {
   return (
-    <span className="ml-1.5 mr-1 whitespace-nowrap rounded-full bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-800 dark:bg-purple-900 dark:text-purple-200">
+    <span className="border-ink-300 text-ink-700 ml-1.5 mr-1 whitespace-nowrap rounded-full border px-1.5 py-px text-xs font-medium">
       Mod comment
     </span>
   )

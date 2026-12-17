@@ -1617,13 +1617,7 @@ function ReviewNotification(props: {
           className=""
         />{' '}
         gave you{' '}
-        <span
-          className={clsx(
-            rating > 3
-              ? 'rounded-md bg-linear-to-br from-amber-100 to-amber-400 px-2 dark:text-gray-500'
-              : ''
-          )}
-        >
+        <span className={clsx(rating > 3 && 'font-semibold')}>
           {rating} star{rating > 1 ? 's' : ''}
         </span>
         {!isChildOfGroup && (
@@ -1805,13 +1799,7 @@ function ReviewUpdatedNotification(props: {
           className=""
         />{' '}
         updated their review to{' '}
-        <span
-          className={clsx(
-            rating > 3
-              ? 'rounded-md bg-linear-to-br from-amber-100 to-amber-400 px-2 dark:text-gray-500'
-              : ''
-          )}
-        >
+        <span className={clsx(rating > 3 && 'font-semibold')}>
           {rating} star{rating > 1 ? 's' : ''}
         </span>
         {!isChildOfGroup && (
