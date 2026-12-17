@@ -1,11 +1,10 @@
-import { FireIcon } from '@heroicons/react/20/solid'
+import { ChevronDownIcon, FireIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import { type ReactNode, useContext, useEffect, useState } from 'react'
+import { type ReactNode, useContext, useEffect, useId, useState } from 'react'
 
 import { contractPath } from 'common/contract'
-import type { APIResponse } from 'common/api/schema'
 import type { HomeSummary, NeedsYou, NeedsYouMarket } from 'common/home'
 import type { User } from 'common/user'
 import { formatMoney, formatMoneyChange } from 'common/util/format'
@@ -13,11 +12,15 @@ import { SectionHeading } from 'web/components/layout/section-heading'
 import { positionWords } from 'web/components/markets/row-words'
 import { TimeText } from 'web/components/widgets/date-text'
 import { usePageShownCount } from 'web/hooks/use-page-visible'
-import { writeGetStartedDismissed } from 'web/lib/get-started-cookie'
+import {
+  type HomeChoices,
+  writeGetStartedDismissed,
+  writeGetStartedFolded,
+  writeNeedsYouOpen,
+} from 'web/lib/home-cookies'
 import { api } from 'web/lib/api/api'
 import { DateContext, isHydrated } from 'web/lib/member-timezone'
 import { checklistSteps, hasPhoto } from './get-started-steps'
-import { LatestInClub } from './latest-in-club'
 import { useHomeSummary } from './use-home-summary'
 
 // The checklist is for new Members: its code loads only when it shows. It
@@ -25,33 +28,46 @@ import { useHomeSummary } from './use-home-summary'
 const GetStarted = dynamic(() => import('./get-started').then((m) => m.GetStarted))
 
 /**
- * Home's sections above the Markets list (decision Q22), each shown only
- * when it has something: Your line, Needs you, the Get started checklist and
- * the Club's latest. Needs you comes with the page; the rest loads after it.
+ * Home's sections above the Markets list, kept short so the first markets
+ * show on a phone's first screen: Your line, Needs you (two rows, then the
+ * rest on request) and the Get started checklist, which a Member can fold to
+ * one row. Needs you comes with the page; the rest loads after it. Latest in
+ * the club follows the fifth market (markets-page.tsx).
  */
 export function HomeSections(props: {
   user: User
   needsYou?: NeedsYou
   summary?: HomeSummary
-  latest?: APIResponse<'get-site-activity'>
-  getStartedDismissed?: boolean
+  choices?: HomeChoices
 }) {
-  const { user } = props
+  const { user, choices } = props
   const summary = useHomeSummary(user, props.summary)
   const needsYou = useNeedsYou(props.needsYou)
-  const [dismissed, setDismissed] = useState(props.getStartedDismissed ?? false)
+  const [dismissed, setDismissed] = useState(choices?.getStartedDismissed ?? false)
+  const [folded, setFolded] = useState(choices?.getStartedFolded ?? false)
   const dismiss = () => {
     writeGetStartedDismissed(user.id)
     setDismissed(true)
+  }
+  const fold = (next: boolean) => {
+    writeGetStartedFolded(user.id, next)
+    setFolded(next)
   }
   const steps = summary && checklistSteps(summary.checklist, hasPhoto(user))
   const showChecklist = !dismissed && !!steps?.some((step) => !step.done)
   return (
     <div className="flex flex-col gap-4 px-4 pb-4 pt-3 sm:px-0">
       <YourLine summary={summary} />
-      {needsYou && <NeedsYouSection needsYou={needsYou} />}
-      {showChecklist && steps && <GetStarted steps={steps} onDismiss={dismiss} />}
-      <LatestInClub rendered={props.latest} />
+      {needsYou && (
+        <NeedsYouSection
+          needsYou={needsYou}
+          open={choices?.needsYouOpen ?? false}
+          onOpen={(open) => writeNeedsYouOpen(user.id, open)}
+        />
+      )}
+      {showChecklist && steps && (
+        <GetStarted steps={steps} folded={folded} onFold={fold} onDismiss={dismiss} />
+      )}
     </div>
   )
 }
@@ -108,49 +124,84 @@ function Figure({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
+// Needs you shows this many rows until the Member asks for the rest.
+const NEEDS_YOU_ROWS = 2
+
 /**
  * The Member's closed markets that wait for them to resolve, each with
- * Resolve, and their Positions in markets that close within a week.
+ * Resolve, then their Positions in markets that close within a week. The
+ * first two show; "N more" shows the rest, remembered in this browser.
  */
-function NeedsYouSection({ needsYou }: { needsYou: NeedsYou }) {
+function NeedsYouSection(props: {
+  needsYou: NeedsYou
+  open: boolean
+  onOpen: (open: boolean) => void
+}) {
+  const { needsYou, onOpen } = props
+  const [open, setOpen] = useState(props.open)
+  const listId = useId()
   const { toResolve } = needsYou
   const closingSoon = useStillOpen(needsYou.closingSoon)
-  if (!toResolve.length && !closingSoon.length) return null
+  const total = toResolve.length + closingSoon.length
+  if (!total) return null
+  const shown = (index: number) => open || index < NEEDS_YOU_ROWS
+  const more = total - NEEDS_YOU_ROWS
   return (
     <section
       aria-labelledby="needs-you-title"
       className="bg-canvas-0 border-ink-200 rounded-2xl border px-4 py-3"
     >
       <SectionHeading id="needs-you-title">Needs you</SectionHeading>
-      <ul className="divide-ink-100 divide-y">
-        {toResolve.map((market) => (
-          <li key={market.id} className="flex items-center gap-3 py-2.5">
-            <div className="min-w-0 flex-1">
-              <MarketLink market={market} />
-              <p className="text-ink-600 text-sm">
-                Closed <TimeText time={market.closeTime} format="date" /> · {waiting(market)}
-              </p>
-            </div>
-            <Link
-              href={contractPath(market) + '#resolve'}
-              prefetch={false}
-              aria-label={'Resolve ' + market.question}
-              className="bg-primary-500 hover:bg-primary-solid-hover inline-flex min-h-11 shrink-0 items-center rounded-xl px-4 font-semibold text-white"
-            >
-              Resolve
-            </Link>
-          </li>
-        ))}
-        {closingSoon.map((market) => (
-          <li key={market.id} className="py-2.5">
-            <MarketLink market={market} />
-            <p className="text-ink-600 text-sm">
-              Closes <TimeText time={market.closeTime} format="deadline" />
-              {market.position && ' · ' + positionWords(market.position)}
-            </p>
-          </li>
-        ))}
+      <ul id={listId} className="divide-ink-100 divide-y">
+        {toResolve.map(
+          (market, i) =>
+            shown(i) && (
+              <li key={market.id} className="flex items-center gap-3 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <MarketLink market={market} />
+                  <p className="text-ink-600 text-sm">
+                    Closed <TimeText time={market.closeTime} format="date" /> · {waiting(market)}
+                  </p>
+                </div>
+                <Link
+                  href={contractPath(market) + '#resolve'}
+                  prefetch={false}
+                  aria-label={'Resolve ' + market.question}
+                  className="bg-primary-500 hover:bg-primary-solid-hover inline-flex min-h-11 shrink-0 items-center rounded-xl px-4 font-semibold text-white"
+                >
+                  Resolve
+                </Link>
+              </li>
+            )
+        )}
+        {closingSoon.map(
+          (market, i) =>
+            shown(toResolve.length + i) && (
+              <li key={market.id} className="py-2.5">
+                <MarketLink market={market} />
+                <p className="text-ink-600 text-sm">
+                  Closes <TimeText time={market.closeTime} format="deadline" />
+                  {market.position && ' · ' + positionWords(market.position)}
+                </p>
+              </li>
+            )
+        )}
       </ul>
+      {more > 0 && (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={listId}
+          className="text-primary-700 inline-flex min-h-11 items-center gap-1 text-sm font-semibold"
+          onClick={() => {
+            setOpen(!open)
+            onOpen(!open)
+          }}
+        >
+          {open ? 'Show less' : `${more} more`}
+          <ChevronDownIcon aria-hidden className={clsx('h-4 w-4', open && 'rotate-180')} />
+        </button>
+      )}
     </section>
   )
 }

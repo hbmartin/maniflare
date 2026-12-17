@@ -1,11 +1,12 @@
 import { MarketsPage } from 'web/components/markets/markets-page'
 import { useUser } from 'web/hooks/use-user'
 import { homePageProps, type HomePageProps } from 'web/lib/api/server-api'
+import type { HomeChoices } from 'web/lib/home-cookies'
 
 export const getServerSideProps = homePageProps
 
 export default function Home(props: HomePageProps) {
-  const { auth, initialMarkets, rowDetails, needsYou, summary, latest, getStartedDismissed } = props
+  const { auth, initialMarkets, rowDetails, needsYou, summary, latest } = props
   const user = useUser()
   if (auth === null || user === null)
     return (
@@ -23,7 +24,13 @@ export default function Home(props: HomePageProps) {
       needsYou={needsYou}
       summary={theirs ? summary : undefined}
       latest={theirs ? latest : undefined}
-      getStartedDismissed={theirs && getStartedDismissed}
+      choices={theirs ? homeChoices(props) : undefined}
     />
   )
 }
+
+const homeChoices = ({ getStartedDismissed, getStartedFolded, needsYouOpen }: HomeChoices) => ({
+  getStartedDismissed,
+  getStartedFolded,
+  needsYouOpen,
+})

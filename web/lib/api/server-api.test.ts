@@ -204,6 +204,25 @@ test('Home leaves out Get started for a Member who dismissed it in this browser'
   })
 })
 
+test('Home renders Get started and Needs you as the Member left them in this browser', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (request) =>
+    new URL((request as Request).url).pathname === '/api/v0/me'
+      ? Response.json({ id: 'member' })
+      : Response.json(DOWN.body, { status: DOWN.status })
+  )
+  const left = context('/home')
+  left.req.headers.cookie +=
+    '; maniflare-get-started-folded=member; maniflare-needs-you-open=other.member'
+  assert.deepEqual(await homePageProps(left), {
+    props: { auth: { id: 'member' }, getStartedFolded: true, needsYouOpen: true },
+  })
+
+  // Another Member's choices in the same browser aren't theirs.
+  const other = context('/home')
+  other.req.headers.cookie += '; maniflare-get-started-folded=other; maniflare-needs-you-open=other'
+  assert.deepEqual(await homePageProps(other), { props: { auth: { id: 'member' } } })
+})
+
 test('Home falls back to client search if the initial list is unavailable', async () => {
   const member = { id: 'member' }
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (request) =>

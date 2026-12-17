@@ -36,7 +36,7 @@ async function post(page: Page, path: string, data: object) {
   expect(response.ok(), await response.text()).toBe(true)
 }
 
-test('Home shows your line, what needs you and the club’s latest above the markets', async ({
+test('Home shows your line and what needs you above the markets, and the club’s latest after five', async ({
   page,
   browser,
   baseURL,
@@ -79,6 +79,37 @@ test('Home shows your line, what needs you and the club’s latest above the mar
       await expect(checklist).toContainText('Place a bet, done')
       await expect(checklist).toContainText('Create a market, to do')
       await expect(checklist).toContainText('quest bonus')
+
+      // Folded, it's one row naming the next step, and the markets reach a
+      // phone's first screen. The server renders it folded from then on.
+      const toggle = checklist.getByRole('button', { name: /^Get started/ })
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      await toggle.click()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      await expect(toggle).toContainText('Next: create a market')
+      await expect(checklist.getByText('Place a bet, done')).toBeHidden()
+      await page.setViewportSize({ width: 390, height: 664 })
+      await expect(rows.first()).toBeInViewport()
+      const rendered = await browser.newContext({
+        baseURL,
+        storageState: await page.context().storageState(),
+        javaScriptEnabled: false,
+      })
+      try {
+        const document = await rendered.newPage()
+        await document.goto('/')
+        const served = document.getByRole('button', { name: /^Get started/ })
+        await expect(served).toHaveAttribute('aria-expanded', 'false')
+        await expect(served).toContainText('Next: create a market')
+      } finally {
+        await rendered.close()
+      }
+      await page.reload()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      await expect(rows.first()).toBeInViewport()
+      await page.setViewportSize({ width: 390, height: 844 })
+      await toggle.click()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
       await checklist.getByRole('button', { name: 'Dismiss get started' }).click()
       await expect(checklist).toBeHidden()
       await page.reload()
@@ -96,9 +127,16 @@ test('Home shows your line, what needs you and the club’s latest above the mar
       await expect(needsYou.getByRole('link', { name: /^Resolve/ })).toHaveCount(0)
     })
 
-    await test.step('the club’s latest links to the rest', async () => {
+    await test.step('the club’s latest follows the fifth market and links to the rest', async () => {
       const latest = page.getByRole('region', { name: 'Latest in the club' })
       await expect(latest.getByRole('listitem')).toHaveCount(3)
+      const above = await latest.evaluate(
+        (section) =>
+          Array.from(document.querySelectorAll('li[data-market-id]')).filter(
+            (row) => row.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING
+          ).length
+      )
+      expect(above).toBe(Math.min(5, await rows.count()))
       await expect(latest.getByRole('link', { name: 'See all club activity' })).toHaveAttribute(
         'href',
         '/club'
