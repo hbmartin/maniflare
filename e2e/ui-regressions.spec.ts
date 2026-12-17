@@ -1171,14 +1171,14 @@ test("serves the app's 404 page for a missing market, profile or route", async (
   }
 })
 
-test("gathers a market's tools in the Manage bar and says who a closed market waits for", async ({
+test("gathers a market's tools in the Manage menu and says who a closed market waits for", async ({
   browser,
   baseURL,
   page,
 }) => {
   await signIn(page, 'manage')
   const { username } = await join(page, 'manage')
-  const question = 'Will the Manage bar hold every tool?'
+  const question = 'Will the Manage menu hold every tool?'
   const created = await page.request.post('/api/v0/market', {
     data: { question, outcomeType: 'BINARY', initialProb: 50, liquidityTier: 100 },
   })
@@ -1187,17 +1187,35 @@ test("gathers a market's tools in the Manage bar and says who a closed market wa
   const marketPath = `/${username}/${slug}`
 
   await page.goto(marketPath)
-  const manage = page.getByRole('navigation', { name: 'Manage this market' })
+  // The creator's header menu is Manage, in place of ⋯.
+  const manage = page.getByRole('button', { name: 'Manage', exact: true })
   await expect(manage).toBeVisible()
-  for (const name of ['Rules', 'Image', 'Topics', 'Add liquidity', 'Resolve early'])
-    await expect(manage.getByRole('button', { name, exact: true })).toBeVisible()
-  await expect(manage.getByRole('link', { name: 'Duplicate' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open options' })).toHaveCount(0)
+  await manage.click()
+  const menu = page.getByRole('menu')
+  for (const name of [
+    'Edit question',
+    'Close date',
+    'Rules',
+    'Image',
+    'Topics',
+    'Add liquidity',
+    'Resolve early',
+    'See info',
+  ])
+    await expect(menu.getByRole('menuitem', { name, exact: true })).toBeVisible()
+  await expect(menu.getByRole('menuitem', { name: 'Duplicate' })).toHaveAttribute(
+    'href',
+    /^\/create\?params=/
+  )
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
   // The scattered pencils and camera are gone.
   for (const name of ['Edit question', 'Edit close time', 'Edit topics', 'Add banner'])
     await expect(page.getByRole('button', { name })).toHaveCount(0)
 
-  await manage.getByRole('button', { name: 'Edit' }).click()
-  await page.getByRole('menuitem', { name: 'Question' }).click()
+  await manage.click()
+  await page.getByRole('menuitem', { name: 'Edit question' }).click()
   await expect(page.getByRole('textbox').first()).toHaveValue(question)
   await page.getByRole('button', { name: 'Cancel editing question' }).click()
   await expect(page.getByRole('heading', { level: 1, name: question })).toBeVisible()
@@ -1212,7 +1230,10 @@ test("gathers a market's tools in the Manage bar and says who a closed market wa
   await page.goto(marketPath)
   const banner = page.getByRole('status').filter({ hasText: /^Closed / })
   await expect(banner).toContainText('No one is holding shares in it.')
-  await expect(manage.getByRole('button', { name: 'Resolve early' })).toHaveCount(0)
+  await manage.click()
+  await expect(menu.getByRole('menuitem', { name: 'Rules' })).toBeVisible()
+  await expect(menu.getByRole('menuitem', { name: 'Resolve early' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
   await banner.getByRole('button', { name: 'Resolve', exact: true }).click()
   await expect(banner.getByRole('button', { name: 'Resolve', exact: true })).toHaveCount(0)
 
@@ -1226,6 +1247,12 @@ test("gathers a market's tools in the Manage bar and says who a closed market wa
     // The viewers here are Admins, who may resolve it for the creator.
     await expect(waiting.getByRole('button', { name: 'Admin resolve' })).toBeVisible()
     await expect(viewer.getByText('No rules yet · Ask the creator to clarify')).toBeVisible()
+    // Admins get Manage on others' markets too, marked as theirs to use.
+    await viewer.getByRole('button', { name: 'Manage', exact: true }).click()
+    await expect(
+      viewer.getByRole('menuitem', { name: 'Edit question (Admin action)' })
+    ).toBeVisible()
+    await viewer.keyboard.press('Escape')
   } finally {
     await viewer.close()
   }

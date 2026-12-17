@@ -31,6 +31,8 @@ export default function DropdownMenu(props: {
   className?: string
   /** usually an icon */
   buttonContent?: ReactNode | ((open: boolean) => ReactNode)
+  /** The button's name for screen readers, when its content doesn't give one. */
+  label?: string
   buttonDisabled?: boolean
   buttonClass?: string
   anchor?: AnchorProps
@@ -44,6 +46,7 @@ export default function DropdownMenu(props: {
     items,
     className,
     buttonContent,
+    label = 'Open options',
     buttonDisabled,
     buttonClass,
     anchor,
@@ -61,7 +64,7 @@ export default function DropdownMenu(props: {
             className={clsx('text-ink-500 hover:text-ink-800 flex items-center', buttonClass)}
             disabled={buttonDisabled}
           >
-            <span className="sr-only">Open options</span>
+            {label && <span className="sr-only">{label}</span>}
             {!buttonContent ? (
               <EllipsisHorizontalIcon className="h-5 w-5" aria-hidden="true" />
             ) : typeof buttonContent === 'function' ? (

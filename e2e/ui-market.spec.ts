@@ -217,10 +217,8 @@ test('Resolve early brings the resolve panel into view on every kind of market',
       await page.goto(`/${username}/${slug}`)
       const panel = page.locator('[data-resolve-panel]')
       await expect(panel).toHaveCount(0)
-      await page
-        .getByRole('navigation', { name: 'Manage this market' })
-        .getByRole('button', { name: 'Resolve early' })
-        .click()
+      await page.getByRole('button', { name: 'Manage', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Resolve early' }).click()
       await expect(panel).toBeInViewport()
     })
   }

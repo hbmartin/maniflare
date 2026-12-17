@@ -12,7 +12,7 @@ import { Button } from '../buttons/button'
 import { Row } from '../layout/row'
 import { CreatorBannedFromBettingInfo } from './creator-banned-from-betting-info'
 
-// The market's rules. The Manage bar opens the editor; a creator with no
+// The market's rules. The Manage menu opens the editor; a creator with no
 // rules yet is asked for them here too.
 export function ContractDescription(props: {
   contract: Contract

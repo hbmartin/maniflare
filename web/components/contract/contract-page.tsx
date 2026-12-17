@@ -29,7 +29,6 @@ import { ContractSummaryStats } from 'web/components/contract/contract-summary-s
 import { ContractTabs } from 'web/components/contract/contract-tabs'
 import { VisibilityIcon } from 'web/components/contract/contract-status-label'
 import { DangerZone } from 'web/components/contract/danger-zone'
-import { ManageBar } from 'web/components/contract/manage-bar'
 import { ClosedMarketBanner } from 'web/components/contract/closed-market-banner'
 import { EditableQuestionTitle } from 'web/components/contract/editable-question-title'
 import { HeaderActions } from 'web/components/contract/header-actions'
@@ -327,7 +326,18 @@ export function ContractPageContent(
               </button>
             )}
           </Row>
-          <HeaderActions contract={liveContract} hasAllAnswers={hasAllAnswers} />
+          <HeaderActions
+            contract={liveContract}
+            hasAllAnswers={hasAllAnswers}
+            manage={{
+              isClosed,
+              showResolver,
+              onResolve: openResolver,
+              onEditQuestion: () => setEditingQuestion(true),
+              onEditRules: () => setEditingRules(true),
+              onEditTopics: () => setEditingTopics(true),
+            }}
+          />
         </Row>
         <Col className="min-w-0 px-4 pt-2 sm:px-0">
           <Col className="w-full gap-3 lg:gap-4">
@@ -352,16 +362,6 @@ export function ContractPageContent(
               />
               <ContractSummaryStats contract={liveContract} isClosed={isClosed} />
             </Row>
-            <ManageBar
-              contract={liveContract}
-              isClosed={isClosed}
-              hasAllAnswers={hasAllAnswers}
-              showResolver={showResolver}
-              onResolve={openResolver}
-              onEditQuestion={() => setEditingQuestion(true)}
-              onEditRules={() => setEditingRules(true)}
-              onEditTopics={() => setEditingTopics(true)}
-            />
             <ClosedMarketBanner
               contract={liveContract}
               isClosed={isClosed}

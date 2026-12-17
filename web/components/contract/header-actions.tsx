@@ -1,5 +1,6 @@
 import { MenuSeparator } from '@headlessui/react'
 import {
+  ChevronDownIcon,
   DocumentDuplicateIcon,
   EyeIcon,
   InformationCircleIcon,
@@ -19,16 +20,23 @@ import { duplicateLinkProps } from '../buttons/duplicate-contract-button'
 import { FollowMarketButton } from '../buttons/follow-market-button'
 import { Row } from '../layout/row'
 import DropdownMenu from '../widgets/dropdown-menu'
+import { type ManageControls, useManageItems } from './manage-menu'
 import { AddLiquidityModal, ContractInfoDialog, PaymentsModal } from './market-dialogs'
 import { ReactButton } from './react-button'
 
+/**
+ * Follow, the heart, Share and a menu. For the creator, Mods and Admins the
+ * menu is Manage, with the market's tools at its top; for everyone else it's
+ * ⋯ with Tip, Liquidity, Duplicate, See info and Block.
+ */
 export function HeaderActions(props: {
   contract: Contract
   // Whether contract.answers holds every answer the market has (see
   // duplicateContractHref)
   hasAllAnswers: boolean
+  manage?: ManageControls
 }) {
-  const { contract, hasAllAnswers } = props
+  const { contract, hasAllAnswers, manage } = props
   const user = useUser()
   const privateUser = usePrivateUser()
   const isCreator = user?.id === contract.creatorId
@@ -50,9 +58,21 @@ export function HeaderActions(props: {
     await api('market/:contractId/unblock', { contractId: contract.id })
   }
 
-  const addLiquidityPossible = contract.mechanism == 'cpmm-1' || isMultiCpmm(contract)
+  const managed = useManageItems(contract, hasAllAnswers, manage)
+  // Manage has its own Add liquidity and Duplicate.
+  const addLiquidityPossible =
+    !managed.canManage && (contract.mechanism == 'cpmm-1' || isMultiCpmm(contract))
 
   const dropdownItems = [
+    ...managed.items,
+    ...(managed.canManage
+      ? [
+          {
+            name: 'manage-line',
+            nonButtonContent: <MenuSeparator className="bg-ink-400 mx-4 my-2 h-px" />,
+          },
+        ]
+      : []),
     ...(user && !isCreator
       ? [
           {
@@ -73,7 +93,7 @@ export function HeaderActions(props: {
           },
         ]
       : []),
-    ...(user
+    ...(user && !managed.canManage
       ? [
           {
             name: 'Duplicate',
@@ -149,10 +169,28 @@ export function HeaderActions(props: {
       >
         <span className="sr-only">Copy market link</span>
       </CopyLinkOrShareButton>
-      <DropdownMenu
-        buttonClass="min-h-11 min-w-11 justify-center rounded-xl hover:bg-canvas-50"
-        items={dropdownItems}
-      />
+      {managed.canManage ? (
+        <DropdownMenu
+          closeOnClick
+          label=""
+          menuWidth="w-56"
+          buttonClass="text-ink-800! hover:text-ink-1000 border-ink-200 min-h-11 gap-1 rounded-xl border px-3 font-semibold hover:bg-canvas-50"
+          buttonContent={
+            <>
+              Manage
+              <ChevronDownIcon className="h-5 w-5" aria-hidden />
+            </>
+          }
+          items={dropdownItems}
+        />
+      ) : (
+        <DropdownMenu
+          closeOnClick
+          buttonClass="min-h-11 min-w-11 justify-center rounded-xl hover:bg-canvas-50"
+          items={dropdownItems}
+        />
+      )}
+      {managed.dialogs}
       {detailsOpen && (
         <ContractInfoDialog
           contract={contract}

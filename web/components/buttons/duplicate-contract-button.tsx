@@ -1,4 +1,4 @@
-import { AnchorHTMLAttributes, MouseEvent } from 'react'
+import { MouseEvent } from 'react'
 
 import { getCopiedAnswerProbs } from 'common/answer-probs'
 import { Contract, isMultiCpmm } from 'common/contract'
@@ -10,27 +10,11 @@ import { getPrecision } from 'common/src/number'
 import { randomString } from 'common/util/random'
 
 /**
- * A link to /create, filled in from `contract`. Its href is the same on the
- * server and in the browser; following it (click, middle-click, or the menu
- * that opens or copies it) stamps a fresh `rand` first, which is what makes
- * /create take the copy over its saved draft, every time.
+ * A link to /create, filled in from `contract`: its href, the same on the
+ * server and in the browser, and handlers that stamp a fresh `rand` as it's
+ * followed (click, middle-click, or the menu that opens or copies it), which
+ * is what makes /create take the copy over its saved draft, every time.
  */
-export function DuplicateLink(
-  props: {
-    contract: Contract
-    // Whether contract.answers holds every answer (see duplicateContractHref)
-    hasAllAnswers: boolean
-  } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>
-) {
-  const { contract, hasAllAnswers, onClick, children, ...rest } = props
-  return (
-    <a {...rest} {...duplicateLinkProps(contract, hasAllAnswers, onClick)}>
-      {children}
-    </a>
-  )
-}
-
-/** DuplicateLink's href and handlers, for a link drawn elsewhere (a menu's). */
 export function duplicateLinkProps(
   contract: Contract,
   hasAllAnswers: boolean,
@@ -56,8 +40,8 @@ export function duplicateLinkProps(
 // subset would open as the whole market, at odds inflated to fill 100%.
 //
 // `rand` makes /create apply the copy. Rendered, it is the market's ID, the
-// same on the server and in the browser; DuplicateLink stamps a fresh one as
-// the link is followed.
+// same on the server and in the browser; duplicateLinkProps stamps a fresh one
+// as the link is followed.
 function duplicateContractHref(
   contract: Contract,
   hasAllAnswers: boolean,
