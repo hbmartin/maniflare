@@ -73,49 +73,22 @@ function ButtonSection() {
     <>
       <div className="flex flex-wrap gap-2">
         <Button disabled={disabled} loading={loading}>
-          indigo
-        </Button>
-        <Button disabled={disabled} loading={loading} color="indigo-outline">
-          indigo-outline
-        </Button>
-        <Button disabled={disabled} loading={loading} color="gradient">
-          gradient
-        </Button>
-        <Button disabled={disabled} loading={loading} color="gradient-pink">
-          gradient-pink
-        </Button>
-        <Button disabled={disabled} loading={loading} color="gold">
-          gold
-        </Button>
-        <Button disabled={disabled} loading={loading} color="blue">
-          blue
-        </Button>
-        <Button disabled={disabled} loading={loading} color="gray">
-          gray
+          Primary (indigo)
         </Button>
         <Button disabled={disabled} loading={loading} color="gray-outline">
-          gray-outline
+          Secondary (gray-outline)
         </Button>
         <Button disabled={disabled} loading={loading} color="gray-white">
-          gray-white
-        </Button>
-        <Button disabled={disabled} loading={loading} color="green">
-          green
-        </Button>
-        <Button disabled={disabled} loading={loading} color="green-outline">
-          green-outline
-        </Button>
-        <Button disabled={disabled} loading={loading} color="yellow">
-          yellow
-        </Button>
-        <Button disabled={disabled} loading={loading} color="yellow-outline">
-          yellow-outline
+          Ghost (gray-white)
         </Button>
         <Button disabled={disabled} loading={loading} color="red">
-          red
+          Danger (red)
         </Button>
-        <Button disabled={disabled} loading={loading} color="red-outline">
-          red-outline
+        <Button disabled={disabled} loading={loading} color="green">
+          Bet YES (green)
+        </Button>
+        <Button disabled={disabled} loading={loading} color="red">
+          Bet NO (red)
         </Button>
       </div>
 

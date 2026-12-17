@@ -150,7 +150,7 @@ function RefreshClients() {
   }
   return (
     <div className="mb-6">
-      <Button onClick={refresh} color="gray" disabled={state === 'pending'}>
+      <Button onClick={refresh} color="gray-outline" disabled={state === 'pending'}>
         Refresh all clients
       </Button>
       <p role="status" className="text-ink-700 mt-2 text-sm">

@@ -71,7 +71,7 @@ const SuperBanControl = (props: {
               <Button color="red" onClick={() => handleSuperBan()}>
                 Yes, superban
               </Button>
-              <Button color="gray" onClick={() => setConfirmModal(false)}>
+              <Button color="gray-outline" onClick={() => setConfirmModal(false)}>
                 No, cancel
               </Button>
             </div>

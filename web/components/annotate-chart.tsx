@@ -190,7 +190,7 @@ export const ReadChartAnnotationModal = (props: {
             )}
             {user?.id === chartAnnotation.creator_id && (
               <Button
-                color={'red-outline'}
+                color={'gray-outline'}
                 size={'xs'}
                 loading={loading}
                 disabled={loading}

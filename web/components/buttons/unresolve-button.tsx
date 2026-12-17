@@ -16,11 +16,7 @@ export function UnresolveButton(props: { contractId: string; modAction?: boolean
 
   return (
     <>
-      <Button
-        size="2xs"
-        color={modAction ? 'purple-outline' : 'gray'}
-        onClick={() => setOpen(true)}
-      >
+      <Button size="2xs" color="gray-outline" onClick={() => setOpen(true)}>
         {modAction && <ModActionBadge className="mr-1" />}
         Unresolve
       </Button>
@@ -61,7 +57,7 @@ export function UnresolveButton(props: { contractId: string; modAction?: boolean
             loading={unresolving}
             disabled={text !== 'UNRESOLVE' || unresolving}
             size="xs"
-            color="yellow"
+            color="red"
           >
             Unresolve
           </Button>

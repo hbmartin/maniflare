@@ -15,7 +15,7 @@ export const SignInCallout = (props: { className?: string; location?: string }) 
 
   return (
     <Col className={clsx('mt-4', className)}>
-      <Button color="gradient" size="xl" onClick={signIn(location)} className="w-full">
+      <Button color="indigo" size="xl" onClick={signIn(location)} className="w-full">
         Sign in
       </Button>
       <PlayMoneyDisclaimer />
@@ -27,7 +27,7 @@ export const SignInButton = (props: { className?: string; location: string }) =>
   const { className, location } = props
 
   return (
-    <Button color="gradient" size="md" onClick={signIn(location)} className={className}>
+    <Button color="indigo" size="md" onClick={signIn(location)} className={className}>
       Sign in
     </Button>
   )

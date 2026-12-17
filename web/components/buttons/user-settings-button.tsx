@@ -86,7 +86,7 @@ export function UserSettingButton(props: { user: User }) {
                 <Row className="flex-wrap gap-2">
                   {isAdmin && (
                     <Button
-                      color="purple"
+                      color="gray-outline"
                       size="xs"
                       onClick={() => router.push(`/admin/user-info?userId=${userId}`)}
                     >
@@ -95,12 +95,12 @@ export function UserSettingButton(props: { user: User }) {
                     </Button>
                   )}
                   <SuperBanControl userId={userId} />
-                  <Button color="purple" size="xs" onClick={() => setShowBanModal(true)}>
+                  <Button color="gray-outline" size="xs" onClick={() => setShowBanModal(true)}>
                     <ModActionBadge className="mr-1" />
                     Manage bans
                   </Button>
                   <Button
-                    color="purple"
+                    color="gray-outline"
                     size="xs"
                     disabled={togglingBot}
                     onClick={async () => {

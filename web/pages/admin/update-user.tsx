@@ -222,7 +222,7 @@ export default function AdminUpdateUserPage() {
                         setFormData((prev) => ({ ...prev, avatarUrl: '' }))
                       }}
                       disabled={isSubmitting}
-                      color="gray"
+                      color="gray-outline"
                       size="sm"
                     >
                       Use default
@@ -293,7 +293,7 @@ export default function AdminUpdateUserPage() {
                     Update profile
                   </Button>
 
-                  <Button type="button" color="gray" onClick={() => setSelectedUser(null)}>
+                  <Button type="button" color="gray-outline" onClick={() => setSelectedUser(null)}>
                     Cancel
                   </Button>
                 </Row>

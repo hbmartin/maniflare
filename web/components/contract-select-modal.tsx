@@ -78,7 +78,7 @@ export function SelectMarkets(props: {
                   onSubmit([])
                 }
               }}
-              color="gray"
+              color="gray-outline"
             >
               {!onCancel && contracts.length > 0 ? 'Reset' : 'Cancel'}
             </Button>

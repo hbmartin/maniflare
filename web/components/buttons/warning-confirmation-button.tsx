@@ -63,15 +63,8 @@ export function WarningConfirmationButton(props: {
         ? 'Enter an amount'
         : actionLabel
 
-  const realColor = warning
-    ? 'yellow'
-    : color == 'indigo' ||
-        color == 'green' ||
-        color == 'red' ||
-        color == 'azure' ||
-        color == 'sienna'
-      ? color
-      : 'none'
+  // A warning shows above the button, which keeps its side's colour.
+  const realColor = color == 'indigo' || color == 'green' || color == 'red' ? color : 'none'
 
   return (
     <>

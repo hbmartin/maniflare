@@ -64,7 +64,7 @@ export function ConfirmationButton(props: {
               {cancelBtn?.label ?? 'Cancel'}
             </Button>
             <Button
-              color={submitBtn?.color ?? 'blue'}
+              color={submitBtn?.color ?? 'indigo'}
               onClick={
                 onSubmitWithSuccess
                   ? () => onSubmitWithSuccess().then((success) => updateOpen(!success))

@@ -265,7 +265,7 @@ export function BanModal({
               </button>
               {activeBanTypes.length >= 1 && (
                 <Button
-                  color="red-outline"
+                  color="red"
                   size="2xs"
                   className="shrink-0"
                   onClick={(e) => {
@@ -552,7 +552,7 @@ export function BanModal({
             ban from {user.name}?
           </p>
           <Row className="gap-2">
-            <Button color="green" loading={isSubmitting} onClick={handleUnban}>
+            <Button color="indigo" loading={isSubmitting} onClick={handleUnban}>
               Remove ban
             </Button>
             <Button color="gray-white" onClick={() => setUnbanModalOpen(false)}>
@@ -576,7 +576,7 @@ export function BanModal({
             )}
           </p>
           <Row className="gap-2">
-            <Button color="green" loading={isSubmitting} onClick={handleRemoveAllBans}>
+            <Button color="indigo" loading={isSubmitting} onClick={handleRemoveAllBans}>
               Remove all bans
             </Button>
             <Button color="gray-white" onClick={() => setRemoveAllBansModalOpen(false)}>

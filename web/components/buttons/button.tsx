@@ -3,103 +3,83 @@ import { forwardRef, ReactNode, Ref } from 'react'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 
 export type SizeType = '2xs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl'
-export type ColorType =
-  | 'amber'
-  | 'amber-outline'
-  | 'green'
-  | 'green-outline'
-  | 'red'
-  | 'red-outline'
-  | 'blue'
-  | 'sky-outline'
-  | 'indigo'
-  | 'indigo-outline'
-  | 'yellow'
-  | 'gray'
-  | 'gray-outline'
-  | 'gradient'
-  | 'gradient-pink'
-  | 'gradient-amber'
-  | 'pink'
-  | 'gray-white'
-  | 'yellow-outline'
-  | 'gold'
-  | 'none'
-  | 'white-outline'
-  | 'purple'
-  | 'purple-outline'
-  | 'violet'
-  | 'azure'
-  | 'sienna'
-  | 'indigo-white'
+/**
+ * The four button styles, and none:
+ * - indigo: the primary action, filled with the accent
+ * - gray-outline: a secondary action
+ * - red: danger, in a danger zone behind a confirmation; also Bet NO
+ * - green: Bet YES
+ * - gray-white: a ghost button, for an icon or a word
+ */
+type ButtonStyle = 'indigo' | 'gray-outline' | 'red' | 'green' | 'gray-white' | 'none'
+export type ColorType = ButtonStyle | LegacyColorType
+
+// TODO(stage 4): delete, with LegacyColorType, once the layout, chart and
+// market parts use only the styles above. Older names render as the style
+// that does the same job.
+const LEGACY_COLORS = {
+  amber: 'indigo',
+  blue: 'indigo',
+  yellow: 'indigo',
+  purple: 'indigo',
+  violet: 'indigo',
+  azure: 'indigo',
+  sienna: 'indigo',
+  pink: 'indigo',
+  gold: 'indigo',
+  gradient: 'indigo',
+  'gradient-pink': 'indigo',
+  'gradient-amber': 'indigo',
+  gray: 'gray-outline',
+  'amber-outline': 'gray-outline',
+  'sky-outline': 'gray-outline',
+  'indigo-outline': 'gray-outline',
+  'purple-outline': 'gray-outline',
+  'yellow-outline': 'gray-outline',
+  'white-outline': 'gray-outline',
+  'green-outline': 'green',
+  'red-outline': 'red',
+  'indigo-white': 'gray-white',
+} as const satisfies Record<string, ButtonStyle>
+type LegacyColorType = keyof typeof LEGACY_COLORS
 
 type NativeButtonProps = Omit<
   React.JSX.IntrinsicElements['button'],
   'className' | 'size' | 'color' | 'type' | 'disabled' | 'ref'
 >
 
+// Every size is at least 44px tall on phones, a thumb's tap target.
 const sizeClasses = {
-  '2xs': 'px-2 py-1 text-xs',
+  '2xs': 'px-2 py-1 text-sm',
   xs: 'px-2.5 py-1.5 text-sm',
   sm: 'px-3 py-2 text-sm',
   md: 'px-4 py-2 text-sm',
   lg: 'px-4 py-2 text-base',
-  xl: 'px-6 py-2.5 text-base font-semibold',
-  '2xl': 'px-6 py-3 text-xl font-semibold',
+  xl: 'px-6 py-2.5 text-base',
+  '2xl': 'px-6 py-3 text-xl',
 }
 
 const baseButtonClasses =
-  'action-button font-md inline-flex items-center justify-center rounded-md ring-inset transition-colors disabled:cursor-not-allowed text-center'
+  'action-button inline-flex max-sm:min-h-11 items-center justify-center rounded-md font-semibold text-center transition-colors disabled:cursor-not-allowed'
 
-const solid = 'disabled:bg-ink-300 text-white'
-const outline =
-  'ring-1 ring-current hover:ring-transparent disabled:ring-ink-300 disabled:text-ink-300 hover:text-ink-0 disabled:bg-inherit'
-const gradient = [solid, 'bg-linear-to-r hover:saturate-150 disabled:bg-none']
+const solid = 'text-white disabled:bg-ink-200 disabled:text-ink-500'
+
+const colorClasses: Record<ButtonStyle, string> = {
+  indigo: clsx(solid, 'bg-primary-500 hover:bg-primary-solid-hover'),
+  'gray-outline':
+    'bg-canvas-0 text-ink-800 ring-1 ring-inset ring-ink-300 hover:bg-ink-100 disabled:bg-canvas-0 disabled:text-ink-400 disabled:ring-ink-200',
+  red: clsx(solid, 'bg-scarlet-solid hover:bg-scarlet-solid-hover'),
+  green: clsx(solid, 'bg-teal-solid hover:bg-teal-solid-hover'),
+  'gray-white':
+    'text-ink-700 hover:bg-ink-100 hover:text-ink-900 disabled:bg-transparent disabled:text-ink-300',
+  none: '',
+}
+
+const resolveColor = (color: ColorType): ButtonStyle =>
+  color in LEGACY_COLORS ? LEGACY_COLORS[color as LegacyColorType] : (color as ButtonStyle)
 
 export function buttonClass(size: SizeType, color: ColorType) {
-  return clsx(
-    baseButtonClasses,
-    sizeClasses[size],
-    color === 'amber-outline' && [outline, 'text-amber-600 hover:bg-amber-500'],
-    color === 'amber' && [solid, 'bg-amber-600 hover:bg-amber-700'],
-    color === 'green' && [solid, 'bg-teal-500 hover:bg-teal-600'],
-    color === 'green-outline' && [outline, 'text-teal-500 hover:bg-teal-500'],
-    color === 'red' && [solid, 'bg-scarlet-500 hover:bg-scarlet-600'],
-    color === 'red-outline' && [outline, 'text-scarlet-500 hover:bg-scarlet-500'],
-    color === 'yellow' && [solid, 'bg-yellow-400 hover:bg-yellow-500'],
-    color === 'yellow-outline' && [outline, 'text-yellow-500 hover:bg-yellow-500'],
-    color === 'blue' && [solid, 'bg-blue-400 hover:bg-blue-500'],
-    color === 'purple' && [solid, 'bg-purple-500 hover:bg-purple-700'],
-    color === 'purple-outline' && [
-      outline,
-      'dark:hover:text-white dark:text-purple-400 text-purple-600 dark:hover:bg-purple-500 hover:bg-purple-500',
-    ],
-    color === 'violet' && [solid, 'bg-violet-500 hover:bg-violet-700'],
-    color === 'sky-outline' && [outline, 'text-sky-500 hover:bg-sky-500'],
-    color === 'indigo' && [solid, 'bg-primary-500 hover:bg-primary-solid-hover'],
-    color === 'indigo-outline' && [outline, 'text-primary-600 hover:bg-primary-600'],
-    color === 'gray' &&
-      'bg-ink-300 text-ink-900 disabled:bg-ink-200 disabled:text-ink-500 hover:bg-ink-200 dark:enabled:hover:bg-ink-400 hover:text-ink-1000',
-    color === 'gray-outline' && [outline, 'text-ink-600 hover:bg-ink-500'],
-    color === 'gradient' && [gradient, 'from-primary-500 to-blue-400'],
-    color === 'gradient-pink' && [gradient, 'from-primary-500 to-fuchsia-500'],
-    color === 'pink' && [solid, 'bg-fuchsia-500 hover:bg-fuchsia-600'],
-    color === 'gray-white' &&
-      'text-ink-600 hover:bg-ink-200 disabled:text-ink-300 disabled:bg-transparent',
-    color === 'indigo-white' &&
-      'text-primary-600 hover:bg-primary-200 disabled:text-primary-300 disabled:bg-transparent',
-    color === 'gold' && [
-      gradient,
-      'enabled:bg-linear-to-br! from-yellow-400 via-yellow-100 to-yellow-300 dark:from-yellow-600 dark:via-yellow-200 dark:to-yellow-400 text-gray-900!',
-    ],
-    color === 'white-outline' && [outline, 'text-white hover:bg-white'],
-    color === 'azure' && [solid, 'bg-azure-500 hover:bg-azure-700'],
-    color === 'sienna' && [solid, 'bg-sienna-500 hover:bg-sienna-700'],
-    color === 'gradient-amber' && [
-      gradient,
-      'from-amber-700 via-amber-600 to-amber-700 hover:from-amber-800 hover:via-amber-700 hover:to-amber-800',
-    ]
-  )
+  return clsx(baseButtonClasses, sizeClasses[size], colorClasses[resolveColor(color)])
 }
 
 export const Button = forwardRef(function Button(

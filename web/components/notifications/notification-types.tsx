@@ -749,7 +749,7 @@ function MarketResolvedNotification(props: {
               (showReviewButton ? (
                 <Button
                   size={'2xs'}
-                  color={'gray'}
+                  color={'gray-outline'}
                   onClick={(e) => {
                     e.stopPropagation()
                     e.preventDefault()

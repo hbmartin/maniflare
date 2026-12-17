@@ -286,7 +286,7 @@ export default function AdminUserInfoPage() {
               </div>
 
               <Row className="gap-3">
-                <Button type="button" color="gray" onClick={() => setSelectedUser(null)}>
+                <Button type="button" color="gray-outline" onClick={() => setSelectedUser(null)}>
                   Cancel
                 </Button>
               </Row>

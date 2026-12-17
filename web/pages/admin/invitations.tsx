@@ -267,7 +267,7 @@ function InvitationRow(props: { invitation: Invitation; onChange: () => void }) 
           </Button>
           <Button
             size="xs"
-            color="red-outline"
+            color="gray-outline"
             disabled={busy}
             onClick={() =>
               act(async () => {
