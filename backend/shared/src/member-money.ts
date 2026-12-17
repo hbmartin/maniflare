@@ -126,16 +126,18 @@ export function memberMoney(
 }
 
 /**
- * The Members a leaderboard ranks: not bots, deactivated or banned from
- * posting.
+ * The Members a leaderboard ranks, as a condition on `users` (aliased
+ * `alias`): not bots, deactivated or banned from posting.
  */
+export const rankedMembersSql = (alias = 'users') =>
+  `${alias}.is_bot = false
+    and ${alias}.deactivated_time is null
+    and coalesce(${alias}.data ->> '$.isBannedFromPosting', 0) = 0
+    and coalesce(${alias}.data ->> '$.userDeleted', 0) = 0`
+
 async function getRankedMemberIds(pg: SupabaseDirectClient) {
   return await pg.map(
-    `select id from users
-    where is_bot = false
-      and deactivated_time is null
-      and coalesce(data ->> '$.isBannedFromPosting', 0) = 0
-      and coalesce(data ->> '$.userDeleted', 0) = 0`,
+    `select id from users where ${rankedMembersSql()}`,
     [],
     (r: { id: string }) => r.id
   )

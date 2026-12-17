@@ -443,13 +443,7 @@ describe('markets', () => {
       expect(ignoring.contracts.map((c: Contract) => c.id)).not.toContain('bin')
     })
 
-    it('mixes in recent activity', async () => {
-      const unified = await json(await apiCall(bob, 'get-unified-feed', { userId: bob.id }))
-      expect(unified.contracts.map((c: Contract) => c.id)).toEqual(['bin', 'multi', 'poll'])
-      expect(unified.activityBets.map((b: Bet) => b.id)).toEqual(
-        expect.arrayContaining([bets.yes.id, bets.red.id])
-      )
-
+    it("lists the Club's recent activity", async () => {
       const activity = await json(await apiCall(bob, 'get-site-activity', { minBetAmount: 10 }))
       expect(activity.bets.map((b: Bet) => b.id)).toEqual(
         expect.arrayContaining([bets.yes.id, bets.no.id, bets.red.id])
@@ -484,6 +478,37 @@ describe('markets', () => {
         })
       )
       expect(blocked.bets.map((b: Bet) => b.id)).toEqual([bets.no.id])
+    })
+
+    it('lists results, newest resolution first, with the answer each chose', async () => {
+      const results = await json(await apiCall(bob, 'get-site-activity', { types: ['results'] }))
+      expect(results.resolvedContracts.map((c: Contract) => c.id)).toEqual(['resolved'])
+      expect(results).toMatchObject({ bets: [], comments: [], newContracts: [], answerTexts: {} })
+
+      // A multiple-choice market resolved to one answer names it.
+      const resolve = (resolution: string) =>
+        env.DB.prepare(
+          `update contracts set data = json_set(data, '$.resolution', ?) where id = 'resolved'`
+        )
+          .bind(resolution)
+          .run()
+      await resolve(multi.answers[1].id)
+      try {
+        const chosen = await json(await apiCall(bob, 'get-site-activity', { types: ['results'] }))
+        expect(chosen.answerTexts).toEqual({ [multi.answers[1].id]: 'Blue' })
+      } finally {
+        await resolve('CANCEL')
+      }
+
+      // Only Markets the Member follows: Bob follows none of them.
+      const followed = await json(
+        await apiCall(bob, 'get-site-activity', {
+          types: ['results'],
+          onlyFollowedContracts: true,
+          userId: bob.id,
+        })
+      )
+      expect(followed.resolvedContracts).toEqual([])
     })
 
     it('finds related and top Markets', async () => {

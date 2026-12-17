@@ -41,6 +41,12 @@ import {
 } from 'common/group'
 import { MARKET_LINK_RELATIONS, MarketLinks } from 'common/market-links'
 import { League, type league_user_info } from 'common/leagues'
+import {
+  CLUB_LEADERBOARD_KINDS,
+  CLUB_LEADERBOARD_PERIODS,
+  type ClubLeaderboard,
+} from 'common/club-leaderboard'
+import { isValidTimezone } from 'common/instance-timezone'
 import { type LinkPreview } from 'common/link-preview'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import type { LiquidityWithdrawalPreview } from 'common/liquidity-withdrawal'
@@ -556,6 +562,25 @@ export const API = (_apiTypeCheck = {
         kind: z.enum(['creator', 'profit', 'total-gain', 'loss', 'volume']),
       })
       .strict(),
+  },
+  'club-leaderboard': {
+    method: 'GET',
+    visibility: 'undocumented',
+    // Every Member, ranked by live Betting profit or Total gain: all time,
+    // or since the month began in `timeZone` (the Instance timezone if
+    // none). Within a topic, profit on its markets, all time only.
+    returns: {} as ClubLeaderboard,
+    props: z
+      .object({
+        kind: z.enum(CLUB_LEADERBOARD_KINDS).default('profit'),
+        period: z.enum(CLUB_LEADERBOARD_PERIODS).default('all-time'),
+        timeZone: z.string().refine(isValidTimezone, 'Unknown timezone').optional(),
+        topicId: z.string().optional(),
+      })
+      .strict()
+      .refine((p) => !(p.topicId && p.period === 'month'), {
+        message: 'A topic ranks all time only',
+      }),
   },
   'bet/cancel/:betId': {
     coordinated: true,
@@ -1873,6 +1898,10 @@ export const API = (_apiTypeCheck = {
       comments: CommentWithTotalReplies[]
       newContracts: Contract[]
       relatedContracts: Contract[]
+      /** Markets resolved most recently first (the 'results' type). */
+      resolvedContracts: Contract[]
+      /** The text of each answer a resolved market chose, by answer id. */
+      answerTexts: { [answerId: string]: string }
       hasMore: boolean
     },
     props: z
@@ -1883,39 +1912,14 @@ export const API = (_apiTypeCheck = {
         blockedGroupSlugs: z.array(z.string()).optional(),
         blockedContractIds: z.array(z.string()).optional(),
         topicIds: z.array(z.string()).optional(),
-        types: z.array(z.enum(['bets', 'comments', 'markets', 'limit-orders'])).optional(),
+        types: z
+          .array(z.enum(['bets', 'comments', 'markets', 'limit-orders', 'results']))
+          .optional(),
         minBetAmount: z.coerce.number().optional(),
         onlyFollowedTopics: coerceBoolean.optional(),
         onlyFollowedContracts: coerceBoolean.optional(),
         onlyFollowedUsers: coerceBoolean.optional(),
         userId: z.string().optional(),
-      })
-      .strict(),
-  },
-  'get-unified-feed': {
-    method: 'GET',
-    visibility: 'undocumented',
-    returns: {} as {
-      contracts: Contract[]
-      idsToReason: { [id: string]: string }
-      // Activity data
-      activityBets: Bet[]
-      activityComments: CommentWithTotalReplies[]
-      activityNewContracts: Contract[]
-      activityRelatedContracts: Contract[]
-    },
-    props: z
-      .object({
-        userId: z.string().optional(),
-        feedLimit: z.coerce.number().gt(0).lte(50).default(3),
-        feedOffset: z.coerce.number().gte(0).default(0),
-        activityLimit: z.coerce.number().gt(0).lte(50).default(5),
-        activityOffset: z.coerce.number().gte(0).default(0),
-        ignoreContractIds: z.array(z.string()).optional(),
-        blockedUserIds: z.array(z.string()).optional(),
-        blockedGroupSlugs: z.array(z.string()).optional(),
-        blockedContractIds: z.array(z.string()).optional(),
-        minBetAmount: z.coerce.number().optional(),
       })
       .strict(),
   },

@@ -29,7 +29,7 @@ export const getFeed: APIHandler<'get-feed'> = async (props) => {
 
 // Open, listed markets ordered by importance. For a signed-in user, markets
 // by creators they follow come first, and their blocks are respected.
-export async function fetchFeed(
+async function fetchFeed(
   pg: ReturnType<typeof createSupabaseDirectClient>,
   limit: number,
   offset: number,
