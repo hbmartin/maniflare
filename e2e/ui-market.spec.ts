@@ -79,7 +79,8 @@ test('the market page: your position, Follow, comments and the rules', async ({
       await follow.click()
       // The first follow explains what following does.
       const about = page.getByRole('dialog', { name: 'Following this market' })
-      await expect(about).toBeVisible()
+      // Its element has no box of its own (only fixed layers): check its heading.
+      await expect(about.getByRole('heading', { name: 'Following this market' })).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(about).toBeHidden()
       const unfollow = page.getByRole('button', { name: 'Unfollow market' })
@@ -143,7 +144,9 @@ test('a resolved market shows its results in place of the bet buttons', async ({
     await page.goto(market.path)
     const results = page.getByRole('region', { name: /^Resolved/ })
     await expect(results).toBeVisible()
-    await expect(results.getByRole('heading', { level: 2 })).toHaveText(/Resolved\s*YES/)
+    await expect(results.getByRole('heading', { level: 2, name: /^Resolved/ })).toHaveText(
+      /Resolved\s*YES/
+    )
     await expect(page.getByRole('button', { name: 'Bet YES', exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Bet NO', exact: true })).toHaveCount(0)
 

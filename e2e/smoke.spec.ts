@@ -1153,7 +1153,7 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     await fillUntilEnabled(user, 'Email', nomineeEmail, 'Nominate')
     await updatePolicy(admin, 'users')
     await user.getByRole('button', { name: 'Nominate', exact: true }).click()
-    await expect(user.getByRole('status').getByText(/Invitation permissions changed/)).toBeVisible()
+    await expect(user.getByRole('alert').getByText(/Invitation permissions changed/)).toBeVisible()
     await expect(user.getByRole('button', { name: 'Invite', exact: true })).toBeEnabled()
     await expect(user.getByLabel('Email')).toHaveValue(nomineeEmail)
     const mine = await user.request.get('/api/my-invitations')

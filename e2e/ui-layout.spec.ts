@@ -199,7 +199,7 @@ test('a market card is one link, with its buttons beside it', async ({ page }) =
 
   // The button opens the bet, not the market.
   await bet.click()
-  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(dialogPanel(page)).toBeVisible()
   expect(new URL(page.url()).pathname).toBe('/' + username)
   await page.keyboard.press('Escape')
 
@@ -220,7 +220,7 @@ test('Send mana explains the QR code and shows the transfer history', async ({ p
     'true'
   )
   await history.getByRole('button', { name: 'Send mana' }).click()
-  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(dialogPanel(page)).toBeVisible()
   await page.keyboard.press('Escape')
 
   await page.getByRole('button', { name: 'Receive', exact: true }).click()
@@ -276,3 +276,9 @@ test('Invite shows an email error only after leaving the field, and links who jo
     await invitee.close()
   }
 })
+
+// Headless UI's dialog element holds only fixed layers, so it has no box of
+// its own for Playwright to see: what shows is its panel.
+function dialogPanel(page: Page) {
+  return page.getByRole('dialog').locator('[id^="headlessui-dialog-panel"]')
+}

@@ -100,7 +100,9 @@ test('a yes/no chart is in the server HTML, runs to now and ends at the shown ch
   await page.goto(market.path)
   const box = page.getByRole('img', { name: /^Yes · / })
   await expect(page.locator('[data-chart-lines]')).toBeHidden()
-  await expect(box.locator('svg path[stroke="currentColor"]').first()).toBeVisible()
+  await expect(
+    box.locator('svg:not([data-chart-lines]) path[stroke="currentColor"]').first()
+  ).toBeVisible()
   const shifted = await box.evaluate(
     (chart) =>
       new Promise<number>((resolve) => {
@@ -126,7 +128,9 @@ test('a yes/no chart is in the server HTML, runs to now and ends at the shown ch
   await fetched
   await expect(range.getByRole('radio', { name: '1W', exact: true })).toBeChecked()
   await expect(page.locator('figure', { has: box })).toHaveAttribute('aria-busy', 'false')
-  await expect(box.locator('svg path[stroke="currentColor"]').first()).toBeVisible()
+  await expect(
+    box.locator('svg:not([data-chart-lines]) path[stroke="currentColor"]').first()
+  ).toBeVisible()
   // No Explore toggle and no watermark.
   await expect(page.getByRole('button', { name: 'Explore chart' })).toHaveCount(0)
   await expect(box.getByText('E2E MARKETS')).toHaveCount(0)
