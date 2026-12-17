@@ -24,7 +24,7 @@ export function ReplyToggle(props: {
         {numComments} {numComments === 1 ? 'reply' : 'replies'}
       </div>
       {childrenBountyTotal != null && childrenBountyTotal > 0 && (
-        <span className="text-teal-600 opacity-70">+{formatMoney(childrenBountyTotal)}</span>
+        <span className="text-teal-700 opacity-70">+{formatMoney(childrenBountyTotal)}</span>
       )}
     </button>
   )

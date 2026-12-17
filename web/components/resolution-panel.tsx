@@ -91,7 +91,11 @@ export function ResolutionPanel(props: {
       <YesNoCancelSelector selected={outcome} onSelect={setOutcome} />
 
       <Spacer h={4} />
-      {!!error && <div className="text-scarlet-500">{error}</div>}
+      {!!error && (
+        <div className="text-error" role="alert">
+          {error}
+        </div>
+      )}
 
       <Row className={'items-center justify-between gap-3'}>
         <div className="text-sm">

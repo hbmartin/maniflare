@@ -92,7 +92,7 @@ function JobRow(props: { job: JobStatus; onRun: () => void }) {
         </span>
       </Row>
       {job.lastError && (
-        <p className="text-scarlet-600 wrap-break-word text-xs">
+        <p className="text-error wrap-break-word text-xs">
           Failed {job.lastErrorTime && <RelativeTimestamp time={job.lastErrorTime} />}:{' '}
           {job.lastError}
         </p>

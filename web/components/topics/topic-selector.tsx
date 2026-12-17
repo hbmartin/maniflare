@@ -186,7 +186,7 @@ export function TopicSelector(props: {
                   )}
                 >
                   <Row className="items-center gap-2">
-                    <PlusCircleIcon className="h-4 w-4 text-teal-500" />
+                    <PlusCircleIcon className="h-4 w-4 text-teal-700" />
                     <span className="text-sm">Create a new topic</span>
                   </Row>
                 </ComboboxOption>

@@ -44,7 +44,7 @@ export function ActionBar(props: {
         )}
       </div>
       {submitError && (
-        <p role="alert" className="text-scarlet-600 wrap-break-word font-semibold">
+        <p role="alert" className="text-error wrap-break-word font-semibold">
           {submitError}
         </p>
       )}

@@ -190,6 +190,10 @@
     --color-no-solid: 190 18 60;
     --color-no-solid-hover: 159 18 57;
 
+    /* Errors and danger, and nothing else: red-700, and red-400 in dark
+       mode. No is rose, so an error never reads as a No. */
+    --color-error: 185 28 28;
+
     /* No is Tailwind's rose, Yes its teal: the -700 shades are the text
        colours, equal in weight. */
     --color-no-50: 255 241 242;
@@ -217,6 +221,7 @@
     --color-yes-950: 4 47 46;
   }
   .dark {
+    --color-error: 248 113 113;
     --sports-team-a-vibrant: #25c4e8;
     --sports-team-b-vibrant: #e85a8a;
     --sports-draw: #7a8a9e;

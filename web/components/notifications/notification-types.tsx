@@ -386,9 +386,9 @@ function LimitOrderCancelledNotification(props: {
       : creatorOutcome
   const color =
     creatorOutcome === 'YES'
-      ? 'text-teal-600'
+      ? 'text-teal-700'
       : creatorOutcome === 'NO'
-        ? 'text-scarlet-600'
+        ? 'text-scarlet-700'
         : 'text-blue-600'
   const description = (
     <span>
@@ -509,9 +509,9 @@ function LimitOrderExpiredNotification(props: {
       : creatorOutcome
   const color =
     creatorOutcome === 'YES'
-      ? 'text-teal-600'
+      ? 'text-teal-700'
       : creatorOutcome === 'NO'
-        ? 'text-scarlet-600'
+        ? 'text-scarlet-700'
         : 'text-blue-600'
   const description = (
     <span>
@@ -603,9 +603,9 @@ function BetFillNotification(props: {
       : creatorOutcome
   const color =
     creatorOutcome === 'YES'
-      ? 'text-teal-600'
+      ? 'text-teal-700'
       : creatorOutcome === 'NO'
-        ? 'text-scarlet-600'
+        ? 'text-scarlet-700'
         : 'text-blue-600'
   const description =
     creatorOutcome && probability ? (
@@ -694,7 +694,7 @@ function MarketResolvedNotification(props: {
     ) : profitable ? (
       <>
         Your {formatMoney(userInvestment)} won{' '}
-        <span className="text-teal-600">+{formatMoney(profit)}</span>
+        <span className="text-teal-700">+{formatMoney(profit)}</span>
         {comparison ? `, and ${comparison}` : ``}
       </>
     ) : userInvestment > 0 ? (
@@ -1046,7 +1046,7 @@ function BetReplyNotification(props: {
           username={sourceUserUsername}
         />{' '}
         {TRADED_TERM}{' '}
-        <span className={betOutcome === 'YES' ? 'text-teal-600' : 'text-scarlet-600'}>
+        <span className={betOutcome === 'YES' ? 'text-teal-700' : 'text-scarlet-700'}>
           {formatMoney(betAmount)} {betOutcome}
         </span>{' '}
         in reply to your comment{' '}
@@ -1459,7 +1459,7 @@ function BountyAwardedNotification(props: {
             className="mr-1"
           />
           awarded you a{' '}
-          <span className="font-semibold text-teal-600">
+          <span className="font-semibold text-teal-700">
             {formatMoney(+notification?.sourceText)}
           </span>{' '}
           bounty
@@ -1503,7 +1503,7 @@ function BountyAddedNotification(props: {
             className=""
           />{' '}
           added{' '}
-          <span className="font-semibold text-teal-600">
+          <span className="font-semibold text-teal-700">
             {formatMoney(+notification?.sourceText)}
           </span>{' '}
           to your bountied market{' '}
@@ -1719,12 +1719,11 @@ function MarketMovementNotification(props: {
   const endProbText = `${Math.round(endProb * 100)}%`
 
   // Colors and direction text based on movement
-  // const changeColor = isIncrease ? 'text-teal-600' : 'text-scarlet-600'
   const newProbClass = 'text-ink-900 font-semibold'
 
   // Font Awesome trend icons based on direction
   const TrendIcon = isIncrease ? ArrowTrendingUpIcon : ArrowTrendingDownIcon
-  const iconColor = isIncrease ? 'text-teal-500' : 'text-scarlet-500'
+  const iconColor = isIncrease ? 'text-teal-700' : 'text-ink-600'
 
   // Content to display for different market types
   const content = (

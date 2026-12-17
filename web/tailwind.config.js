@@ -464,7 +464,7 @@ module.exports = {
           950: '#3e1316',
         },
         warning: '#F0D630',
-        error: '#E70D3D',
+        error: 'rgb(var(--color-error) / <alpha-value>)',
         scarlet: {
           50: 'rgb(var(--color-no-50) /  <alpha-value>)',
           100: 'rgb(var(--color-no-100) / <alpha-value>)',

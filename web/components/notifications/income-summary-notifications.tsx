@@ -372,7 +372,7 @@ function IncomeNotificationLabel(props: { notification: Notification; className?
   const { sourceText } = notification
   return sourceText ? (
     <TokenNumber
-      className={clsx('text-teal-600', className)}
+      className={clsx('text-teal-700', className)}
       amount={parseFloat(sourceText)}
       isInline
     />
@@ -427,7 +427,7 @@ function MultiUserNotificationModal(props: {
             {relatedNotifications?.map((notif) => (
               <Row key={notif.sourceUserUsername + 'list'} className="w-full items-center gap-1">
                 {notif.sourceText && (
-                  <span className="min-w-14 text-teal-500">
+                  <span className="min-w-14 text-teal-700">
                     +{formatMoney(parseInt(notif.sourceText))}
                   </span>
                 )}

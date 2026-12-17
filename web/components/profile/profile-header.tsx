@@ -82,10 +82,7 @@ export function ProfileHeader(props: {
         <Stat name="Markets created">{formatWithCommas(marketsCreated)}</Stat>
         <Stat name="Betting profit">
           <span
-            className={clsx(
-              profitSign > 0 && 'text-teal-700',
-              profitSign < 0 && 'text-scarlet-700'
-            )}
+            className={clsx(profitSign > 0 && 'text-teal-700', profitSign < 0 && 'text-ink-700')}
           >
             {formatMoneyChange(bettingProfit)}
           </span>

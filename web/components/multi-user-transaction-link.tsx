@@ -36,7 +36,7 @@ export function MultiUserTransactionModal(props: {
               <UserHovercard userId={userInfo.id} key={userInfo.username + 'list'}>
                 <Row className="w-full items-center gap-2">
                   {userInfo.amount && (
-                    <span className="min-w-14 text-teal-500">+{formatMoney(userInfo.amount)}</span>
+                    <span className="min-w-14 text-teal-700">+{formatMoney(userInfo.amount)}</span>
                   )}
                   <Avatar
                     username={userInfo.username}

@@ -85,7 +85,7 @@ export default function OnboardingPage() {
         </Col>
       </form>
       {error && (
-        <p className="text-scarlet-600 text-sm" role="alert">
+        <p className="text-error text-sm" role="alert">
           {error}
         </p>
       )}

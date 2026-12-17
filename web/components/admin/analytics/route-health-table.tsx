@@ -34,10 +34,7 @@ export function RouteHealthTable(props: { routes: RouteHealth[]; noun: string })
               <td className="text-right">{formatCount(route.requests)}</td>
               <td className="text-right">{formatShare(route.clientErrors, route.requests)}</td>
               <td
-                className={clsx(
-                  'text-right',
-                  route.serverErrors > 0 && 'text-scarlet-600 font-semibold'
-                )}
+                className={clsx('text-right', route.serverErrors > 0 && 'text-error font-semibold')}
               >
                 {formatShare(route.serverErrors, route.requests)}
               </td>

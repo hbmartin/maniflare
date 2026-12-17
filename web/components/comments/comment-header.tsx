@@ -172,7 +172,7 @@ export function FeedCommentHeader(props: {
             />
           )}
           {bountyAwarded && bountyAwarded > 0 && (
-            <span className="select-none text-teal-600">
+            <span className="select-none text-teal-700">
               +
               <MoneyDisplay amount={bountyAwarded} />
             </span>

@@ -512,11 +512,7 @@ function UserLeagueStatus(props: {
           <span
             className={clsx(
               'text-sm font-medium',
-              mana_earned > 0
-                ? 'text-teal-600'
-                : mana_earned < 0
-                  ? 'text-scarlet-500'
-                  : 'text-ink-500'
+              mana_earned > 0 ? 'text-teal-700' : mana_earned < 0 ? 'text-ink-700' : 'text-ink-500'
             )}
           >
             {mana_earned > 0 ? '+' : ''}

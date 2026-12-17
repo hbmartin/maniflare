@@ -173,7 +173,7 @@ function BetDashboard({ auth, view, snapshot }: PageProps) {
         ))}
       </nav>
       {failed && (
-        <div role="alert" className="text-scarlet-700 py-2">
+        <div role="alert" className="text-error py-2">
           We couldn’t refresh your bets. Your last update is still shown.{' '}
           <button type="button" onClick={refresh} className="min-h-11 underline">
             Try again

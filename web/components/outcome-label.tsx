@@ -168,27 +168,27 @@ export function MultiOutcomeLabel(props: {
 }
 
 export function YesLabel() {
-  return <span className="text-teal-600">YES</span>
+  return <span className="text-teal-700">YES</span>
 }
 
 export function HigherLabel() {
-  return <span className="text-teal-600">HIGHER</span>
+  return <span className="text-teal-700">HIGHER</span>
 }
 
 export function LowerLabel() {
-  return <span className="text-scarlet-600">LOWER</span>
+  return <span className="text-scarlet-700">LOWER</span>
 }
 
 export function BuyLabel() {
-  return <span className="text-teal-600">{STONK_YES}</span>
+  return <span className="text-teal-700">{STONK_YES}</span>
 }
 
 export function ShortLabel() {
-  return <span className="text-scarlet-600">{STONK_NO}</span>
+  return <span className="text-scarlet-700">{STONK_NO}</span>
 }
 
 export function NoLabel() {
-  return <span className="text-scarlet-600">NO</span>
+  return <span className="text-scarlet-700">NO</span>
 }
 
 export function CancelLabel() {

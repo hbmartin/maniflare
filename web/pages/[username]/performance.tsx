@@ -132,7 +132,7 @@ function Tile(props: { name: string; amount: number; children: ReactNode }) {
       <dd
         className={clsx(
           'text-2xl font-bold tabular-nums sm:text-3xl',
-          sign > 0 ? 'text-teal-700' : sign < 0 ? 'text-scarlet-700' : 'text-ink-1000'
+          sign > 0 ? 'text-teal-700' : sign < 0 ? 'text-ink-700' : 'text-ink-1000'
         )}
       >
         {formatMoneyChange(amount)}

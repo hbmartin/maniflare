@@ -153,7 +153,7 @@ export function ContractTopicsList(props: {
                 className="text-ink-700 hover:bg-primary-50 flex shrink-0 items-center gap-2 px-4 py-2.5 transition-colors"
                 onClick={() => setIsCreatingTopic(true)}
               >
-                <PlusCircleIcon className="h-4 w-4 text-teal-500" />
+                <PlusCircleIcon className="h-4 w-4 text-teal-700" />
                 <span className="text-sm">Create a new topic</span>
               </button>
             )}

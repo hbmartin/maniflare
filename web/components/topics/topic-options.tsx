@@ -76,7 +76,7 @@ export function TopicOptions(props: {
       },
     userRole === 'admin' && {
       name: 'Delete',
-      icon: <TrashIcon className={clsx('h-5 w-5', !modAction && 'text-scarlet-500')} />,
+      icon: <TrashIcon className={clsx('h-5 w-5', !modAction && 'text-error')} />,
       onClick: () => setShowDelete(true),
       modAction,
     }

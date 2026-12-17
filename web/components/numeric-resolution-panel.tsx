@@ -137,7 +137,11 @@ export function NumericResolutionPanel(props: {
           />
         )}
       </div>
-      {!!error && <div className="text-scarlet-500">{error}</div>}
+      {!!error && (
+        <div className="text-error" role="alert">
+          {error}
+        </div>
+      )}
 
       <Spacer h={4} />
       <ResolutionExplainer pseudoNumeric />

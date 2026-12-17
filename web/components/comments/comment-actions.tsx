@@ -81,9 +81,9 @@ export function CommentActions(props: {
           <Tooltip text={`Reply with a ${TRADE_TERM}`} placement="bottom">
             <Row className="gap-1">
               {diff > 0 ? (
-                <ArrowTrendingUpIcon className={'h-5 w-5 text-teal-500'} />
+                <ArrowTrendingUpIcon className={'h-5 w-5 text-teal-700'} />
               ) : diff < 0 ? (
-                <ArrowTrendingDownIcon className={'text-scarlet-500 h-5 w-5'} />
+                <ArrowTrendingDownIcon className={'text-ink-600 h-5 w-5'} />
               ) : (
                 <ArrowTrendingUpIcon className={'h-5 w-5'} />
               )}

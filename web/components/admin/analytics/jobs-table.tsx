@@ -34,9 +34,7 @@ export function JobsTable(props: { jobs: Job[] }) {
             <tr key={job.name}>
               <td className="font-mono text-xs">{job.name}</td>
               <td className="text-right">{formatCount(job.runs)}</td>
-              <td
-                className={clsx('text-right', job.failed > 0 && 'text-scarlet-600 font-semibold')}
-              >
+              <td className={clsx('text-right', job.failed > 0 && 'text-error font-semibold')}>
                 {formatCount(job.failed)}
               </td>
               <td className="text-right">{formatCount(job.deferred)}</td>

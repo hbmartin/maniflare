@@ -83,7 +83,7 @@ export function getRankZoneStyles(
   if (cappedDemotion > 0 && rank > totalUsers - cappedDemotion) {
     return {
       zone: 'demote',
-      classes: 'bg-scarlet-50/40 dark:bg-scarlet-1000/40',
+      classes: 'bg-ink-100/60',
     }
   }
   return {

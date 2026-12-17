@@ -55,7 +55,7 @@ function BetSimulator() {
           value={fields[name]}
           aria-invalid={error}
           aria-describedby={error ? 'scenario-error' : undefined}
-          className="border-ink-400 bg-canvas-0 text-ink-900 focus:border-primary-500 focus:ring-primary-500 min-h-12 w-full min-w-0 rounded-xl border px-3 text-base tabular-nums focus:ring-2 aria-invalid:border-scarlet-600"
+          className="border-ink-400 bg-canvas-0 text-ink-900 focus:border-primary-500 focus:ring-primary-500 min-h-12 w-full min-w-0 rounded-xl border px-3 text-base tabular-nums focus:ring-2 aria-invalid:border-error"
           onBlur={() => setEditing(undefined)}
           onChange={(event) => {
             setEditing(name)

@@ -153,16 +153,16 @@ function ZoneDivider(props: { label: string; type: 'promote' | 'demote' }) {
 
   return (
     <Row className="items-center gap-3 px-4 py-2">
-      <div className={clsx('h-px flex-1', type === 'promote' ? 'bg-teal-300' : 'bg-scarlet-300')} />
+      <div className={clsx('h-px flex-1', type === 'promote' ? 'bg-teal-300' : 'bg-ink-300')} />
       <span
         className={clsx(
           'text-xs font-medium',
-          type === 'promote' ? 'text-teal-600' : 'text-scarlet-600'
+          type === 'promote' ? 'text-teal-700' : 'text-ink-700'
         )}
       >
         {label}
       </span>
-      <div className={clsx('h-px flex-1', type === 'promote' ? 'bg-teal-300' : 'bg-scarlet-300')} />
+      <div className={clsx('h-px flex-1', type === 'promote' ? 'bg-teal-300' : 'bg-ink-300')} />
     </Row>
   )
 }
@@ -219,13 +219,13 @@ const UserRow = (props: {
               <Row className="items-center gap-0.5">
                 <div className="w-4">
                   {rankDiff < -1 ? (
-                    <ChevronDoubleUpIcon className="h-4 w-4 text-teal-500" />
+                    <ChevronDoubleUpIcon className="h-4 w-4 text-teal-700" />
                   ) : rankDiff === -1 ? (
-                    <ChevronUpIcon className="h-4 w-4 text-teal-500" />
+                    <ChevronUpIcon className="h-4 w-4 text-teal-700" />
                   ) : rankDiff === 1 ? (
-                    <ChevronDownIcon className="text-scarlet-500 h-4 w-4" />
+                    <ChevronDownIcon className="text-ink-600 h-4 w-4" />
                   ) : rankDiff > 1 ? (
-                    <ChevronDoubleDownIcon className="text-scarlet-500 h-4 w-4" />
+                    <ChevronDoubleDownIcon className="text-ink-600 h-4 w-4" />
                   ) : null}
                 </div>
                 <span
@@ -266,11 +266,7 @@ const UserRow = (props: {
           <span
             className={clsx(
               'min-w-[90px] shrink-0 text-right text-sm font-medium tabular-nums',
-              mana_earned > 0
-                ? 'text-teal-600'
-                : mana_earned < 0
-                  ? 'text-scarlet-500'
-                  : 'text-ink-1000'
+              mana_earned > 0 ? 'text-teal-700' : mana_earned < 0 ? 'text-ink-700' : 'text-ink-1000'
             )}
           >
             {mana_earned > 0 ? '+' : ''}

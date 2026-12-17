@@ -737,7 +737,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
           />
         </fieldset>
         {errorCount > 0 && (
-          <p className="text-scarlet-600 font-semibold" role="alert">
+          <p className="text-error font-semibold" role="alert">
             {errorCount === 1
               ? 'Check the highlighted field before publishing.'
               : 'Check ' + errorCount + ' fields before publishing.'}

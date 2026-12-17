@@ -105,7 +105,7 @@ export function UserContractsList(props: {
             allTime === 0 ? (
               <></>
             ) : (
-              <span className={clsx('text-sm', weekly > 0 ? 'text-teal-500' : 'text-scarlet-500')}>
+              <span className={clsx('text-sm', weekly > 0 ? 'text-teal-700' : 'text-ink-700')}>
                 <Tooltip text={'7-day change'}>
                   {weekly > 0 ? '+' : ''}
                   {Math.round((weekly * 100) / allTime)}%

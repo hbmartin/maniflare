@@ -57,7 +57,7 @@ function ProbabilityChange(props: { probChange: number; since?: number }) {
     <span
       className={clsx(
         'text-ink-500 my-auto items-center gap-1 text-sm',
-        positiveChange ? 'text-teal-600' : 'text-scarlet-600'
+        positiveChange ? 'text-teal-700' : 'text-ink-700'
       )}
     >
       <span className="font-bold">

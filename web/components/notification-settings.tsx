@@ -276,7 +276,7 @@ function NotificationSettingLine(props: {
           )}
         </Row>
         {error && (
-          <span role="alert" className="text-scarlet-600">
+          <span role="alert" className="text-error">
             {error}
           </span>
         )}

@@ -86,7 +86,7 @@ test('the stock palette keeps accent text and filled buttons readable in both th
       assert.ok(contrast(rgb, WHITE) >= 4.5, `${name}: ${fill} with white button text`)
     }
     for (const canvas of ['--color-canvas-0', '--color-canvas-50']) {
-      for (const shade of [...TEXT_SHADES, '--color-ink-600']) {
+      for (const shade of [...TEXT_SHADES, '--color-ink-600', '--color-error']) {
         const ratio = contrast(resolve(theme, shade)!, resolve(theme, canvas)!)
         assert.ok(ratio >= 4.5, `${name}: ${shade} on ${canvas} is ${ratio.toFixed(2)}:1`)
       }

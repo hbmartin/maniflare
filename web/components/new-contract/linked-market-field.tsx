@@ -86,14 +86,14 @@ export function LinkedMarketField(props: {
                   {removeEmojis(parent.question)}
                 </a>
               ) : error ? (
-                <span className="text-scarlet-600 text-sm">
+                <span className="text-error text-sm">
                   Couldn't load that market.{' '}
                   <button type="button" className="underline" onClick={refresh}>
                     Retry
                   </button>
                 </span>
               ) : data ? (
-                <span className="text-scarlet-600 text-sm">
+                <span className="text-error text-sm">
                   That market wasn't found. Remove the link or pick another.
                 </span>
               ) : (
