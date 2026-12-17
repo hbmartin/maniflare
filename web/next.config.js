@@ -162,6 +162,8 @@ module.exports = {
       { source: '/me/account', destination: '/settings', permanent: true },
       { source: '/calculator', destination: '/how-it-works#simulator', permanent: true },
       { source: '/:username/calibration', destination: '/:username/performance', permanent: true },
+      // Stage 3, Shell and Inbox: Manalinks are an Admin tool.
+      { source: '/links', destination: '/admin/manalinks', permanent: true },
       // NOTE: add any external redirects at common/envs/constants.ts and update native apps.
     ]
   },

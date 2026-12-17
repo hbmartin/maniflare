@@ -859,7 +859,7 @@ test('clears both rejected session cookie variants from Browse and SSR pages', a
   baseURL,
 }) => {
   const browse = '/?f=open'
-  const links = '/links?from=old-session'
+  const links = '/admin/manalinks?from=old-session'
   const addCookie = (name: string) =>
     context.addCookies([
       {
@@ -891,7 +891,7 @@ test('clears both rejected session cookie variants from Browse and SSR pages', a
 
     await addCookie(cookie)
     const [response] = await Promise.all([
-      page.waitForResponse((response) => new URL(response.url()).pathname === '/links'),
+      page.waitForResponse((response) => new URL(response.url()).pathname === '/admin/manalinks'),
       page.goto(links),
     ])
     expect(response.status()).toBe(307)

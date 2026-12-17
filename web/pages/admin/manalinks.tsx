@@ -1,8 +1,5 @@
 import { useState } from 'react'
 import { groupBy } from 'lodash'
-import dayjs from 'dayjs'
-import customParseFormat from 'dayjs/plugin/customParseFormat'
-dayjs.extend(customParseFormat)
 
 import { User } from 'common/user'
 import { Col } from 'web/components/layout/col'
@@ -23,11 +20,13 @@ type LinkAndClaims = { link: ManalinkInfo; claims: ManalinkClaim[] }
 
 const LINKS_PER_PAGE = 24
 
+// Manalinks are an Admin tool: for anyone else the page isn't there.
 export const getServerSideProps = withServerApi(async (_ctx, api) => {
   const [user, { manalinks, claims }] = await Promise.all([
     api('me', {}),
     api('get-my-manalinks', {}),
   ])
+  if (user.role !== 'admin') return { notFound: true }
   const claimsByLinkId = groupBy(claims, (c) => c.manalinkId)
   const userLinks = manalinks.map((l) => ({
     link: l,
@@ -36,7 +35,7 @@ export const getServerSideProps = withServerApi(async (_ctx, api) => {
   return { props: { user, userLinks } }
 })
 
-export default function LinkPage(props: { user: User | null; userLinks: LinkAndClaims[] }) {
+export default function ManalinksPage(props: { user: User; userLinks: LinkAndClaims[] }) {
   const { user, userLinks } = props
   const [highlightedSlug, setHighlightedSlug] = useState('')
   const [showDisabled, setShowDisabled] = useState(false)
@@ -47,21 +46,23 @@ export default function LinkPage(props: { user: User | null; userLinks: LinkAndC
 
   return (
     <Page trackPageView={'manalinks page'}>
-      <SEO title="Manalinks" description="Send mana to other members with a link" url="/links" />
+      <SEO
+        title="Manalinks"
+        description="Send mana to other members with a link"
+        url="/admin/manalinks"
+      />
       <Col className="mt-6 w-full px-8">
         <Row className="items-start justify-between">
           <Title>Manalinks</Title>
-          {user?.role === 'admin' && (
-            <CreateLinksButton
-              user={user}
-              highlightedSlug={highlightedSlug}
-              setHighlightedSlug={setHighlightedSlug}
-            />
-          )}
+          <CreateLinksButton
+            user={user}
+            highlightedSlug={highlightedSlug}
+            setHighlightedSlug={setHighlightedSlug}
+          />
         </Row>
         <p>
-          Admins can create links to share mana (Ṁ). Open a link and select Claim to add the mana to
-          your balance.
+          Create links that pay mana to the member who opens one and selects Claim. Share them
+          anywhere members will see them.
         </p>
 
         <Row className="items-baseline justify-between">
