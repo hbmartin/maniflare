@@ -131,14 +131,23 @@ const sideOf = (yes: number, no: number) =>
 /**
  * The caller's Position in `contract`, from their metrics on it: at the
  * current Chance while the market is open, as resolution left it after.
- * Undefined when they hold nothing (or, once resolved, never bet).
+ * Undefined when they hold nothing (or, once resolved, never bet). While a
+ * multiple choice market is open, answers that have settled are left out:
+ * their shares paid out and are no longer at stake.
  */
 export function rowPosition(
   contract: Contract,
   metrics: ContractMetric[]
 ): RowPosition | undefined {
   const summary = metrics.find(isSummary)
-  const answerMetrics = metrics.filter((m) => !isSummary(m))
+  const settled = new Set(
+    isMultiCpmm(contract) && !contract.isResolved
+      ? contract.answers.filter((a) => a.resolutionTime).map((a) => a.id)
+      : []
+  )
+  const answerMetrics = metrics.filter(
+    (m) => !isSummary(m) && !(m.answerId && settled.has(m.answerId))
+  )
   const held = isMultiCpmm(contract)
     ? answerMetrics.filter((m) => m.hasShares)
     : summary?.hasShares
