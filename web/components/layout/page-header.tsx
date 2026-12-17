@@ -27,7 +27,9 @@ export function PageHeader(props: {
         className
       )}
     >
-      <div className="flex min-w-0 items-center gap-1">
+      {/* As tall as a button, so the title sits at the same height with or
+          without actions beside it. */}
+      <div className="flex min-h-11 min-w-0 items-center gap-1">
         <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
         {tip}
       </div>
