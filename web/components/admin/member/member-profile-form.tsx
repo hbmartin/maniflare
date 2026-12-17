@@ -128,7 +128,7 @@ export function MemberProfileForm(props: { info: MemberInfo; onChange: () => Pro
             aria-describedby={`${bioId}-helper`}
           />
           <p id={`${bioId}-helper`} className="text-ink-600 text-sm">
-            @mentions and https:// links become links on the profile.
+            https:// links become links on the profile.
           </p>
         </div>
         <TextField
