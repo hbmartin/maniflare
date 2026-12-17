@@ -30,7 +30,6 @@ describeSqlite('portfolio history downsampling', () => {
       investment_value: 0,
       total_deposits: 100,
       loan_total: 0,
-      profit: balance - 100,
     })
 
   beforeEach(() => {

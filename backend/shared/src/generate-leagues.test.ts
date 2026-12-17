@@ -61,7 +61,6 @@ describeSqlite('joining a league by betting', () => {
       investment_value: 500,
       total_deposits: 1000,
       loan_total: 0,
-      profit: 3500,
       last_calculated: Date.now(),
     })
 

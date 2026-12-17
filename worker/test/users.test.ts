@@ -343,7 +343,6 @@ describe('users', () => {
           investment_value: 0,
           total_deposits: 1000,
           loan_total: 0,
-          profit: -100,
         },
         {
           user_id: alice.id,
@@ -352,7 +351,6 @@ describe('users', () => {
           investment_value: 0,
           total_deposits: 1000,
           loan_total: 0,
-          profit: -50,
         },
         {
           user_id: alice.id,
@@ -361,7 +359,6 @@ describe('users', () => {
           investment_value: 0,
           total_deposits: 1000,
           loan_total: 0,
-          profit: -40,
         },
         {
           user_id: alice.id,
@@ -370,7 +367,6 @@ describe('users', () => {
           investment_value: 0,
           total_deposits: 1000,
           loan_total: 0,
-          profit: 0,
         },
       ])
     })
@@ -555,9 +551,9 @@ describe('users', () => {
           .run()
         await env.DB.prepare(
           `insert into user_portfolio_history_latest
-             (user_id, ts, balance, investment_value, total_deposits, profit, last_calculated)
-           values (?, ?, 0, 0, 0, ?, ?)
-           on conflict (user_id) do update set profit = excluded.profit`
+             (user_id, ts, balance, investment_value, total_deposits, last_calculated)
+           values (?, ?, ?, 0, 0, ?)
+           on conflict (user_id) do update set balance = excluded.balance`
         )
           .bind(userId, now, -profit * 10, now)
           .run()

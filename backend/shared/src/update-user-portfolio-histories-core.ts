@@ -113,7 +113,8 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
 
   const currentMetricsByUserId = groupBy(metrics, (m) => m.userId)
 
-  const portfolioUpdates = [] as Omit<Row<'user_portfolio_history'>, 'id'>[]
+  // The cached profit column is no longer written (see its schema).
+  const portfolioUpdates = [] as Omit<Row<'user_portfolio_history'>, 'id' | 'profit'>[]
 
   log('Loading user balances & deposit information...')
   // Load user data right before calculating metrics to avoid out-of-date deposit/balance data (esp. for new users that
@@ -123,36 +124,18 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
   for (const user of users) {
     const userMetrics = currentMetricsByUserId[user.id] ?? []
     const { currentPortfolio } = userToPortfolioMetrics[user.id]
-    const { balance, totalDeposits } = user
-    const { value: rankedManaPayouts } = getUnresolvedStatsForToken(
-      'MANA',
-      userMetrics.filter((m) => m.isRanked),
-      contractsById
+    const newPortfolio = calculateNewPortfolioMetricsWithContractMetrics(
+      user,
+      contractsById,
+      userMetrics
     )
-    const { invested: unrankedManaInvested, loan: unrankedManaLoan } = getUnresolvedStatsForToken(
-      'MANA',
-      userMetrics.filter((m) => !m.isRanked),
-      contractsById
-    )
-    const newPortfolio = {
-      ...calculateNewPortfolioMetricsWithContractMetrics(user, contractsById, userMetrics),
-      // TODO: we still have to subtract resolved unranked (profit-invested) from balance
-      profit:
-        rankedManaPayouts +
-        balance +
-        // unranked mana invested is equivalent to balance
-        unrankedManaInvested -
-        unrankedManaLoan -
-        totalDeposits,
-    }
 
     const didPortfolioChange =
       currentPortfolio === undefined ||
       currentPortfolio.balance !== newPortfolio.balance ||
       currentPortfolio.totalDeposits !== newPortfolio.totalDeposits ||
       currentPortfolio.investmentValue !== newPortfolio.investmentValue ||
-      currentPortfolio.loanTotal !== newPortfolio.loanTotal ||
-      currentPortfolio.profit !== newPortfolio.profit
+      currentPortfolio.loanTotal !== newPortfolio.loanTotal
 
     if (didPortfolioChange) {
       portfolioUpdates.push({
@@ -162,7 +145,6 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
         balance: newPortfolio.balance,
         total_deposits: newPortfolio.totalDeposits,
         loan_total: newPortfolio.loanTotal,
-        profit: newPortfolio.profit,
       })
       userToPortfolioMetrics[user.id].currentPortfolio = newPortfolio
     }

@@ -47,7 +47,6 @@ describe('loans', () => {
       investment_value: 1200,
       total_deposits: 1000,
       loan_total: 30,
-      profit: 200,
     })
   })
 
