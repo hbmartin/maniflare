@@ -53,6 +53,16 @@ const codeInGroups = (code: string) =>
 const numbered = (data: EmailData, field: (i: number) => string, max: number) =>
   Array.from({ length: max }, (_, i) => i + 1).filter((i) => !!data[field(i)])
 
+const resolutionLine = (data: EmailData, accentText: string, follows: boolean) => {
+  const market = link(data.url, data.question, accentText)
+  if (data.cancellation === 'answer')
+    return html`${data.creatorName} cancelled
+    ${data.answerText ? html`<b>${data.answerText}</b>` : 'an answer'} on ${market}.`
+  if (data.cancellation === 'market') return html`${data.creatorName} cancelled ${market}.`
+  return html`${data.creatorName}'s market ${market}${follows ? ', which you follow,' : ''} resolved
+    <b>${data.outcome}</b>.`
+}
+
 export const TEMPLATES = {
   // The link signs in with the code; the code is for typing on another
   // device. Using either uses up both.
@@ -107,20 +117,17 @@ export const TEMPLATES = {
       ${button(data.marketUrl, 'View market', accentButton)}`,
 
   'market-resolved-bulk': (data, { accentText, accentButton }) =>
-    html`${para(greeting(data.name))}
-    ${para(
-      html`${data.creatorName}'s market ${link(data.url, data.question, accentText)} resolved
-        <b>${data.outcome}</b>.`
-    )}
-    ${para(`You spent ${data.investment}. Your payout is ${data.payout}.`)}
+    html`${para(greeting(data.name))} ${para(resolutionLine(data, accentText, false))}
+    ${
+      data.cancellation
+        ? data.cancellationSettlement && para(data.cancellationSettlement)
+        : para(`You spent ${data.investment}. Your payout is ${data.payout}.`)
+    }
     ${button(data.url, 'View market', accentButton)}`,
 
   'market-resolved-no-bets-bulk': (data, { accentText, accentButton }) =>
-    html`${para(greeting(data.name))}
-    ${para(
-      html`${data.creatorName}'s market ${link(data.url, data.question, accentText)}, which you
-        follow, resolved <b>${data.outcome}</b>.`
-    )}
+    html`${para(greeting(data.name))} ${para(resolutionLine(data, accentText, true))}
+    ${data.cancellationSettlement && para(data.cancellationSettlement)}
     ${button(data.url, 'View market', accentButton)}`,
 
   'market-comment-bulk': (data, { accentButton }) =>

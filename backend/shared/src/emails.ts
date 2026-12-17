@@ -4,18 +4,25 @@ import { Bet } from 'common/bet'
 import { getProbability } from 'common/calculate'
 import { Contract, contractUrl, MultiContract, renderResolution } from 'common/contract'
 import { PrivateUser, User } from 'common/user'
-import { formatLargeNumber, formatMoney } from 'common/util/format'
+import { formatLargeNumber, formatMoney, formatMoneyWithDecimals } from 'common/util/format'
 import { formatNumericProbability } from 'common/pseudo-numeric'
 import { queueEmails } from 'shared/email/send'
 import type { EmailTemplate } from 'shared/email/templates'
 import { sendTemplateEmail, toEmailJob } from './send-email'
 import { getUser } from 'shared/utils'
-import { notification_reason_types, NotificationReason } from 'common/notification'
+import {
+  cancellationSettlementText,
+  notification_reason_types,
+  NotificationReason,
+} from 'common/notification'
 import { Dictionary } from 'lodash'
 import { getEmailNotificationDestinations } from 'shared/unsubscribe-links'
 
 const formatMoneyEmail = (amount: number) =>
   formatMoney(amount).replace(ENV_CONFIG.moneyMoniker, 'M')
+
+const cancelledAnswer = (contract: Contract, answerId?: string) =>
+  'answers' in contract ? contract.answers.find((answer) => answer.id === answerId) : undefined
 
 export const getMarketResolutionEmail = (
   reason: NotificationReason,
@@ -58,6 +65,15 @@ export const getMarketResolutionEmail = (
     creatorName: creator.name,
     question: contract.question,
     outcome,
+    ...(resolution === 'CANCEL' && {
+      cancellation: answerId ? 'answer' : 'market',
+      answerText: cancelledAnswer(contract, answerId)?.text ?? '',
+      cancellationSettlement: cancellationSettlementText(payout, (amount) =>
+        amount < 1
+          ? formatMoneyWithDecimals(amount).replace(ENV_CONFIG.moneyMoniker, 'M')
+          : formatMoneyEmail(amount)
+      ),
+    }),
     investment: displayedInvestment,
     payout: displayedPayout + creatorPayoutText,
     url: instanceUrl(`/${creator.username}/${contract.slug}`),
@@ -76,6 +92,9 @@ type market_resolved_template = {
   creatorName: string
   question: string
   outcome: string
+  cancellation?: 'answer' | 'market'
+  answerText?: string
+  cancellationSettlement?: string
   investment: string
   payout: string
   url: string
@@ -145,11 +164,9 @@ export const resolutionSubject = (
   answerId?: string
 ) => {
   if (resolution !== 'CANCEL') return `Resolved ${displayResolution}: ${contract.question}`
-  const answer =
-    answerId && 'answers' in contract ? contract.answers.find((a) => a.id === answerId) : undefined
-  return answer
-    ? `Cancelled “${answer.text}”: ${contract.question}`
-    : `Cancelled: ${contract.question}`
+  if (!answerId) return `Cancelled: ${contract.question}`
+  const answer = cancelledAnswer(contract, answerId)
+  return `Cancelled ${answer ? `“${answer.text}”` : 'an answer'}: ${contract.question}`
 }
 
 export type EmailAndTemplateData = { name: string; [key: string]: string }
