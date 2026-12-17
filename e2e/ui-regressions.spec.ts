@@ -1066,6 +1066,9 @@ test('aligns Inbox and Invitations page headers', async ({ page }) => {
   for (const width of [1364, 390]) {
     await page.setViewportSize({ width, height: 844 })
     await page.goto('/inbox')
+    // The Inbox's own header, with its Settings button, replaces the one
+    // shown while it loads.
+    await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeVisible()
     const inbox = await page
       .getByRole('heading', { level: 1, name: 'Inbox', exact: true })
       .boundingBox()
