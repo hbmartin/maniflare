@@ -77,7 +77,7 @@ module.exports = {
         ],
       },
       // Match the requested address so error pages get the same policy.
-      ...['/sign-in', '/onboarding', '/link/:path*'].map((source) => ({
+      ...['/sign-in', '/onboarding', '/welcome', '/link/:path*'].map((source) => ({
         source,
         headers: [{ key: 'Referrer-Policy', value: 'strict-origin' }],
       })),

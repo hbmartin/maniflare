@@ -16,18 +16,24 @@ export function isAuthPage(path: string) {
 
 const MANA_LINK_PREFIX = '/link/'
 
+// The page a new Member sees once, after onboarding (decision Q29). It isn't
+// a step of signing in: it needs a Member, and is in the app like any page.
+const WELCOME_PATH = '/welcome'
+
 /**
  * Whether no analytics may see `path`: the steps of signing in, which a
- * sign-in link reaches with its credentials in the fragment, and a Mana
- * Link, whose slug redeems it. Takes an address or a route pattern
- * (/link/[slug]). Such a page renders only as its own document, where no
- * tracker loads (withServerApi in web, and PageAnalytics).
+ * sign-in link reaches with its credentials in the fragment, a Mana Link,
+ * whose slug redeems it, and the welcome page, whose `next` can carry that
+ * Mana Link on to it. Takes an address or a route pattern (/link/[slug]).
+ * Such a page renders only as its own document, where no tracker loads
+ * (withServerApi in web, and PageAnalytics).
  */
 export function isUntrackedPage(path: string) {
   const pathname = normalizedPathname(path)
   return (
     pathname === SIGN_IN_PATH ||
     pathname === ONBOARDING_PATH ||
+    pathname === WELCOME_PATH ||
     !!pathname?.startsWith(MANA_LINK_PREFIX)
   )
 }
@@ -59,10 +65,6 @@ export function signInPathForPage(url: Pick<URL, 'pathname' | 'search' | 'search
 
 /** Onboarding, to go on to `next` once the invitee has a username. */
 export const onboardingPath = (next?: unknown) => withNext(ONBOARDING_PATH, next)
-
-// The page a new Member sees once, after onboarding (decision Q29). It isn't
-// a step of signing in: it needs a Member, and is in the app like any page.
-const WELCOME_PATH = '/welcome'
 
 /** The welcome page, to go on to `next` once the new Member has read it. */
 export const welcomePath = (next?: unknown) => withNext(WELCOME_PATH, afterWelcome(next))

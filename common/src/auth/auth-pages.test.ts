@@ -116,11 +116,14 @@ describe('a session the API no longer accepts', () => {
 })
 
 describe('pages no analytics may see', () => {
-  it('are the sign-in steps and Mana Links, by address or route', () => {
+  it('are the sign-in steps, welcome and Mana Links, by address or route', () => {
     for (const path of [
       '/sign-in',
       '/sign-in/?next=%2Fhome',
       '/onboarding',
+      // Welcome carries a Mana Link on in `next` when one brought the Member here.
+      '/welcome',
+      '/welcome?next=%2Flink%2Fsecret-slug',
       '/link/secret-slug',
       '/link/secret-slug/',
       '/link/[slug]',
@@ -129,7 +132,16 @@ describe('pages no analytics may see', () => {
   })
 
   it('are no other page', () => {
-    for (const path of ['/', '/home', '/links', '/linked', '/alice/link', '/browse?tf=link'])
+    for (const path of [
+      '/',
+      '/home',
+      '/links',
+      '/linked',
+      '/alice/link',
+      '/browse?tf=link',
+      '/welcomed',
+      '/alice/welcome',
+    ])
       expect(isUntrackedPage(path)).toBe(false)
   })
 })
