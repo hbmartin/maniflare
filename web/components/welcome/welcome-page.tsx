@@ -11,6 +11,7 @@ import { Button } from 'web/components/buttons/button'
 import { PageHeader } from 'web/components/layout/page-header'
 import { SectionHeading } from 'web/components/layout/section-heading'
 import { SEO } from 'web/components/SEO'
+import { GlowBackdrop } from 'web/components/motion/glow-backdrop'
 import { useTracking } from 'web/hooks/use-tracking'
 import { api } from 'web/lib/api/api'
 import { leaveWelcome } from 'web/lib/auth/client'
@@ -59,6 +60,8 @@ export function WelcomePage(props: { user: User; welcome: Welcome; next: string 
 
   return (
     <div data-slot="welcome-backdrop" className={styles.backdrop}>
+      {/* Fixed to the screen, so the shader draws a screenful, not the page. */}
+      <GlowBackdrop className="fixed inset-0 -z-10" />
       <SEO title="Welcome" description="How the club works, and a first bet." url="/welcome" />
       <Button
         color="gray-outline"
