@@ -1835,29 +1835,17 @@ export const API = (_apiTypeCheck = {
         yesPoints: { x: number; y: number }[]
         noPoints: { x: number; y: number }[]
         totalBets: number
+        /** The resolved Yes/No markets bet on (CALIBRATION_MIN_MARKETS). */
+        markets: number
+        /** Mean squared gap between the Chance bet toward and the outcome. */
+        brierScore: number | null
       }
       performanceStats: {
+        /** Betting profit, live. */
         totalProfit: number
+        /** Betting profit over the last 12 months, from the snapshot a year ago. */
         profit365: number
-        totalVolume: number
-        winRate: number
-        totalMarkets: number
-        resolvedMarkets: number
-        volatility: number
-        sharpeRatio: number
-        maxDrawdown: number
       }
-      portfolioHistory: {
-        timestamp: number
-        value: number
-        profit: number
-      }[]
-      profitByTopic: {
-        topic: string
-        profit: number
-        volume: number
-        marketCount: number
-      }[]
     },
     props: z
       .object({

@@ -465,9 +465,23 @@ describe('users', () => {
       const calibration = await json(
         await apiCall(bob, 'get-user-calibration', { userId: alice.id })
       )
-      expect(calibration.calibration.yesPoints).toEqual([{ x: 0.5, y: 1 }])
-      expect(calibration.performanceStats.totalVolume).toBe(10)
-      expect(calibration.portfolioHistory).toHaveLength(3)
+      expect(calibration.calibration).toMatchObject({
+        yesPoints: [{ x: 0.5, y: 1 }],
+        noPoints: [],
+        totalBets: 1,
+        markets: 1,
+      })
+      // A YES bet toward 52% on a market that resolved YES: (0.52 − 1)².
+      expect(calibration.calibration.brierScore).toBeCloseTo(0.2304)
+      // Betting profit now, and since the snapshot a year ago (none: all of it).
+      const { bettingProfit } = await json(
+        await apiCall(bob, 'get-user-portfolio', { userId: alice.id })
+      )
+      expect(calibration.performanceStats).toEqual({
+        totalProfit: bettingProfit,
+        profit365: bettingProfit,
+      })
+      await json(await apiCall(bob, 'get-user-calibration', { userId: 'nobody' }), 404)
     })
 
     it("shows a profile's header figures, the same for every viewer", async () => {
