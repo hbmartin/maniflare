@@ -24,5 +24,7 @@ export const txns = sqliteTable(
     index('txns_category_to_id_from_id').on(t.category, t.toId, t.fromId),
     index('txns_from_created_time').on(t.fromId, t.createdTime),
     index('txns_to_created_time').on(t.toId, t.createdTime),
+    // Admin → Transactions, unfiltered: newest first, without sorting them all.
+    index('txns_created_time').on(t.createdTime),
   ]
 )

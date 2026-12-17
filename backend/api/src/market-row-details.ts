@@ -16,6 +16,25 @@ import { contractColumnsToSelect } from 'shared/utils'
 // A row shows at most this many of its latest bettors.
 const MAX_ROW_FACES = 3
 
+/**
+ * The latest bettors of the markets in $1, up to MAX_ROW_FACES each, newest
+ * first. The subquery reads user_contract_metrics_latest_bettors backwards
+ * (its last column, the rowid, breaks ties) and stops after a few rows.
+ */
+export const LATEST_BETTORS_SQL = `select m.contract_id, m.total_shares_yes as yes,
+    m.total_shares_no as no, u.username,
+    u.data ->> '$.name' as name, u.data ->> '$.avatarUrl' as avatar_url
+  from contracts c
+  join user_contract_metrics m on m.id in (
+    select l.id from user_contract_metrics l
+    where l.contract_id = c.id and l.answer_id is null
+    order by l.data ->> '$.lastBetTime' desc, l.id desc
+    limit ${MAX_ROW_FACES}
+  )
+  join users u on u.id = m.user_id
+  where c.id in ($1:list)
+  order by m.contract_id, m.data ->> '$.lastBetTime' desc, m.id desc`
+
 type FaceRow = {
   contract_id: string
   name: string | null
@@ -36,21 +55,10 @@ export async function readMarketRows(pg: SupabaseDirectClient, ids: string[], us
         `select * from answers where contract_id in ($1:list)`,
         `select data, loan, margin_loan from user_contract_metrics
         where user_id = $2 and contract_id in ($1:list)`,
-        // Each market's latest bettors, by their last bet.
-        `select x.contract_id, x.yes, x.no, u.username,
-          u.data ->> '$.name' as name, u.data ->> '$.avatarUrl' as avatar_url
-        from (
-          select contract_id, user_id, total_shares_yes as yes, total_shares_no as no,
-            row_number() over (
-              partition by contract_id
-              order by data ->> '$.lastBetTime' desc, user_id
-            ) as rank
-          from user_contract_metrics
-          where contract_id in ($1:list) and answer_id is null
-        ) x
-        join users u on u.id = x.user_id
-        where x.rank <= ${MAX_ROW_FACES}
-        order by x.contract_id, x.rank`,
+        // Each market's latest bettors, by their last bet. Each market reads
+        // its top few from user_contract_metrics_latest_bettors, newest
+        // first, rather than ranking every Member who ever bet on it.
+        LATEST_BETTORS_SQL,
         `select contract_id, count(*) as count from contract_comments
         where contract_id in ($1:list)
           and coalesce(data ->> '$.hidden', 0) = 0
