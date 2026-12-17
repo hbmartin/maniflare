@@ -43,13 +43,15 @@ export function MemberRole(props: { info: MemberInfo; onChange: () => Promise<vo
             ? `${user.username} has no role now.`
             : `${user.username} is now ${next === 'admin' ? 'an Admin' : 'a Mod'}.`,
       })
-      await onChange()
     } catch (e) {
       setResult({ ok: false, text: e instanceof Error ? e.message : 'The role didn’t change.' })
+      return
     } finally {
       setBusy(false)
       setPending(undefined)
     }
+    // The role changed; the page reports a failed read of it on its own.
+    await onChange()
   }
 
   const choose = (next: Choice) => {

@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { useEvent } from 'client-common/hooks/use-event'
 import { adminOnly } from 'web/components/admin/admin-only'
+import { Button } from 'web/components/buttons/button'
 import { AdminPage } from 'web/components/admin/admin-page'
 import { MemberBalance } from 'web/components/admin/member/member-balance'
 import { MemberDeactivation } from 'web/components/admin/member/member-deactivation'
@@ -24,9 +25,23 @@ export default function AdminMemberPage(props: { info: MemberInfo }) {
 
 function MemberPage(props: { initial: MemberInfo }) {
   const [info, setInfo] = useState(props.initial)
+  const [stale, setStale] = useState(false)
+  const [reloading, setReloading] = useState(false)
   const { user } = info
+  // After a change, read the Member again. It never throws: a change that
+  // went through stays reported as done, and a failed read says so here,
+  // with its own Try again, so nobody repeats a grant to see the Balance.
   const reload = useEvent(async () => {
-    setInfo(await api('get-user-info', { userId: user.id }))
+    setReloading(true)
+    try {
+      setInfo(await api('get-user-info', { userId: user.id }))
+      setStale(false)
+    } catch (e) {
+      console.error('Could not read the member again', e)
+      setStale(true)
+    } finally {
+      setReloading(false)
+    }
   })
 
   return (
@@ -38,6 +53,20 @@ function MemberPage(props: { initial: MemberInfo }) {
       crumbs={[{ label: 'Members', href: '/admin/members' }]}
       className="gap-8"
     >
+      {stale && (
+        <div
+          role="alert"
+          className="border-ink-300 bg-canvas-50 flex flex-wrap items-center gap-3 rounded-lg border p-3"
+        >
+          <p className="text-ink-800 min-w-0 flex-1">
+            Couldn’t refresh this member, so some figures may be out of date. Your change went
+            through.
+          </p>
+          <Button color="gray-outline" size="sm" loading={reloading} onClick={() => void reload()}>
+            Try again
+          </Button>
+        </div>
+      )}
       <MemberDetails info={info} />
       <MemberBalance info={info} onChange={reload} />
       <MemberRole info={info} onChange={reload} />

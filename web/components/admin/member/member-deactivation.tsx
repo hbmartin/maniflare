@@ -18,10 +18,12 @@ export function MemberDeactivation(props: { info: MemberInfo; onChange: () => Pr
     try {
       await action()
       setStatus(done)
-      await onChange()
     } catch (e) {
       setStatus(e instanceof Error ? e.message : 'That didn’t go through.')
+      return
     }
+    // It went through; the page reports a failed read of the Member on its own.
+    await onChange()
   }
 
   return (
