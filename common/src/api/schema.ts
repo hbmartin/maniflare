@@ -91,6 +91,7 @@ import type { GroupMember } from 'common/group-member'
 import { MarketProbsHistory, PROBS_HISTORY_MIN_STEP_MS } from 'common/market-probs-history'
 import { DAY_MS, YEAR_MS } from 'common/util/time'
 import {
+  type AdminMemberInvitation,
   ANALYTICS_PERIODS,
   type AnalyticsReport,
   type InstanceStats,
@@ -163,6 +164,7 @@ export const API = (_apiTypeCheck = {
       })
       .strict(),
     returns: {} as {
+      user: FullUser
       /** The email on the User's profile (private user data). */
       email?: string
       oldEmail?: string
@@ -171,6 +173,8 @@ export const API = (_apiTypeCheck = {
       role: UserRole | null
       /** When the User was Deactivated, if they are. */
       deactivatedTime: number | null
+      /** The Invitation they joined on; null for Users from before Invitations. */
+      invitation: AdminMemberInvitation | null
     },
   },
   'admin-search-users-by-email': {
@@ -1718,6 +1722,8 @@ export const API = (_apiTypeCheck = {
         after: z.coerce.number().optional(),
         toId: z.string().optional(),
         fromId: z.string().optional(),
+        // Either side: what the User paid or received.
+        userId: z.string().optional(),
         category: z.string().optional(),
         ignoreCategories: z.array(z.string()).optional(),
       })
