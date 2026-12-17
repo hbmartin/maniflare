@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { codesSentTo, nextLink } from './codes'
-import { openMoreMenu } from './navigation'
+import { openAvatarMenu } from './navigation'
 import { withoutWebGL } from './webgl'
 
 const EMAIL = 'auth-history@e2e.test'
@@ -146,7 +146,7 @@ test(
       const home = await context.newPage()
       await home.goto('/')
       const profilePath = '/' + USERNAME
-      const menu = await openMoreMenu(home)
+      const menu = await openAvatarMenu(home)
       const profile = menu.locator('a[href="' + profilePath + '"]')
       await test.step('a same-origin link in a fresh tab offers Home', async () => {
         await profile.evaluate((link) => link.setAttribute('target', '_blank'))
@@ -155,7 +155,7 @@ test(
         expect(new URL(await fresh.evaluate(() => document.referrer)).pathname).toBe('/')
         await expect(fresh.getByRole('link', { name: 'Back to home' })).toBeVisible()
         await fresh.close()
-        if (!(await profile.isVisible())) await openMoreMenu(home)
+        if (!(await profile.isVisible())) await openAvatarMenu(home)
         await profile.evaluate((link) => link.removeAttribute('target'))
       })
 

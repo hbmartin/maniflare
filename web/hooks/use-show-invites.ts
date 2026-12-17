@@ -1,5 +1,5 @@
 import { usePathname } from 'next/navigation'
-import { useEffect } from 'react'
+import { createContext, useContext, useEffect } from 'react'
 
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import type { APIResponse } from 'common/api/schema'
@@ -9,6 +9,11 @@ import { useAsyncData } from 'web/hooks/use-async-data'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
+
+// The navigation's answer, for the avatar menu and the footer under it.
+const ShowInvitesContext = createContext(false)
+export const ShowInvitesProvider = ShowInvitesContext.Provider
+export const useNavigationShowsInvites = () => useContext(ShowInvitesContext)
 
 /**
  * Whether the navigation links to the Invitations page: always for Admins
