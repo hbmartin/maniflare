@@ -100,11 +100,10 @@ test('sparkles a sign-in button while the mouse is over it', async ({ page }) =>
   await expect(canvas).toHaveCount(0)
 })
 
-test('shows full-screen confetti for manual sign-in submissions', async ({ page }) => {
+// Confetti is for a win on a market (decision Q34), not for signing in.
+test('sends and submits codes without confetti', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  // The confetti moves once per frame: at the frame rate the animated
-  // background leaves it, it would still be falling when the test checks.
   await withoutWebGL(page)
 
   let sends = 0
@@ -118,10 +117,9 @@ test('shows full-screen confetti for manual sign-in submissions', async ({ page 
   await page.route(VERIFY_CODE, (route) => route.fulfill({ status: 400, json: EXPIRED }))
 
   await page.goto('/sign-in')
-  const confetti = page.getByTestId('sign-in-confetti')
+  // Confetti drew on a canvas of its own, straight in the body.
+  const confetti = page.locator('body > canvas')
   const send = page.getByRole('button', { name: 'Email me a code' })
-  await send.evaluate((button: HTMLButtonElement) => button.click())
-  await expect(confetti).toHaveCount(0)
   await expect(async () => {
     await page.getByLabel('Email').fill(EMAIL)
     await expect(send).toBeEnabled({ timeout: 1000 })
@@ -130,35 +128,27 @@ test('shows full-screen confetti for manual sign-in submissions', async ({ page 
   try {
     await send.click()
     await expect(send).toBeDisabled()
-    await expect(confetti).toBeVisible()
-    await expect(confetti).toHaveCSS('position', 'fixed')
-    await expect(confetti).toHaveCSS('pointer-events', 'none')
-    await expect(confetti).toHaveCSS('width', '320px')
-    await expect(confetti).toHaveCSS('height', '640px')
+    await expect(confetti).toHaveCount(0)
   } finally {
     releaseSend()
   }
 
   const code = page.getByLabel('Code', { exact: true })
   await expect(code).toBeFocused()
-  await expect(confetti).toBeVisible()
   expect(sends).toBe(1)
-  await expect(confetti).toHaveCount(0)
 
-  // A complete code submits itself, with confetti too.
+  // A complete code submits itself.
   await code.fill(CODE)
-  await expect(confetti).toBeVisible()
   await expect(page.getByRole('alert').filter({ hasText: EXPIRED.message })).toBeVisible()
   await expect(confetti).toHaveCount(0)
 
   const verification = page.waitForRequest(VERIFY_CODE)
   await page.getByRole('button', { name: 'Sign in', exact: true }).press('Enter')
   await verification
-  await expect(confetti).toBeVisible()
+  await expect(confetti).toHaveCount(0)
 })
 
-test('plays no confetti for a form the browser stops', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
+test('sends nothing for a form the browser stops', async ({ page }) => {
   let sends = 0
   await page.route(SEND_CODE, (route) => {
     sends++
@@ -175,63 +165,12 @@ test('plays no confetti for a form the browser stops', async ({ page }) => {
   await send.click()
   await email.press('Enter')
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)))
-  await expect(page.getByTestId('sign-in-confetti')).toHaveCount(0)
   expect(sends).toBe(0)
 
   await email.fill(EMAIL)
   await send.click()
-  await expect(page.getByTestId('sign-in-confetti')).toBeVisible()
   await expect(page.getByLabel('Code', { exact: true })).toBeVisible()
   expect(sends).toBe(1)
-})
-
-// An extension that blocks canvas, or Safari past its canvas memory, gives
-// the confetti no 2D context; react-confetti then throws as it mounts.
-test('completes sign-in submissions and retries confetti after a canvas failure', async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await withoutWebGL(page)
-  await page.addInitScript(() => {
-    const getContext = HTMLCanvasElement.prototype.getContext
-    HTMLCanvasElement.prototype.getContext = function (
-      this: HTMLCanvasElement,
-      type: string,
-      ...rest: unknown[]
-    ) {
-      return type === '2d' && document.documentElement.dataset.allowConfetti !== 'true'
-        ? null
-        : (getContext as (...args: unknown[]) => unknown).call(this, type, ...rest)
-    } as typeof getContext
-  })
-  const pageErrors: Error[] = []
-  page.on('pageerror', (error) => pageErrors.push(error))
-  let sends = 0
-  await page.route(SEND_CODE, (route) => {
-    sends++
-    return route.fulfill({ json: { success: true } })
-  })
-
-  await page.goto('/sign-in')
-  const send = page.getByRole('button', { name: 'Email me a code' })
-  await expect(async () => {
-    await page.getByLabel('Email').fill(EMAIL)
-    await expect(send).toBeEnabled({ timeout: 1000 })
-  }).toPass()
-  await send.click()
-  const code = page.getByLabel('Code', { exact: true })
-  await expect(code).toBeFocused()
-  expect(sends).toBe(1)
-  const verify = page.waitForRequest(VERIFY_CODE)
-  await page.route(VERIFY_CODE, (route) => route.fulfill({ status: 400, json: EXPIRED }))
-  await page.evaluate(() => {
-    document.documentElement.dataset.allowConfetti = 'true'
-  })
-  await code.fill('123456')
-  await verify
-  await expect(page.getByTestId('sign-in-confetti')).toBeVisible()
-  await expect(page.getByText('Something went wrong')).toHaveCount(0)
-  expect(pageErrors).toEqual([])
 })
 
 test(

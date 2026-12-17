@@ -7,7 +7,6 @@ import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { useTracking } from 'web/hooks/use-tracking'
 import { useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
-import { ConfettiOnDemand } from '../confetti-on-demand'
 import { Footer } from '../footer'
 import { BanBanner } from '../moderation/ban-banner'
 import { MobileClubHeader } from '../nav/mobile-club-header'
@@ -62,7 +61,6 @@ export function Page(props: {
   const header = user !== null
   return (
     <>
-      <ConfettiOnDemand />
       <div
         data-page-sidebar
         data-page-bottom-navigation
