@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { Answer } from './answer'
 import { MAX_PAGE_CHART_POINTS } from './chart'
 import { MultiContract } from './contract'
-import { getPageChartLines } from './contract-params'
+import { getPageAnswers, getPageChartLines } from './contract-params'
 import { getDefaultGraphedAnswerIds } from './multi-chart'
 
 const makeAnswer = (id: string, prob: number, index: number): Answer =>
@@ -24,13 +24,14 @@ const makeAnswer = (id: string, prob: number, index: number): Answer =>
     probChanges: { day: 0, week: 0, month: 0 },
   }) as Answer
 
-const makeContract = (answers: Answer[], addAnswersMode = 'ANYONE') =>
+const makeContract = (answers: Answer[], addAnswersMode = 'ANYONE', sort?: string) =>
   ({
     mechanism: 'cpmm-multi-1',
     outcomeType: 'MULTIPLE_CHOICE',
     shouldAnswersSumToOne: true,
     addAnswersMode,
     answers,
+    sort,
   }) as unknown as MultiContract
 
 // Every answer moves with every bet, as in a market whose answers sum to one.
@@ -67,5 +68,26 @@ describe('getPageChartLines', () => {
     const lines = getPageChartLines(betPoints(answers, 10), contract)
     expect(Object.keys(lines).sort()).toEqual(['no', 'yes'])
     expect(lines.yes).toHaveLength(10)
+  })
+})
+
+describe('getPageAnswers', () => {
+  it('keeps the answers the chart draws, past the first 20 of an oldest-first list', () => {
+    // 30 answers, the newest the likeliest: oldest first, they're all past 20.
+    const answers = Array.from({ length: 30 }, (_, i) => makeAnswer(`a${i}`, (i + 1) / 465, i))
+    const contract = makeContract(answers, 'ANYONE', 'old')
+    const charted = getDefaultGraphedAnswerIds(contract, answers)
+    expect(charted.every((id) => Number(id.slice(1)) >= 20)).toBe(true)
+
+    const kept = getPageAnswers(contract)
+    expect(kept.slice(0, 20).map((a) => a.id)).toEqual(answers.slice(0, 20).map((a) => a.id))
+    expect(kept).toHaveLength(20 + charted.length)
+    // The page, choosing from what it has, draws the lines that came with it.
+    expect(getDefaultGraphedAnswerIds(contract, kept)).toEqual(charted)
+  })
+
+  it('adds nothing when the chart draws from the first 20', () => {
+    const answers = Array.from({ length: 30 }, (_, i) => makeAnswer(`a${i}`, (30 - i) / 465, i))
+    expect(getPageAnswers(makeContract(answers, 'ANYONE', 'old'))).toHaveLength(20)
   })
 })

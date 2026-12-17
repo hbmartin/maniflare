@@ -140,9 +140,7 @@ export async function getContractParams(
   // contract, and until then knows from the count that it doesn't hold them all
   const totalAnswers = 'answers' in contract ? contract.answers.length : undefined
   if (contract.outcomeType === 'MULTIPLE_CHOICE' && isMultiCpmm(contract)) {
-    contract.answers = sortAnswers(contract, contract.answers)
-      .slice(0, 20)
-      .map((a) => omit(a, ['textFts', 'fsUpdatedTime']) as any)
+    contract.answers = getPageAnswers(contract)
   }
 
   const lastBet: Bet | undefined = lastBetArray[0]
@@ -203,6 +201,19 @@ async function getTopContractMetrics(api: ApiCaller, contractId: string, limit: 
     bottom: limit,
   })
   return orderBy(metrics, (m) => m.profit, 'desc').slice(0, limit)
+}
+
+// The answers a multiple choice market's page comes with: the first
+// PAGE_ANSWERS in the market's order, and the ones its chart draws wherever
+// they fall. The page picks its chart's lines from the answers it has, so
+// with all of them it picks the lines that came with it (getPageChartLines),
+// even when the market lists its oldest or alphabetical first.
+const PAGE_ANSWERS = 20
+export const getPageAnswers = (contract: MultiContract) => {
+  const charted = new Set(getChartAnswerIds(contract))
+  return sortAnswers(contract, contract.answers)
+    .filter((a, i) => i < PAGE_ANSWERS || charted.has(a.id))
+    .map((a) => omit(a, ['textFts', 'fsUpdatedTime']) as any)
 }
 
 // The lines a multiple choice chart draws when the page opens (see
