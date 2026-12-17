@@ -33,6 +33,7 @@ import { CostSection } from './cost-section'
 import { LinkedMarketField } from './linked-market-field'
 import { MarketRules, MarketTopics, QuestionField } from './market-preview'
 import { ProminentTypeSelector } from './prominent-type-selector'
+import { hasRules } from './utils/rules'
 import { formatDeadline } from './utils/format-deadline'
 import { scrollToFirstError } from './utils/scroll-to-error'
 import { getAnteAnswerCount } from './utils/get-ante-answer-count'
@@ -63,6 +64,16 @@ const DeadlineModal = dynamic(() => import('./deadline-modal').then((m) => m.Dea
 const DraftsModal = dynamic(() => import('./drafts-modal').then((m) => m.DraftsModal), {
   ssr: false,
 })
+const PublishWithoutRulesModal = dynamic(
+  () => import('./publish-without-rules').then((m) => m.PublishWithoutRulesModal),
+  { ssr: false }
+)
+
+// The rules field's placeholder says why rules matter (Q25). A poll has no
+// result to decide, so it asks for context instead.
+const RULES_PLACEHOLDER =
+  'Say how you’ll decide the result, and where you’ll check. Clear rules let members bet with confidence.'
+const POLL_PLACEHOLDER = 'Give members context before they vote (optional)'
 
 export function NewContractPanel(props: { creator: User; params?: NewQuestionParams }) {
   const { creator, params } = props
@@ -86,12 +97,13 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
   const [similarContracts, setSimilarContracts] = useState<Contract[]>([])
   const [dismissedSimilarContractTitles, setDismissedSimilarContractTitles] = useState<string[]>([])
   const [fieldErrors, setFieldErrors] = useState<ValidationErrors>({})
+  const [askWithoutRules, setAskWithoutRules] = useState(false)
 
   const descriptionEditor = useTextEditor({
     key: 'new-contract-description',
     size: 'md',
     max: MAX_DESCRIPTION_LENGTH,
-    placeholder: 'Add details, links or images (optional)',
+    placeholder: RULES_PLACEHOLDER,
   })
 
   useEffect(() => {
@@ -166,6 +178,19 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
 
   const { question, outcomeType } = formState
   const poll = outcomeType === 'POLL'
+
+  // useTextEditor sets the placeholder once. The extension reads its options
+  // each time it draws, so change them and redraw.
+  useEffect(() => {
+    if (!descriptionEditor || descriptionEditor.isDestroyed) return
+    const extension = descriptionEditor.extensionManager.extensions.find(
+      (e) => e.name === 'placeholder'
+    )
+    if (!extension) return
+    extension.options.placeholder = poll ? POLL_PLACEHOLDER : RULES_PLACEHOLDER
+    descriptionEditor.view.dispatch(descriptionEditor.state.tr)
+  }, [descriptionEditor, poll])
+
   const hasContents =
     !!question.trim() ||
     !!(descriptionEditor && !descriptionEditor.isEmpty) ||
@@ -450,8 +475,9 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
     })
   }
 
-  // Handle submission
-  const handleSubmit = async () => {
+  // Handle submission. Without rules, a market asks first, unless the
+  // Member has chosen to publish anyway.
+  const handleSubmit = async (withoutRules = false) => {
     // Prevent double-submission
     if (isSubmitting) return
 
@@ -464,6 +490,11 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
       scrollToFirstError(errors)
       return
     }
+    if (!withoutRules && !poll && descriptionEditor && !hasRules(descriptionEditor.getJSON())) {
+      setAskWithoutRules(true)
+      return
+    }
+    setAskWithoutRules(false)
     setSubmitError(undefined)
 
     // Clear any previous field errors
@@ -579,6 +610,17 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
       setIsSubmitting(false)
     }
   }
+
+  // Back to the rules field, once the dialog has closed (it puts the focus
+  // back where it was).
+  const addRules = () => {
+    setAskWithoutRules(false)
+    requestAnimationFrame(() => {
+      document.getElementById('rule-editor')?.scrollIntoView({ block: 'center' })
+      descriptionEditor?.commands.focus('end')
+    })
+  }
+
   const deadline = getLinkedCloseTimeDescription(formState) ?? formatDeadline(formState)
   const toggleSumToOne = () => {
     const next = !formState.shouldAnswersSumToOne
@@ -753,7 +795,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
         <ActionBar
           state={formState}
           deadline={deadline}
-          onSubmit={handleSubmit}
+          onSubmit={() => handleSubmit()}
           isSubmitting={isSubmitting}
           submitButtonText={getSubmitButtonText()}
           submitError={submitError}
@@ -769,6 +811,13 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
             setFormState((prev) => ({ ...prev, ...fields, hasManuallyEditedCloseDate: true }))
             clearError('closeDate')
           }}
+        />
+      )}
+      {askWithoutRules && (
+        <PublishWithoutRulesModal
+          onAddRules={addRules}
+          onPublish={() => handleSubmit(true)}
+          onClose={() => setAskWithoutRules(false)}
         />
       )}
       {showDraftsModal && (
