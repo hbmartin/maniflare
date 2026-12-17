@@ -264,6 +264,10 @@ test('old page addresses move permanently to the current ones and keep their que
     expect(response.status(), path).not.toBe(308)
     expect(response.status(), path).not.toBe(307)
   }
+  // A Topic's old Live tab opens its Activity.
+  const live = await page.request.get('/topic/anything?tab=Live&x=1', { maxRedirects: 0 })
+  expect(live.status()).toBe(307)
+  expect(live.headers().location).toBe('/topic/anything?tab=activity&x=1')
 })
 
 test('opens Account from a missing profile on desktop and mobile', async ({ page, request }) => {
