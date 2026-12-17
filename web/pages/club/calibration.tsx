@@ -2,9 +2,7 @@ import { useState } from 'react'
 import { axisBottom, axisRight } from 'd3-axis'
 import { scaleLinear } from 'd3-scale'
 import clsx from 'clsx'
-import { Col } from 'web/components/layout/col'
-import { Page } from 'web/components/layout/page'
-import { SEO } from 'web/components/SEO'
+import { ClubPage } from 'web/components/club/club-page'
 import { SVGChart, formatPct } from 'web/components/charts/helpers'
 import { formatLargeNumber } from 'common/util/format'
 import { InfoTip } from 'web/components/widgets/info-tip'
@@ -31,7 +29,7 @@ export const getServerSideProps = withServerApi(async (_ctx, api) => {
   return { props: { points, score, n } }
 })
 
-export default function CalibrationPage(props: {
+export default function ClubCalibrationPage(props: {
   points: { x: number; y: number }[]
   score: number
   n: number
@@ -41,48 +39,42 @@ export default function CalibrationPage(props: {
   const [isMethodologyOpen, setIsMethodologyOpen] = useState(false)
 
   return (
-    <Page trackPageView={'platform calibration page'}>
-      <SEO title={`Club calibration`} description={`${name}'s overall calibration`} />
-
-      <Col className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mb-12">
-          <div className="mb-3 flex items-center gap-1">
-            <h1 className="text-ink-1000 text-[28px] font-bold tracking-tight sm:text-4xl">
-              Club calibration
-            </h1>
-            <InfoTip title="Calibration">
-              If 10 events each had a 70% chance, you’d expect about 7 to happen. Calibration
-              compares those estimates with what actually happened across many markets.
-            </InfoTip>
-          </div>
-          <p className="text-ink-600 max-w-2xl text-lg leading-relaxed">
-            How {name}'s predictions compare with how its markets resolved.
-          </p>
-          <Link
-            href="/my-calibration"
-            className="text-primary-700 mt-2 inline-flex min-h-11 items-center font-semibold hover:underline"
-          >
-            See my calibration
-          </Link>
+    <ClubPage tab="calibration" description={`How well ${name}'s chances match what happened.`}>
+      <section className="flex flex-col gap-2">
+        <div className="flex items-center gap-1">
+          <h2 className="text-ink-1000 text-xl font-semibold">Club calibration</h2>
+          <InfoTip title="Calibration">
+            If 10 events each had a 70% chance, you’d expect about 7 to happen. Calibration compares
+            those chances with what actually happened across many markets.
+          </InfoTip>
         </div>
+        <p className="text-ink-600 max-w-2xl">
+          How {name}'s chances compare with how its markets resolved.
+        </p>
+        <Link
+          href="/my-calibration"
+          className="text-primary-700 inline-flex min-h-11 items-center font-semibold hover:underline"
+        >
+          See my calibration
+        </Link>
+      </section>
 
-        <section className="mb-12">
-          {n > 0 ? (
-            <CalibrationCard
-              points={points}
-              score={score}
-              n={n}
-              isMethodologyOpen={isMethodologyOpen}
-              setIsMethodologyOpen={setIsMethodologyOpen}
-            />
-          ) : (
-            <p className="text-ink-600">
-              There isn’t enough data yet. We check resolved markets once a day.
-            </p>
-          )}
-        </section>
-      </Col>
-    </Page>
+      <section>
+        {n > 0 ? (
+          <CalibrationCard
+            points={points}
+            score={score}
+            n={n}
+            isMethodologyOpen={isMethodologyOpen}
+            setIsMethodologyOpen={setIsMethodologyOpen}
+          />
+        ) : (
+          <p className="text-ink-600">
+            There isn’t enough data yet. We check resolved markets once a day.
+          </p>
+        )}
+      </section>
+    </ClubPage>
   )
 }
 

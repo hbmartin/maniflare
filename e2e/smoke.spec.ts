@@ -471,7 +471,10 @@ test('sign in, invite, create a market, bet, and see it live', async ({
                 {
                   type: 'text',
                   text: 'Open the leaderboard',
-                  marks: [{ type: 'spoiler' }, { type: 'link', attrs: { href: '/leaderboards' } }],
+                  marks: [
+                    { type: 'spoiler' },
+                    { type: 'link', attrs: { href: '/club/leaderboard' } },
+                  ],
                 },
               ],
             },
@@ -640,7 +643,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   await test.step('a client navigation to Home clears a rejected session', async () => {
     const tab = await browser.newPage({ baseURL, storageState: cookieOnly })
     try {
-      await tab.goto('/leaderboards')
+      await tab.goto('/club/leaderboard')
       const sidebar = tab.getByRole('navigation', { name: 'Sidebar' })
       await expect(sidebar.getByRole('link', { name: /Inbox/ })).toBeVisible()
       const cookie = cookieOnly.cookies.find(({ name }) => name === 'maniflare.session_token')
@@ -741,7 +744,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       ['/operator', tab.getByText('@operator', { exact: true }).first()],
       // Shown once the signed-in notifications have mounted.
       ['/inbox', tab.getByRole('tab', { name: 'Activity' })],
-      ['/explore', question],
+      ['/club', question],
       // The member's profile.
       ['/invite', tab.getByText('@invite', { exact: true }).first()],
     ]
@@ -774,7 +777,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   })
   await spoilerLink.focus()
   await operator.keyboard.press('Enter')
-  await expect(operator).toHaveURL(/\/leaderboards$/)
+  await expect(operator).toHaveURL(/\/club\/leaderboard$/)
 
   await test.step('updates multiple-choice counts when the answer IDs stay the same', async () => {
     const response = await operator.request.post('/api/v0/market', {

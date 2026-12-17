@@ -9,6 +9,8 @@ import type { APIResponse } from 'common/api/schema'
 import { APIError } from 'common/api/utils'
 import type { User } from 'common/user'
 import {
+  BRONZE_PROMOTION_MIN_MANA,
+  clubSeasonNumber,
   DIVISION_NAMES,
   getApproximateSeasonDates,
   getDemotionAndPromotionCountBySeason,
@@ -21,14 +23,13 @@ import {
 import { toLabel } from 'common/util/adjective-animal'
 import { formatMoney } from 'common/util/format'
 import { DAY_MS } from 'common/util/time'
+import { ClubPage } from 'web/components/club/club-page'
 import { Col } from 'web/components/layout/col'
-import { Page } from 'web/components/layout/page'
 import { Row } from 'web/components/layout/row'
 import { QueryUncontrolledTabs } from 'web/components/layout/tabs'
 import { CohortTable } from 'web/components/leagues/cohort-table'
 import { LeagueFeed } from 'web/components/leagues/league-feed'
 import { PrizesModal } from 'web/components/leagues/prizes-modal'
-import { SEO } from 'web/components/SEO'
 import { Avatar } from 'web/components/widgets/avatar'
 import { Carousel } from 'web/components/widgets/carousel'
 import { UserBadge } from 'web/components/user/profile-username'
@@ -88,15 +89,14 @@ function Unavailable({ reason }: { reason: 'no-season' | 'invalid' | 'failed' })
     failed: 'Couldn’t load leagues',
   }
   return (
-    <Page trackPageView="leagues">
-      <SEO title="Leagues" description="Club rankings and seasons." />
-      <section className="mx-auto w-full max-w-2xl px-4 py-6">
-        <h1 className="text-3xl font-bold tracking-tight">Leagues</h1>
-        <h2 className="mt-8 text-xl font-semibold">{message[reason]}</h2>
+    <ClubPage tab="leagues" description="Monthly seasons of the Club's betting.">
+      <section className="flex flex-col gap-2">
+        <LeagueRules />
+        <h2 className="mt-4 text-xl font-semibold">{message[reason]}</h2>
         {reason === 'no-season' && (
           <p className="text-ink-600 mt-1">
-            Standings will appear here when a season starts. You can still see the club’s all-time
-            rankings.
+            Standings will appear here when a season starts. You can still see the Club’s all-time
+            leaderboard.
           </p>
         )}
         <div className="text-primary-700 mt-3 flex flex-wrap items-center gap-x-6 font-semibold">
@@ -110,16 +110,31 @@ function Unavailable({ reason }: { reason: 'no-season' | 'invalid' | 'failed' })
             </button>
           )}
           {reason === 'invalid' && (
-            <Link href="/leagues" className="py-3 hover:underline">
+            <Link href="/club/leagues" className="py-3 hover:underline">
               Current season
             </Link>
           )}
-          <Link href="/leaderboards" className="py-3 hover:underline">
+          <Link href="/club/leaderboard" className="py-3 hover:underline">
             All-time leaderboard
           </Link>
         </div>
       </section>
-    </Page>
+    </ClubPage>
+  )
+}
+
+/** The rule, in a few lines: what a season is and how a Member moves. */
+function LeagueRules() {
+  return (
+    <div className="flex flex-col gap-1">
+      <h2 className="text-ink-1000 text-xl font-semibold">Leagues</h2>
+      <p className="text-ink-700 max-w-2xl">
+        Each month is a season. Betting puts you in a division for the season, where you’re ranked
+        by the mana your bets earn that month. When the season ends, the top finishers win mana and
+        move up a division, and the bottom move down. To move up from Bronze, earn at least{' '}
+        {formatMoney(BRONZE_PROMOTION_MIN_MANA)}.
+      </p>
+    </div>
   )
 }
 
@@ -127,9 +142,11 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
   const user = useUser()
   const isMobile = useIsMobile()
   const season = seasonInfo.season
+  // The Club counts its seasons from its first.
+  const firstSeason = Math.min(seasonInfo.firstSeason, season)
   const seasons = useMemo(
-    () => Array.from({ length: latestSeason }, (_, i) => i + 1),
-    [latestSeason]
+    () => Array.from({ length: latestSeason - firstSeason + 1 }, (_, i) => firstSeason + i),
+    [firstSeason, latestSeason]
   )
   const [rows, setRows] = useState<league_user_info[] | 'failed'>()
   const [attempt, setAttempt] = useState(0)
@@ -176,7 +193,7 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
   const { highlightedUserId } = selection
 
   const onSetSeason = (newSeason: number) => {
-    void replace('/leagues/' + newSeason)
+    void replace('/club/leagues/' + newSeason)
   }
 
   const onSetDivision = (division: number) => {
@@ -208,25 +225,20 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
     ? seasonRows.filter((r) => r.cohort === userRow.cohort && r.division === userRow.division)
     : []
 
-  const url = cohort ? `/leagues/${season}/${DIVISION_NAMES[division]}/${cohort}` : `/leagues`
+  const url = cohort
+    ? `/club/leagues/${season}/${DIVISION_NAMES[division].toLowerCase()}/${cohort}`
+    : `/club/leagues`
 
   return (
-    <Page trackPageView={'leagues'}>
-      <SEO
-        title="Leagues"
-        description="See this season’s top-ranking members in each division."
-        url={url}
-      />
-
-      <Col className="mx-auto w-full max-w-2xl gap-6 px-4 pb-8 pt-4">
+    <ClubPage
+      tab="leagues"
+      description="See this season’s top-ranking members in each division."
+      url={url}
+    >
+      <Col className="gap-6">
         {/* Header */}
         <Col className="gap-1">
-          <Row className="items-center justify-between">
-            <h1 className="text-primary-700 text-2xl font-semibold">Leagues</h1>
-            <Link href="/leaderboards" className="text-ink-500 hover:text-ink-700 text-sm">
-              All-time leaderboard →
-            </Link>
-          </Row>
+          <LeagueRules />
           <p className="text-ink-500 text-sm">
             Prizes use the last standings published before the season ends.
           </p>
@@ -246,7 +258,7 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
               onChange={onSetSeason}
               options={seasons.map((s) => ({
                 value: s,
-                label: `Season ${s}: ${getSeasonMonth(s)}`,
+                label: `Season ${clubSeasonNumber(s, firstSeason)}: ${getSeasonMonth(s)}`,
               }))}
             />
             <Row className="items-center gap-2">
@@ -303,7 +315,7 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
 
         {seasonLoaded && user && !userRow && (
           <p className="bg-canvas-50 text-ink-700 rounded-xl p-4">
-            You don’t have a placement this season. You can still browse the cohort rankings.
+            You aren’t in a division this season yet. Bet on any market to join one.
           </p>
         )}
 
@@ -344,19 +356,21 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
               </Carousel>
             </div>
 
-            {/* Cohort Selector */}
-            <Row className="items-center gap-3">
-              <span className="text-ink-500 text-sm">Cohort:</span>
-              <SelectDropdown<string>
-                aria-label="Select cohort"
-                value={cohort}
-                onChange={onSetCohort}
-                options={(divisionToCohorts[division] ?? []).map((c) => ({
-                  value: c,
-                  label: `${c === userCohort ? '★ ' : ''}${toLabel(c)}`,
-                }))}
-              />
-            </Row>
+            {/* A large division is ranked in parts; choose one. */}
+            {(divisionToCohorts[division]?.length ?? 0) > 1 && (
+              <Row className="items-center gap-3">
+                <span className="text-ink-500 text-sm">Standings:</span>
+                <SelectDropdown<string>
+                  aria-label={`Choose standings within ${DIVISION_NAMES[division]}`}
+                  value={cohort}
+                  onChange={onSetCohort}
+                  options={(divisionToCohorts[division] ?? []).map((c) => ({
+                    value: c,
+                    label: `${c === userCohort ? '★ ' : ''}${toLabel(c)}`,
+                  }))}
+                />
+              </Row>
+            )}
           </Col>
         )}
 
@@ -388,7 +402,7 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
         ) : (
           <div className="text-ink-700">
             <h2 className="text-lg font-semibold">No standings yet</h2>
-            <p>There are no cohorts to show for this season.</p>
+            <p>Nobody has bet this season yet. The first bet starts the standings.</p>
             <Link
               href="/"
               className="text-primary-700 inline-flex min-h-11 items-center font-semibold"
@@ -398,7 +412,7 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
           </div>
         )}
       </Col>
-    </Page>
+    </ClubPage>
   )
 }
 

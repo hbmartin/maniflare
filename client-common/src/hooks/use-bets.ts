@@ -147,26 +147,6 @@ function betShouldBeFiltered(bet: Bet, options?: APIParams<'bets'>) {
   return shouldBeFiltered
 }
 
-export const useSubscribeGlobalBets = (options?: APIParams<'bets'>) => {
-  const [newBets, setNewBets] = usePersistentInMemoryState<Bet[]>([], 'global-new-bets')
-
-  const addBets = (bets: Bet[]) => {
-    setNewBets((currentBets) => {
-      const uniqueBets = sortBy(uniqBy([...currentBets, ...bets], 'id'), 'createdTime')
-      return uniqueBets.filter((b) => !betShouldBeFiltered(b, options))
-    })
-  }
-
-  useApiSubscription({
-    topics: [`global/new-bet`],
-    onBroadcast: (msg) => {
-      addBets(msg.data.bets as Bet[])
-    },
-  })
-
-  return newBets
-}
-
 export const useUnfilledBets = (
   contractId: string,
   api: (params: APIParams<'bets'>) => Promise<APIResponse<'bets'>>,

@@ -68,7 +68,7 @@ test('onboards and edits profiles with only a username', async ({ page }) => {
   await expect(page.getByText('Profile updated.')).toBeVisible()
 })
 
-test('keeps Live and Leaderboards in sync with the topic URL', async ({ page }) => {
+test('keeps the Leaderboard in sync with the topic URL', async ({ page }) => {
   await signIn(page, 'topic-urls')
   await join(page, 'topic-urls')
   const slowTopic = latch()
@@ -87,8 +87,14 @@ test('keeps Live and Leaderboards in sync with the topic URL', async ({ page }) 
     const pending = page.waitForRequest((request) =>
       new URL(request.url()).pathname.endsWith('/group/slow')
     )
-    await page.goto('/live?topic=slow&extra=a&extra=b#activity')
+    await page.goto('/club/leaderboard?topic=slow&extra=a&extra=b#ranks')
     await pending
+    const ranks = page.waitForRequest((request) => {
+      const url = new URL(request.url())
+      return (
+        url.pathname === '/api/club-leaderboard' && url.searchParams.get('topicId') === 'fast-id'
+      )
+    })
     await page.evaluate(async () => {
       const { next } = window as Window & {
         next?: {
@@ -102,35 +108,32 @@ test('keeps Live and Leaderboards in sync with the topic URL', async ({ page }) 
         }
       }
       if (!next) throw new Error('Next.js Pages Router did not start')
-      await next.router.replace('/live?topic=fast&extra=a&extra=b#activity', undefined, {
+      await next.router.replace('/club/leaderboard?topic=fast&extra=a&extra=b#ranks', undefined, {
         shallow: true,
         scroll: false,
       })
     })
-    await expect(page.getByText('Fast topic activity feed')).toBeVisible()
+    await expect(page.getByText('on Fast topic markets.', { exact: false })).toBeVisible()
+    await ranks
     const finished = page.waitForResponse((response) =>
       new URL(response.url()).pathname.endsWith('/group/slow')
     )
     slowTopic.release()
     await (await finished).finished()
-    await expect(page.getByText('Fast topic activity feed')).toBeVisible()
+    await expect(page.getByText('on Fast topic markets.', { exact: false })).toBeVisible()
 
-    await page.getByRole('button', { name: 'Clear topic filter' }).click()
+    await page.getByRole('button', { name: 'Show all topics' }).click()
     await expect(page).toHaveURL(
       (url) =>
         !url.searchParams.has('topic') &&
         url.searchParams.getAll('extra').join(',') === 'a,b' &&
-        url.hash === '#activity'
+        url.hash === '#ranks'
     )
-    await expect(page.getByText('Club activity feed')).toBeVisible()
+    await expect(page.getByText('What each member has won or lost betting.')).toBeVisible()
 
-    const ranks = page.waitForRequest((request) => {
-      const url = new URL(request.url())
-      return url.pathname === '/api/v0/leaderboard' && url.searchParams.get('groupId') === 'fast-id'
-    })
+    // The old address keeps its topic.
     await page.goto('/leaderboards?topic=fast')
-    await ranks
-    await expect(page).toHaveURL(/\/leaderboards\?topic=fast$/)
+    await expect(page).toHaveURL(/\/club\/leaderboard\?topic=fast$/)
   } finally {
     slowTopic.release()
   }
@@ -303,7 +306,7 @@ test('opens Account from a missing profile on desktop and mobile', async ({ page
   await page.reload()
   await expect(theme).toHaveValue('dark')
   await page.getByRole('main').getByRole('link', { name: 'Explore' }).click()
-  await expect(page).toHaveURL(/\/explore$/)
+  await expect(page).toHaveURL(/\/club$/)
 })
 
 async function watchNavigationAnimation(link: Locator) {

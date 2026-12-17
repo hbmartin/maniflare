@@ -332,7 +332,7 @@ const BottomActionRow = (props: {
     </Row>
   )
 }
-export function YourMetricsFooter(props: { metrics: ContractMetric; className?: string }) {
+function YourMetricsFooter(props: { metrics: ContractMetric; className?: string }) {
   const { metrics, className } = props
   const { totalShares, maxSharesOutcome, profit } = metrics
   const { YES: yesShares, NO: noShares } = totalShares
@@ -403,32 +403,5 @@ function CategoryTags(props: {
         <TopicTag location={'feed card'} key={category.slug} topic={category} />
       ))}
     </Row>
-  )
-}
-
-export const LoadingCards = (props: { rows?: number }) => {
-  const { rows = 3 } = props
-  return (
-    <Col className="w-full">
-      {[...Array(rows)].map((r, i) => (
-        <Col
-          key={'loading-' + i}
-          className="bg-canvas-0 border-canvas-0 mb-4 gap-2 rounded-xl border p-4 drop-shadow-md"
-        >
-          <Row className="mb-2 items-center gap-2">
-            <div className="h-8 w-8 animate-pulse rounded-full bg-gray-200" />
-            <div className="h-4 w-1/4 animate-pulse rounded-sm bg-gray-200" />
-          </Row>
-          <div className="mb-2 h-4 w-3/4 animate-pulse rounded-sm bg-gray-200" />
-          <div className="mb-4 h-4 w-1/2 animate-pulse rounded-sm bg-gray-200" />
-          <Row className="justify-between">
-            <div className="h-6 w-1/12 animate-pulse rounded-sm bg-gray-200" />
-            <div className="h-6 w-1/12 animate-pulse rounded-sm bg-gray-200" />
-            <div className="h-6 w-1/12 animate-pulse rounded-sm bg-gray-200" />
-            <div className="h-6 w-1/12 animate-pulse rounded-sm bg-gray-200" />
-          </Row>
-        </Col>
-      ))}
-    </Col>
   )
 }

@@ -183,7 +183,6 @@ export const convertPortfolioHistory = (
     totalDeposits: +(row.total_deposits ?? 0),
     balance: +(row.balance ?? 0),
     loanTotal: +(row.loan_total ?? 0),
-    profit: row.profit != null ? Number(row.profit) : undefined,
     userId: row.user_id,
   }) as PortfolioMetrics
 

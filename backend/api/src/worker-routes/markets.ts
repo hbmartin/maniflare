@@ -26,7 +26,6 @@ import { getRelatedMarketsByGroup } from '../get-related-markets-by-group'
 import { getSeenMarketIds } from '../get-seen-market-ids'
 import { getSiteActivity } from '../get-site-activity'
 import { getTopMarketsYesterday } from '../get-top-markets-yesterday'
-import { getUnifiedFeed } from '../get-unified-feed'
 import { getUniqueBetGroupCount } from '../get-unique-bet-groups'
 import { getUserContractMetricsWithContracts } from '../get-user-contract-metrics-with-contracts'
 import { getUserLimitOrdersWithContracts } from '../get-user-limit-orders-with-contracts'
@@ -81,7 +80,6 @@ export const marketsHandlers: Handlers = {
   'get-related-markets-by-group': getRelatedMarketsByGroup,
   'get-top-markets-yesterday': getTopMarketsYesterday,
   'get-feed': getFeed,
-  'get-unified-feed': getUnifiedFeed,
   'get-site-activity': getSiteActivity,
   'get-contract-voters': getContractVoters,
   'get-contract-option-voters': getContractOptionVoters,

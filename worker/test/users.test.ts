@@ -343,7 +343,6 @@ describe('users', () => {
           investment_value: 0,
           total_deposits: 1000,
           loan_total: 0,
-          profit: -100,
         },
         {
           user_id: alice.id,
@@ -352,7 +351,6 @@ describe('users', () => {
           investment_value: 0,
           total_deposits: 1000,
           loan_total: 0,
-          profit: -50,
         },
         {
           user_id: alice.id,
@@ -361,7 +359,6 @@ describe('users', () => {
           investment_value: 0,
           total_deposits: 1000,
           loan_total: 0,
-          profit: -40,
         },
         {
           user_id: alice.id,
@@ -370,7 +367,6 @@ describe('users', () => {
           investment_value: 0,
           total_deposits: 1000,
           loan_total: 0,
-          profit: 0,
         },
       ])
     })
@@ -629,9 +625,9 @@ describe('users', () => {
           .run()
         await env.DB.prepare(
           `insert into user_portfolio_history_latest
-             (user_id, ts, balance, investment_value, total_deposits, profit, last_calculated)
-           values (?, ?, 0, 0, 0, ?, ?)
-           on conflict (user_id) do update set profit = excluded.profit`
+             (user_id, ts, balance, investment_value, total_deposits, last_calculated)
+           values (?, ?, ?, 0, 0, ?)
+           on conflict (user_id) do update set balance = excluded.balance`
         )
           .bind(userId, now, -profit * 10, now)
           .run()
@@ -681,6 +677,80 @@ describe('users', () => {
       expect(await json(await apiCall(bob, 'leaderboard', { kind: 'volume' }))).toEqual([
         { userId: alice.id, score: 12 },
       ])
+    })
+
+    it("ranks every Member on the Club's Leaderboard, live", async () => {
+      type Board = {
+        since: number | null
+        entries: {
+          userId: string
+          score: number
+          rank: number
+          hasBets: boolean
+          rankChange: number | null
+        }[]
+      }
+      const board = await json<Board>(await apiCall(bob, 'club-leaderboard', {}))
+      expect(board.since).toBeNull()
+      const byId = Object.fromEntries(board.entries.map((e) => [e.userId, e]))
+      // Everyone, best first: Members who never bet show at 0.
+      expect(board.entries[0]).toMatchObject({ userId: alice.id, score: 50, rank: 1 })
+      expect(board.entries.at(-1)).toMatchObject({ userId: bob.id, score: -20 })
+      expect(byId[moddy.id]).toMatchObject({ score: 0, rank: 2, hasBets: false })
+      expect(byId[admin.id]).toMatchObject({ score: 0, rank: 2 })
+      expect(byId[alice.id].hasBets).toBe(true)
+      // Nobody was a Member a week ago.
+      expect(board.entries.every((e) => e.rankChange === null)).toBe(true)
+
+      const gain = await json<Board>(await apiCall(bob, 'club-leaderboard', { kind: 'total-gain' }))
+      expect(gain.entries.find((e) => e.userId === alice.id)?.score).toBe(
+        (await one<{ balance: number }>('select balance from users where id = ?', alice.id))
+          .balance - 1000
+      )
+    })
+
+    it('says how far each Member moved this week, from snapshots', async () => {
+      // Alice and Bob joined long ago. A week ago Alice's snapshot showed
+      // −Ṁ100; Bob has none, so he stood where he stands (−Ṁ20), ahead.
+      await env.DB.prepare(`update users set created_time = ? where id in (?, ?)`)
+        .bind(now - 90 * DAY_MS, alice.id, bob.id)
+        .run()
+      const board = await json<{ entries: { userId: string; rankChange: number | null }[] }>(
+        await apiCall(bob, 'club-leaderboard', {})
+      )
+      const moved = Object.fromEntries(board.entries.map((e) => [e.userId, e.rankChange]))
+      expect(moved).toEqual({ [alice.id]: 1, [bob.id]: -3, [admin.id]: null, [moddy.id]: null })
+    })
+
+    it('ranks this month in the Member’s timezone, and within a topic', async () => {
+      const month = await json<{ since: number }>(
+        await apiCall(bob, 'club-leaderboard', { period: 'month', timeZone: 'UTC' })
+      )
+      const today = new Date(now)
+      expect(month.since).toBe(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1))
+      await json(await apiCall(bob, 'club-leaderboard', { timeZone: 'Mars/Olympus' }), 400)
+
+      await seed('groups', {
+        id: 'g-past',
+        slug: 'past',
+        name: 'Past',
+        privacy_status: 'public',
+        creator_id: bob.id,
+      })
+      await seed('group_contracts', { group_id: 'g-past', contract_id: 'resolved' })
+      const topic = await json<{ entries: { userId: string; score: number; hasBets: boolean }[] }>(
+        await apiCall(bob, 'club-leaderboard', { topicId: 'g-past' })
+      )
+      expect(topic.entries[0]).toMatchObject({ userId: alice.id, score: 10, hasBets: true })
+      expect(topic.entries.find((e) => e.userId === bob.id)).toMatchObject({
+        score: 0,
+        hasBets: false,
+      })
+      // A topic ranks all time only.
+      await json(
+        await apiCall(bob, 'club-leaderboard', { topicId: 'g-past', period: 'month' }),
+        400
+      )
     })
 
     it('has only a mana leaderboard', async () => {

@@ -62,12 +62,12 @@
     "web/components/new-contract/market-preview.tsx": {
       "question": "The create form's Question field (label, placeholder, 'Enter a question.') is the market's question text, as the Manage bar's Edit → Question; not a Market."
     },
+    "web/pages/club/leagues/[[...leagueSlugs]].tsx": {
+      "prize": "League prizes: GLOSSARY.md's League definition says \"with Mana prizes\"; the Avoid on prize belongs to Bounty."
+    },
     "web/pages/how-it-works.tsx": {
       "profit": "\"Profit if correct\" is the figure for the one simulated bet (a single position).",
       "pool": "The simulator's Advanced section exposes Maniswap's raw AMM inputs (Yes pool, No pool, weight) and links the whitepaper; web/lib/bet-simulator.ts's validation messages use the same words."
-    },
-    "web/pages/leagues/[[...leagueSlugs]].tsx": {
-      "prize": "League prizes: GLOSSARY.md's League definition says \"with Mana prizes\"; the Avoid on prize belongs to Bounty."
     },
     "web/pages/me/bets.tsx": {
       "profit": "Each row shows a single position's Profit; the sort options (Highest/Lowest profit) and the Profit InfoTip explain that per-position figure."

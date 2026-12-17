@@ -1,0 +1,392 @@
+import clsx from 'clsx'
+import Link from 'next/link'
+import { memo, useEffect, useRef, useState } from 'react'
+
+import { contractPath, type Contract, type MarketContract } from 'common/contract'
+import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
+import { useEvent } from 'client-common/hooks/use-event'
+import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
+import type { CommentWithTotalReplies } from 'common/comment'
+import { ContractMention } from 'web/components/contract/contract-mention'
+import { ContractStatusLabel } from 'web/components/contract/contract-status-label'
+import { FeedBet } from 'web/components/feed/feed-bets'
+import { MultiOutcomeLabel } from 'web/components/outcome-label'
+import { RelativeTimestamp } from 'web/components/relative-timestamp'
+import { Avatar } from 'web/components/widgets/avatar'
+import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
+import { Content } from 'web/components/widgets/read-content'
+import { UserLink } from 'web/components/widgets/user-link'
+import { usePrivateUser, useUser } from 'web/hooks/use-user'
+import { api } from 'web/lib/api/api'
+import {
+  ACTIVITY_FILTERS,
+  ACTIVITY_TOPICS,
+  activityItems,
+  activityRequest,
+  broadcastItemKeys,
+  contractsById,
+  groupByMarket,
+  mergePages,
+  typesFor,
+  type ActivityFilter,
+  type ActivityItem,
+  type ActivityPage,
+} from 'web/lib/club-activity'
+
+/**
+ * The Club's activity, grouped by market: bets, comments, new markets and
+ * results. What happens while it's open waits behind an "N new" pill.
+ */
+export function ClubActivity(props: { topicId?: string }) {
+  const { topicId } = props
+  const user = useUser()
+  const privateUser = usePrivateUser()
+  const place = topicId ?? 'club'
+  const [filter, setFilter] = usePersistentInMemoryState<ActivityFilter>(
+    'all',
+    `activity-filter-${place}`
+  )
+  const [following, setFollowing] = usePersistentInMemoryState(false, `activity-following-${place}`)
+  // Bumped to read the activity again from the top.
+  const [reload, setReload] = useState(0)
+
+  const request = activityRequest({
+    filter,
+    following,
+    topicId,
+    userId: user?.id,
+    blockedUserIds: privateUser?.blockedUserIds ?? NONE,
+    blockedGroupSlugs: privateUser?.blockedGroupSlugs ?? NONE,
+    blockedContractIds: privateUser?.blockedContractIds ?? NONE,
+  })
+  const requestKey = JSON.stringify(request)
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="Show" className="flex flex-wrap gap-1">
+          {ACTIVITY_FILTERS.map((f) => (
+            <FilterPill key={f.value} on={filter === f.value} onClick={() => setFilter(f.value)}>
+              {f.label}
+            </FilterPill>
+          ))}
+        </div>
+        {user && (
+          <FilterPill on={following} onClick={() => setFollowing(!following)}>
+            Markets I follow
+          </FilterPill>
+        )}
+      </div>
+      {user && privateUser !== undefined ? (
+        <ActivityResults
+          key={`${requestKey}-${reload}`}
+          request={request}
+          filter={filter}
+          following={following}
+          scoped={following || !!topicId}
+          onReload={() => setReload((n) => n + 1)}
+          onShowAll={() => {
+            setFilter('all')
+            setFollowing(false)
+          }}
+        />
+      ) : (
+        <LoadingIndicator />
+      )}
+    </div>
+  )
+}
+
+const NONE: string[] = []
+
+function FilterPill(props: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  const { on, onClick, children } = props
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={clsx(
+        'min-h-9 rounded-full border px-3 text-sm font-semibold transition-colors',
+        on
+          ? 'border-primary-600 bg-primary-600 text-white'
+          : 'border-ink-300 text-ink-700 hover:bg-canvas-50 bg-canvas-0'
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+// Remounts when the request changes. Pages follow each other by offset, and
+// what arrives live is only counted until the Member asks to see it.
+function ActivityResults(props: {
+  request: ReturnType<typeof activityRequest>
+  filter: ActivityFilter
+  following: boolean
+  /** Only markets already listed can gain items (following, or a topic). */
+  scoped: boolean
+  onReload: () => void
+  onShowAll: () => void
+}) {
+  const { request, filter, following, scoped, onReload, onShowAll } = props
+  const user = useUser()
+  const [offset, setOffset] = useState(0)
+  const [attempt, setAttempt] = useState(0)
+  const [page, setPage] = useState<ActivityPage>()
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
+  const [pending, setPending] = useState<string[]>([])
+  const top = useRef<HTMLDivElement>(null)
+  const load = useEvent((offset: number) => api('get-site-activity', { ...request, offset }))
+
+  useEffect(() => {
+    let current = true
+    setLoading(true)
+    setError(false)
+    load(offset)
+      .then((data) => {
+        if (!current) return
+        setPage((prev) => mergePages(prev, data))
+        setLoading(false)
+      })
+      .catch(() => {
+        if (!current) return
+        setLoading(false)
+        setError(true)
+      })
+    return () => {
+      current = false
+    }
+  }, [offset, attempt, load])
+
+  const items = page ? activityItems(page) : []
+  const known = page ? contractsById(page) : {}
+  const groups = groupByMarket(items, known)
+
+  useApiSubscription({
+    topics: ACTIVITY_TOPICS,
+    enabled: !!page,
+    onBroadcast: ({ topic, data }) => {
+      const keys = broadcastItemKeys(topic, data, {
+        types: typesFor(filter),
+        contractIds: scoped ? new Set(Object.keys(known)) : undefined,
+        followerId: following ? user?.id : undefined,
+        blockedUserIds: request.blockedUserIds ?? NONE,
+        blockedContractIds: request.blockedContractIds ?? NONE,
+      })
+      if (keys.length === 0) return
+      const shown = new Set(items.map((i) => i.key))
+      const fresh = keys.filter((k) => !shown.has(k))
+      if (fresh.length) setPending((prev) => [...prev, ...fresh.filter((k) => !prev.includes(k))])
+    },
+  })
+
+  const showNew = () => {
+    top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    onReload()
+  }
+
+  return (
+    <div ref={top} className="flex scroll-mt-4 flex-col gap-3">
+      <div aria-live="polite" className="sticky top-2 z-10 flex justify-center empty:hidden">
+        {pending.length > 0 && (
+          <button
+            type="button"
+            onClick={showNew}
+            className="bg-primary-600 hover:bg-primary-700 min-h-10 rounded-full px-4 text-sm font-semibold text-white shadow-md"
+          >
+            {pending.length} new
+          </button>
+        )}
+      </div>
+
+      {page && groups.length === 0 ? (
+        <EmptyActivity
+          filter={filter}
+          following={following}
+          hasOlder={page.hasMore}
+          onShowAll={onShowAll}
+        />
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {groups.map(({ contract, items }) => (
+            <MarketActivity
+              key={contract.id}
+              contract={contract}
+              items={items}
+              answerTexts={page?.answerTexts ?? NO_TEXTS}
+            />
+          ))}
+        </ul>
+      )}
+
+      {loading ? (
+        <LoadingIndicator />
+      ) : error ? (
+        <div role="alert" className="text-center">
+          Couldn’t load activity.{' '}
+          <button
+            type="button"
+            className="text-primary-700 min-h-11 font-semibold hover:underline"
+            onClick={() => setAttempt((n) => n + 1)}
+          >
+            Try again
+          </button>
+        </div>
+      ) : (
+        page?.hasMore && (
+          <button
+            type="button"
+            className="text-primary-700 hover:bg-primary-50 min-h-11 rounded-xl font-semibold"
+            onClick={() => setOffset((n) => n + request.limit)}
+          >
+            Show older activity
+          </button>
+        )
+      )}
+    </div>
+  )
+}
+
+const NO_TEXTS: Record<string, string> = {}
+
+function EmptyActivity(props: {
+  filter: ActivityFilter
+  following: boolean
+  hasOlder: boolean
+  onShowAll: () => void
+}) {
+  const { filter, following, hasOlder, onShowAll } = props
+  const filtered = following || filter !== 'all'
+  const what = {
+    all: 'activity',
+    bets: 'bets',
+    comments: 'comments',
+    markets: 'new markets',
+    results: 'results',
+  }[filter]
+  return (
+    <div className="bg-canvas-0 border-ink-200 flex flex-col items-center gap-2 rounded-xl border px-5 py-10 text-center">
+      <h2 className="text-lg font-semibold">
+        {following ? `No ${what} on markets you follow` : `No ${what} yet`}
+      </h2>
+      <p className="text-ink-600">
+        {hasOlder
+          ? 'Nothing recent matches. Older activity may.'
+          : following
+            ? 'Betting on or commenting on a market follows it.'
+            : 'Bets, comments, new markets and results show here as they happen.'}
+      </p>
+      {filtered ? (
+        <button
+          type="button"
+          className="text-primary-700 min-h-11 font-semibold hover:underline"
+          onClick={onShowAll}
+        >
+          Clear your filters
+        </button>
+      ) : (
+        <Link href="/create" className="text-primary-700 py-2 font-semibold hover:underline">
+          Create a market
+        </Link>
+      )}
+    </div>
+  )
+}
+
+const MarketActivity = memo(function MarketActivity(props: {
+  contract: Contract
+  items: ActivityItem[]
+  answerTexts: Record<string, string>
+}) {
+  const { contract, items, answerTexts } = props
+  return (
+    <li className="bg-canvas-0 border-ink-200 flex flex-col gap-2 rounded-xl border p-3 sm:px-4">
+      <ContractMention contract={contract} trackingLocation="club activity" />
+      <ul className="flex flex-col gap-1">
+        {items.map((item) => (
+          <li key={item.key}>
+            {item.kind === 'bet' ? (
+              <FeedBet
+                className="border-none px-0! py-1!"
+                contract={contract as MarketContract}
+                bet={item.bet}
+                avatarSize="xs"
+                hideActions
+              />
+            ) : item.kind === 'comment' ? (
+              <CommentLine contract={contract} comment={item.comment} />
+            ) : item.kind === 'market' ? (
+              <MarketCreatedLine contract={contract} />
+            ) : (
+              <ResultLine contract={contract} answerTexts={answerTexts} />
+            )}
+          </li>
+        ))}
+      </ul>
+    </li>
+  )
+})
+
+function CommentLine(props: { contract: Contract; comment: CommentWithTotalReplies }) {
+  const { contract, comment } = props
+  return (
+    <div className="flex flex-col gap-1 py-1">
+      <div className="text-ink-600 flex flex-wrap items-center gap-x-2 text-sm">
+        <Avatar size="xs" username={comment.userUsername} avatarUrl={comment.userAvatarUrl} />
+        <UserLink
+          user={{ id: comment.userId, name: comment.userName, username: comment.userUsername }}
+          className="text-ink-900 font-semibold"
+        />
+        <Link href={`${contractPath(contract)}#${comment.id}`} className="hover:underline">
+          {comment.replyToCommentId ? 'replied' : 'commented'}
+        </Link>
+        <RelativeTimestamp time={comment.createdTime} />
+      </div>
+      <Content size="sm" className="line-clamp-4 pl-8" content={comment.content} />
+    </div>
+  )
+}
+
+function MarketCreatedLine(props: { contract: Contract }) {
+  const { contract } = props
+  return (
+    <div className="text-ink-600 flex flex-wrap items-center gap-x-2 py-1 text-sm">
+      <Avatar size="xs" username={contract.creatorUsername} avatarUrl={contract.creatorAvatarUrl} />
+      <UserLink
+        user={{
+          id: contract.creatorId,
+          name: contract.creatorName,
+          username: contract.creatorUsername,
+        }}
+        className="text-ink-900 font-semibold"
+      />
+      <span>created this market</span>
+      <RelativeTimestamp time={contract.createdTime} />
+    </div>
+  )
+}
+
+function ResultLine(props: { contract: Contract; answerTexts: Record<string, string> }) {
+  const { contract, answerTexts } = props
+  const { resolution, resolutionTime } = contract
+  if (!resolution) return null
+  return (
+    <div className="text-ink-600 flex flex-wrap items-center gap-x-1 py-1 text-sm">
+      <span className="text-ink-900 font-semibold">Resolved</span>
+      <span className="font-semibold">
+        {contract.mechanism === 'cpmm-multi-1' ? (
+          <MultiOutcomeLabel
+            answerText={answerTexts[resolution] ?? ''}
+            resolution={resolution}
+            truncate="short"
+          />
+        ) : (
+          <ContractStatusLabel contract={contract} />
+        )}
+      </span>
+      {resolutionTime && <RelativeTimestamp time={resolutionTime} />}
+    </div>
+  )
+}

@@ -19,7 +19,7 @@ import { updateGroup } from 'web/lib/api/api'
 import { withServerApi } from 'web/lib/api/server-api'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { AboutEditor } from 'web/components/topics/about-editor'
-import { ActivityLog } from 'web/components/activity-log'
+import { ClubActivity } from 'web/components/club/club-activity'
 import { removeEmojis } from 'common/util/string'
 import { formatWithCommas } from 'common/util/format'
 import { isAdminOrMod } from 'common/user'
@@ -99,10 +99,10 @@ export default function TopicPage(props: { topic: Group; above: LiteGroup[]; bel
                 ),
               },
               {
-                title: 'Live',
+                title: 'Activity',
                 content: (
                   <Col className="pt-2">
-                    <ActivityLog count={20} topicSlugs={[topic.slug]} />
+                    <ClubActivity topicId={topic.id} />
                   </Col>
                 ),
               },

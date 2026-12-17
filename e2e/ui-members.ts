@@ -33,6 +33,9 @@ const visitorAddresses = {
   redirects: '10.0.2.28',
   'home-creator': '10.0.5.1',
   'home-bettor': '10.0.5.2',
+  // The Club (ui-club.spec.ts).
+  club: '10.0.6.1',
+  'club-author': '10.0.6.2',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {

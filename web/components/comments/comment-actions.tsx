@@ -136,7 +136,7 @@ export function CommentActions(props: {
   )
 }
 
-export function LikeAndDislikeComment(props: {
+function LikeAndDislikeComment(props: {
   comment: ContractComment
   trackingLocation: string
   privateUser: PrivateUser | null | undefined
