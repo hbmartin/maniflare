@@ -122,6 +122,14 @@ export function formatMoneyPrecise(amount: number) {
   return `${signOf(amount)}${ENV_CONFIG.moneyMoniker}${numberText}`
 }
 
+/**
+ * formatMoneyPrecise for a limit, rounded down to the cent: "up to Ṁ12.34"
+ * never names more than is there, so the amount it names is always accepted.
+ */
+export function formatMoneyAtMost(amount: number) {
+  return formatMoneyPrecise(Math.floor(amount * 100 + 1e-9) / 100)
+}
+
 export function formatWithCommas(amount: number) {
   return formatNumber(Math.floor(amount))
 }
