@@ -13,7 +13,6 @@ import { useAdminOrMod } from 'web/hooks/use-admin'
 import { Tooltip } from 'web/components/widgets/tooltip'
 import { useAnswer } from 'web/hooks/use-answers'
 import { isBlocked, usePrivateUser, useUser } from 'web/hooks/use-user'
-import { useDisplayUserById } from 'web/hooks/use-users'
 import { api, APIError } from 'web/lib/api/api'
 import { goToSignIn } from 'web/lib/auth/client'
 import { track } from 'web/lib/service/analytics'
@@ -248,6 +247,7 @@ export function ContractCommentInput(props: {
     playContract,
     autoFocus,
     replyTo,
+    replyToUserInfo,
     parentCommentId,
     className,
     clearReply,
@@ -261,7 +261,6 @@ export function ContractCommentInput(props: {
   const isAdminOrMod = useAdminOrMod()
   const isReplyToBet = replyTo && 'amount' in replyTo
   const isReplyToAnswer = replyTo && !isReplyToBet
-  const replyToUserInfo = useDisplayUserById(replyTo?.userId) ?? props.replyToUserInfo
   const onSubmitComment = useEvent(
     async (text: string, type: CommentType, clearInput: () => void, isModComment: boolean) => {
       if (!user) return
@@ -314,7 +313,9 @@ export function ContractCommentInput(props: {
       <CommentInput
         // eslint-disable-next-line jsx-a11y/no-autofocus
         autoFocus={autoFocus}
-        replyToUserInfo={replyToUserInfo}
+        // Named for the Member only when replying to their comment: the
+        // answer or bet replied to shows above.
+        replyToUserInfo={replyTo ? undefined : replyToUserInfo}
         parentCommentId={parentCommentId}
         onSubmitComment={onSubmitComment}
         pageId={playContract.id + commentTypes.join(', ')}
