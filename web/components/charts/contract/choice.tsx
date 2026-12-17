@@ -17,6 +17,7 @@ import { getEndDate, getRightmostVisibleDate } from '../chart-zoom'
 import type { ZoomParams } from '../chart-zoom'
 import { GRAPH_Y_DIVISOR } from 'web/components/charts/contract/chart-constants'
 import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
+import { useMemberTimezone } from 'web/lib/member-timezone'
 
 const getAnswers = (contract: MultiContract) => {
   const { answers, outcomeType } = contract
@@ -232,6 +233,7 @@ const ChoiceTooltip = (props: {
 }) => {
   const { ttProps, xScale, answers } = props
   const { prev, next, x, ans } = ttProps
+  const timeZone = useMemberTimezone()
 
   if (!prev) return null
 
@@ -242,7 +244,7 @@ const ChoiceTooltip = (props: {
   const answer = answers.find((a) => a.id === ans)?.text ?? 'Other'
   const value = formatPct(prev.y)
 
-  const dateLabel = !next ? 'Now' : formatDateInRange(d, start, end)
+  const dateLabel = !next ? 'Now' : formatDateInRange(d, start, end, timeZone)
 
   return (
     <>
