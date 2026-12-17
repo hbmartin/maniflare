@@ -8,7 +8,7 @@ import type { LeagueChangeData } from './notification'
 import { HOUR_MS } from './util/time'
 import { dateTimeFormat } from './util/intl'
 
-export const LEAGUES_START = new Date('2023-05-01T00:00:00-07:00') // Pacific Daylight Time (PDT) as time zone offset
+const LEAGUES_START = new Date('2023-05-01T00:00:00-07:00') // Pacific Daylight Time (PDT) as time zone offset
 
 // Markets that never count toward league mana earned.
 const EXCLUDED_LEAGUE_CONTRACT_SLUGS = new Set([

@@ -42,7 +42,7 @@ export type ClubLeaderboard = {
  * Scores closer than this are the same score: sums of Mana in floating point
  * can differ in their last bits.
  */
-export const SAME_SCORE = 1e-9
+const SAME_SCORE = 1e-9
 
 /**
  * `scores` sorted best first, each with its rank: one more than the number of

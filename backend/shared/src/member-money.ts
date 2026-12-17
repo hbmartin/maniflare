@@ -118,18 +118,8 @@ export function readMembersMoney(results: unknown[][]): Record<string, MemberMon
   )
 }
 
-/** The Mana a Member's Invitation started them with: 0 if none. */
-export async function getStartingMana(pg: SupabaseDirectClient, userId: string) {
-  const row = await pg.oneOrNone<{ amount: number | null }>(
-    `select sum(amount) as amount from txns
-    where category = 'SIGNUP_BONUS' and to_type = 'USER' and to_id = $1`,
-    [userId]
-  )
-  return row?.amount ?? 0
-}
-
 /** The derived figures, from a Member's balance, positions and deposits. */
-export function memberMoney(
+function memberMoney(
   userId: string,
   balance: number,
   investmentValue: number,
