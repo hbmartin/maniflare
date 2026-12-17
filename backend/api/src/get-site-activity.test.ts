@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { APIResponse } from 'common/api/schema'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { testDatabase, type TestDatabase } from 'shared/test/d1'
 import { seedMarket } from 'shared/test/market-fixtures'
@@ -62,12 +63,13 @@ describe("the Club's activity", () => {
     })
 
   const activity = (props: Record<string, unknown>) =>
-    t.run(() =>
-      getSiteActivity(
-        { limit: 2, types: ['bets', 'comments', 'markets', 'results'], ...props } as never,
-        { uid: 'viewer' } as never,
-        new Request('https://example.test/api/get-site-activity')
-      )
+    t.run(
+      () =>
+        getSiteActivity(
+          { limit: 2, types: ['bets', 'comments', 'markets', 'results'], ...props } as never,
+          { uid: 'viewer' } as never,
+          new Request('https://example.test/api/get-site-activity')
+        ) as Promise<APIResponse<'get-site-activity'>>
     )
 
   it('leaves out blocked topics before the limit, in every stream', async () => {

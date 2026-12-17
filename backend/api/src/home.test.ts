@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { NEEDS_YOU_LIMIT } from 'common/home'
+import { NEEDS_YOU_LIMIT, type NeedsYou } from 'common/home'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { testDatabase, type TestDatabase } from 'shared/test/d1'
 import { seedMarket } from 'shared/test/market-fixtures'
@@ -69,8 +69,13 @@ describe('Needs you', () => {
       holding(id, `${id}-a`)
     }
 
-    const needsYou = await t.run(() =>
-      getHomeNeedsYou({}, { uid: 'me' } as never, new Request('https://example.test'))
+    const needsYou = await t.run(
+      () =>
+        getHomeNeedsYou(
+          {},
+          { uid: 'me' } as never,
+          new Request('https://example.test')
+        ) as Promise<NeedsYou>
     )
     expect(needsYou.closingSoon.map((m) => m.id)).toEqual(['open'])
     expect(needsYou.closingSoon[0].position).toMatchObject({ answer: 'open-a' })

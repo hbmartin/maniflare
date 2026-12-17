@@ -354,7 +354,7 @@ function commentShown(alias: string) {
     `coalesce(${alias}.data ->> '$.hidden', 0) = 0`,
     ...NOISE_PHRASES.map(
       (phrase) =>
-        `coalesce(${alias}.data ->> '$.content', '') not like '%${phrase.replaceAll("'", "''")}%'`
+        `coalesce(${alias}.data ->> '$.content', '') not like '%${phrase.replace(/'/g, "''")}%'`
     ),
   ].join(' AND ')
 }
