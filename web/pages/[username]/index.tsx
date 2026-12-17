@@ -30,6 +30,7 @@ import {
   PROFILE_TABS,
   profileQuery,
   profileTabTarget,
+  sendManaPath,
 } from 'web/components/profile/profile-tabs'
 import { UserContractsList } from 'web/components/profile/user-contracts-list'
 import { SEO } from 'web/components/SEO'
@@ -58,7 +59,10 @@ export const getServerSideProps = withServerApi(async (ctx, api) => {
     api('user/:username', { username }),
     isMovedProfileTab(tab) ? api('me', {}) : undefined,
   ])
-  const target = profileTabTarget(tab, viewer?.id === user.id)
+  const own = viewer?.id === user.id
+  if (!own && tab?.trim().toLowerCase() === 'payments')
+    return { redirect: { destination: sendManaPath(user.username, ctx.query), permanent: false } }
+  const target = profileTabTarget(tab, own)
   if ('path' in target) return { redirect: { destination: target.path, permanent: false } }
   if ('tab' in target && tab !== undefined && target.tab !== tab)
     return {

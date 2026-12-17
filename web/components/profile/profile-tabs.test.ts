@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isMovedProfileTab, profileQuery, profileTabTarget } from './profile-tabs'
+import { isMovedProfileTab, profileQuery, profileTabTarget, sendManaPath } from './profile-tabs'
 
 describe('profile tabs', () => {
   it('reads ?tab= in any case, and older names for the tabs that stayed', () => {
@@ -20,6 +20,13 @@ describe('profile tabs', () => {
     expect(profileTabTarget('account', false)).toEqual({ tab: undefined })
     expect(isMovedProfileTab('Summary')).toBe(true)
     expect(isMovedProfileTab('bets')).toBe(false)
+  })
+
+  it('opens Send mana, filled in, from an old Receive mana QR code', () => {
+    expect(sendManaPath('ann', { username: 'ann', tab: 'payments', a: '25', msg: 'For tea' })).toBe(
+      '/send-mana?to=ann&a=25&msg=For+tea'
+    )
+    expect(sendManaPath('ann', { tab: 'payments' })).toBe('/send-mana?to=ann')
   })
 
   it('leaves values it does not know, such as block, to the page', () => {
