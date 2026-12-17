@@ -117,6 +117,8 @@ const vars = {
     'ui-motion-winner@e2e.test',
     'ui-motion-loser@e2e.test',
     'ui-motion-calm@e2e.test',
+    // The cold-browser JavaScript budget (e2e/client-budget.spec.ts).
+    'ui-budget@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
   ANALYTICS_SQL_DISABLED: 'true',

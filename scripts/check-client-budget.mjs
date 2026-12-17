@@ -3,25 +3,27 @@
 // budgets in dev-docs/ui-style-guide.md ("Speed"). Fails when a route is
 // over its ceiling.
 //
-// The ceilings come down stage by stage until they reach the targets (Home
-// 320 KiB in all; any other route 120 KiB on top of the app's shared code).
-// Lower a ceiling when a change makes room; never raise one to make a change
-// fit.
+// The ceilings, in scripts/client-budget.mjs, come down stage by stage until
+// they reach the targets (Home 320 KiB in all; any other route 120 KiB on top
+// of the app's shared code). e2e/client-budget.spec.ts checks the same
+// ceilings against what a cold browser downloads.
 
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
-const NEXT_DIR = resolve(import.meta.dirname, '../web/.next')
+import {
+  HOME_CEILING_KIB,
+  HOME_ROUTES,
+  HOME_TARGET_KIB,
+  ROUTE_CEILING_KIB,
+  ROUTE_TARGET_KIB,
+} from './client-budget.mjs'
+import { isMain } from './is-main.mjs'
 
-// Home: everything its first visit downloads (the app's shared code and the
-// page's own).
-export const HOME_ROUTES = ['/']
-export const HOME_CEILING_KIB = 320
-export const HOME_TARGET_KIB = 320
-// Any other route: what it adds to the shared code.
-export const ROUTE_CEILING_KIB = 350
-export const ROUTE_TARGET_KIB = 120
+export { HOME_CEILING_KIB, HOME_ROUTES, HOME_TARGET_KIB, ROUTE_CEILING_KIB, ROUTE_TARGET_KIB }
+
+const NEXT_DIR = resolve(import.meta.dirname, '../web/.next')
 
 const kib = (bytes) => bytes / 1024
 
@@ -95,4 +97,4 @@ function main() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main()
+if (isMain(import.meta.url)) main()
