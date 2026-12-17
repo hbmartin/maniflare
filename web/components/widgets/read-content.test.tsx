@@ -23,6 +23,13 @@ test('links in a line are links; a lone link is its own block', () => {
   expect(lone).toContain('>https://example.com/page</a>')
 })
 
+test('a link in parentheses is a link, without the closing parenthesis', () => {
+  const html = render('Rain at the airport (https://wx.example/airport).')
+  expect(html).toContain('the airport (<a')
+  expect(html).toContain('href="https://wx.example/airport"')
+  expect(html).toContain('</a>).')
+})
+
 test('a lone image link shows the image, lazily', () => {
   const html = render('https://cdn.example.com/chart.png')
   expect(html).toContain('<img')
