@@ -30,6 +30,8 @@ const visitorAddresses = {
   'not-found': '10.0.2.25',
   manage: '10.0.2.26',
   'manage-viewer': '10.0.2.27',
+  'home-creator': '10.0.4.1',
+  'home-bettor': '10.0.4.2',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {

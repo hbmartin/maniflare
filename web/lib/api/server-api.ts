@@ -23,6 +23,8 @@ import {
   cookieHeaderHasSession,
   SESSION_COOKIE_NAMES,
 } from 'common/auth/session-cookie'
+import type { MarketRowDetails } from 'common/api/market-row'
+import type { NeedsYou } from 'common/home'
 import type { User } from 'common/user'
 import { appendQuery, formatApiCall, type ApiCaller } from 'common/util/api'
 import { isDefaultMarketsSearchUrl } from 'web/components/search/search-query-state'
@@ -145,37 +147,62 @@ function expireSessionCookies(ctx: GetServerSidePropsContext) {
   ctx.res.setHeader('Set-Cookie', [...existing, ...expired])
 }
 
-export type HomePageProps = { auth?: User | null; initialMarkets?: InitialMarketPage }
+export type HomePageProps = {
+  auth?: User | null
+  initialMarkets?: InitialMarketPage
+  rowDetails?: MarketRowDetails[]
+  needsYou?: NeedsYou
+}
 
 /**
- * Home's getServerSideProps: the signed-in User, so the page renders as them.
- * A session that has ended (or whose User is deactivated) gives null, and the
- * browser clears it and goes to sign-in, replacing the history entry. If the
- * API fails for a moment, the browser loads the User instead.
+ * Home's getServerSideProps: the signed-in User, so the page renders as them,
+ * with Needs you and, for a document, the list's first page and what its rows
+ * show, in one parallel batch. A session that has ended (or whose User is
+ * deactivated) gives null, and the browser clears it and goes to sign-in,
+ * replacing the history entry. If the API fails for a moment, the browser
+ * loads the User instead, and anything else that failed.
  */
 export const homePageProps = withServerApi<HomePageProps>(async (ctx, api) => {
   try {
-    const markets =
+    const firstPage =
       !isClientNavigation(ctx) && isDefaultMarketsSearchUrl(ctx.resolvedUrl)
         ? api('search-markets-full', {
             token: 'MANA',
             sort: 'newest',
             filter: 'open',
             limit: MARKET_LIST_PAGE_SIZE,
-          }).catch(() => undefined)
+          }).then(
+            async (contracts) => ({
+              contracts,
+              // The rows' details read the page's markets, so they follow it.
+              details: contracts.length
+                ? await api('market-row-snapshots', { ids: contracts.map((c) => c.id) }).then(
+                    (snapshot) => snapshot.details,
+                    () => undefined
+                  )
+                : undefined,
+            }),
+            () => undefined
+          )
         : undefined
-    const [auth, contracts] = await Promise.all([api('me', {}), markets])
+    const [auth, page, needsYou] = await Promise.all([
+      api('me', {}),
+      firstPage,
+      api('home-needs-you', {}).catch(() => undefined),
+    ])
     return {
       props: {
         auth,
-        ...(contracts && {
+        ...(page && {
           initialMarkets: {
             memberId: auth.id,
-            contracts: contracts.map((contract) => ({ ...contract, description: '' })),
-            shouldLoadMore: contracts.length === MARKET_LIST_PAGE_SIZE,
+            contracts: page.contracts.map((contract) => ({ ...contract, description: '' })),
+            shouldLoadMore: page.contracts.length === MARKET_LIST_PAGE_SIZE,
             renderedAt: Date.now(),
           },
         }),
+        ...(page?.details && { rowDetails: page.details }),
+        ...(needsYou && { needsYou }),
       },
     }
   } catch (error) {

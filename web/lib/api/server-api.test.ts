@@ -127,9 +127,16 @@ test('Home gives the browser an ended or deactivated session to clear', async ()
 
 test('Home seeds the default document without exposing market descriptions', async () => {
   const member = { id: 'member' }
+  const details = [{ id: 'market', comments: 2, seen: false, bettors: [] }]
+  const needsYou = { toResolve: [], closingSoon: [] }
   const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (request) => {
     const url = new URL((request as Request).url)
     if (url.pathname === '/api/v0/me') return Response.json(member)
+    if (url.pathname === '/api/home-needs-you') return Response.json(needsYou)
+    if (url.pathname === '/api/market-row-snapshots') {
+      assert.deepEqual(await (request as Request).json(), { ids: ['market'] })
+      return Response.json({ rows: [], heldIds: [], details })
+    }
     assert.equal(url.pathname, '/api/search-markets-full')
     assert.equal(url.searchParams.get('sort'), 'newest')
     assert.equal(url.searchParams.get('filter'), 'open')
@@ -139,16 +146,20 @@ test('Home seeds the default document without exposing market descriptions', asy
   const url = '/home?s=newest&f=open&ct=ALL&hb=0'
   const response = await render(homePageProps, url)
   assert('props' in response)
-  const { auth, initialMarkets } = await response.props
-  assert.deepEqual(auth, member)
-  assert.equal(initialMarkets?.memberId, member.id)
-  assert.deepEqual(initialMarkets?.contracts, [{ id: 'market', description: '' }])
-  assert.equal(initialMarkets?.shouldLoadMore, false)
+  const props = await response.props
+  assert.deepEqual(props.auth, member)
+  assert.equal(props.initialMarkets?.memberId, member.id)
+  assert.deepEqual(props.initialMarkets?.contracts, [{ id: 'market', description: '' }])
+  assert.equal(props.initialMarkets?.shouldLoadMore, false)
+  // What the rows show besides, and Needs you, come in the same batch.
+  assert.deepEqual(props.rowDetails, details)
+  assert.deepEqual(props.needsYou, needsYou)
 
+  // A client navigation gets the Member and Needs you, not the list.
   const client = context(url)
   client.req.headers['x-nextjs-data'] = '1'
-  assert.deepEqual(await homePageProps(client), { props: { auth: member } })
-  assert.equal(fetch.mock.calls.length, 3)
+  assert.deepEqual(await homePageProps(client), { props: { auth: member, needsYou } })
+  assert.equal(fetch.mock.calls.length, 6)
 })
 
 test('Home falls back to client search if the initial list is unavailable', async () => {

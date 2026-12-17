@@ -134,7 +134,7 @@ test('Markets separates deadlines and personal follows and opens one link per ro
       await expect(item.getByRole('link')).toContainText(market.question)
       await expect(item.getByRole('button')).toHaveCount(0)
     }
-    await expect(row(held)).toContainText('You hold shares')
+    await expect(row(held)).toContainText(/You hold Ṁ\d+ YES/)
     page.off('request', recordRequest)
     expect(startupRequests.filter((path) => path === '/api/market-row-snapshots')).toHaveLength(1)
     expect(startupRequests).not.toContain('/api/search-markets-full')
@@ -146,8 +146,16 @@ test('Markets separates deadlines and personal follows and opens one link per ro
     await fitsViewport(page)
     await page.evaluate(() => document.fonts.ready)
     const bar = page.getByRole('navigation', { name: 'Bottom navigation' })
+    // Home's sections scroll away above the list: four rows fit between the
+    // sticky controls and the bottom navigation.
+    const controls = page
+      .getByRole('searchbox', { name: 'Search markets' })
+      .locator('xpath=ancestor::fieldset')
+    const firstRow = (await rows.nth(0).boundingBox())!
     const fourth = (await rows.nth(3).boundingBox())!
-    expect(fourth.y + fourth.height).toBeLessThanOrEqual((await bar.boundingBox())!.y)
+    expect(
+      (await controls.boundingBox())!.height + fourth.y + fourth.height - firstRow.y
+    ).toBeLessThanOrEqual((await bar.boundingBox())!.y)
 
     const closing = page.getByRole('button', { name: 'Closing soon', exact: true })
     await closing.click()
