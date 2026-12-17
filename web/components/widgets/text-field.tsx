@@ -6,7 +6,7 @@ import { Button } from 'web/components/buttons/button'
 
 type IconType = ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
 
-export type TextFieldProps = {
+type TextFieldProps = {
   /** Shown above the field, and its accessible name. */
   label: ReactNode
   value: string
