@@ -137,8 +137,12 @@ const TxnRow = ({
       <td>
         <Row className="items-center gap-2">
           {txn.category}
-          <IconButton size="xs" onClick={() => onHideCategory(txn.category)}>
-            <EyeSlashIcon className="h-4 w-4" />
+          <IconButton
+            size="xs"
+            aria-label={'Hide ' + txn.category}
+            onClick={() => onHideCategory(txn.category)}
+          >
+            <EyeSlashIcon className="h-4 w-4" aria-hidden />
           </IconButton>
         </Row>
       </td>

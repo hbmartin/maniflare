@@ -402,7 +402,7 @@ const BetBalanceChangeRow = (props: {
           )}
           <span
             className={clsx(
-              'inline-flex whitespace-nowrap',
+              'inline-flex whitespace-nowrap tabular-nums',
               amount > 0 ? 'text-teal-700' : 'text-ink-600'
             )}
           >
@@ -495,7 +495,9 @@ const TxnBalanceChangeRow = (props: {
             <div className={clsx('line-clamp-2')}>{txnTitle(change)}</div>
           )}
 
-          <span className={clsx('shrink-0', amount > 0 ? 'text-teal-700' : 'text-ink-600')}>
+          <span
+            className={clsx('shrink-0 tabular-nums', amount > 0 ? 'text-teal-700' : 'text-ink-600')}
+          >
             {amount > 0 ? '+' : '-'}
             {formatMoney(amount).replace('-', '')}
           </span>

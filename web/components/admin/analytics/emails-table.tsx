@@ -59,7 +59,7 @@ function OutcomeTable(props: { label: string; counts: EmailCount[]; order: reado
         <tbody>
           {Object.entries(byName).map(([name, rows]) => (
             <tr key={name}>
-              <td className="font-mono text-xs">{name}</td>
+              <td className="font-mono text-sm">{name}</td>
               {outcomes.map((outcome) => (
                 <td key={outcome} className="text-right">
                   {formatCount(rows.find((c) => c.outcome === outcome)?.count ?? 0)}

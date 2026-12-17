@@ -685,16 +685,18 @@ function BetActions(props: { onReply?: (bet: Bet) => void; bet: Bet; contract: M
     <Row className="shrink-0 items-center gap-0.5 sm:gap-1">
       <Tooltip text="Share" placement="top">
         <button
-          className="text-ink-400 hover:text-ink-600 hover:bg-ink-100 rounded-md p-1.5 transition-colors"
+          aria-label="Share"
+          className="text-ink-600 hover:text-ink-900 hover:bg-ink-100 flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 transition-colors sm:min-h-0 sm:min-w-0"
           onClick={() => setIsSharing(true)}
         >
-          <ShareIcon className="h-4 w-4" />
+          <ShareIcon className="h-4 w-4" aria-hidden />
         </button>
       </Tooltip>
       {onReply && (
         <Tooltip text={`Reply to this ${TRADE_TERM}`} placement="top">
           <button
-            className="text-ink-400 hover:text-ink-600 hover:bg-ink-100 rounded-md p-1.5 transition-colors"
+            aria-label={`Reply to this ${TRADE_TERM}`}
+            className="text-ink-600 hover:text-ink-900 hover:bg-ink-100 flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 transition-colors sm:min-h-0 sm:min-w-0"
             onClick={() => {
               onReply(bet)
               track(`reply to ${TRADE_TERM}`, {
@@ -776,7 +778,8 @@ function BetActionsWithGraph(props: {
     <Row className="shrink-0 items-center gap-0.5 sm:gap-1">
       <Tooltip text="Graph bets" placement="top">
         <button
-          className="text-ink-400 hover:text-primary-600 hover:bg-primary-100 disabled:text-ink-300 rounded-md p-1.5 transition-colors disabled:cursor-not-allowed"
+          aria-label="Graph bets"
+          className="text-ink-600 hover:text-primary-700 hover:bg-primary-100 disabled:text-ink-300 flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 transition-colors disabled:cursor-not-allowed sm:min-h-0 sm:min-w-0"
           onClick={handleGraphTrades}
           disabled={!bettor}
         >
@@ -785,16 +788,18 @@ function BetActionsWithGraph(props: {
       </Tooltip>
       <Tooltip text="Share" placement="top">
         <button
-          className="text-ink-400 hover:text-ink-600 hover:bg-ink-100 rounded-md p-1.5 transition-colors"
+          aria-label="Share"
+          className="text-ink-600 hover:text-ink-900 hover:bg-ink-100 flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 transition-colors sm:min-h-0 sm:min-w-0"
           onClick={() => setIsSharing(true)}
         >
-          <ShareIcon className="h-4 w-4" />
+          <ShareIcon className="h-4 w-4" aria-hidden />
         </button>
       </Tooltip>
       {onReply && (
         <Tooltip text={`Reply to this ${TRADE_TERM}`} placement="top">
           <button
-            className="text-ink-400 hover:text-ink-600 hover:bg-ink-100 rounded-md p-1.5 transition-colors"
+            aria-label={`Reply to this ${TRADE_TERM}`}
+            className="text-ink-600 hover:text-ink-900 hover:bg-ink-100 flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 transition-colors sm:min-h-0 sm:min-w-0"
             onClick={() => {
               onReply(bet)
               track(`reply to ${TRADE_TERM}`, {

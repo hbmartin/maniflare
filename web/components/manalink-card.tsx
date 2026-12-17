@@ -125,7 +125,7 @@ export function ManalinkCardFromView(props: {
           </IconButton>
         </Row>
       </Col>
-      <div className="text-ink-500 mb-4 mt-2 text-xs md:text-sm">{message || ''}</div>
+      <div className="text-ink-600 mb-4 mt-2 text-sm">{message || ''}</div>
     </Col>
   )
 }
@@ -161,7 +161,7 @@ function Claim(props: { claim: ManalinkClaim }) {
   const { claim } = props
   const who = useDisplayUserById(claim.userId)
   return (
-    <Row className="my-1 gap-2 text-xs">
+    <Row className="my-1 gap-2 text-sm">
       <div>{who?.name || 'Loading...'}</div>
       <DateTime time={claim.ts} className="text-ink-500" />
     </Row>

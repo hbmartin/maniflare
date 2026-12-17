@@ -85,7 +85,7 @@ export function MarketTypeSuggestionBanner(props: {
             )}
           </p>
           {suggestedTypeInfo && !suggestion.removeOtherAnswer && (
-            <p className="text-ink-600 text-xs italic">{suggestedTypeInfo.example}</p>
+            <p className="text-ink-600 text-sm italic">{suggestedTypeInfo.example}</p>
           )}
         </div>
         <button

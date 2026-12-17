@@ -273,8 +273,9 @@ export function CommentInputTextArea(props: {
           submit &&
           (commentTypes[0] === 'comment' || commentTypes[0] === 'top-level-post') && (
             <button
+              aria-label={modCommentOn ? 'Post mod comment' : 'Post comment'}
               className={clsx(
-                'active:bg-ink-300 disabled:text-ink-300 px-4 transition-colors',
+                'active:bg-ink-300 disabled:text-ink-300 min-h-11 px-4 transition-colors',
                 modCommentOn
                   ? 'text-ink-1000 hover:text-ink-700'
                   : 'text-ink-500 hover:text-ink-700'

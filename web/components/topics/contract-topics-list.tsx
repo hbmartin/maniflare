@@ -69,6 +69,7 @@ export function ContractTopicsList(props: {
             >
               {canEditTopic(t.id) && (
                 <button
+                  aria-label={'Remove ' + t.name}
                   className={clsx(
                     'hover:bg-ink-200 ml-0.5 rounded-full p-0.5 transition-colors',
                     modAction ? MOD_ACTION_TEXT_CLASS : 'text-ink-400 hover:text-ink-700'

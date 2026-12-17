@@ -161,9 +161,7 @@ export function SelectUsers(props: {
       {selectedUsers.length > 0 && (
         <>
           {showSelectedUsersTitle && (
-            <div className="text-ink-500 mb-2 text-xs font-medium uppercase tracking-wide">
-              Added members:
-            </div>
+            <div className="text-ink-600 mb-2 text-sm font-medium">Added members:</div>
           )}
           <Row className={clsx('mt-2 flex-wrap gap-2', selectedUsersClassName)}>
             {selectedUsers.map((user) => (
@@ -182,6 +180,7 @@ export function SelectUsers(props: {
                 <UserLink user={user} className="text-current!" />
                 <button
                   onClick={() => removeUser(user.id)}
+                  aria-label={'Remove ' + user.name}
                   className="hover:bg-primary-200 -mr-0.5 rounded-full p-0.5 transition-colors"
                 >
                   <XMarkIcon className="h-3.5 w-3.5" aria-hidden="true" />

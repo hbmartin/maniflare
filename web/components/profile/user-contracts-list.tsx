@@ -71,7 +71,7 @@ export function UserContractsList(props: {
       <Row className={'mb-4 gap-8'}>
         {rating && !!reviewCount && reviewCount > 0 && averageRating && (
           <Col>
-            <Row className="text-ink-600 gap-0.5 text-xs sm:text-sm">
+            <Row className="text-ink-600 gap-0.5 text-sm">
               Rating
               <InfoTooltip
                 text={'This average has been weighted to ensure more accurate representation'}
@@ -88,7 +88,7 @@ export function UserContractsList(props: {
         )}
         {unresolvedMarkets > 0 && (
           <Col>
-            <div className="text-ink-600 text-xs sm:text-sm">Awaiting a result</div>
+            <div className="text-ink-600 text-sm">Awaiting a result</div>
             <button
               type="button"
               className="text-primary-700 min-h-11 text-left text-lg font-semibold hover:underline sm:text-xl"
@@ -159,7 +159,7 @@ const MarketStats = (props: { title: string; total: string; subTitle?: ReactNode
   const { title, total, subTitle } = props
   return (
     <Col className="select-none">
-      <div className="text-ink-600 text-xs sm:text-sm">{title}</div>
+      <div className="text-ink-600 text-sm">{title}</div>
       <Row className="items-center gap-2">
         <span className="text-primary-600 text-lg sm:text-xl">{total}</span>
         {subTitle}

@@ -308,7 +308,7 @@ export const ParentFeedComment = memo(function ParentFeedComment(props: {
     >
       {isPinned && (
         <Link
-          className="self-center text-xs text-gray-400 hover:text-indigo-400 hover:underline"
+          className="text-ink-600 hover:text-primary-700 self-center text-sm hover:underline"
           href={`#${comment.id}`}
         >
           View original context

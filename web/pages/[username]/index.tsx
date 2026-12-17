@@ -503,7 +503,7 @@ function AchievementsSection(props: { userId: string }) {
         })
         return (
           <Col key={bucket} className="gap-3">
-            <div className="text-ink-800 flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
+            <div className="text-ink-800 flex items-center gap-2 text-sm font-semibold">
               {bucket}
               <span className="bg-ink-200 h-px flex-1" />
             </div>

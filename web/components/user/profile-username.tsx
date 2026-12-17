@@ -108,7 +108,11 @@ export const ProfileUsername = (props: {
         ) : null}
       </div>
       {followsYou && (
-        <span className={'bg-ink-200 w-fit self-center rounded-md p-0.5 px-1 text-xs'}>
+        <span
+          className={
+            'border-ink-300 text-ink-700 w-fit self-center whitespace-nowrap rounded-full border px-1.5 py-px text-xs font-medium'
+          }
+        >
           Follows you
         </span>
       )}

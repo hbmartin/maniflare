@@ -272,7 +272,7 @@ export function NotificationFrame(props: {
         <Col className="relative h-full w-10 items-center">{icon}</Col>
         <Col className="min-w-0 flex-1">
           <span>{children}</span>
-          <div className="mt-1 line-clamp-3 text-xs md:text-sm">{subtitle}</div>
+          <div className="mt-1 line-clamp-3 text-sm">{subtitle}</div>
         </Col>
 
         <Col className="h-full items-end justify-between gap-1">
@@ -284,7 +284,7 @@ export function NotificationFrame(props: {
             )}
             <RelativeTimestamp
               time={notification.createdTime}
-              className={clsx('text-xs', highlighted ? 'text-primary-600' : 'text-ink-700')}
+              className={clsx('text-xs', highlighted ? 'text-primary-700' : 'text-ink-600')}
             />
             <NotificationDropdown notification={notification} />
           </Row>

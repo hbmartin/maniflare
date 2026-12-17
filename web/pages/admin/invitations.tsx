@@ -241,7 +241,7 @@ function InvitationRow(props: { invitation: Invitation; onChange: () => void }) 
           )}
         </span>
         {message && (
-          <span role="status" className="text-ink-600 text-xs">
+          <span role="status" className="text-ink-600 text-sm">
             {message}
           </span>
         )}

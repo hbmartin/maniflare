@@ -75,7 +75,7 @@ export function LinkedMarketField(props: {
           <Row className="items-start gap-2">
             <LinkIcon className="text-ink-400 mt-0.5 h-4 w-4 shrink-0" />
             <Col className="min-w-0 flex-1 gap-0.5">
-              <span className="text-ink-500 text-xs">This market is about</span>
+              <span className="text-ink-600 text-sm">This market is about</span>
               {parent ? (
                 <a
                   href={contractPath(parent)}
@@ -104,14 +104,14 @@ export function LinkedMarketField(props: {
                   time={parent.closeTime}
                   verbs={['Closes', 'Closed']}
                   withTime
-                  className="text-ink-500 text-xs"
+                  className="text-ink-600 text-sm"
                 />
               )}
             </Col>
             <button
               type="button"
               onClick={() => setPicking(true)}
-              className="text-primary-700 hover:bg-primary-50 shrink-0 rounded-sm px-1.5 py-0.5 text-xs font-medium"
+              className="text-primary-700 hover:bg-primary-50 shrink-0 min-h-11 rounded-sm px-2 py-0.5 text-sm font-medium sm:min-h-0"
             >
               Change
             </button>
@@ -125,7 +125,7 @@ export function LinkedMarketField(props: {
             </button>
           </Row>
           <Row className="items-center gap-2 pl-6">
-            <span className="text-ink-500 text-xs">It's a</span>
+            <span className="text-ink-600 text-sm">It's a</span>
             <ChoicesToggleGroup
               currentChoice={relation}
               choicesMap={Object.fromEntries(
@@ -137,7 +137,7 @@ export function LinkedMarketField(props: {
                   relation: value as MarketLinkRelation,
                 })
               }
-              toggleClassName="px-2! py-0.5! text-xs"
+              toggleClassName="px-2! py-0.5! text-sm"
             />
           </Row>
         </Col>

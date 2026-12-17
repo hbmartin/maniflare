@@ -28,7 +28,7 @@ export function RouteHealthTable(props: { routes: RouteHealth[]; noun: string })
         <tbody>
           {routes.map((route) => (
             <tr key={route.name}>
-              <td className="max-w-xs truncate font-mono text-xs" title={route.name}>
+              <td className="max-w-xs truncate font-mono text-sm" title={route.name}>
                 {route.name}
               </td>
               <td className="text-right">{formatCount(route.requests)}</td>

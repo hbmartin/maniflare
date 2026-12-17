@@ -32,7 +32,7 @@ export function JobsTable(props: { jobs: Job[] }) {
         <tbody>
           {jobs.map((job) => (
             <tr key={job.name}>
-              <td className="font-mono text-xs">{job.name}</td>
+              <td className="font-mono text-sm">{job.name}</td>
               <td className="text-right">{formatCount(job.runs)}</td>
               <td className={clsx('text-right', job.failed > 0 && 'text-error font-semibold')}>
                 {formatCount(job.failed)}

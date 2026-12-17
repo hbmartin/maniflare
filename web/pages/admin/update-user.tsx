@@ -250,7 +250,7 @@ export default function AdminUpdateUserPage() {
                     rows={3}
                     className="w-full max-w-md"
                   />
-                  <div className="text-ink-500 mt-1 text-xs">
+                  <div className="text-ink-600 mt-1 text-sm">
                     @mentions and https:// links become clickable on the profile.
                   </div>
                 </div>

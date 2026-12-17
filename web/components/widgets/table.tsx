@@ -7,8 +7,8 @@ export const Table = (props: { className?: string; children: React.ReactNode }) 
   return (
     <table
       className={clsx(
-        'text-ink-700 w-full whitespace-nowrap text-left text-sm',
-        '[&>thead]:text-ink-500 [&>thead]:text-xs [&>thead]:font-medium [&>thead]:uppercase [&>thead]:tracking-wider',
+        'text-ink-700 w-full whitespace-nowrap text-left text-sm tabular-nums',
+        '[&>thead]:text-ink-600 [&>thead]:text-sm [&>thead]:font-medium',
         '[&_td]:px-3 [&_td]:py-2.5 [&_th]:px-3 [&_th]:py-2',
         '[&>tbody>tr]:border-ink-200 [&>tbody>tr:last-child]:border-b-0 [&>tbody>tr]:border-b',
         '[&>tbody>tr:hover]:bg-ink-100/50 [&>tbody>tr]:transition-colors',

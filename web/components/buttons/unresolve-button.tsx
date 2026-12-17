@@ -33,7 +33,7 @@ export function UnresolveButton(props: { contractId: string; modAction?: boolean
         </div>
         <Row className={'gap-2'}>
           <Input
-            className="w-40 text-xs"
+            className="w-40 text-sm"
             type="text"
             placeholder="UNRESOLVE"
             value={text}

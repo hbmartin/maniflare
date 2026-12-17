@@ -36,7 +36,7 @@ export function PrizesModal(props: { open: boolean; setOpen: (open: boolean) => 
                 <Row className="items-center gap-2">
                   <div
                     className={clsx(
-                      'flex h-6 w-6 items-center justify-center rounded-sm text-xs font-semibold',
+                      'flex h-6 w-6 items-center justify-center rounded-sm text-sm font-semibold tabular-nums',
                       style.bg,
                       style.border,
                       style.text,
@@ -91,7 +91,7 @@ function PrizeCard(props: { rank: number; prize: number; isTopThree: boolean }) 
       )}
     >
       <span
-        className={clsx('text-xs font-medium', isTopThree ? 'text-primary-700' : 'text-ink-500')}
+        className={clsx('text-sm font-medium', isTopThree ? 'text-primary-700' : 'text-ink-500')}
       >
         {getRankLabel()}
       </span>
