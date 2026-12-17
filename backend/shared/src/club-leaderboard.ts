@@ -40,16 +40,23 @@ export async function rankClubMembers(
   if (topicId) return await getTopicLeaderboard(pg, topicId)
 
   const weekAgo = now - WEEK_MS
-  // The last snapshot at or before a time, and the first after it. SQLite
-  // takes a bare column's value from the row max() or min() picked.
-  const at = (time: number | null, edge: 'before' | 'after') =>
-    time === null
-      ? 'select null where false'
-      : edge === 'before'
-        ? `select user_id, max(ts) as ts, balance, investment_value, total_deposits
-          from user_portfolio_history where ts <= ${time} group by user_id`
-        : `select user_id, min(ts) as ts, balance, investment_value, total_deposits
-          from user_portfolio_history where ts > ${time} group by user_id`
+  // Each ranked Member's last snapshot at or before a time, or their first
+  // after it: one seek on the (user_id, ts) index per Member, so the cost
+  // follows the Club's size, not the history's. Snapshots come every minute
+  // for active Members, so a scan of every row before a time grows all year.
+  const at = (time: number | null, edge: 'before' | 'after') => {
+    if (time === null) return 'select null where false'
+    const [op, order] = edge === 'before' ? ['<=', 'desc'] : ['>', 'asc']
+    return `select h.user_id, h.balance, h.investment_value, h.total_deposits
+      from users u
+      join user_portfolio_history h on h.id = (
+        select p.id from user_portfolio_history p
+        where p.user_id = u.id and p.ts ${op} ${time}
+        order by p.ts ${order}, p.id ${order}
+        limit 1
+      )
+      where ${rankedMembersSql('u')}`
+  }
   const [members, ...snapshots] = (await pg.multi(
     [
       `select ${displayUserColumns('u')}, u.created_time as "createdTime",
