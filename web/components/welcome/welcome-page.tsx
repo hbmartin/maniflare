@@ -21,28 +21,42 @@ import { timesOutOfTen } from './chance-words'
 import { FirstBetCard } from './first-bet-card'
 import styles from './welcome.module.css'
 
+// How long the glow behind the page drifts before it holds still: under
+// the five seconds after which moving content needs a pause control.
+const GLOW_SECONDS = 4
+
 /**
  * The welcome page (decision Q29): one page a new Member reads once, after
  * picking a username. Mana is play money, what a Chance means with the
  * busiest open Market as the example, and a first bet on it. Skip floats
- * over it all. Finishing or skipping clears the Member's welcome flag, and
- * the page goes on to `next`.
+ * over it all. The server cleared the Member's welcome flag as it rendered
+ * the page (`cleared`); if it couldn't, the page clears it after the first
+ * bet or on the way out. Then it goes on to `next`.
  */
-export function WelcomePage(props: { user: User; welcome: Welcome; next: string }) {
-  const { user, welcome, next } = props
+export function WelcomePage(props: {
+  user: User
+  welcome: Welcome
+  next: string
+  cleared?: boolean
+}) {
+  const { user, welcome, next, cleared = false } = props
   const { startingMana, market } = welcome
   const [leaving, setLeaving] = useState(false)
-  const cleared = useRef(false)
+  const clearing = useRef<Promise<void> | null>(null)
   useTracking('view welcome page')
 
-  // Once is enough: after the first bet, after Skip, or on the way on.
-  const clearWelcome = useEvent(async () => {
-    if (cleared.current) return
-    cleared.current = true
-    await api('me/update', { shouldShowWelcome: false }).catch((e: unknown) => {
-      cleared.current = false
-      console.error('Could not clear the welcome', e)
-    })
+  // Once is enough: after the first bet, after Skip, or on the way on. Every
+  // caller shares the one request, so leaving waits for a bet's clear too.
+  const clearWelcome = useEvent((): Promise<void> => {
+    if (cleared) return Promise.resolve()
+    clearing.current ??= api('me/update', { shouldShowWelcome: false }).then(
+      () => undefined,
+      (e: unknown) => {
+        clearing.current = null
+        console.error('Could not clear the welcome', e)
+      }
+    )
+    return clearing.current
   })
 
   const leave = useEvent(async (how: 'skip' | 'done') => {
@@ -63,7 +77,7 @@ export function WelcomePage(props: { user: User; welcome: Welcome; next: string 
   return (
     <div data-slot="welcome-backdrop" className={styles.backdrop}>
       {/* Fixed to the screen, so the shader draws a screenful, not the page. */}
-      <GlowBackdrop className="fixed inset-0 -z-10" />
+      <GlowBackdrop className="fixed inset-0 -z-10" burstSeconds={GLOW_SECONDS} />
       <SEO title="Welcome" description="How the club works, and a first bet." url="/welcome" />
       <LeaveLink
         href={onward}
