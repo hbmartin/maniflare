@@ -75,6 +75,12 @@ const vars = {
     'me-performance@e2e.test',
     'ui-club@e2e.test',
     'ui-club-author@e2e.test',
+    // Stage 4: the market page (e2e/ui-market.spec.ts).
+    'ui-market-author@e2e.test',
+    'ui-market-bettor@e2e.test',
+    'ui-market-resolver@e2e.test',
+    'ui-market-caller@e2e.test',
+    'ui-market-latecomer@e2e.test',
     'deactivated@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',

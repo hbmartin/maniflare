@@ -41,6 +41,12 @@ const visitorAddresses = {
   'shell-phone': '10.0.2.102',
   'shell-inbox': '10.0.2.103',
   'shell-member': '10.0.2.104',
+  // Stage 4, the market page (ui-market.spec.ts).
+  'market-author': '10.0.10.1',
+  'market-bettor': '10.0.10.2',
+  'market-resolver': '10.0.10.3',
+  'market-caller': '10.0.10.4',
+  'market-latecomer': '10.0.10.5',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {
