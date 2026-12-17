@@ -30,6 +30,9 @@ export type BiggestWinner = MarketFace & { profit: number }
  */
 export type MarketPageDetails = {
   hasApiBets: boolean
+  // Members holding shares in an outcome that hasn't settled: who is waiting
+  // on the market's resolution.
+  waitingHolders: number
   firstCaller?: FirstCaller
   biggestWinner?: BiggestWinner
 }

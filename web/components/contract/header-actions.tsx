@@ -15,11 +15,10 @@ import { isBlocked as isUserBlocked, usePrivateUser, useUser } from 'web/hooks/u
 import { api } from 'web/lib/api/api'
 import { trackCallback, withTracking } from 'web/lib/service/analytics'
 import TipJar from 'web/public/custom-components/tipJar'
-import { duplicateContractHref } from '../buttons/duplicate-contract-button'
+import { duplicateLinkProps } from '../buttons/duplicate-contract-button'
 import { FollowMarketButton } from '../buttons/follow-market-button'
 import { Row } from '../layout/row'
 import DropdownMenu from '../widgets/dropdown-menu'
-import { getLinkTarget } from '../widgets/linkify'
 import { AddLiquidityModal, ContractInfoDialog, PaymentsModal } from './market-dialogs'
 import { ReactButton } from './react-button'
 
@@ -37,8 +36,6 @@ export function HeaderActions(props: {
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [liquidityOpen, setLiquidityOpen] = useState(false)
   const [tippingOpen, setTippingOpen] = useState(false)
-
-  const duplicateHref = duplicateContractHref(contract, hasAllAnswers)
 
   const isBlocked = privateUser && privateUser.blockedContractIds?.includes(contract.id)
 
@@ -81,12 +78,13 @@ export function HeaderActions(props: {
           {
             name: 'Duplicate',
             isLink: true,
-            onClick: () => {
-              trackCallback('duplicate market')
-            },
+            // In a new tab, from a plain link: nothing fetches the large
+            // create page ahead, and the copy gets a fresh stamp as it opens.
             linkProps: {
-              href: duplicateHref,
-              target: getLinkTarget(duplicateHref, true),
+              ...duplicateLinkProps(contract, hasAllAnswers, () =>
+                trackCallback('duplicate market')()
+              ),
+              target: '_blank',
             },
             icon: <DocumentDuplicateIcon className="h-5 w-5" />,
           },

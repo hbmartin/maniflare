@@ -2,7 +2,7 @@ import { Menu, MenuButton, MenuItem, MenuItems, type MenuItemsProps } from '@hea
 import { EllipsisHorizontalIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import Link from 'next/link'
-import { Fragment, ReactNode } from 'react'
+import { forwardRef, Fragment, ReactNode } from 'react'
 import { AnimationOrNothing } from './customizeable-dropdown'
 import { MOD_ACTION_TEXT_CLASS, ModActionBadge } from 'web/components/moderation/mod-action'
 
@@ -85,9 +85,9 @@ export default function DropdownMenu(props: {
                 ) : (
                   <MenuItem key={item.name}>
                     {item.isLink && item.linkProps && item.linkProps.href ? (
-                      <Link
-                        href={item.linkProps?.href || '#'}
+                      <MenuLink
                         {...item.linkProps}
+                        href={item.linkProps.href}
                         className={clsx(
                           selectedItemName && item.name === selectedItemName
                             ? 'bg-primary-100'
@@ -98,7 +98,7 @@ export default function DropdownMenu(props: {
                       >
                         {item.icon && <div className="w-5">{item.icon}</div>}
                         {item.buttonContent ?? item.name}
-                      </Link>
+                      </MenuLink>
                     ) : (
                       <button
                         onClick={(e) => {
@@ -143,3 +143,23 @@ export default function DropdownMenu(props: {
     </Menu>
   )
 }
+
+// A menu item's link. One that opens in a new tab is a plain link: the
+// router has nothing to do for it, and would fetch the page ahead for nothing.
+const MenuLink = forwardRef<
+  HTMLAnchorElement,
+  React.AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }
+>(function MenuLink(props, ref) {
+  const { children, ...rest } = props
+  if (rest.target === '_blank')
+    return (
+      <a ref={ref} rel="noopener" {...rest}>
+        {children}
+      </a>
+    )
+  return (
+    <Link ref={ref} {...rest}>
+      {children}
+    </Link>
+  )
+})

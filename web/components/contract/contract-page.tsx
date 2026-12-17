@@ -365,6 +365,7 @@ export function ContractPageContent(
             <ClosedMarketBanner
               contract={liveContract}
               isClosed={isClosed}
+              waitingHolders={readDetails.details?.waitingHolders}
               showResolver={showResolver}
               onResolve={openResolver}
             />

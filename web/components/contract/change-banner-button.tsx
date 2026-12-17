@@ -1,13 +1,10 @@
-import { ArrowsPointingOutIcon, CameraIcon, PhotoIcon } from '@heroicons/react/24/outline'
-import clsx from 'clsx'
+import { ArrowsPointingOutIcon } from '@heroicons/react/24/outline'
 import { Contract } from 'common/contract'
 import Image from 'next/image'
 import { useState } from 'react'
 import { Button, buttonClass } from '../buttons/button'
 import { Modal } from '../layout/modal'
 import { Tooltip } from '../widgets/tooltip'
-import { useUser } from 'web/hooks/use-user'
-import { useAdmin } from 'web/hooks/use-admin'
 import toast from 'react-hot-toast'
 import { useMutation } from 'web/hooks/use-mutation'
 import { uploadPublicImage } from 'web/lib/api/upload'
@@ -16,57 +13,35 @@ import { LoadingIndicator } from '../widgets/loading-indicator'
 import { updateMarket } from 'web/lib/api/api'
 import { ModActionBadge } from '../moderation/mod-action'
 
+/**
+ * Opens the market's banner at full size. Changing it is the Manage bar's
+ * Image button, so this one only shows it, for editors too: two ways to edit
+ * one image, one of them over the image, read as two different things.
+ */
 export function ChangeBannerButton(props: { contract?: Contract; className?: string }) {
   const { className, contract } = props
-
   const [open, setOpen] = useState(false)
-
-  const user = useUser()
-  const isCreator = user?.id === contract?.creatorId
-  const isAdmin = useAdmin()
-  const canEdit = isCreator || isAdmin
-  const adminAction = isAdmin && !isCreator
-  const hasCoverImage = !!contract?.coverImageUrl
+  if (!contract?.coverImageUrl) return null
 
   return (
     <>
-      <Tooltip
-        text={canEdit ? (hasCoverImage ? 'Change banner' : 'Add banner') : 'See full banner'}
-        noTap
-        className={className}
-      >
+      <Tooltip text="See full banner" noTap className={className}>
         <button
-          aria-label={
-            canEdit ? (hasCoverImage ? 'Change banner' : 'Add banner') : 'See full banner'
-          }
-          className={clsx(
-            hasCoverImage
-              ? 'flex min-h-11 min-w-11 items-center justify-center rounded-full bg-black/60 p-2 text-white transition-colors hover:bg-black/80'
-              : buttonClass('sm', adminAction ? 'gray-outline' : 'gray-white')
-          )}
+          type="button"
+          aria-label="See full banner"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-full bg-black/60 p-2 text-white transition-colors hover:bg-black/80"
           onClick={() => setOpen(true)}
         >
-          {adminAction && <ModActionBadge admin className="mr-1" />}
-          {canEdit ? (
-            hasCoverImage ? (
-              <CameraIcon className="h-5 w-5" />
-            ) : (
-              <PhotoIcon className="h-5 w-5" aria-hidden />
-            )
-          ) : (
-            <ArrowsPointingOutIcon className="h-5 w-5" />
-          )}
+          <ArrowsPointingOutIcon className="h-5 w-5" aria-hidden />
         </button>
       </Tooltip>
-      {contract && (
-        <ChangeBannerModal
-          open={open}
-          setOpen={setOpen}
-          canEdit={canEdit}
-          adminAction={adminAction}
-          contract={contract}
-        />
-      )}
+      <ChangeBannerModal
+        open={open}
+        setOpen={setOpen}
+        canEdit={false}
+        adminAction={false}
+        contract={contract}
+      />
     </>
   )
 }

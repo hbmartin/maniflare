@@ -28,6 +28,7 @@ const contract = {
 const member = { id: 'u', username: 'dave' } as User
 const details = {
   hasApiBets: false,
+  waitingHolders: 0,
   firstCaller: {
     id: 'c',
     username: 'carol',

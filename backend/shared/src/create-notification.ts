@@ -36,7 +36,11 @@ import { mapAsync } from 'common/util/promise'
 import { nanoid } from 'common/util/random'
 import { forEach, groupBy, keyBy, last, mapValues, minBy, orderBy, sum, sumBy, uniq } from 'lodash'
 import { hasUserSeenMarket } from 'shared/helpers/seen-markets'
-import { getUniqueBettorIds, getUniqueBettorIdsForAnswer } from 'shared/supabase/contracts'
+import {
+  getUniqueBettorIds,
+  getUniqueBettorIdsForAnswer,
+  getWaitingHolderCount,
+} from 'shared/supabase/contracts'
 import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 import {
   bulkInsertNotifications,
@@ -691,6 +695,7 @@ export const createMarketClosedNotification = async (
   privateUser: PrivateUser,
   idempotencyKey: string
 ) => {
+  const pg = createSupabaseDirectClient()
   const notification: Notification = {
     id: idempotencyKey,
     userId: creator.id,
@@ -711,9 +716,9 @@ export const createMarketClosedNotification = async (
     sourceContractSlug: contract.slug,
     sourceSlug: contract.slug,
     sourceTitle: contract.question,
-    data: { traders: contract.uniqueBettorCount ?? 0 },
+    // Who is waiting on the creator: holders of an outcome still open.
+    data: { traders: await getWaitingHolderCount(contract.id, pg) },
   }
-  const pg = createSupabaseDirectClient()
   await insertNotificationToSupabase(notification, pg)
   await sendMarketCloseEmail(creator, privateUser, contract)
 }

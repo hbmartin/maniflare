@@ -1,4 +1,5 @@
 import clsx from 'clsx'
+import { canAddLiquidity } from 'common/add-liquidity'
 import { APIError } from 'common/api/utils'
 import { isMultiCpmm, type MarketContract } from 'common/contract'
 import { LiquidityProvision } from 'common/liquidity-provision'
@@ -187,13 +188,8 @@ function AddLiquidityControl(props: {
   const [isLoading, setIsLoading] = useState(false)
 
   const user = useUser()
-  const contractOpenAndPublic =
-    !contract.isResolved &&
-    (contract.closeTime ?? Infinity) > Date.now() &&
-    contract.visibility == 'public'
-
   const addLiquidityEnabled =
-    user && (contract.mechanism == 'cpmm-1' || isMultiCpmm(contract)) && contractOpenAndPublic
+    user && canAddLiquidity(contract, (contract.closeTime ?? Infinity) <= Date.now())
   const [mode, setMode] = useState<'add' | 'remove'>('add')
   // Every opening reads the previews afresh: what was cached when the
   // modal was last open can be out of date (the pools may have changed

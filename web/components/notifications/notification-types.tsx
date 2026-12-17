@@ -1,3 +1,4 @@
+import { waitingText } from 'web/components/contract/closed-market-banner'
 import { DropletIcon } from 'web/components/icons/droplet-icon'
 import {
   ArrowDownIcon,
@@ -880,7 +881,8 @@ function MarketClosedNotification(props: {
 }) {
   const { notification, isChildOfGroup, highlighted } = props
   const { sourceContractTitle, data } = notification
-  // Notices from before the count was kept don't say how many.
+  // Members holding shares in an outcome still open when it closed. Notices
+  // from before the count was kept don't say how many.
   const traders: number | undefined = data?.traders
   return (
     <NotificationFrame
@@ -896,13 +898,7 @@ function MarketClosedNotification(props: {
       <span className="line-clamp-3">
         {isChildOfGroup ? 'Closed' : <PrimaryNotificationLink text={sourceContractTitle} />}
         {isChildOfGroup ? '. ' : ' closed. '}
-        {traders === undefined
-          ? 'Please resolve it.'
-          : traders === 0
-            ? 'No one bet on it.'
-            : traders === 1
-              ? '1 member is waiting for your answer.'
-              : `${traders} members are waiting for your answer.`}
+        {traders === undefined ? 'Please resolve it.' : waitingText(traders)}
       </span>
     </NotificationFrame>
   )

@@ -1,5 +1,6 @@
 import type { MarketFace, MarketPageDetails } from 'common/api/market-page'
 import { DEFAULT_AVATAR_URL } from 'common/user'
+import { WAITING_HOLDERS_SQL } from 'shared/supabase/contracts'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIError, type APIHandler } from './helpers/endpoint'
 
@@ -21,17 +22,19 @@ const FACE_COLUMNS = `u.username, u.data ->> '$.name' as name, u.data ->> '$.ava
 
 /**
  * What the market page shows beyond the Market, in one D1 batch: whether any
- * Bet came through the API (the Bets tab offers to hide them only then) and,
- * once the Market resolved, its first caller and biggest winner.
+ * Bet came through the API (the Bets tab offers to hide them only then), how
+ * many Members hold shares in an outcome still to settle (the closed banner's
+ * count) and, once the Market resolved, its first caller and biggest winner.
  */
 export const getMarketPageDetails: APIHandler<'market/:id/page-details'> = async ({ id }) => {
   const pg = createSupabaseDirectClient()
-  const [marketRows, apiRows, callerRows, winnerRows] = await pg.multi(
+  const [marketRows, apiRows, waitingRows, callerRows, winnerRows] = await pg.multi(
     [
       `select id from contracts where id = $1`,
       `select exists (
         select 1 from contract_bets where contract_id = $1 and is_api = 1
       ) as has_api_bets`,
+      WAITING_HOLDERS_SQL,
       // Each Member's first Bet: a purchase, not a sale or the redemptions a
       // multiple-choice Bet makes on the other answers, ordered by when its
       // shares were first bought. A Limit order counts from its first fill,
@@ -95,6 +98,7 @@ export const getMarketPageDetails: APIHandler<'market/:id/page-details'> = async
   const winner = winnerRows[0] as (FaceRow & { profit: number }) | undefined
   return {
     hasApiBets: !!(apiRows[0] as { has_api_bets: number } | undefined)?.has_api_bets,
+    waitingHolders: Number((waitingRows[0] as { count: number } | undefined)?.count ?? 0),
     ...(caller && {
       firstCaller: {
         ...face(caller),
