@@ -1,4 +1,4 @@
-import { EyeOffIcon } from '@heroicons/react/solid'
+import { EyeSlashIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { getDisplayProbability } from 'common/calculate'
 import { Contract, dayProbChange } from 'common/contract'
@@ -144,7 +144,7 @@ export function VisibilityIcon(props: {
   if (contract.visibility === 'unlisted')
     return (
       <Tooltip text="Not publicly discoverable & not eligible for leagues">
-        <EyeOffIcon className={iconClassName} />
+        <EyeSlashIcon className={iconClassName} />
       </Tooltip>
     )
 

@@ -1,4 +1,4 @@
-import { ChevronDownIcon, ChevronUpIcon, GiftIcon } from '@heroicons/react/solid'
+import { ChevronDownIcon, ChevronUpIcon, GiftIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { useContext } from 'react'
 

@@ -1,4 +1,4 @@
-import { ExternalLinkIcon } from '@heroicons/react/solid'
+import { ArrowTopRightOnSquareIcon } from '@heroicons/react/20/solid'
 
 import { Card } from 'web/components/widgets/card'
 import { useInstance } from 'web/lib/instance'
@@ -28,7 +28,7 @@ export function WebAnalyticsCard() {
         className="text-primary-700 inline-flex items-center gap-1 text-sm hover:underline"
       >
         Open Web Analytics in Cloudflare
-        <ExternalLinkIcon className="h-4 w-4" aria-hidden />
+        <ArrowTopRightOnSquareIcon className="h-4 w-4" aria-hidden />
       </a>
     </Card>
   )

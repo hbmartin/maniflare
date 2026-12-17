@@ -1,4 +1,4 @@
-import { CalendarIcon, PlusIcon, XIcon } from '@heroicons/react/outline'
+import { CalendarIcon, PlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import type { Editor } from '@tiptap/react'
 import { useEffect, useState } from 'react'
 
@@ -114,7 +114,7 @@ export function QuestionField(props: {
             className="rounded-sm p-1"
             aria-label="Dismiss date suggestion"
           >
-            <XIcon className="h-5 w-5" />
+            <XMarkIcon className="h-5 w-5" />
           </button>
         </div>
       )}

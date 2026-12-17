@@ -8,7 +8,7 @@ import {
   type ComponentType,
   type MouseEventHandler,
 } from 'react'
-import { UserCircleIcon, UserIcon, UsersIcon } from '@heroicons/react/solid'
+import { UserCircleIcon, UserIcon, UsersIcon } from '@heroicons/react/20/solid'
 import Image from 'next/image'
 import { floor } from 'lodash'
 import { isFresh } from 'web/components/user/profile-username'

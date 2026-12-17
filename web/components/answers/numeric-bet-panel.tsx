@@ -34,7 +34,7 @@ import { NUMERIC_GRAPH_COLOR } from 'common/numeric-constants'
 import { SizedContainer } from 'web/components/sized-container'
 import { getFeeTotal, noFees } from 'common/fees'
 import { FeeDisplay } from '../bet/fees'
-import { XIcon } from '@heroicons/react/solid'
+import { XMarkIcon } from '@heroicons/react/20/solid'
 import { useLiveContract } from 'web/hooks/use-contract'
 import { MoneyDisplay } from '../bet/money-display'
 import { TRADE_TERM } from 'common/envs/constants'
@@ -239,7 +239,7 @@ export const NumericBetPanel = (props: {
               onClick={() => setMode(undefined)}
               disabled={isSubmitting}
             >
-              <XIcon className={'h-4 w-4'} />
+              <XMarkIcon className={'h-4 w-4'} />
             </IconButton>
           </Row>
           <Row className={'gap-4'}>
@@ -325,7 +325,7 @@ export const NumericBetPanel = (props: {
                   onClick={() => setMode(undefined)}
                   disabled={isSubmitting}
                 >
-                  <XIcon className={'h-4 w-4'} />
+                  <XMarkIcon className={'h-4 w-4'} />
                 </IconButton>
               )}
             </Row>

@@ -1,4 +1,4 @@
-import { ShieldCheckIcon } from '@heroicons/react/outline'
+import { ShieldCheckIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import Foldy from 'web/public/logo.svg'
 

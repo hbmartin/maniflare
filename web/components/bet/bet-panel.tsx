@@ -1,4 +1,9 @@
-import { ChevronDownIcon, LockClosedIcon, LockOpenIcon, XIcon } from '@heroicons/react/outline'
+import {
+  ChevronDownIcon,
+  LockClosedIcon,
+  LockOpenIcon,
+  XMarkIcon,
+} from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import { capitalize, uniq } from 'lodash'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -742,7 +747,7 @@ export const BuyPanelBody = (
           className="-mr-2"
           aria-label="Close betting panel"
         >
-          <XIcon className="h-5 w-5" />
+          <XMarkIcon className="h-5 w-5" />
         </Button>
       )}
     </Row>

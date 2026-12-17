@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { HiSparkles } from 'react-icons/hi'
 import { Row } from '../layout/row'
 import { DateTime } from '../widgets/date-time'
-import { FireIcon, UserIcon } from '@heroicons/react/outline'
+import { FireIcon, UserIcon } from '@heroicons/react/24/outline'
 import { FaGem } from 'react-icons/fa'
 
 export function CardReason(props: {

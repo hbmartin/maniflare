@@ -1,4 +1,4 @@
-import { ArrowUpIcon, PlusIcon, XIcon } from '@heroicons/react/solid'
+import { ArrowUpIcon, PlusIcon, XMarkIcon } from '@heroicons/react/20/solid'
 import { sum } from 'lodash'
 
 import { MAX_ANSWERS, MAX_ANSWER_LENGTH } from 'common/answer'
@@ -127,7 +127,7 @@ export function AnswerFields(props: {
               className="text-ink-600 hover:bg-canvas-50 flex h-11 w-8 shrink-0 items-center justify-center rounded-lg sm:w-11"
               aria-label={'Remove ' + name.toLowerCase() + ' ' + (i + 1)}
             >
-              <XIcon className="h-5 w-5" />
+              <XMarkIcon className="h-5 w-5" />
             </button>
           )}
         </div>

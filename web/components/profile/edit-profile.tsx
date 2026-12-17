@@ -11,7 +11,7 @@ import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { useUser } from 'web/hooks/use-user'
 import { api, updateUser } from 'web/lib/api/api'
 import { uploadPublicImage } from 'web/lib/api/upload'
-import { RefreshIcon } from '@heroicons/react/solid'
+import { ArrowPathIcon } from '@heroicons/react/20/solid'
 
 function EditUserField(props: {
   label: string
@@ -175,7 +175,7 @@ export const EditProfile = (props: { user: User }) => {
                     onClick={removeAvatar}
                     size="xs"
                   >
-                    <RefreshIcon className="mr-1 h-4 w-4" /> Random avatar
+                    <ArrowPathIcon className="mr-1 h-4 w-4" /> Random avatar
                   </Button>
                 )}
               </Col>

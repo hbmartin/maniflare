@@ -1,4 +1,4 @@
-import { XIcon } from '@heroicons/react/solid'
+import { XMarkIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { Answer } from 'common/answer'
 import { Bet } from 'common/bet'
@@ -220,7 +220,7 @@ export const NumericSellPanel = (props: {
           disabled={isSubmitting}
           onClick={cancel}
         >
-          <XIcon className={'h-4 w-4'} />
+          <XMarkIcon className={'h-4 w-4'} />
         </IconButton>
       </Row>
       <Row className={' flex-wrap gap-4'}>

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRightIcon } from '@heroicons/react/solid'
+import { ArrowRightIcon } from '@heroicons/react/20/solid'
 
 import { Contract, contractPath } from 'common/contract'
 import { Content } from '../widgets/read-content'

@@ -31,11 +31,11 @@ import {
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 
 import { Row } from '../layout/row'
-import { PencilIcon } from '@heroicons/react/solid'
+import { PencilIcon } from '@heroicons/react/20/solid'
 import { useLiveContract } from 'web/hooks/use-contract'
 import { useNowAtDeadlines } from 'web/hooks/use-now-at-deadlines'
 import { linkClass } from '../widgets/site-link'
-import { DocumentDuplicateIcon } from '@heroicons/react/outline'
+import { DocumentDuplicateIcon } from '@heroicons/react/24/outline'
 
 type LimitOrderSort = 'createTime' | 'expiryTime' | 'updateTime' | 'remainingAmount' | 'priceDiff'
 

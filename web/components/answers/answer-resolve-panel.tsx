@@ -1,7 +1,7 @@
 import { sortBy, sum } from 'lodash'
 import { useEffect, useState } from 'react'
 import clsx from 'clsx'
-import { XCircleIcon } from '@heroicons/react/solid'
+import { XCircleIcon } from '@heroicons/react/20/solid'
 import { FaSearch } from 'react-icons/fa'
 import { MultiContract } from 'common/contract'
 import { Col } from '../layout/col'

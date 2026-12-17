@@ -1,4 +1,4 @@
-import { CogIcon } from '@heroicons/react/outline'
+import { Cog6ToothIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import Head from 'next/head'
 import Image from 'next/image'
@@ -210,7 +210,7 @@ function UserProfile(props: ProfileProps) {
                   href="/settings"
                   className="border-ink-300 text-ink-800 hover:bg-ink-50 inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 font-semibold"
                 >
-                  <CogIcon className="h-5 w-5" aria-hidden />
+                  <Cog6ToothIcon className="h-5 w-5" aria-hidden />
                   Edit profile
                 </Link>
               ) : (

@@ -1,4 +1,4 @@
-import { ChatIcon, UserIcon } from '@heroicons/react/solid'
+import { ChatBubbleOvalLeftEllipsisIcon, UserIcon } from '@heroicons/react/20/solid'
 import { Contract, isMultiCpmm } from 'common/contract'
 import { useNumContractComments } from 'web/hooks/use-comments'
 import { shortenNumber } from 'common/util/formatNumber'
@@ -142,7 +142,7 @@ function BountiedContractComments(props: { contractId: string }) {
   const numComments = useNumContractComments(contractId)
   return (
     <Row className="align-center shrink-0 items-center gap-0.5">
-      <ChatIcon className="h-4 w-4" />
+      <ChatBubbleOvalLeftEllipsisIcon className="h-4 w-4" />
       {numComments}
     </Row>
   )

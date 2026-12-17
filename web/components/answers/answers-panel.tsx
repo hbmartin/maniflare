@@ -1,13 +1,13 @@
 import {
   ArrowRightIcon,
-  CashIcon,
-  ChatIcon,
+  BanknotesIcon,
+  ChatBubbleOvalLeftEllipsisIcon,
   ChevronDownIcon,
-  DotsVerticalIcon,
+  EllipsisVerticalIcon,
   PencilIcon,
   ScaleIcon,
-} from '@heroicons/react/outline'
-import { UserIcon } from '@heroicons/react/solid'
+} from '@heroicons/react/24/outline'
+import { UserIcon } from '@heroicons/react/20/solid'
 import { useUnfilledBets } from 'client-common/hooks/use-bets'
 import clsx from 'clsx'
 import {
@@ -660,7 +660,7 @@ export function AnswerComponent(props: {
       },
 
     onCommentClick && {
-      icon: <ChatIcon className=" h-4 w-4" />,
+      icon: <ChatBubbleOvalLeftEllipsisIcon className=" h-4 w-4" />,
       name: 'Comment',
       onClick: onCommentClick,
     },
@@ -682,7 +682,7 @@ export function AnswerComponent(props: {
       onClick: () => setLimitBetModalOpen(true),
     },
     canSubsidizeAnswer && {
-      icon: <CashIcon className="h-4 w-4" />,
+      icon: <BanknotesIcon className="h-4 w-4" />,
       name: 'Add liquidity',
       onClick: () => setAddLiquidityOpen(true),
     }
@@ -711,7 +711,7 @@ export function AnswerComponent(props: {
         buttonClass={
           compare ? 'h-11 w-8 sm:w-11 justify-center rounded-lg hover:bg-canvas-50' : undefined
         }
-        buttonContent={<DotsVerticalIcon className="h-5 w-5" aria-hidden />}
+        buttonContent={<EllipsisVerticalIcon className="h-5 w-5" aria-hidden />}
         items={dropdownItems}
         withinOverflowContainer
       />

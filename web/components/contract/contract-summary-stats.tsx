@@ -1,4 +1,4 @@
-import { ClockIcon } from '@heroicons/react/outline'
+import { ClockIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 
 import { Contract, NO_CLOSE_TIME_TYPES } from 'common/contract'

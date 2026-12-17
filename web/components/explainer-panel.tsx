@@ -1,4 +1,4 @@
-import { ChevronDoubleDownIcon } from '@heroicons/react/solid'
+import { ChevronDoubleDownIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { TRADE_TERM, TRADING_TERM } from 'common/envs/constants'
 import Link from 'next/link'

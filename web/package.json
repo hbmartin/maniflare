@@ -22,7 +22,7 @@
     "@floating-ui/react": "0.26.28",
     "@headlessui/react": "2.2.9",
     "@hello-pangea/dnd": "16.3.0",
-    "@heroicons/react": "1.0.6",
+    "@heroicons/react": "2.2.0",
     "@radix-ui/react-slider": "1.2.1",
     "@react-spring/web": "9.7.1",
     "@tiptap/core": "2.0.0-beta.204",

@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useState, useEffect } from 'react'
 import { toast } from 'react-hot-toast'
-import { ChevronDownIcon, ChevronUpIcon, InformationCircleIcon } from '@heroicons/react/outline'
+import { ChevronDownIcon, ChevronUpIcon, InformationCircleIcon } from '@heroicons/react/24/outline'
 import { User, UserBan, BanType } from 'common/user'
 import {
   getActiveBan,

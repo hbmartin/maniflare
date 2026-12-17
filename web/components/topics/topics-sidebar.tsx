@@ -1,4 +1,4 @@
-import { XIcon } from '@heroicons/react/outline'
+import { XMarkIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import Link from 'next/link'
 import { useState } from 'react'
@@ -158,7 +158,7 @@ const TopicRow = (props: { topic: LiteGroup; onRemove?: (topic: LiteGroup) => vo
           )}
           size="xs"
         >
-          <XIcon className="h-4 w-4" />
+          <XMarkIcon className="h-4 w-4" />
         </IconButton>
       )}
     </Link>

@@ -1,4 +1,4 @@
-import { ReplyIcon } from '@heroicons/react/solid'
+import { ArrowUturnLeftIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
@@ -104,7 +104,7 @@ export function CommentActions(props: {
           className={'text-ink-500 min-w-[60px]'}
         >
           <Tooltip text="Reply with a comment" placement="bottom">
-            <ReplyIcon className="h-5 w-5 " />
+            <ArrowUturnLeftIcon className="h-5 w-5 " />
           </Tooltip>
         </IconButton>
       )}

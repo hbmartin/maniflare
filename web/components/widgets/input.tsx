@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { forwardRef, Ref } from 'react'
-import { SearchIcon } from '@heroicons/react/solid'
+import { MagnifyingGlassIcon } from '@heroicons/react/20/solid'
 
 /** Text input. Wraps html `<input>` */
 export const Input = forwardRef(
@@ -28,7 +28,9 @@ export const Input = forwardRef(
           }
         `}</style>
         <div className="relative flex w-full items-center">
-          {showSearchIcon && <SearchIcon className="text-ink-400 absolute left-3 h-5 w-5" />}
+          {showSearchIcon && (
+            <MagnifyingGlassIcon className="text-ink-400 absolute left-3 h-5 w-5" />
+          )}
           <input
             ref={ref}
             className={clsx(

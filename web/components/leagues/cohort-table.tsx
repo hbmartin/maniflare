@@ -4,7 +4,7 @@ import {
   ChevronDoubleUpIcon,
   ChevronDownIcon,
   ChevronUpIcon,
-} from '@heroicons/react/solid'
+} from '@heroicons/react/20/solid'
 import { Fragment, useState } from 'react'
 import Link from 'next/link'
 import { sortBy } from 'lodash'

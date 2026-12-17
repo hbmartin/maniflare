@@ -4,7 +4,7 @@ import { Row } from '../layout/row'
 import { Col } from '../layout/col'
 import toast from 'react-hot-toast'
 import { LogoIcon } from '../icons/logo-icon'
-import { DuplicateIcon } from '@heroicons/react/solid'
+import { Square2StackIcon } from '@heroicons/react/20/solid'
 import { useRef } from 'react'
 import { toPng } from 'html-to-image'
 import { TokenNumber } from '../widgets/token-number'
@@ -299,7 +299,7 @@ export const ShareBetModal = (
           <Row className="items-center justify-end gap-2">
             <Button color="gradient" onClick={handleCopy}>
               <Row className="items-center gap-1.5">
-                <DuplicateIcon className="h-5 w-5" aria-hidden />
+                <Square2StackIcon className="h-5 w-5" aria-hidden />
                 Copy image
               </Row>
             </Button>

@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from '@heroicons/react/solid'
+import { ChevronDownIcon } from '@heroicons/react/20/solid'
 import { useContractBets } from 'client-common/hooks/use-bets'
 import { useSubscribeNewComments } from 'client-common/hooks/use-comments'
 import { useEvent } from 'client-common/hooks/use-event'

@@ -4,7 +4,7 @@ import { buildArray } from 'common/util/array'
 import DropdownMenu, { DropdownItem } from '../widgets/dropdown-menu'
 import { useIsFollowing } from 'web/hooks/use-follows'
 import { useUser } from 'web/hooks/use-user'
-import { DotsVerticalIcon, MinusCircleIcon, PlusCircleIcon } from '@heroicons/react/solid'
+import { EllipsisVerticalIcon, MinusCircleIcon, PlusCircleIcon } from '@heroicons/react/20/solid'
 import { Contract } from 'common/contract'
 import { useDisplayUserById } from 'web/hooks/use-users'
 
@@ -34,7 +34,7 @@ export function FeedDropdown(props: { contract: Contract; itemCreatorId: string 
   return (
     <DropdownMenu
       items={feedCardOptions}
-      buttonContent={<DotsVerticalIcon className={clsx('h-5 w-5')} />}
+      buttonContent={<EllipsisVerticalIcon className={clsx('h-5 w-5')} />}
       menuWidth={'w-60'}
       menuItemsClass="bg-canvas-50"
     />

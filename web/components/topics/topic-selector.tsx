@@ -6,7 +6,7 @@ import {
   ComboboxOptions,
   Label,
 } from '@headlessui/react'
-import { PlusCircleIcon, SearchIcon, ChevronDownIcon } from '@heroicons/react/outline'
+import { PlusCircleIcon, MagnifyingGlassIcon, ChevronDownIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import { Group, LiteGroup, MAX_GROUPS_PER_MARKET } from 'common/group'
 import { useEffect, useRef, useState } from 'react'
@@ -93,7 +93,7 @@ export function TopicSelector(props: {
           </Label>
         )}
         <div className="relative w-full">
-          <SearchIcon
+          <MagnifyingGlassIcon
             className={clsx(
               'absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2',
               atMax ? 'text-ink-300' : 'text-ink-400'

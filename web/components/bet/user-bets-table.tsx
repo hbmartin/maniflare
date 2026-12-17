@@ -1,7 +1,7 @@
 'use client'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react'
-import { CogIcon } from '@heroicons/react/outline'
-import { ArrowSmDownIcon, ArrowSmUpIcon, ChevronDownIcon } from '@heroicons/react/solid'
+import { Cog6ToothIcon } from '@heroicons/react/24/outline'
+import { ArrowSmallDownIcon, ArrowSmallUpIcon, ChevronDownIcon } from '@heroicons/react/20/solid'
 import { clearAPIGetterCache } from 'client-common/hooks/use-api-getter'
 import { useContractBets } from 'client-common/hooks/use-bets'
 import { useEvent } from 'client-common/hooks/use-event'
@@ -607,7 +607,7 @@ function BetsTable(props: {
             className="text-ink-500 hover:text-ink-700 flex items-center"
             aria-label="Customize columns"
           >
-            <CogIcon className="h-4 w-4" />
+            <Cog6ToothIcon className="h-4 w-4" />
             <span className="ml-1 text-sm">Columns</span>
           </MenuButton>
           <MenuItems className="bg-canvas-0 border-ink-200 absolute right-0 z-20 mt-1 h-80 w-48 overflow-y-auto rounded-md border shadow-lg">
@@ -1212,9 +1212,9 @@ function BetsTableHeaders(props: {
                   </span>
                   {isSortingByThis ? (
                     sortOption.direction === 'desc' ? (
-                      <ArrowSmDownIcon className="absolute -right-4 h-4 w-4" />
+                      <ArrowSmallDownIcon className="absolute -right-4 h-4 w-4" />
                     ) : (
-                      <ArrowSmUpIcon className="absolute -right-4 h-4 w-4" />
+                      <ArrowSmallUpIcon className="absolute -right-4 h-4 w-4" />
                     )
                   ) : null}
                 </Row>

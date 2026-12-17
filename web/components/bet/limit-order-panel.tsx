@@ -1,4 +1,4 @@
-import { SelectorIcon } from '@heroicons/react/solid'
+import { ChevronUpDownIcon } from '@heroicons/react/20/solid'
 import { InfoTip } from 'web/components/widgets/info-tip'
 import { celebrate } from 'web/lib/celebrate'
 import { useEvent } from 'client-common/hooks/use-event'
@@ -473,7 +473,7 @@ export default function LimitOrderPanel(props: {
                 {expirationOptions.find((opt) => opt.value === selectedExpiration)?.label ??
                   expirationOptions[0].label}
               </span>
-              <SelectorIcon className="text-ink-400 h-4 w-4" />
+              <ChevronUpDownIcon className="text-ink-400 h-4 w-4" />
             </Row>
           }
           closeOnClick

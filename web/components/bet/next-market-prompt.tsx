@@ -1,4 +1,4 @@
-import { XIcon } from '@heroicons/react/outline'
+import { XMarkIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import { maxBy } from 'lodash'
 import Link from 'next/link'
@@ -487,7 +487,7 @@ function TriggeredNextMarketPrompt(props: {
             })
           }}
         >
-          <XIcon className="h-4 w-4" />
+          <XMarkIcon className="h-4 w-4" />
         </button>
       </Row>
       <Col className="divide-ink-200 divide-y">

@@ -1,4 +1,4 @@
-import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/solid'
+import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { throttle } from 'lodash'
 import { useState, useEffect, useCallback, forwardRef, Ref, ReactNode } from 'react'

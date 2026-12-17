@@ -2,9 +2,9 @@ import {
   ArrowLeftIcon,
   ChevronDownIcon,
   ChevronUpIcon,
-  CogIcon,
+  Cog6ToothIcon,
   InboxIcon,
-} from '@heroicons/react/solid'
+} from '@heroicons/react/20/solid'
 import Link from 'next/link'
 import {
   NOTIFICATIONS_PER_PAGE,
@@ -166,7 +166,7 @@ function NotificationsContent(props: { privateUser: PrivateUser; user: User }) {
             changeTab(settings ? previousTab : 'settings')
           }}
         >
-          {settings ? <ArrowLeftIcon className="h-5 w-5" /> : <CogIcon className="h-5 w-5" />}
+          {settings ? <ArrowLeftIcon className="h-5 w-5" /> : <Cog6ToothIcon className="h-5 w-5" />}
           {settings ? 'Back to Inbox' : 'Settings'}
         </button>
       </header>

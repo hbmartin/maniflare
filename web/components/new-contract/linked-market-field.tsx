@@ -1,4 +1,4 @@
-import { LinkIcon, XIcon } from '@heroicons/react/solid'
+import { LinkIcon, XMarkIcon } from '@heroicons/react/20/solid'
 import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
 import { toast } from 'react-hot-toast'
@@ -121,7 +121,7 @@ export function LinkedMarketField(props: {
               onClick={() => onChange(undefined)}
               className="text-ink-400 hover:text-ink-700 shrink-0 rounded-sm p-0.5"
             >
-              <XIcon className="h-4 w-4" />
+              <XMarkIcon className="h-4 w-4" />
             </button>
           </Row>
           <Row className="items-center gap-2 pl-6">

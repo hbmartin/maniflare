@@ -1,5 +1,5 @@
 import { Dialog, DialogBackdrop, DialogPanel } from '@headlessui/react'
-import { XIcon } from '@heroicons/react/outline'
+import { XMarkIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import { CSSProperties, ReactNode, useEffect, useRef } from 'react'
 import { useVisualViewport } from 'web/hooks/use-visual-viewport'
@@ -136,7 +136,7 @@ export function Modal(props: {
                     'sm:-bottom-4 sm:top-auto sm:translate-y-full'
                 )}
               >
-                <XIcon className={closeButtonPosition === 'inside' ? 'h-6 w-6' : 'h-8 w-8'} />
+                <XMarkIcon className={closeButtonPosition === 'inside' ? 'h-6 w-6' : 'h-8 w-8'} />
                 <div className="sr-only">Close</div>
               </button>
             )}

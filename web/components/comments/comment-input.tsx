@@ -1,5 +1,5 @@
-import { PaperAirplaneIcon, ShieldCheckIcon } from '@heroicons/react/solid'
-import { ShieldCheckIcon as ShieldCheckOutlineIcon } from '@heroicons/react/outline'
+import { PaperAirplaneIcon, ShieldCheckIcon } from '@heroicons/react/20/solid'
+import { ShieldCheckIcon as ShieldCheckOutlineIcon } from '@heroicons/react/24/outline'
 import { Editor } from '@tiptap/react'
 import { celebrate } from 'web/lib/celebrate'
 import { useEvent } from 'client-common/hooks/use-event'

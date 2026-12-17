@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import clsx from 'clsx'
-import { DotsHorizontalIcon } from '@heroicons/react/solid'
+import { EllipsisHorizontalIcon } from '@heroicons/react/20/solid'
 import { MANALINK_COPY_EVENT } from 'common/events'
 import { formatMoney } from 'common/util/format'
 import { Col } from 'web/components/layout/col'
@@ -124,7 +124,7 @@ export function ManalinkCardFromView(props: {
             onClick={() => setShowDetails(!showDetails)}
             className={clsx(showDetails ? ' text-primary-600 hover:text-primary-700' : '')}
           >
-            <DotsHorizontalIcon className="h-5 w-5" />
+            <EllipsisHorizontalIcon className="h-5 w-5" />
           </IconButton>
         </Row>
       </Col>

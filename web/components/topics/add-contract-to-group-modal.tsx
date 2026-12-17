@@ -1,4 +1,4 @@
-import { CheckCircleIcon, XCircleIcon } from '@heroicons/react/solid'
+import { CheckCircleIcon, XCircleIcon } from '@heroicons/react/20/solid'
 import { Contract } from 'common/contract'
 import { Group } from 'common/group'
 import toast from 'react-hot-toast'

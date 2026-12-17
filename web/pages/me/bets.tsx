@@ -1,4 +1,4 @@
-import { RefreshIcon, SearchIcon } from '@heroicons/react/outline'
+import { ArrowPathIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import { sortBy } from 'lodash'
 import dynamic from 'next/dynamic'
@@ -250,7 +250,7 @@ function BetList(props: {
       {rows.length > 0 && (
         <div className="mt-4 flex flex-wrap gap-2">
           <label className="bg-canvas-50 border-ink-200 focus-within:ring-primary-500 flex min-h-11 min-w-0 flex-[2_1_12rem] items-center gap-2 rounded-xl border px-3 focus-within:ring-2">
-            <SearchIcon className="text-ink-600 h-5 w-5 shrink-0" aria-hidden />
+            <MagnifyingGlassIcon className="text-ink-600 h-5 w-5 shrink-0" aria-hidden />
             <input
               type="search"
               aria-label="Search my bets"
@@ -301,7 +301,7 @@ function BetList(props: {
           aria-label="Refresh my bets"
           className="hover:bg-ink-50 grid h-11 w-11 place-items-center rounded-full"
         >
-          <RefreshIcon
+          <ArrowPathIcon
             className={clsx('h-5 w-5', busy && 'motion-safe:animate-spin')}
             aria-hidden
           />

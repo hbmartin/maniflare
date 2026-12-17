@@ -4,12 +4,12 @@ import { useState } from 'react'
 import { useGroupRoleInfo } from 'web/hooks/use-groups'
 import { buildArray } from 'common/util/array'
 import {
-  DotsVerticalIcon,
+  EllipsisVerticalIcon,
   PencilIcon,
   PlusIcon,
   PlusCircleIcon,
   TrashIcon,
-} from '@heroicons/react/solid'
+} from '@heroicons/react/20/solid'
 import DropdownMenu, { DropdownItem } from 'web/components/widgets/dropdown-menu'
 import clsx from 'clsx'
 import { Modal } from 'web/components/layout/modal'
@@ -86,7 +86,7 @@ export function TopicOptions(props: {
       <DropdownMenu
         closeOnClick={true}
         items={groupOptionItems}
-        buttonContent={<DotsVerticalIcon className={clsx('h-5 w-5')} />}
+        buttonContent={<EllipsisVerticalIcon className={clsx('h-5 w-5')} />}
         className={className}
         menuItemsClass="flex flex-col"
         withinOverflowContainer={true}

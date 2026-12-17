@@ -1,4 +1,4 @@
-import { ExternalLinkIcon } from '@heroicons/react/solid'
+import { ArrowTopRightOnSquareIcon } from '@heroicons/react/20/solid'
 import Link from 'next/link'
 import { useState } from 'react'
 
@@ -176,7 +176,7 @@ const LabCard = (props: { title: string; description?: string; href: string }) =
       <Card className="hover:text-primary-800 hover:bg-primary-100 flex flex-col gap-2 px-4 py-3">
         <div className="flex items-center justify-between">
           <Row className="items-center gap-2 text-lg font-semibold">{title}</Row>
-          {external && <ExternalLinkIcon className="ml-auto inline-block h-4 w-4" />}
+          {external && <ArrowTopRightOnSquareIcon className="ml-auto inline-block h-4 w-4" />}
         </div>
         {description && <p className="text-ink-600">{description}</p>}
       </Card>

@@ -1,5 +1,5 @@
 import { Menu, MenuItem, MenuItems, Transition } from '@headlessui/react'
-import { ChevronDownIcon, PencilIcon, XIcon } from '@heroicons/react/solid'
+import { ChevronDownIcon, PencilIcon, XMarkIcon } from '@heroicons/react/20/solid'
 import { useOrderUpdates } from 'client-common/hooks/use-bets'
 import { useEvent } from 'client-common/hooks/use-event'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
@@ -290,7 +290,7 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
                 }}
                 className="text-ink-500 hover:text-ink-700 hover:bg-primary-200 dark:hover:bg-primary-800/50 -mr-1 rounded-full p-0.5 transition-colors"
               >
-                <XIcon className="h-3.5 w-3.5" />
+                <XMarkIcon className="h-3.5 w-3.5" />
               </button>
             </Row>
           ) : isEditingUserFilter ? (
@@ -343,7 +343,7 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
                   }}
                   className="text-ink-400 hover:text-ink-600 hover:bg-ink-200 rounded-full p-1 transition-colors"
                 >
-                  <XIcon className="h-4 w-4" />
+                  <XMarkIcon className="h-4 w-4" />
                 </button>
               </Row>
               <Menu as="div" className="relative z-20">

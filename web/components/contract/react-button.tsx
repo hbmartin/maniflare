@@ -1,4 +1,4 @@
-import { HeartIcon } from '@heroicons/react/outline'
+import { HeartIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import { DisplayUser } from 'common/api/user-types'
 import { Reaction, ReactionContentTypes, ReactionType } from 'common/reaction'

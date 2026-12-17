@@ -10,7 +10,7 @@ import {
 } from '@hello-pangea/dnd'
 import clsx from 'clsx'
 import Link from 'next/link'
-import { ChevronUpIcon, ChevronDownIcon } from '@heroicons/react/solid'
+import { ChevronUpIcon, ChevronDownIcon } from '@heroicons/react/20/solid'
 
 import { instanceDateString, instanceTimezone } from 'common/instance-timezone'
 import { movePuzzleCard } from 'web/lib/predictle'

@@ -1,4 +1,4 @@
-import { TrashIcon } from '@heroicons/react/solid'
+import { TrashIcon } from '@heroicons/react/20/solid'
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { AiOutlineCopy } from 'react-icons/ai'

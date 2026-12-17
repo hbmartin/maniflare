@@ -1,4 +1,4 @@
-import { StarIcon, XIcon } from '@heroicons/react/solid'
+import { StarIcon, XMarkIcon } from '@heroicons/react/20/solid'
 import { useEvent } from 'client-common/hooks/use-event'
 import { useContractBets } from 'client-common/hooks/use-bets'
 import { getMultiBetPointsFromBets } from 'client-common/lib/choice'
@@ -405,7 +405,7 @@ export function ContractPageContent(props: ContractParams) {
                 className="text-ink-400 hover:text-ink-600 absolute right-0 top-0 p-4"
                 onClick={() => setShowReview(false)}
               >
-                <XIcon className="h-5 w-5" />
+                <XMarkIcon className="h-5 w-5" />
               </button>
             </div>
           )}

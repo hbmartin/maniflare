@@ -1,4 +1,4 @@
-import { LinkIcon } from '@heroicons/react/solid'
+import { LinkIcon } from '@heroicons/react/20/solid'
 import { Row } from '../layout/row'
 import clsx from 'clsx'
 import { PiXLogo } from 'react-icons/pi'

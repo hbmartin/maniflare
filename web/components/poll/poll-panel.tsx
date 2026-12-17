@@ -1,4 +1,4 @@
-import { ArrowRightIcon, CheckIcon, StarIcon } from '@heroicons/react/solid'
+import { ArrowRightIcon, CheckIcon, StarIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { celebrate } from 'web/lib/celebrate'
 import { PollContract, PollType, PollVoterVisibility, contractPath } from 'common/contract'

@@ -1,4 +1,4 @@
-import { ChevronDownIcon, XCircleIcon } from '@heroicons/react/solid'
+import { ChevronDownIcon, XCircleIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { MultiSort } from 'common/answer'
 import { MultiContract, SORTS } from 'common/contract'

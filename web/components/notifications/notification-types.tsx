@@ -1,5 +1,5 @@
 import dynamic from 'next/dynamic'
-import { GiftIcon, StarIcon } from '@heroicons/react/solid'
+import { GiftIcon, StarIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { TRADED_TERM } from 'common/envs/constants'
 import {

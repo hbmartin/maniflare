@@ -1,5 +1,5 @@
 import { MenuSeparator } from '@headlessui/react'
-import { InformationCircleIcon } from '@heroicons/react/solid'
+import { InformationCircleIcon } from '@heroicons/react/20/solid'
 import { Contract, contractUrl, isMultiCpmm } from 'common/contract'
 import { getShareUrl } from 'common/util/share'
 import { useState } from 'react'

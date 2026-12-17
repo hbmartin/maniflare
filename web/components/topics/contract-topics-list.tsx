@@ -1,8 +1,8 @@
 import clsx from 'clsx'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import { PlusCircleIcon, SearchIcon, TagIcon } from '@heroicons/react/outline'
-import { XIcon } from '@heroicons/react/solid'
+import { PlusCircleIcon, MagnifyingGlassIcon, TagIcon } from '@heroicons/react/24/outline'
+import { XMarkIcon } from '@heroicons/react/20/solid'
 
 import { Group, LiteGroup, Topic, MAX_GROUPS_PER_MARKET } from 'common/group'
 import { Col } from 'web/components/layout/col'
@@ -81,7 +81,7 @@ export function ContractTopicsList(props: {
                     })
                   }}
                 >
-                  <XIcon className="h-3.5 w-3.5" />
+                  <XMarkIcon className="h-3.5 w-3.5" />
                 </button>
               )}
             </TopicTag>
@@ -92,7 +92,7 @@ export function ContractTopicsList(props: {
       {canEdit && (
         <Col className="gap-2">
           <div className="relative">
-            <SearchIcon
+            <MagnifyingGlassIcon
               className={clsx(
                 'absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2',
                 atMax ? 'text-ink-300' : 'text-ink-400'

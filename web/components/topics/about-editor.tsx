@@ -1,4 +1,4 @@
-import { PencilIcon } from '@heroicons/react/solid'
+import { PencilIcon } from '@heroicons/react/20/solid'
 import { JSONContent } from '@tiptap/core'
 import dynamic from 'next/dynamic'
 import { useState } from 'react'

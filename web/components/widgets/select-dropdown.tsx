@@ -1,5 +1,5 @@
 import { Menu, MenuButton, MenuItem, MenuItems, type MenuItemsProps } from '@headlessui/react'
-import { CheckIcon, SelectorIcon } from '@heroicons/react/solid'
+import { CheckIcon, ChevronUpDownIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { ReactNode } from 'react'
 
@@ -76,7 +76,7 @@ export function SelectDropdown<T extends string | number>(props: {
           >
             {buttonPrefix}
             <span className="min-w-0 flex-1 truncate text-left">{label}</span>
-            <SelectorIcon
+            <ChevronUpDownIcon
               className={clsx(
                 'text-ink-400 h-4 w-4 shrink-0 transition-transform',
                 open && 'text-ink-600'

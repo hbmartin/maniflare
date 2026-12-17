@@ -1,4 +1,4 @@
-import { ArrowsExpandIcon, CameraIcon } from '@heroicons/react/outline'
+import { ArrowsPointingOutIcon, CameraIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import { Contract } from 'common/contract'
 import Image from 'next/image'
@@ -60,7 +60,7 @@ export function ChangeBannerButton(props: { contract?: Contract; className?: str
               <TbCameraPlus className="h-5 w-5 stroke-[2.4]" />
             )
           ) : (
-            <ArrowsExpandIcon className="h-5 w-5" />
+            <ArrowsPointingOutIcon className="h-5 w-5" />
           )}
         </button>
       </Tooltip>

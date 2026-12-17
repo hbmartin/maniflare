@@ -1,5 +1,5 @@
 import { Col } from 'web/components/layout/col'
-import { XIcon } from '@heroicons/react/solid'
+import { XMarkIcon } from '@heroicons/react/20/solid'
 import type { LinkPreviewProps } from 'web/components/editor/link-preview-extension'
 import { Editor } from '@tiptap/react'
 import { JSONContent } from '@tiptap/core'
@@ -43,7 +43,7 @@ export const LinkPreviewNodeView = (props: LinkPreviewProps) => {
           className={'bg-canvas-50 absolute right-2 top-2 z-20 rounded-full p-0.5 hover:invert'}
           onClick={handleDelete}
         >
-          <XIcon className={'text-ink-900 h-4'} />
+          <XMarkIcon className={'text-ink-900 h-4'} />
         </button>
       )}
       <a

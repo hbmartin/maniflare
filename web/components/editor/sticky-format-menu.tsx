@@ -1,5 +1,5 @@
-import { EmojiHappyIcon } from '@heroicons/react/outline'
-import { CodeIcon, PhotographIcon, PlusCircleIcon } from '@heroicons/react/solid'
+import { FaceSmileIcon } from '@heroicons/react/24/outline'
+import { CodeBracketIcon, PhotoIcon, PlusCircleIcon } from '@heroicons/react/20/solid'
 import { Editor } from '@tiptap/react'
 import { useState } from 'react'
 import { FileUploadButton } from '../buttons/file-upload-button'
@@ -45,12 +45,12 @@ export function StickyFormatMenu(props: { editor: Editor | null; children?: Reac
           {
             name: 'Add embed',
             onClick: () => setIframeOpen(true),
-            icon: <CodeIcon className="h-5 w-5" aria-hidden="true" />,
+            icon: <CodeBracketIcon className="h-5 w-5" aria-hidden="true" />,
           },
           {
             name: 'Add emoji',
             onClick: () => insertEmoji(editor),
-            icon: <EmojiHappyIcon className="h-5 w-5" />,
+            icon: <FaceSmileIcon className="h-5 w-5" />,
           },
         ]}
       />
@@ -73,7 +73,7 @@ function UploadButton(props: { upload: UploadMutation }) {
       className="data-focus:bg-ink-100 data-focus:text-ink-900 text-ink-700 relative flex items-center px-4 py-2 text-sm"
     >
       <Row className={'items-center justify-start gap-2'}>
-        <PhotographIcon className="h-5 w-5" aria-hidden="true" />
+        <PhotoIcon className="h-5 w-5" aria-hidden="true" />
         {upload?.isLoading ? (
           <LoadingIndicator
             className="absolute bottom-0 left-0 right-0 top-0"

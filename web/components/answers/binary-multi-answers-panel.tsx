@@ -1,4 +1,4 @@
-import { PencilIcon } from '@heroicons/react/solid'
+import { PencilIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { Answer } from 'common/answer'
 import { CPMMMultiContract, getMainBinaryMCAnswer, tradingAllowed } from 'common/contract'

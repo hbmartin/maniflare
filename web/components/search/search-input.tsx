@@ -1,4 +1,4 @@
-import { XIcon } from '@heroicons/react/outline'
+import { XMarkIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import { useEffect, useRef } from 'react'
 import { trackCallback } from 'web/lib/service/analytics'
@@ -66,7 +66,11 @@ export const SearchInput = (props: {
           className="absolute right-2 top-1/2 -translate-y-1/2"
           onClick={() => setValue('')}
         >
-          {loading ? <LoadingIndicator size="sm" /> : <XIcon className="h-5 w-5 rounded-full" />}
+          {loading ? (
+            <LoadingIndicator size="sm" />
+          ) : (
+            <XMarkIcon className="h-5 w-5 rounded-full" />
+          )}
         </IconButton>
       )}
     </div>

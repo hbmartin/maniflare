@@ -1,4 +1,4 @@
-import { XIcon } from '@heroicons/react/solid'
+import { XMarkIcon } from '@heroicons/react/20/solid'
 import { useState } from 'react'
 import { TbUserSearch } from 'react-icons/tb'
 
@@ -56,7 +56,7 @@ export const UserPositionSearchButton = (props: {
           menuWidth={'w-36'}
           items={[
             {
-              icon: <XIcon className={'h-4 w-4'} />,
+              icon: <XMarkIcon className={'h-4 w-4'} />,
               name: 'Clear member',
               onClick: () => {
                 setDisplayUser(undefined)
@@ -89,7 +89,7 @@ export const UserPositionSearchButton = (props: {
           }}
         >
           {searchUsers ? (
-            <XIcon className={'h-5 w-5'} />
+            <XMarkIcon className={'h-5 w-5'} />
           ) : (
             <Tooltip text={'Graph member positions'}>
               <TbUserSearch className={'h-5 w-5'} />

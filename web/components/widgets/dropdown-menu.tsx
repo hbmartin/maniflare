@@ -1,5 +1,5 @@
 import { Menu, MenuButton, MenuItem, MenuItems, type MenuItemsProps } from '@headlessui/react'
-import { DotsHorizontalIcon } from '@heroicons/react/solid'
+import { EllipsisHorizontalIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import Link from 'next/link'
 import { Fragment, ReactNode } from 'react'
@@ -63,7 +63,7 @@ export default function DropdownMenu(props: {
           >
             <span className="sr-only">Open options</span>
             {!buttonContent ? (
-              <DotsHorizontalIcon className="h-5 w-5" aria-hidden="true" />
+              <EllipsisHorizontalIcon className="h-5 w-5" aria-hidden="true" />
             ) : typeof buttonContent === 'function' ? (
               buttonContent(open)
             ) : (

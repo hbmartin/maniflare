@@ -1,4 +1,4 @@
-import { CheckIcon, EyeOffIcon, LinkIcon, TrashIcon } from '@heroicons/react/solid'
+import { CheckIcon, EyeSlashIcon, LinkIcon, TrashIcon } from '@heroicons/react/20/solid'
 import { Editor } from '@tiptap/core'
 import { BubbleMenu } from '@tiptap/react'
 import clsx from 'clsx'
@@ -85,7 +85,7 @@ export function FloatingFormatMenu(props: {
             isActive={editor.isActive('link')}
           />
           <IconButton
-            icon={EyeOffIcon}
+            icon={EyeSlashIcon}
             label="Toggle spoiler"
             onClick={() => editor.chain().focus().toggleSpoiler().run()}
             isActive={editor.isActive('spoiler')}

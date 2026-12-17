@@ -14,7 +14,7 @@ import { Col } from './layout/col'
 
 import { useUser } from 'web/hooks/use-user'
 import { EditCloseTimeModal } from 'web/components/contract/contract-details'
-import { XIcon } from '@heroicons/react/solid'
+import { XMarkIcon } from '@heroicons/react/20/solid'
 import { ModActionBadge, ModActionTag } from 'web/components/moderation/mod-action'
 
 function getResolveButtonColor(outcome: resolution | undefined) {
@@ -170,7 +170,7 @@ export function ResolveHeader(props: {
     <Col>
       <Row className="justify-end">
         <Button onClick={onClose} color="gray-white">
-          <XIcon className="mr-2 h-4 w-4" />
+          <XMarkIcon className="mr-2 h-4 w-4" />
           Close
         </Button>
       </Row>

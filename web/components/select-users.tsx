@@ -1,4 +1,4 @@
-import { XIcon, SearchIcon } from '@heroicons/react/outline'
+import { XMarkIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import { Fragment, useRef, useEffect, useState } from 'react'
 import clsx from 'clsx'
 import { Menu, MenuItem, MenuItems, Transition } from '@headlessui/react'
@@ -88,7 +88,7 @@ export function SelectUsers(props: {
                 'focus-within:border-primary-500 focus-within:ring-primary-500/20 focus-within:ring-2'
               )}
             >
-              <SearchIcon className="text-ink-400 h-5 w-5 shrink-0" />
+              <MagnifyingGlassIcon className="text-ink-400 h-5 w-5 shrink-0" />
               <input
                 ref={inputRef}
                 type="text"
@@ -180,7 +180,7 @@ export function SelectUsers(props: {
                   onClick={() => removeUser(user.id)}
                   className="hover:bg-primary-200 -mr-0.5 rounded-full p-0.5 transition-colors"
                 >
-                  <XIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                  <XMarkIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
             ))}

@@ -17,12 +17,12 @@ import { uniq } from 'lodash'
 import { useUsers } from 'web/hooks/use-users'
 import { UserLink } from 'web/components/widgets/user-link'
 import {
-  QrcodeIcon,
-  XIcon,
+  QrCodeIcon,
+  XMarkIcon,
   ArrowUpIcon,
   ArrowDownIcon,
   PaperAirplaneIcon,
-} from '@heroicons/react/outline'
+} from '@heroicons/react/24/outline'
 import { User } from 'common/user'
 import { Avatar } from 'web/components/widgets/avatar'
 import { formatMoney, formatWithToken } from 'common/util/format'
@@ -107,7 +107,7 @@ const PaymentsContent = (props: {
           onClick={() => setShowQRModal(true)}
           className="border-ink-200 dark:border-ink-300 bg-canvas-0 hover:bg-canvas-50 text-ink-700 flex items-center gap-2 rounded-lg border px-5 py-2.5 font-medium shadow-xs transition-all hover:shadow-md"
         >
-          <QrcodeIcon className="h-4 w-4" />
+          <QrCodeIcon className="h-4 w-4" />
           {user && user.id === forUser?.id ? 'Receive' : 'QR code'}
         </button>
       </Row>
@@ -354,7 +354,7 @@ export const PaymentsModal = (props: {
                   }}
                   className="text-ink-400 hover:text-ink-600 hover:bg-ink-100 rounded-full p-1.5 transition-colors"
                 >
-                  <XIcon className="h-4 w-4" aria-hidden="true" />
+                  <XMarkIcon className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             ) : (

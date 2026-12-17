@@ -1,12 +1,12 @@
 import {
-  DotsHorizontalIcon,
-  EyeOffIcon,
+  EllipsisHorizontalIcon,
+  EyeSlashIcon,
   LinkIcon,
   PencilIcon,
   PlusCircleIcon,
   TrashIcon,
-} from '@heroicons/react/solid'
-import { ThumbDownIcon } from '@heroicons/react/outline'
+} from '@heroicons/react/20/solid'
+import { HandThumbDownIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 
 import { ContractComment } from 'common/comment'
@@ -281,7 +281,9 @@ function DotMenu(props: {
     <>
       <DropdownMenu
         menuWidth={isMod ? 'w-44' : 'w-36'}
-        buttonContent={<DotsHorizontalIcon className="mt-[0.12rem] h-4 w-4" aria-hidden="true" />}
+        buttonContent={
+          <EllipsisHorizontalIcon className="mt-[0.12rem] h-4 w-4" aria-hidden="true" />
+        }
         items={buildArray(
           {
             name: 'Copy link',
@@ -299,7 +301,7 @@ function DotMenu(props: {
           user &&
             comment.userId !== user.id && {
               name: 'Dislike',
-              icon: <ThumbDownIcon className="h-5 w-5" />,
+              icon: <HandThumbDownIcon className="h-5 w-5" />,
               onClick: async () => {
                 toast.promise(
                   api('react', {
@@ -329,7 +331,7 @@ function DotMenu(props: {
           },
           (isMod || isContractCreator) && {
             name: comment.hidden ? 'Unhide' : 'Hide',
-            icon: <EyeOffIcon className={clsx('h-5 w-5', isContractCreator && 'text-red-500')} />,
+            icon: <EyeSlashIcon className={clsx('h-5 w-5', isContractCreator && 'text-red-500')} />,
             modAction: !isContractCreator,
             onClick: async () => {
               const commentPath = `contracts/${playContract.id}/comments/${comment.id}`

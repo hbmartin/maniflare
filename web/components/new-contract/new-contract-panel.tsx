@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from '@heroicons/react/solid'
+import { ChevronDownIcon } from '@heroicons/react/20/solid'
 import dayjs from 'dayjs'
 import { isEqual } from 'lodash'
 import Router from 'next/router'

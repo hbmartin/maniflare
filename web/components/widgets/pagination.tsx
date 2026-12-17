@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { Spacer } from '../layout/spacer'
 import { Row } from '../layout/row'
-import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/solid'
+import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/20/solid'
 import { range } from 'lodash'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { buttonClass } from 'web/components/buttons/button'

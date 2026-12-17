@@ -1,4 +1,4 @@
-import { SparklesIcon } from '@heroicons/react/solid'
+import { SparklesIcon } from '@heroicons/react/20/solid'
 import { animated } from '@react-spring/web'
 import clsx from 'clsx'
 import { Answer } from 'common/answer'

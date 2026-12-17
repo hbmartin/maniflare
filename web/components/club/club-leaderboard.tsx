@@ -1,4 +1,4 @@
-import { ArrowSmDownIcon, ArrowSmUpIcon, XIcon } from '@heroicons/react/outline'
+import { ArrowSmallDownIcon, ArrowSmallUpIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import Link from 'next/link'
 
@@ -107,7 +107,7 @@ export function ClubLeaderboardView(props: { initial: ClubLeaderboard }) {
                 onClick={() => setTopicSlug(null)}
                 className="text-ink-500 hover:text-ink-800 rounded-full p-2"
               >
-                <XIcon className="h-4 w-4" />
+                <XMarkIcon className="h-4 w-4" />
               </button>
             )}
           </span>
@@ -209,9 +209,9 @@ function RankMove(props: { change: number | null }) {
       )}
     >
       {up ? (
-        <ArrowSmUpIcon className="h-4 w-4" aria-hidden />
+        <ArrowSmallUpIcon className="h-4 w-4" aria-hidden />
       ) : (
-        <ArrowSmDownIcon className="h-4 w-4" aria-hidden />
+        <ArrowSmallDownIcon className="h-4 w-4" aria-hidden />
       )}
       <span className="sr-only">{up ? 'up' : 'down'} </span>
       {places}

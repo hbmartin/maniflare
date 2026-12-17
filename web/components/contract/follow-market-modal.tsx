@@ -1,6 +1,6 @@
 import { Col } from 'web/components/layout/col'
 import { Modal } from 'web/components/layout/modal'
-import { BookmarkIcon } from '@heroicons/react/solid'
+import { BookmarkIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import { TRADE_TERM } from 'common/envs/constants'
 

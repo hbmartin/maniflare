@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { Tooltip } from 'web/components/widgets/tooltip'
-import { ShieldCheckIcon } from '@heroicons/react/outline'
+import { ShieldCheckIcon } from '@heroicons/react/24/outline'
 import { DAY_MS } from 'common/util/time'
 import ScalesIcon from 'web/lib/icons/scales-icon.svg'
 import Foldy from 'web/public/logo.svg'

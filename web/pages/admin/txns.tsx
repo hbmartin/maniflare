@@ -1,4 +1,4 @@
-import { EyeOffIcon } from '@heroicons/react/outline'
+import { EyeSlashIcon } from '@heroicons/react/24/outline'
 import { type Txn } from 'common/txn'
 import { formatMoney } from 'common/util/format'
 import { useState } from 'react'
@@ -126,7 +126,7 @@ const TxnRow = ({
         <Row className="items-center gap-2">
           {txn.category}
           <IconButton size="xs" onClick={() => onHideCategory(txn.category)}>
-            <EyeOffIcon className="h-4 w-4" />
+            <EyeSlashIcon className="h-4 w-4" />
           </IconButton>
         </Row>
       </td>

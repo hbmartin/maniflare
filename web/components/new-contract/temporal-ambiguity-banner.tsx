@@ -1,4 +1,4 @@
-import { XIcon } from '@heroicons/react/solid'
+import { XMarkIcon } from '@heroicons/react/20/solid'
 import { Row } from 'web/components/layout/row'
 import { AmbiguousTemporalMatch } from 'web/lib/util/temporal-ambiguity'
 
@@ -37,7 +37,7 @@ export function TemporalAmbiguityBanner(props: {
           className="hover:bg-ink-100 -mr-1 -mt-1 rounded-sm p-1 transition-colors"
           aria-label="Dismiss"
         >
-          <XIcon className="h-4 w-4" />
+          <XMarkIcon className="h-4 w-4" />
         </button>
       </Row>
     </div>

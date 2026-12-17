@@ -1,4 +1,4 @@
-import { InformationCircleIcon } from '@heroicons/react/solid'
+import { InformationCircleIcon } from '@heroicons/react/20/solid'
 import { ContractMetric } from 'common/contract-metric'
 import { Contract } from 'common/contract'
 import { formatMoney, formatShares } from 'common/util/format'

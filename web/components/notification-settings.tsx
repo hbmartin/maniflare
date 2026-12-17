@@ -1,14 +1,14 @@
 import dynamic from 'next/dynamic'
 import {
-  CashIcon,
-  ChatIcon,
+  BanknotesIcon,
+  ChatBubbleOvalLeftEllipsisIcon,
   CurrencyDollarIcon,
-  ExclamationIcon,
+  ExclamationTriangleIcon,
   LightBulbIcon,
-  TrendingUpIcon,
-  UserAddIcon,
+  ArrowTrendingUpIcon,
+  UserPlusIcon,
   UserIcon,
-} from '@heroicons/react/outline'
+} from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import { NOTIFICATION_DESCRIPTIONS } from 'common/notification'
 import { PrivateUser } from 'common/user'
@@ -169,21 +169,27 @@ export function NotificationSettings(props: {
             below.
           </InfoTip>
         </Row>
-        <NotificationSection icon={<ChatIcon className={'h-6 w-6'} />} data={comments} />
+        <NotificationSection
+          icon={<ChatBubbleOvalLeftEllipsisIcon className={'h-6 w-6'} />}
+          data={comments}
+        />
         <NotificationSection icon={<LightBulbIcon className={'h-6 w-6'} />} data={answers} />
-        <NotificationSection icon={<TrendingUpIcon className={'h-6 w-6'} />} data={updates} />
+        <NotificationSection icon={<ArrowTrendingUpIcon className={'h-6 w-6'} />} data={updates} />
         <NotificationSection icon={<UserIcon className={'h-6 w-6'} />} data={yourMarkets} />
         <h2 className="text-ink-900 mt-3 text-lg font-semibold">Balance changes</h2>
         <NotificationSection icon={<CurrencyDollarIcon className={'h-6 w-6'} />} data={bonuses} />
-        <NotificationSection icon={<CashIcon className={'h-6 w-6'} />} data={otherBalances} />
+        <NotificationSection icon={<BanknotesIcon className={'h-6 w-6'} />} data={otherBalances} />
         <h2 className="text-ink-900 mt-3 text-lg font-semibold">Club</h2>
         <NotificationSection icon={<TrophyIcon className={'h-6 w-6'} />} data={leagues} />
         <NotificationSection icon={<UserIcon className={'h-6 w-6'} />} data={userInteractions} />
         <NotificationSection
-          icon={<UserAddIcon className={'h-6 w-6'} />}
+          icon={<UserPlusIcon className={'h-6 w-6'} />}
           data={invitations(user?.role === 'admin')}
         />
-        <NotificationSection icon={<ExclamationIcon className={'h-6 w-6'} />} data={optOutAll} />
+        <NotificationSection
+          icon={<ExclamationTriangleIcon className={'h-6 w-6'} />}
+          data={optOutAll}
+        />
       </Col>
     </SectionRoutingContext.Provider>
   )

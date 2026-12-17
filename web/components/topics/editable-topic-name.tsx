@@ -1,4 +1,4 @@
-import { CheckIcon, XIcon } from '@heroicons/react/solid'
+import { CheckIcon, XMarkIcon } from '@heroicons/react/20/solid'
 import { useState } from 'react'
 import { IconButton } from '../buttons/button'
 import { ExpandingInput } from '../widgets/expanding-input'
@@ -49,7 +49,7 @@ export const EditableTopicName = (props: {
         onClick={() => onFinishEditing(false)}
         size="xs"
       >
-        <XIcon className="text-scarlet-600 h-4 w-4" />
+        <XMarkIcon className="text-scarlet-600 h-4 w-4" />
       </IconButton>
     </Row>
   ) : (

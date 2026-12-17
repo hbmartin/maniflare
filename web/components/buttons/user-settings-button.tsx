@@ -1,4 +1,4 @@
-import { DotsHorizontalIcon } from '@heroicons/react/outline'
+import { EllipsisHorizontalIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import { dateTimeFormat } from 'common/util/intl'
 import { User, UserBan } from 'common/user'
@@ -71,7 +71,7 @@ export function UserSettingButton(props: { user: User }) {
         aria-label={'More for ' + name}
         onClick={() => setIsModalOpen(true)}
       >
-        <DotsHorizontalIcon className={clsx('h-5 w-5 shrink-0')} aria-hidden="true" />
+        <EllipsisHorizontalIcon className={clsx('h-5 w-5 shrink-0')} aria-hidden="true" />
       </Button>
       <Modal open={isModalOpen} setOpen={setIsModalOpen} size="md">
         <Col className="bg-canvas-0 max-h-[85vh] overflow-hidden rounded-xl shadow-xl">
