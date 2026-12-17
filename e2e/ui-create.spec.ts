@@ -93,6 +93,27 @@ test('each template fills the question, answer format, rules and example', async
     await expect(page).toHaveURL(/\/create$/)
   })
 
+  await test.step('a template asks before it clears answers the Member wrote', async () => {
+    await page.getByRole('button', { name: templates[2].name, exact: true }).click()
+    await expect(page.getByRole('radio', { name: 'Multiple choice', exact: true })).toBeChecked()
+    await page.locator('#answer-input-0').fill('Ada')
+    await page.locator('#answer-input-1').fill('Grace')
+
+    const yesNo = page.getByRole('button', { name: templates[0].name, exact: true })
+    const dialog = page.getByRole('dialog', { name: 'Switch to Yes or no?' })
+    await yesNo.click()
+    await expect(dialog.getByText('Your 2 answers will be cleared.')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Keep my draft' })).toBeFocused()
+    await dialog.getByRole('button', { name: 'Keep my draft' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(page.getByRole('radio', { name: 'Multiple choice', exact: true })).toBeChecked()
+    await expect(page.locator('#answer-input-0')).toHaveValue('Ada')
+
+    await yesNo.click()
+    await dialog.getByRole('button', { name: 'Switch and clear' }).click()
+    await expect(page.getByRole('radio', { name: 'Yes or no', exact: true })).toBeChecked()
+  })
+
   await test.step('Liquidity in one line, and a labelled Add image', async () => {
     await expect(page.getByRole('combobox', { name: 'Liquidity', exact: true })).toHaveValue('100')
     await expect(page.locator('#liquidity-hint')).toHaveText(

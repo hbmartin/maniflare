@@ -36,9 +36,13 @@ import { QuestionTemplatePicker } from './question-template-picker'
 import {
   canReplaceQuestion,
   firstBlank,
+  formatWorkLost,
   hasBlank,
+  hasFormatWork,
+  lostSentence,
   type QuestionTemplate,
 } from './question-templates'
+import { getMarketType } from './create-contract-types'
 import { canReplaceRules, hasRules } from './utils/rules'
 import { formatDeadline } from './utils/format-deadline'
 import { scrollToFirstError } from './utils/scroll-to-error'
@@ -74,6 +78,10 @@ const PublishWithoutRulesModal = dynamic(
   () => import('./publish-without-rules').then((m) => m.PublishWithoutRulesModal),
   { ssr: false }
 )
+const SwitchFormatModal = dynamic(
+  () => import('./switch-format-modal').then((m) => m.SwitchFormatModal),
+  { ssr: false }
+)
 
 // The rules field's placeholder says why rules matter (Q25). A poll has no
 // result to decide, so it asks for context instead.
@@ -105,6 +113,8 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
   const [fieldErrors, setFieldErrors] = useState<ValidationErrors>({})
   const [pickedTemplate, setPickedTemplate] = useState<QuestionTemplate>()
   const [askWithoutRules, setAskWithoutRules] = useState(false)
+  // A template waiting on "Switch and clear", when it would clear the Member's work.
+  const [confirmTemplate, setConfirmTemplate] = useState<QuestionTemplate>()
 
   const descriptionEditor = useTextEditor({
     key: 'new-contract-description',
@@ -498,6 +508,9 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
     if (!isFreeMarket && cost > creator.balance)
       errors.balance = 'You need ' + formatMoney(cost - creator.balance) + ' more to publish.'
     if (Object.keys(errors).length) {
+      // The deadline can pass while "Publish without rules?" is open: close
+      // it, so the error and its field aren't left behind the dialog.
+      setAskWithoutRules(false)
       setFieldErrors(errors)
       scrollToFirstError(errors)
       return
@@ -623,8 +636,18 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
   }
 
   // A template fills what the Member hasn't written yet: the question, its
-  // answer format and the rules. Their own words stay.
+  // answer format and the rules. Their own words stay: a format change that
+  // would clear answers, a range or a unit they wrote asks first.
   const pickTemplate = (template: QuestionTemplate) => {
+    if (outcomeType !== template.outcomeType && hasFormatWork(formState, template.outcomeType)) {
+      setConfirmTemplate(template)
+      return
+    }
+    applyQuestionTemplate(template)
+  }
+
+  const applyQuestionTemplate = (template: QuestionTemplate) => {
+    setConfirmTemplate(undefined)
     setPickedTemplate(template)
     if (outcomeType !== template.outcomeType)
       handleTypeChange(template.outcomeType, template.outcomeType !== 'DATE')
@@ -852,6 +875,14 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
             setFormState((prev) => ({ ...prev, ...fields, hasManuallyEditedCloseDate: true }))
             clearError('closeDate')
           }}
+        />
+      )}
+      {confirmTemplate && (
+        <SwitchFormatModal
+          format={getMarketType(confirmTemplate.outcomeType)?.label ?? 'this format'}
+          lost={lostSentence(formatWorkLost(formState, confirmTemplate.outcomeType))}
+          onSwitch={() => applyQuestionTemplate(confirmTemplate)}
+          onClose={() => setConfirmTemplate(undefined)}
         />
       )}
       {askWithoutRules && (
