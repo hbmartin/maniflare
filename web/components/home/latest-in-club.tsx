@@ -36,7 +36,7 @@ export function LatestInClub() {
     let current = true
     api('get-site-activity', {
       limit: LATEST_COUNT,
-      types: ['bets', 'comments', 'markets'],
+      types: ['bets', 'comments', 'markets', 'results'],
       minBetAmount: 1,
       blockedUserIds: users?.length ? users : undefined,
       blockedContractIds: contracts?.length ? contracts : undefined,
@@ -97,7 +97,9 @@ function Item({ item }: { item: LatestItem }) {
       ? 'commented on'
       : item.kind === 'market'
         ? 'created'
-        : betWords(item.bet.amount, contract.outcomeType === 'BINARY' ? item.bet.outcome : '')
+        : item.kind === 'result'
+          ? 'resolved'
+          : betWords(item.bet.amount, contract.outcomeType === 'BINARY' ? item.bet.outcome : '')
   return (
     <>
       <MemberAvatar name={who.name || '?'} url={who.url} className="mt-0.5 h-6 w-6 text-xs" />
@@ -110,6 +112,7 @@ function Item({ item }: { item: LatestItem }) {
         >
           {contract.question}
         </Link>
+        {item.kind === 'result' && <> {item.outcome}</>}
         <span className="text-ink-600">
           {' · '}
           <TimeText time={item.time} />

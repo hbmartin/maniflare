@@ -9,14 +9,16 @@ export type LatestItem =
   | { kind: 'bet'; id: string; time: number; contract: Contract; bet: Bet }
   | { kind: 'comment'; id: string; time: number; contract: Contract; comment: ContractComment }
   | { kind: 'market'; id: string; time: number; contract: Contract }
+  | { kind: 'result'; id: string; time: number; contract: Contract; outcome: string }
 
 /**
- * The newest `count` of the Club's Activity (bets, comments and new
- * markets), newest first. An item whose market didn't come with it is left
+ * The newest `count` of the Club's Activity (bets, comments, new markets and
+ * results), newest first. An item whose market didn't come with it is left
  * out.
  */
 export function latestItems(activity: APIResponse<'get-site-activity'>, count: number) {
-  const { bets, comments, newContracts, relatedContracts } = activity
+  const { bets, comments, newContracts, relatedContracts, resolvedContracts, answerTexts } =
+    activity
   const contracts = keyBy([...relatedContracts, ...newContracts], 'id')
   const items: LatestItem[] = [
     ...bets.flatMap((bet) => {
@@ -45,6 +47,28 @@ export function latestItems(activity: APIResponse<'get-site-activity'>, count: n
       time: contract.createdTime,
       contract,
     })),
+    ...resolvedContracts.flatMap((contract) =>
+      contract.resolution && contract.resolutionTime
+        ? [
+            {
+              kind: 'result' as const,
+              id: 'result-' + contract.id,
+              time: contract.resolutionTime,
+              contract,
+              outcome: outcomeWord(contract.resolution, answerTexts),
+            },
+          ]
+        : []
+    ),
   ]
   return orderBy(items, (item) => item.time, 'desc').slice(0, count)
+}
+
+// What a market resolved to, in the words its result label uses.
+function outcomeWord(resolution: string, answerTexts: Record<string, string>) {
+  if (resolution === 'YES') return 'Yes'
+  if (resolution === 'NO') return 'No'
+  if (resolution === 'CANCEL') return 'N/A'
+  if (resolution === 'MKT' || resolution === 'CHOOSE_MULTIPLE') return 'Partial'
+  return answerTexts[resolution] ?? 'an answer'
 }
