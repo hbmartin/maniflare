@@ -142,10 +142,12 @@ describe('notifications', () => {
       createdTime: Date.parse(times[3]),
       reason: 'contract_from_followed_user',
     })
-    expect(await badgeCount(viewer, 0, 'America/Los_Angeles')).toEqual({ count: 3 })
-    expect(await badgeCount(viewer)).toEqual({ count: 2 })
+    // The movement and the new market are lines of their own, as the Inbox
+    // shows them: a day's notices group by reason, not all together.
+    expect(await badgeCount(viewer, 0, 'America/Los_Angeles')).toEqual({ count: 4 })
+    expect(await badgeCount(viewer)).toEqual({ count: 3 })
     // A zone the Worker doesn't know counts by UTC days, rather than failing.
-    expect(await badgeCount(viewer, 0, 'bogus')).toEqual({ count: 2 })
+    expect(await badgeCount(viewer, 0, 'bogus')).toEqual({ count: 3 })
   })
 
   it('keeps day-only groups distinct from ordinary notices with no market', async () => {
@@ -172,12 +174,12 @@ describe('notifications', () => {
       expect(keys.size).toBe(count)
       expect(await badgeCount(viewer)).toEqual({ count })
     }
-    await expectBadgeGroups(2)
+    await expectBadgeGroups(3)
 
     // The market and title are separate fields even when their concatenations match.
     await notify(viewer, 'first-market', { createdTime, sourceContractId: 'ab', sourceTitle: 'c' })
     await notify(viewer, 'second-market', { createdTime, sourceContractId: 'a', sourceTitle: 'bc' })
-    await expectBadgeGroups(4)
+    await expectBadgeGroups(5)
   })
 
   it("counts a day's Transfers as one group, whatever title they were stored with", async () => {

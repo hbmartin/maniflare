@@ -95,7 +95,7 @@ export function latestItems(activity: APIResponse<'get-site-activity'>, count: n
 function outcomeWord(resolution: string, answerTexts: Record<string, string>) {
   if (resolution === 'YES') return 'Yes'
   if (resolution === 'NO') return 'No'
-  if (resolution === 'CANCEL') return 'N/A'
+  if (resolution === 'CANCEL') return ''
   if (resolution === 'MKT' || resolution === 'CHOOSE_MULTIPLE') return 'Partial'
   return answerTexts[resolution] ?? 'an answer'
 }

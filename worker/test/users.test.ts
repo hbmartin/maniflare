@@ -719,10 +719,18 @@ describe('users', () => {
     })
 
     it('says how far each Member moved this week, from snapshots', async () => {
-      // Alice and Bob joined long ago. A week ago Alice's snapshot showed
-      // −Ṁ100; Bob has none, so he stood where he stands (−Ṁ20), ahead.
+      // Alice and Bob joined long ago. Alice had bet before her snapshot of
+      // 60 days ago, which showed −Ṁ100; Bob hadn't bet a week ago, so the
+      // ledger puts him at Ṁ0 then, ahead of her.
       await env.DB.prepare(`update users set created_time = ? where id in (?, ?)`)
         .bind(now - 90 * DAY_MS, alice.id, bob.id)
+        .run()
+      await env.DB.prepare(
+        `update contract_bets
+           set created_time = ?, data = json_set(data, '$.createdTime', ?)
+         where user_id = ? and created_time = ?`
+      )
+        .bind(now - 70 * DAY_MS, now - 70 * DAY_MS, alice.id, now - 5 * DAY_MS)
         .run()
       const board = await json<{ entries: { userId: string; rankChange: number | null }[] }>(
         await apiCall(bob, 'club-leaderboard', {})

@@ -192,7 +192,7 @@ export function NoLabel() {
 }
 
 export function CancelLabel() {
-  return <span className="text-yellow-600">N/A</span>
+  return <span className="text-yellow-600">Cancelled</span>
 }
 
 function ProbLabel() {

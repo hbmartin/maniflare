@@ -7,7 +7,7 @@ import { Bet } from 'common/bet'
 import { ContractComment, MAX_COMMENT_LENGTH } from 'common/comment'
 import { Contract } from 'common/contract'
 import { User } from 'common/user'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useAdminOrMod } from 'web/hooks/use-admin'
 import { Tooltip } from 'web/components/widgets/tooltip'
@@ -18,6 +18,7 @@ import { goToSignIn } from 'web/lib/auth/client'
 import { track } from 'web/lib/service/analytics'
 import { CommentOnAnswer } from '../feed/comment-on-answer'
 import { Row } from '../layout/row'
+import { commentKey } from 'web/components/composer/draft-keys'
 import {
   PlainTextInput,
   usePlainTextComposer,
@@ -38,8 +39,8 @@ function CommentInput(props: {
     clearInput: () => void,
     isModComment: boolean
   ) => Promise<void>
-  // unique id for autosave
-  pageId: string
+  // Its draft is kept per Market and parent comment.
+  contractId: string
   className?: string
   blocked?: boolean
   placeholder?: string
@@ -48,12 +49,14 @@ function CommentInput(props: {
   onClearInput?: () => void
   // Mods and admins can mark a comment as a mod comment before sending it
   canPostAsMod?: boolean
+  /** The id of the text saying what this replies to. */
+  describedBy?: string
 }) {
   const {
     parentCommentId,
     replyToUserInfo,
     onSubmitComment,
-    pageId,
+    contractId,
     className,
     blocked,
     autoFocus,
@@ -61,10 +64,11 @@ function CommentInput(props: {
     commentTypes,
     onClearInput,
     canPostAsMod,
+    describedBy,
   } = props
   const user = useUser()
 
-  const key = `comment ${pageId} ${parentCommentId ?? ''}`
+  const key = commentKey(contractId, parentCommentId)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isModComment, setIsModComment] = useState(false)
 
@@ -132,6 +136,7 @@ function CommentInput(props: {
         isSubmitting={isSubmitting}
         commentTypes={commentTypes}
         modComment={canPostAsMod ? { on: isModComment, setOn: setIsModComment } : undefined}
+        describedBy={describedBy}
       />
     </Row>
   )
@@ -149,6 +154,7 @@ export function CommentInputTextArea(props: {
   hideToolbar?: boolean
   commentTypes?: CommentType[]
   modComment?: { on: boolean; setOn: (on: boolean) => void }
+  describedBy?: string
 }) {
   const {
     hideToolbar,
@@ -161,6 +167,7 @@ export function CommentInputTextArea(props: {
     replyTo,
     commentTypes = ['comment'],
     modComment,
+    describedBy,
   } = props
   const modCommentOn = !!modComment?.on
 
@@ -177,6 +184,7 @@ export function CommentInputTextArea(props: {
       onSubmit={submit && (() => submit(commentTypes[0]))}
       submitOnEnter={submitOnEnter}
       hideToolbar={hideToolbar}
+      describedBy={describedBy}
       className={clsx(modCommentOn && 'border-ink-500!')}
     >
       <Row className={''}>
@@ -291,6 +299,8 @@ export function ContractCommentInput(props: {
   )
 
   const { answer: betAnswer } = useAnswer(isReplyToBet ? replyTo.answerId : undefined)
+  // The answer or bet replied to describes the composer, which keeps its name.
+  const replyTextId = useId()
 
   return (
     <>
@@ -305,9 +315,10 @@ export function ContractCommentInput(props: {
           betAnswer={betAnswer}
           contract={playContract}
           clearReply={clearReply}
+          textId={replyTextId}
         />
       ) : replyTo ? (
-        <CommentOnAnswer answer={replyTo} clear={clearReply} />
+        <CommentOnAnswer answer={replyTo} clear={clearReply} textId={replyTextId} />
       ) : null}
 
       <CommentInput
@@ -318,7 +329,7 @@ export function ContractCommentInput(props: {
         replyToUserInfo={replyTo ? undefined : replyToUserInfo}
         parentCommentId={parentCommentId}
         onSubmitComment={onSubmitComment}
-        pageId={playContract.id + commentTypes.join(', ')}
+        contractId={playContract.id}
         className={className}
         blocked={isBlocked(privateUser, playContract.creatorId)}
         placeholder={
@@ -331,6 +342,7 @@ export function ContractCommentInput(props: {
         commentTypes={commentTypes}
         onClearInput={onClearInput}
         canPostAsMod={isAdminOrMod}
+        describedBy={replyTo ? replyTextId : undefined}
       />
     </>
   )

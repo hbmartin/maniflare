@@ -1,7 +1,7 @@
 import { api } from 'web/lib/api/api'
 
 async function superBanUser(userId: string) {
-  let marketsStatus = "could not be unlisted nor N/A'd due to an unknown error"
+  let marketsStatus = "could not be unlisted or cancelled due to an unknown error"
   let commentsStatus = 'could not be hidden due to an unknown error'
   let banStatus = 'could not be applied due to an unknown error'
   const comments = await api('comments', { userId })

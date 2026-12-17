@@ -43,11 +43,37 @@ describeSqlite('the Leaderboard over a period', () => {
         category,
         data: '{}',
       })
-    const bet = (userId: string, createdTime: number) =>
+    // From someone outside the Club, so no ranked Member's ledger changes.
+    const transfer = (toId: string, amount: number, createdTime: number) =>
+      t.insert('txns', {
+        id: `t${txns++}`,
+        created_time: createdTime,
+        from_id: 'outsider',
+        from_type: 'USER',
+        to_id: toId,
+        to_type: 'USER',
+        amount,
+        category: 'MANA_PAYMENT',
+        data: '{}',
+      })
+    const bet = (userId: string, createdTime: number, fillTimes?: number[]) =>
       t.insert('contract_bets', {
         contract_id: 'c1',
         created_time: createdTime,
-        data: JSON.stringify({ userId, contractId: 'c1', amount: 10 }),
+        data: JSON.stringify({
+          userId,
+          contractId: 'c1',
+          amount: 10,
+          ...(fillTimes && {
+            limitProb: 0.5,
+            fills: fillTimes.map((timestamp) => ({
+              matchedBetId: 'other',
+              amount: 10 / fillTimes.length,
+              shares: 20 / fillTimes.length,
+              timestamp,
+            })),
+          }),
+        }),
       })
     const snapshot = (userId: string, ts: number, balance: number, deposits: number) =>
       t.insert('user_portfolio_history', {
@@ -76,7 +102,7 @@ describeSqlite('the Leaderboard over a period', () => {
     member('eve', october, { balance: 1020, deposits: 1000 })
     bet('eve', Date.parse('2026-11-01T00:00:00Z'))
     snapshot('eve', Date.parse('2026-11-20T00:00:00Z'), 900, 1000)
-    return t
+    return { ...t, member, transfer, bet, snapshot }
   }
 
   const board = (t: TestDatabase, kind: 'profit' | 'total-gain') =>
@@ -108,6 +134,38 @@ describeSqlite('the Leaderboard over a period', () => {
     expect(byName.dan).toBeNull()
   })
 
+  it('credits a Transfer received before the month to it, after a stale snapshot', async () => {
+    const t = setUp()
+    // Fay never bet. Her snapshots stopped in November while she was
+    // inactive, before a Ṁ100 Transfer: on Dec 1 she had Ṁ1,100.
+    t.member('fay', october, { balance: 1100, deposits: 1100 })
+    t.snapshot('fay', Date.parse('2026-11-10T00:00:00Z'), 1000, 1000)
+    t.transfer('fay', 100, Date.parse('2026-11-25T00:00:00Z'))
+
+    const { entries } = await board(t, 'total-gain')
+    expect(entries.find((e) => e.username === 'fay')?.score).toBe(0)
+  })
+
+  it('counts a Limit order from its first fill, not from when it was placed', async () => {
+    const t = setUp()
+    // Gil's order, placed in November, first filled on Dec 3: he hadn't bet
+    // when the month began, so he is up Ṁ40 in it.
+    t.member('gil', october, { balance: 1040, deposits: 1000 })
+    t.bet('gil', Date.parse('2026-11-20T00:00:00Z'), [Date.parse('2026-12-03T00:00:00Z')])
+    // Hal's, placed the same day, first filled on Nov 25: he had bet, and no
+    // figure from Dec 1 stands.
+    t.member('hal', october, { balance: 1040, deposits: 1000 })
+    t.bet('hal', Date.parse('2026-11-20T00:00:00Z'), [
+      Date.parse('2026-11-25T00:00:00Z'),
+      Date.parse('2026-12-03T00:00:00Z'),
+    ])
+
+    const { entries } = await board(t, 'profit')
+    const byName = Object.fromEntries(entries.map((e) => [e.username, e]))
+    expect(byName.gil).toMatchObject({ score: 40, rank: 3 })
+    expect(byName.hal).toMatchObject({ score: null, rank: null })
+  })
+
   it('ranks all time from zero, with everyone ranked', async () => {
     const { entries } = await rankClubMembers(setUp().db, { kind: 'profit', since: null, now })
     expect(entries.map((e) => [e.username, e.score, e.rank])).toEqual([
@@ -117,5 +175,67 @@ describeSqlite('the Leaderboard over a period', () => {
       ['eve', 20, 4],
       ['ben', 0, 5],
     ])
+  })
+})
+
+describeSqlite('the Leaderboard for a large Club', () => {
+  // Each Member's figures were once looked up by rebuilding a map of every
+  // Member, once per Member. The bound is loose on purpose: it catches a
+  // return to that, not a slow machine.
+  it('ranks 3,000 Members quickly', async () => {
+    const t = testDatabase()
+    const ids = Array.from({ length: 3000 }, (_, i) => `m${i}`)
+    t.insert(
+      'users',
+      ids.map((id, i) => ({
+        id,
+        username: id,
+        created_time: october,
+        data: JSON.stringify({ id, username: id }),
+        balance: 1000 + i,
+        total_deposits: 1000,
+      }))
+    )
+    t.insert(
+      'txns',
+      ids.map((id) => ({
+        id: `t-${id}`,
+        created_time: october,
+        from_id: 'BANK',
+        from_type: 'BANK',
+        to_id: id,
+        to_type: 'USER',
+        amount: 1000,
+        category: 'SIGNUP_BONUS',
+        data: '{}',
+      }))
+    )
+    t.insert(
+      'contract_bets',
+      ids.map((id) => ({
+        contract_id: 'c1',
+        created_time: Date.parse('2026-11-01T00:00:00Z'),
+        data: JSON.stringify({ userId: id, contractId: 'c1', amount: 10 }),
+      }))
+    )
+    t.insert(
+      'user_portfolio_history',
+      ids.map((id, i) => ({
+        user_id: id,
+        ts: Date.parse('2026-11-20T00:00:00Z'),
+        balance: 1000 + (i % 7),
+        investment_value: 0,
+        total_deposits: 1000,
+      }))
+    )
+
+    const start = performance.now()
+    const profit = await rankClubMembers(t.db, { kind: 'profit', since, now })
+    const totalGain = await rankClubMembers(t.db, { kind: 'total-gain', since, now })
+    const elapsed = performance.now() - start
+
+    expect(profit.entries).toHaveLength(3000)
+    expect(totalGain.entries.every((e) => e.rank !== null)).toBe(true)
+    expect(elapsed).toBeLessThan(5000)
   })
 })

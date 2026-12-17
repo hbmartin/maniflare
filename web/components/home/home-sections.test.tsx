@@ -80,3 +80,29 @@ test('Needs you opens as the Member left it', async () => {
   expect(home.toggle().getAttribute('aria-expanded')).toBe('true')
   home.unmount()
 })
+
+test('"N more" moves focus to the first row it reveals, so Tab goes on through them', async () => {
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  await act(async () =>
+    root.render(
+      <HomeSections
+        user={user}
+        needsYou={needsYou}
+        summary={summary}
+        choices={{ getStartedDismissed: true }}
+      />
+    )
+  )
+  const toggle = container.querySelector('button[aria-expanded]') as HTMLButtonElement
+  toggle.focus()
+  await act(async () => toggle.click())
+  expect(document.activeElement?.textContent).toBe('Market c')
+  // Showing less leaves focus on the button.
+  toggle.focus()
+  await act(async () => toggle.click())
+  expect(document.activeElement).toBe(toggle)
+  act(() => root.unmount())
+  container.remove()
+})

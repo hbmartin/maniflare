@@ -91,4 +91,9 @@ test('a sort other than the tab’s own is one the Member chose, and goes back t
   // Following, and the directories, have no sort to choose.
   assert.equal(chosenSort(search({ t: 'Following', f: 'all', s: 'most-popular' })), undefined)
   assert.equal(chosenSort(search({ t: 'Topics', s: 'most-popular' })), undefined)
+  assert.equal(chosenSort(search({ t: 'Users', s: 'most-popular' })), undefined)
+  // Questions still offers the sort.
+  assert.equal(chosenSort(search({ t: 'Questions', s: 'most-popular' })), 'Most traders')
+  assert.equal(chosenSort(search({ t: 'Questions' })), undefined)
+  assert.deepEqual(startingSort(search({ t: 'Questions', s: 'most-popular' })), { s: 'newest' })
 })

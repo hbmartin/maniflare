@@ -203,7 +203,7 @@ function PositionLineView(props: {
         )}
         {settledSentence(line)}{' '}
         <span className="text-ink-600 tabular-nums">
-          ({profitWithPercent(line.settled.paid - line.spent, line.spent)})
+          ({profitWithPercent(line.profit, line.spent)})
         </span>
       </p>
     )

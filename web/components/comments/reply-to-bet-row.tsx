@@ -36,6 +36,8 @@ export function ReplyToBetRow(props: {
   betLimitProb?: number
   betAnswer?: Answer
   clearReply?: () => void
+  /** An id for the bet's text, without the button that clears it. */
+  textId?: string
 }) {
   const {
     betOutcome,
@@ -48,6 +50,7 @@ export function ReplyToBetRow(props: {
     clearReply,
     betLimitProb,
     betOrderAmount,
+    textId,
   } = props
   const { bought, money } = getBoughtMoney(betAmount)
   const user = useDisplayUserById(bettorId)
@@ -62,59 +65,60 @@ export function ReplyToBetRow(props: {
           '-mb-1 h-5 w-6 rounded-tl-xl border-2 border-b-0 border-r-0'
         )}
       />
-      <Row
-        className={clsx(
-          'bg-canvas-50 text-ink-600 relative items-center gap-1 px-2 py-1',
-          isLimitBet ? 'flex-wrap' : 'whitespace-nowrap'
-        )}
-      >
-        {!commenterIsBettor && bettorId && (
-          <UserHovercard userId={bettorId}>
-            <UserLink short={(isLimitBet || betAnswer) && isMobile} user={user} />
-          </UserHovercard>
-        )}
-        {!commenterIsBettor && !bettorId && bettorUsername && (
-          <UserLink
-            short={(isLimitBet || betAnswer) && isMobile}
-            user={{
-              id: bettorUsername,
-              username: bettorUsername,
-            }}
-          />
-        )}
-        {isLimitBet ? (
-          <>
-            {betAmount === betOrderAmount
-              ? commenterIsBettor
-                ? 'Filled'
-                : 'filled'
-              : commenterIsBettor
-                ? 'Opened'
-                : 'opened'}{' '}
-            a
-            <span className="text-ink-1000">
-              <MoneyDisplay amount={betOrderAmount} />
-            </span>
-            <OutcomeLabel
-              outcome={betOutcome || ''}
-              answer={betAnswer}
-              contract={contract}
-              truncate="short"
-            />{' '}
-            limit order at {formatPercent(betLimitProb)}
-          </>
-        ) : (
-          <>
-            {bought}
-            <span className="text-ink-1000">{money}</span>
-            <OutcomeLabel
-              outcome={betOutcome || ''}
-              answer={betAnswer}
-              contract={contract}
-              truncate="short"
+      <div className="bg-canvas-50 text-ink-600 relative px-2 py-1">
+        <Row
+          id={textId}
+          className={clsx('items-center gap-1', isLimitBet ? 'flex-wrap' : 'whitespace-nowrap')}
+        >
+          {!commenterIsBettor && bettorId && (
+            <UserHovercard userId={bettorId}>
+              <UserLink short={(isLimitBet || betAnswer) && isMobile} user={user} />
+            </UserHovercard>
+          )}
+          {!commenterIsBettor && !bettorId && bettorUsername && (
+            <UserLink
+              short={(isLimitBet || betAnswer) && isMobile}
+              user={{
+                id: bettorUsername,
+                username: bettorUsername,
+              }}
             />
-          </>
-        )}
+          )}
+          {isLimitBet ? (
+            <>
+              {betAmount === betOrderAmount
+                ? commenterIsBettor
+                  ? 'Filled'
+                  : 'filled'
+                : commenterIsBettor
+                  ? 'Opened'
+                  : 'opened'}{' '}
+              a
+              <span className="text-ink-1000">
+                <MoneyDisplay amount={betOrderAmount} />
+              </span>
+              <OutcomeLabel
+                outcome={betOutcome || ''}
+                answer={betAnswer}
+                contract={contract}
+                truncate="short"
+              />{' '}
+              limit order at {formatPercent(betLimitProb)}
+            </>
+          ) : (
+            <>
+              {bought}
+              <span className="text-ink-1000">{money}</span>
+              <OutcomeLabel
+                outcome={betOutcome || ''}
+                answer={betAnswer}
+                contract={contract}
+                truncate="short"
+              />
+            </>
+          )}
+        </Row>
+        {/* Outside the text: a composer reads that text as what it replies to. */}
         {clearReply && (
           <button
             type="button"
@@ -127,7 +131,7 @@ export function ReplyToBetRow(props: {
             <XCircleIcon className="h-4 w-4" />
           </button>
         )}
-      </Row>
+      </div>
     </Row>
   )
 }

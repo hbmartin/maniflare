@@ -186,7 +186,7 @@ test('the compact result line names the Member’s result and the biggest winner
       })}
     />
   )
-  assert.match(text(html), /Your bets were refunded/)
+  assert.match(text(html), /Your bets were cancelled/)
   assert.match(text(html), /Biggest winner.*Bob \+Ṁ12/)
   assert.equal(render(<MarketResult market={market()} details={details()} />), '')
 })

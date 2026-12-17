@@ -93,7 +93,7 @@ export const toDisplayResolution = (
     contract.outcomeType === 'MULTIPLE_CHOICE' ||
     contract.outcomeType === 'MULTI_NUMERIC' ||
     contract.outcomeType === 'DATE'
-  if (resolution === 'CANCEL') return 'N/A'
+  if (resolution === 'CANCEL') return 'Cancelled'
 
   if (contract.outcomeType === 'BINARY') {
     const prob = resolutionProbability ?? getProbability(contract)
@@ -132,6 +132,24 @@ export const toDisplayResolution = (
   const answer = (contract as MultiContract).answers.find((a) => a.id === resolution)
   if (answer) return answer.text
   return resolution
+}
+
+/**
+ * A resolution email's subject. One answer of several cancelled is named, so
+ * the market doesn't read as cancelled while its other answers stay open.
+ */
+export const resolutionSubject = (
+  contract: Contract,
+  resolution: string,
+  displayResolution: string,
+  answerId?: string
+) => {
+  if (resolution !== 'CANCEL') return `Resolved ${displayResolution}: ${contract.question}`
+  const answer =
+    answerId && 'answers' in contract ? contract.answers.find((a) => a.id === answerId) : undefined
+  return answer
+    ? `Cancelled “${answer.text}”: ${contract.question}`
+    : `Cancelled: ${contract.question}`
 }
 
 export type EmailAndTemplateData = { name: string; [key: string]: string }

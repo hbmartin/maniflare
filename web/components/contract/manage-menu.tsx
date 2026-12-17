@@ -10,7 +10,7 @@ import {
 import { type ReactNode, useState } from 'react'
 
 import { canAddLiquidity } from 'common/add-liquidity'
-import { type Contract } from 'common/contract'
+import { type Contract, isMultiCpmm } from 'common/contract'
 import { useAdmin, useTrusted } from 'web/hooks/use-admin'
 import { useUser } from 'web/hooks/use-user'
 import { trackCallback } from 'web/lib/service/analytics'
@@ -128,12 +128,9 @@ export function useManageItems(
           contract={contract}
         />
       )}
-      {liquidityContract && liquidityOpen && (
-        <AddLiquidityModal
-          contract={liquidityContract}
-          isOpen={liquidityOpen}
-          setOpen={setLiquidityOpen}
-        />
+      {/* Once open it stays through the close: the modal stops offering adds itself. */}
+      {liquidityOpen && (contract.mechanism === 'cpmm-1' || isMultiCpmm(contract)) && (
+        <AddLiquidityModal contract={contract} isOpen={liquidityOpen} setOpen={setLiquidityOpen} />
       )}
     </>
   )

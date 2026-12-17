@@ -66,6 +66,16 @@ test('a weighted resolution names its answers and how the payout split', () => {
   })
 })
 
+test('a lopsided weighted resolution never reads as all or nothing', () => {
+  const red = { id: 'red', text: 'Red' } as Answer
+  const lopsided = {
+    ...multi('CHOOSE_MULTIPLE'),
+    answers: [blue, red],
+    resolutions: { blue: 99.6, red: 0.4 },
+  } as unknown as Contract
+  assert.equal(marketOutcome(lopsided).answers, 'Blue >99% · Red <1%')
+})
+
 test('an independent market lists the answers that resolved YES, and partly', () => {
   const independent = {
     ...multi('MKT'),
@@ -100,25 +110,26 @@ test("the Member's result: won, lost or even, by the profit shown", () => {
   assert.equal(yourResult(binary(), metric({ profit: 0.2, payout: 20.2 }))?.kind, 'even')
 })
 
-test('a cancelled market refunds what was put in, less what sales returned', () => {
+test('a cancelled market gives back what was put in, less what sales returned', () => {
   const cancelled = binary({ resolution: 'CANCEL' })
   const text = (fields: Partial<ContractMetric>) => {
     const result = yourResult(cancelled, metric(fields))
     return result?.kind === 'refunded' ? result.text : result?.kind
   }
-  assert.equal(text({}), 'Ṁ20 refunded')
+  assert.equal(text({}), 'You got Ṁ20 back')
   // Ṁ100 in, Ṁ40 back from sales: the cancellation pays Ṁ60.
-  assert.equal(text({ totalAmountInvested: 100, totalAmountSold: 40 }), 'Ṁ60 refunded')
+  assert.equal(text({ totalAmountInvested: 100, totalAmountSold: 40 }), 'You got Ṁ60 back')
   assert.equal(
     text({ totalAmountInvested: 20, totalAmountSold: 27 }),
     'Ṁ7 taken back: your sales returned more than you paid'
   )
   assert.equal(
     text({ totalAmountInvested: 20, totalAmountSold: 20 }),
-    'Nothing to refund: your sales returned what you paid'
+    'Nothing to give back: your sales returned what you paid'
   )
   // Less than a mana either way still settles, and says how much exactly.
-  assert.equal(text({ totalAmountInvested: 20, totalAmountSold: 19.75 }), 'Ṁ0.25 refunded')
+  assert.equal(text({ totalAmountInvested: 20, totalAmountSold: 19.75 }), 'You got Ṁ0.25 back')
+  assert.equal(text({ totalAmountInvested: 20, totalAmountSold: 19.4 }), 'You got Ṁ0.60 back')
   assert.equal(
     text({ totalAmountInvested: 20, totalAmountSold: 20.4 }),
     'Ṁ0.40 taken back: your sales returned more than you paid'

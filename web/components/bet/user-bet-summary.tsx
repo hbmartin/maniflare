@@ -1,3 +1,4 @@
+import dynamic from 'next/dynamic'
 import clsx from 'clsx'
 
 import { getProbability } from 'common/calculate'
@@ -16,7 +17,6 @@ import { formatPercent } from 'common/util/format'
 import { useState } from 'react'
 import { VersusSellRows } from 'web/components/answers/answer-components'
 import { getVersusAnswers, getVersusShares } from 'common/versus'
-import { MultiNumericSellPanel } from 'web/components/answers/numeric-sell-panel'
 import { SellRow, type SellQuoteStatus } from 'web/components/bet/sell-row'
 import { useAdmin } from 'web/hooks/use-admin'
 import { useAllSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
@@ -34,6 +34,11 @@ import { ModActionBadge } from '../moderation/mod-action'
 import { MoneyDisplay } from './money-display'
 import { SellSharesModal } from './sell-row'
 import { ShareBetModal } from '../contract/market-dialogs'
+
+// Only a number market's position shows it, and its chart brings d3 with it.
+const MultiNumericSellPanel = dynamic(() =>
+  import('web/components/answers/numeric-sell-panel').then((m) => m.MultiNumericSellPanel)
+)
 
 type BetsSummaryProps = {
   answerMetrics?: ContractMetric[]

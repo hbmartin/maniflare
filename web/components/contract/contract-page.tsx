@@ -13,6 +13,7 @@ import { isSummary } from 'common/contract-metric'
 import { movedProbability } from 'common/multi-chart'
 import { base64toPoints } from 'common/chart'
 import { maxBy, uniqBy } from 'lodash'
+import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ScrollToTopButton } from 'web/components/buttons/scroll-to-top-button'
@@ -26,7 +27,6 @@ import { ContractOverview } from 'web/components/contract/contract-overview'
 import { NextMarketPrompt } from 'web/components/bet/next-market-prompt'
 import { AnswerBetTrackingLocationContext } from 'web/hooks/use-answer-bet-tracking-location'
 import { ContractSummaryStats } from 'web/components/contract/contract-summary-stats'
-import { ContractTabs } from 'web/components/contract/contract-tabs'
 import { VisibilityIcon } from 'web/components/contract/contract-status-label'
 import { DangerZone } from 'web/components/contract/danger-zone'
 import { ClosedMarketBanner } from 'web/components/contract/closed-market-banner'
@@ -37,8 +37,6 @@ import { RelatedContracts } from 'web/components/contract/related-contracts-widg
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { Spacer } from 'web/components/layout/spacer'
-import { NumericResolutionPanel } from 'web/components/numeric-resolution-panel'
-import { ResolutionPanel } from 'web/components/resolution-panel'
 import type { Rating } from 'web/components/reviews/stars'
 import { ReviewPanel } from './market-editors'
 import { GradientContainer } from 'web/components/widgets/gradient-container'
@@ -69,6 +67,20 @@ import { ResultsCard } from './results-card'
 import { YourPositionCard } from './your-position-card'
 
 const NO_BLOCKED_USERS: string[] = []
+
+// Out of the first load: the resolve panels show only once asked for, and
+// the tabs (comments, holders, bets) sit below the fold, loading as the
+// reader nears them (DeferredTabs).
+const ResolutionPanel = dynamic(() =>
+  import('web/components/resolution-panel').then((m) => m.ResolutionPanel)
+)
+const NumericResolutionPanel = dynamic(() =>
+  import('web/components/numeric-resolution-panel').then((m) => m.NumericResolutionPanel)
+)
+const ContractTabs = dynamic(
+  () => import('web/components/contract/contract-tabs').then((m) => m.ContractTabs),
+  { ssr: false, loading: () => <TabsPlaceholder /> }
+)
 
 export function ContractPageContent(
   props: ContractParams & {
@@ -166,19 +178,30 @@ export function ContractPageContent(
   const detailsCurrent = readDetails.forResolutionTime === resolutionTime
   const details = detailsCurrent ? readDetails.details : undefined
   const needsDetails = !detailsCurrent || !readDetails.details
+  // This read and the holders' read below can be in flight together. The one
+  // started last wins: an earlier one landing later is older news.
+  const detailsReads = useRef({ started: 0, shown: 0 })
+  const startDetailsRead = useEvent((forResolutionTime: number | null) => {
+    const read = ++detailsReads.current.started
+    return (details: MarketPageDetails) => {
+      if (read < detailsReads.current.shown) return
+      detailsReads.current.shown = read
+      setReadDetails({ forResolutionTime, details })
+    }
+  })
   useEffect(() => {
     if (!needsDetails) return
     let cancelled = false
-    const forResolutionTime = resolutionTime
+    const show = startDetailsRead(resolutionTime)
     api('market/:id/page-details', { id: props.contract.id })
       .then((read) => {
-        if (!cancelled) setReadDetails({ forResolutionTime, details: read })
+        if (!cancelled) show(read)
       })
       .catch((error) => console.error(error))
     return () => {
       cancelled = true
     }
-  }, [needsDetails, resolutionTime, props.contract.id])
+  }, [needsDetails, resolutionTime, props.contract.id, startDetailsRead])
   const hasApiBets = !!readDetails.details?.hasApiBets || bets.some((bet) => bet.isApi)
 
   const resultsShown = showsResultsCard(liveContract)
@@ -215,9 +238,36 @@ export function ContractPageContent(
   const deadlines = useMemo(() => (closeTime ? [closeTime] : []), [closeTime])
   const now = useNowAtDeadlines(deadlines)
   const isClosed = closeTime != null && closeTime <= now
+  // Who is still waiting for an answer changes without a new resolution: when
+  // the market closes, and as independent answers settle. Read the details
+  // again then, keeping the ones on screen until the new ones arrive.
+  const answerResolutionTimes =
+    'answers' in liveContract
+      ? liveContract.answers.map((answer) => answer.resolutionTime ?? 0).join(',')
+      : ''
+  const holdersKey = `${isClosed}|${answerResolutionTimes}`
+  const [holdersReadFor, setHoldersReadFor] = useState(holdersKey)
+  useEffect(() => {
+    if (holdersKey === holdersReadFor) return
+    let cancelled = false
+    const show = startDetailsRead(resolutionTime)
+    api('market/:id/page-details', { id: props.contract.id })
+      .then((read) => {
+        if (cancelled) return
+        setHoldersReadFor(holdersKey)
+        show(read)
+      })
+      .catch((error) => console.error(error))
+    return () => {
+      cancelled = true
+    }
+  }, [holdersKey, holdersReadFor, resolutionTime, props.contract.id, startDetailsRead])
   const [showResolver, setShowResolver] = useState(false)
   const [editingQuestion, setEditingQuestion] = useState(false)
   const [editingRules, setEditingRules] = useState(false)
+  // The rules being edited. The overview below remounts when the market
+  // closes (its key), taking the editor with it; the text is kept here.
+  const rulesDraft = useRef<string | undefined>(undefined)
   const [editingTopics, setEditingTopics] = useState(false)
   // How it resolves, straight after the bet buttons or answers: what a
   // Member checks before betting, without pushing the bet below the fold.
@@ -227,6 +277,7 @@ export function ContractPageContent(
         contract={liveContract}
         editing={editingRules}
         setEditing={setEditingRules}
+        draft={rulesDraft}
       />
     ),
     [liveContract, editingRules]
@@ -259,6 +310,7 @@ export function ContractPageContent(
   const [replyTo, setReplyTo] = useState<Answer | Bet>()
 
   const tabsContainerRef = useRef<null | HTMLDivElement>(null)
+  const tabsWanted = useTabsWanted(tabsContainerRef, !!replyTo)
   const [activeTabIndex, setActiveTabIndex] = useState<number>(0)
 
   const { graphUser, setGraphUser } = useGraphUserFromUrl()
@@ -318,6 +370,8 @@ export function ContractPageContent(
           </div>
         )}
         <Row
+          // The sticky bet bar measures where the stuck headers end from it.
+          data-market-toolbar
           className={clsx(
             'sticky top-[var(--sticky-top,0px)] z-20 h-14 w-full items-center justify-between px-2 sm:px-5',
             headerStuck
@@ -341,6 +395,7 @@ export function ContractPageContent(
           <HeaderActions
             contract={liveContract}
             hasAllAnswers={hasAllAnswers}
+            pinned={headerStuck}
             manage={{
               isClosed,
               showResolver,
@@ -515,23 +570,27 @@ export function ContractPageContent(
             // must beat the page's rule for every [id].
             className="mb-4 scroll-mt-[calc(var(--sticky-top,0px)+4rem)]!"
           >
-            <ContractTabs
-              staticContract={props.contract}
-              liveContract={liveContract}
-              bets={bets}
-              totalBets={totalBets}
-              comments={comments}
-              totalPositions={props.totalPositions}
-              replyTo={replyTo}
-              setReplyTo={setReplyTo}
-              blockedUserIds={blockedUserIds}
-              activeIndex={activeTabIndex}
-              setActiveIndex={setActiveTabIndex}
-              pinnedComments={pinnedComments}
-              totalComments={totalComments}
-              setGraphUser={setGraphUser}
-              hasApiBets={hasApiBets}
-            />
+            {tabsWanted ? (
+              <ContractTabs
+                staticContract={props.contract}
+                liveContract={liveContract}
+                bets={bets}
+                totalBets={totalBets}
+                comments={comments}
+                totalPositions={props.totalPositions}
+                replyTo={replyTo}
+                setReplyTo={setReplyTo}
+                blockedUserIds={blockedUserIds}
+                activeIndex={activeTabIndex}
+                setActiveIndex={setActiveTabIndex}
+                pinnedComments={pinnedComments}
+                totalComments={totalComments}
+                setGraphUser={setGraphUser}
+                hasApiBets={hasApiBets}
+              />
+            ) : (
+              <TabsPlaceholder />
+            )}
           </div>
           <RelatedContracts contracts={relatedMarkets} loadMore={loadMore} />
           {/* Room for the sticky bet bar, so it covers none of the page. */}
@@ -652,4 +711,53 @@ const useBetData = (props: {
     betPoints,
     latestNewBetTime,
   }
+}
+
+/**
+ * Whether to load the tabs: once the reader is within about a screen of
+ * them, at once when the address points into them (the discussion, a
+ * comment, a tab), and when a reply to an answer or bet is started there.
+ */
+function useTabsWanted(container: React.RefObject<HTMLDivElement | null>, replying: boolean) {
+  const [wanted, setWanted] = useState(false)
+  useEffect(() => {
+    if (wanted) return
+    if (replying || window.location.hash.length > 1) {
+      setWanted(true)
+      return
+    }
+    const element = container.current
+    if (!element || typeof IntersectionObserver === 'undefined') {
+      setWanted(true)
+      return
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) setWanted(true)
+      },
+      { rootMargin: '100% 0px' }
+    )
+    observer.observe(element)
+    const onHash = () => setWanted(true)
+    window.addEventListener('hashchange', onHash)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('hashchange', onHash)
+    }
+  }, [wanted, replying, container])
+  return wanted
+}
+
+// Where the tabs go until they load: their row of names and a first block,
+// so the page below them doesn't jump much when they arrive.
+function TabsPlaceholder() {
+  return (
+    <div aria-hidden className="mb-4">
+      <div className="border-ink-200 flex h-11 items-end gap-6 border-b pb-2">
+        <span className="bg-ink-100 motion-shimmer h-4 w-24 rounded-sm" />
+        <span className="bg-ink-100 motion-shimmer h-4 w-16 rounded-sm" />
+      </div>
+      <div className="bg-ink-100 motion-shimmer mt-4 h-24 rounded-lg" />
+    </div>
+  )
 }

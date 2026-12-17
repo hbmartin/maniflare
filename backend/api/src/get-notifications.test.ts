@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { unseenNotificationGroupKey, type UnseenNotification } from 'common/notification'
+import { calendarDay } from 'common/util/dates'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { testDatabase, type TestDatabase } from 'shared/test/d1'
 import { getUnseenNotifications } from './get-notifications'
@@ -36,18 +38,70 @@ describe('the unseen notification count', () => {
       }))
     )
 
-  // The count, and how many D1 round trips it took.
-  const badge = async (timeZone = 'UTC') => {
-    const before = t.calls.length
-    const result = await t.run(() =>
+  const unseen = (props: Parameters<typeof getUnseenNotifications>[0]) =>
+    t.run(() =>
       getUnseenNotifications(
-        { mode: 'count', seenAfter: 0, timeZone },
+        props,
         { uid: 'viewer' } as never,
         new Request('https://example.test/api/get-unseen-notifications')
       )
     )
+
+  // The count, and how many D1 round trips it took.
+  const badge = async (timeZone = 'UTC') => {
+    const before = t.calls.length
+    const result = (await unseen({ mode: 'count', seenAfter: 0, timeZone })) as { count: number }
     return { ...result, queries: t.calls.length - before }
   }
+
+  // The count a client works out from the newest unseen notices, as tabs
+  // without the server's count do.
+  const clientCount = async (timeZone: string) => {
+    const rows = (await unseen({ seenAfter: 0, timeZone: 'UTC' })) as UnseenNotification[]
+    return new Set(
+      rows.map((row) => unseenNotificationGroupKey(row, calendarDay(row.createdTime, timeZone)))
+    ).size
+  }
+
+  it('groups notices in SQL as the client does, a line each as the Inbox shows them', async () => {
+    const day = start + 12 * 3_600_000
+    const notices: Record<string, unknown>[] = [
+      // A Transfer and a market movement on the same day are two lines, and
+      // a Transfer stored under the old title joins the day's Transfers.
+      { reason: 'mana_payment_received', sourceType: 'mana_payment', sourceTitle: 'Transfers' },
+      { reason: 'mana_payment_received', sourceType: 'mana_payment', sourceTitle: 'User payments' },
+      { reason: 'market_movements', sourceContractId: 'm1', sourceTitle: 'One' },
+      { reason: 'market_movements', sourceContractId: 'm2', sourceTitle: 'Two' },
+      // New markets are a line for each creator.
+      { reason: 'contract_from_followed_user', sourceUserId: 'ann', sourceContractId: 'm3' },
+      { reason: 'contract_from_followed_user', sourceUserId: 'ann', sourceContractId: 'm4' },
+      { reason: 'contract_from_followed_user', sourceUserId: 'bob', sourceContractId: 'm5' },
+      // A day's mana bonuses are one line, whatever market they came from.
+      { reason: 'unique_bettors_on_your_contract', sourceType: 'bonus', sourceContractId: 'm1' },
+      { reason: 'unique_bettors_on_your_contract', sourceType: 'bonus', sourceContractId: 'm2' },
+      { reason: 'quest_payout', sourceType: 'quest_reward' },
+      // Other notices are a line for each market, apart from its movements.
+      { sourceContractId: 'm1', sourceTitle: 'One' },
+      { sourceContractId: 'm1', sourceTitle: 'One' },
+      { sourceContractId: 'm2', sourceTitle: 'Two' },
+      // Notices with no market share a line, apart from the day-only ones.
+      { reason: 'on_new_follow' },
+      { reason: 'invitee_joined' },
+      // The market and title are separate, even when their concatenations match.
+      { sourceContractId: 'ab', sourceTitle: 'c' },
+      { sourceContractId: 'a', sourceTitle: 'bc' },
+    ]
+    notify(notices.length + 1, (i) =>
+      i < notices.length
+        ? { createdTime: day + i, ...notices[i] }
+        : // The next day's Transfer is a line of its own.
+          { createdTime: day + DAY, reason: 'mana_payment_received', sourceType: 'mana_payment' }
+    )
+    for (const timeZone of ['UTC', 'America/Los_Angeles']) {
+      expect((await badge(timeZone)).count).toBe(11)
+      expect(await clientCount(timeZone)).toBe(11)
+    }
+  })
 
   it('counts thousands of notices in one UTC query or two local-time queries', async () => {
     // Ten UTC days of comments on two markets, the shape that used to page.

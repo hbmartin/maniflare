@@ -6,7 +6,8 @@
 // The ceilings, in scripts/client-budget.mjs, come down stage by stage until
 // they reach the targets (Home 320 KiB in all; any other route 120 KiB on top
 // of the app's shared code). e2e/client-budget.spec.ts checks the same
-// ceilings against what a cold browser downloads.
+// ceilings against what a cold browser downloads, Home's warmup of the
+// market page included.
 
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -18,10 +19,19 @@ import {
   HOME_TARGET_KIB,
   ROUTE_CEILING_KIB,
   ROUTE_TARGET_KIB,
+  WARMUP_CEILING_KIB,
+  sharedScripts,
 } from './client-budget.mjs'
 import { isMain } from './is-main.mjs'
 
-export { HOME_CEILING_KIB, HOME_ROUTES, HOME_TARGET_KIB, ROUTE_CEILING_KIB, ROUTE_TARGET_KIB }
+export {
+  HOME_CEILING_KIB,
+  HOME_ROUTES,
+  HOME_TARGET_KIB,
+  ROUTE_CEILING_KIB,
+  ROUTE_TARGET_KIB,
+  WARMUP_CEILING_KIB,
+}
 
 const NEXT_DIR = resolve(import.meta.dirname, '../web/.next')
 
@@ -43,7 +53,7 @@ function sizer(nextDir) {
  */
 export function measureRoutes(manifest, sizeOf) {
   const js = (files) => (files ?? []).filter((f) => f.endsWith('.js'))
-  const sharedFiles = new Set([...js(manifest.rootMainFiles), ...js(manifest.pages['/_app'])])
+  const sharedFiles = sharedScripts(manifest)
   const shared = [...sharedFiles].reduce((sum, f) => sum + sizeOf(f), 0)
   return Object.entries(manifest.pages)
     .filter(([route]) => !route.startsWith('/_'))

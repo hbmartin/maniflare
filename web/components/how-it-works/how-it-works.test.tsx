@@ -65,7 +65,7 @@ test('the page renders its text and figures with the page, in the glossary’s w
   assert.match(html, /Her bet buys 366\.7 shares and moves the chance to 59%/)
   assert.match(html, /Mary won \+Ṁ167 on her bet/)
   assert.match(html, /Her total gain, \+Ṁ217, also counts her friend’s Ṁ50/)
-  assert.match(html, /N\/A cancels the market/)
+  assert.match(html, /A cancellation undoes the market/)
   // Weighted multiple-choice payouts, and who can undo a resolution.
   assert.match(html, /shares in the first answer pay 60% of Ṁ1/)
   assert.match(

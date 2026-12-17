@@ -2,7 +2,7 @@ import { MINUTES_ALLOWED_TO_UNRESOLVE } from 'common/contract'
 import { formatMoney, formatPercent } from 'common/util/format'
 import { LearnSection } from './learn-section'
 
-/** Closing and resolution, including N/A refunds. */
+/** Closing and resolution, including Cancellation. */
 export function ClosingSection() {
   const share = formatMoney(1)
   return (
@@ -34,10 +34,10 @@ export function ClosingSection() {
           {share} and each No share {formatPercent(0.7)}.
         </li>
         <li>
-          <strong className="text-ink-1000">N/A,</strong> when the market can’t be resolved fairly:
-          it was based on a mistake, say, or its rules don’t cover what happened. N/A cancels the
-          market. Each member gets back the mana they spent on it, less what they got from selling,
-          and liquidity goes back to whoever added it.
+          <strong className="text-ink-1000">Cancelled,</strong> when the market can’t be resolved
+          fairly: it was based on a mistake, say, or its rules don’t cover what happened. A
+          cancellation undoes the market. Each member gets back the mana they spent on it, less what
+          they got from selling, and liquidity goes back to whoever added it.
         </li>
       </ul>
       <p>

@@ -287,6 +287,43 @@ describe('editor helpers', () => {
     }
   })
 
+  it('marks a link to an image as one, without reading the image', async () => {
+    const realFetch = globalThis.fetch
+    let pulled = 0
+    let cancelled = false
+    const image = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled++
+        controller.enqueue(new Uint8Array(65_536))
+      },
+      cancel() {
+        cancelled = true
+      },
+    })
+    const spy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input, init) =>
+        String(input instanceof Request ? input.url : input) === 'https://img.example/photo'
+          ? new Response(image, { headers: { 'content-type': 'image/jpeg' } })
+          : realFetch(input, init)
+      )
+    try {
+      expect(
+        await json(await apiCall(bob, 'fetch-link-preview', { url: 'https://img.example/photo' }))
+      ).toEqual({
+        url: 'https://img.example/photo',
+        title: '',
+        image: 'https://img.example/photo',
+        isImage: true,
+      })
+      expect(cancelled).toBe(true)
+      // A stream may pull ahead once as it starts; it never reads on.
+      expect(pulled).toBeLessThanOrEqual(1)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it('fails a link preview for something that is not a link', async () => {
     await json(await apiCall(bob, 'fetch-link-preview', { url: 'not a link' }), 500)
   })

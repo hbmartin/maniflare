@@ -2,7 +2,7 @@ import { ChevronDownIcon, FireIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import { type ReactNode, useContext, useEffect, useId, useState } from 'react'
+import { type ReactNode, useContext, useEffect, useId, useRef, useState } from 'react'
 
 import { contractPath } from 'common/contract'
 import type { HomeSummary, NeedsYou, NeedsYouMarket } from 'common/home'
@@ -44,7 +44,8 @@ export function HomeSections(props: {
   const summary = useHomeSummary(user, props.summary)
   const needsYou = useNeedsYou(props.needsYou)
   const [dismissed, setDismissed] = useState(choices?.getStartedDismissed ?? false)
-  const [folded, setFolded] = useState(choices?.getStartedFolded ?? false)
+  // Unset until the Member folds or opens it: then the screen's width decides.
+  const [folded, setFolded] = useState(choices?.getStartedFolded)
   const dismiss = () => {
     writeGetStartedDismissed(user.id)
     setDismissed(true)
@@ -140,6 +141,15 @@ function NeedsYouSection(props: {
   const { needsYou, onOpen } = props
   const [open, setOpen] = useState(props.open)
   const listId = useId()
+  // The rows "N more" reveals come before it: focus moves to the first of
+  // them, so Tab goes on through them rather than past.
+  const list = useRef<HTMLUListElement>(null)
+  const focusRevealed = useRef(false)
+  useEffect(() => {
+    if (!open || !focusRevealed.current) return
+    focusRevealed.current = false
+    list.current?.children[NEEDS_YOU_ROWS]?.querySelector<HTMLElement>('a')?.focus()
+  }, [open])
   const { toResolve } = needsYou
   const closingSoon = useStillOpen(needsYou.closingSoon)
   const total = toResolve.length + closingSoon.length
@@ -152,7 +162,7 @@ function NeedsYouSection(props: {
       className="bg-canvas-0 border-ink-200 rounded-2xl border px-4 py-3"
     >
       <SectionHeading id="needs-you-title">Needs you</SectionHeading>
-      <ul id={listId} className="divide-ink-100 divide-y">
+      <ul id={listId} ref={list} className="divide-ink-100 divide-y">
         {toResolve.map(
           (market, i) =>
             shown(i) && (
@@ -194,6 +204,7 @@ function NeedsYouSection(props: {
           aria-controls={listId}
           className="text-primary-700 inline-flex min-h-11 items-center gap-1 text-sm font-semibold"
           onClick={() => {
+            focusRevealed.current = !open
             setOpen(!open)
             onOpen(!open)
           }}

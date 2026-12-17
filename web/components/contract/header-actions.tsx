@@ -27,7 +27,9 @@ import { ReactButton } from './react-button'
 /**
  * Follow, the heart, Share and a menu. For the creator, Mods and Admins the
  * menu is Manage, with the market's tools at its top; for everyone else it's
- * ⋯ with Tip, Liquidity, Duplicate, See info and Block.
+ * ⋯ with Tip, Liquidity, Duplicate, See info and Block. Pinned over the page,
+ * the row gives the question room: Follow is just its icon, and the heart and
+ * Share wait at the top of the page.
  */
 export function HeaderActions(props: {
   contract: Contract
@@ -35,8 +37,9 @@ export function HeaderActions(props: {
   // duplicateContractHref)
   hasAllAnswers: boolean
   manage?: ManageControls
+  pinned?: boolean
 }) {
-  const { contract, hasAllAnswers, manage } = props
+  const { contract, hasAllAnswers, manage, pinned } = props
   const user = useUser()
   const privateUser = usePrivateUser()
   const isCreator = user?.id === contract.creatorId
@@ -59,9 +62,10 @@ export function HeaderActions(props: {
   }
 
   const managed = useManageItems(contract, hasAllAnswers, manage)
-  // Manage has its own Add liquidity and Duplicate.
-  const addLiquidityPossible =
-    !managed.canManage && (contract.mechanism == 'cpmm-1' || isMultiCpmm(contract))
+  // Anyone can look at a market's Liquidity, closed or not; adding is the
+  // modal's to offer. Manage's own Add liquidity sits above it while an add
+  // can go through.
+  const hasLiquidity = contract.mechanism == 'cpmm-1' || isMultiCpmm(contract)
 
   const dropdownItems = [
     ...managed.items,
@@ -82,7 +86,7 @@ export function HeaderActions(props: {
           },
         ]
       : []),
-    ...(addLiquidityPossible
+    ...(hasLiquidity
       ? [
           {
             name: 'Liquidity',
@@ -142,33 +146,37 @@ export function HeaderActions(props: {
 
   return (
     <Row className="shrink-0 items-center gap-0.5 sm:gap-1">
-      <FollowMarketButton key={user?.id} contract={contract} user={user} />
-      {/* The heart: a reaction, with its count. Liking notifies the creator. */}
-      {!isUserBlocked(privateUser, contract.creatorId) && (
-        <ReactButton
-          user={user}
+      <FollowMarketButton key={user?.id} contract={contract} user={user} iconOnly={pinned} />
+      {/* Hidden rather than unmounted while pinned: the heart reads its state
+          when it mounts, and the toolbar pins and unpins as the page scrolls. */}
+      <div className={pinned ? 'hidden' : 'contents'}>
+        {/* The heart: a reaction, with its count. Liking notifies the creator. */}
+        {!isUserBlocked(privateUser, contract.creatorId) && (
+          <ReactButton
+            user={user}
+            size="xs"
+            className="min-h-11 min-w-11"
+            heartClassName="h-5! w-5!"
+            contentId={contract.id}
+            contentType="contract"
+            contentCreatorId={contract.creatorId}
+            contentText={contract.question}
+            trackingLocation="contract page"
+          >
+            <span className="sr-only">Like this market</span>
+          </ReactButton>
+        )}
+        <CopyLinkOrShareButton
+          url={getShareUrl(contract, user?.username)}
+          tooltip="Copy market link"
+          className="text-ink-600 hover:text-primary-700 min-h-11 min-w-11"
           size="xs"
-          className="min-h-11 min-w-11"
-          heartClassName="h-5! w-5!"
-          contentId={contract.id}
-          contentType="contract"
-          contentCreatorId={contract.creatorId}
-          contentText={contract.question}
-          trackingLocation="contract page"
+          eventTrackingName="copy market link"
+          trackingInfo={{ contractId: contract.id }}
         >
-          <span className="sr-only">Like this market</span>
-        </ReactButton>
-      )}
-      <CopyLinkOrShareButton
-        url={getShareUrl(contract, user?.username)}
-        tooltip="Copy market link"
-        className="text-ink-600 hover:text-primary-700 min-h-11 min-w-11"
-        size="xs"
-        eventTrackingName="copy market link"
-        trackingInfo={{ contractId: contract.id }}
-      >
-        <span className="sr-only">Copy market link</span>
-      </CopyLinkOrShareButton>
+          <span className="sr-only">Copy market link</span>
+        </CopyLinkOrShareButton>
+      </div>
       {managed.canManage ? (
         <DropdownMenu
           closeOnClick
@@ -199,7 +207,7 @@ export function HeaderActions(props: {
           setOpen={setDetailsOpen}
         />
       )}
-      {addLiquidityPossible && liquidityOpen && (
+      {hasLiquidity && liquidityOpen && (
         <AddLiquidityModal contract={contract} isOpen={liquidityOpen} setOpen={setLiquidityOpen} />
       )}
       {user && !isCreator && tippingOpen && (

@@ -63,7 +63,12 @@ export const getServerSideProps = withServerApi<MarketPageProps>(async (ctx, api
   ])
   const myMetrics: SeededContractMetrics | undefined =
     auth && metrics
-      ? { userId: auth.id, resolution: contract.resolution ?? null, metrics }
+      ? {
+          userId: auth.id,
+          resolution: contract.resolution ?? null,
+          resolutionTime: contract.resolutionTime ?? null,
+          metrics,
+        }
       : undefined
   return {
     props: {

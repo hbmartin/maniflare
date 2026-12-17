@@ -21,5 +21,5 @@ export function positionWords(position: RowPosition) {
 
 /** What a resolved Market came to for the Member: "Your result +Ṁ20". */
 export function resultWords(position: RowPosition, canceled: boolean) {
-  return canceled ? 'Your bets were refunded' : 'Your result ' + formatMoneyChange(position.profit)
+  return canceled ? 'Your bets were cancelled' : 'Your result ' + formatMoneyChange(position.profit)
 }

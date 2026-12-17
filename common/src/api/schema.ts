@@ -1427,7 +1427,8 @@ export const API = (_apiTypeCheck = {
     method: 'GET',
     visibility: 'private',
     props: z.object({ url: z.string() }).strict(),
-    returns: {} as LinkPreview,
+    // isImage: the link is an image itself, shown as one (ADR 0008).
+    returns: {} as LinkPreview & { isImage?: boolean },
   },
   'get-related-markets-by-group': {
     method: 'GET',

@@ -20,13 +20,15 @@ export const versusOutcome = (contract: CPMMMultiContract, answer: Answer): 'YES
  * its chance on the right, and its colour as a bar behind. Tapping a row
  * opens the bet dialog on that answer's side, through `onBet`. Without
  * `onBet`, or once betting has stopped, the rows only show the chances.
+ * `preloadBet` starts loading that dialog as a Member reaches for a row.
  */
 export function BinaryMultiAnswersPanel(props: {
   contract: CPMMMultiContract
   feedReason?: string
   onBet?: (outcome: 'YES' | 'NO') => void
+  preloadBet?: () => void
 }) {
-  const { feedReason, contract, onBet } = props
+  const { feedReason, contract, onBet, preloadBet } = props
   const answers = contract.answers
   const user = useUser()
   const isCreatorBanned =
@@ -67,14 +69,20 @@ export function BinaryMultiAnswersPanel(props: {
             onAnswerBetPress(contract, answer, outcome, user)
             onBet(outcome)
           }}
+          preloadBet={preloadBet}
         />
       ))}
     </div>
   )
 }
 
-function AnswerRow(props: { answer: Answer; contract: CPMMMultiContract; onBet: () => void }) {
-  const { answer, contract, onBet } = props
+function AnswerRow(props: {
+  answer: Answer
+  contract: CPMMMultiContract
+  onBet: () => void
+  preloadBet?: () => void
+}) {
+  const { answer, contract, onBet, preloadBet } = props
   const user = useUser()
   const [editing, setEditing] = useState(false)
   const canEdit = !!canEditAnswer(answer, contract, user)
@@ -87,6 +95,9 @@ function AnswerRow(props: { answer: Answer; contract: CPMMMultiContract; onBet: 
         aria-label={`Bet on ${answer.text}, ${chance}`}
         className="group relative flex min-h-12 min-w-0 flex-1 items-center overflow-hidden rounded-md text-left"
         onClick={onBet}
+        onPointerEnter={preloadBet}
+        onFocus={preloadBet}
+        onTouchStart={preloadBet}
       >
         <span
           aria-hidden

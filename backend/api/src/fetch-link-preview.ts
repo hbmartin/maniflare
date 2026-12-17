@@ -1,5 +1,6 @@
 import type { HTMLRewriter as WorkerHTMLRewriter } from '@cloudflare/workers-types'
 
+import type { APIResponse } from 'common/api/schema'
 import { isInstanceUrl } from 'common/instance-origin'
 import type { LinkPreview } from 'common/link-preview'
 import { removeUndefinedProps } from 'common/util/object'
@@ -9,7 +10,9 @@ import { APIError, type APIHandler } from './helpers/endpoint'
 
 // The editor's link cards: a page's Open Graph title, description, image
 // and site name (or its <title> and meta description). Read with the
-// Workers HTMLRewriter, which streams the page and stops at <body>.
+// Workers HTMLRewriter, which streams the page and stops at <body>. A link
+// to an image with no extension to say so is marked as one, so it shows
+// inline like any other https image (ADR 0008).
 
 const TIMEOUT_MS = 5000
 // Read at most this much of a page: its <head> is well within it.
@@ -26,13 +29,19 @@ export const fetchLinkPreview: APIHandler<'fetch-link-preview'> = async (props) 
   return preview
 }
 
-async function getLinkPreview(url: string): Promise<LinkPreview | undefined> {
+async function getLinkPreview(url: string): Promise<APIResponse<'fetch-link-preview'> | undefined> {
   const stop = new AbortController()
   const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(TIMEOUT_MS)])
   try {
     const res = await fetchPage(url.trim(), signal)
     if (!res) return undefined
-    if (!res.ok || !res.headers.get('content-type')?.includes('text/html')) {
+    const type = res.headers.get('content-type')?.toLowerCase() ?? ''
+    if (res.ok && type.startsWith('image/')) {
+      // The headers say all there is to know: the browser loads the image.
+      await res.body?.cancel()
+      return { url, title: '', image: url, isImage: true }
+    }
+    if (!res.ok || !type.includes('text/html')) {
       await res.body?.cancel()
       return undefined
     }
@@ -95,7 +104,7 @@ async function fetchPage(url: string, signal: AbortSignal) {
     if (!isSafeUrl(target) || isInstanceUrl(target)) return undefined
     const res = await fetch(target, {
       headers: {
-        accept: 'text/html',
+        accept: 'text/html, image/*;q=0.8',
         'user-agent': 'Mozilla/5.0 (compatible; link preview)',
       },
       redirect: 'manual',

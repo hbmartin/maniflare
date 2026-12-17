@@ -107,7 +107,7 @@ export function YesNoCancelSelector(props: {
         onClick={() => onSelect('CANCEL')}
         className={btnClassName}
       >
-        N/A
+        Cancel
       </Button>
     </Row>
   )
@@ -146,7 +146,7 @@ export function ChooseCancelSelector(props: {
         onClick={() => onSelect('CANCEL')}
         className={btnClassName}
       >
-        N/A
+        Cancel
       </Button>
     </div>
   )
@@ -178,7 +178,7 @@ export function NumberCancelSelector(props: {
         onClick={() => onSelect('CANCEL')}
         className={clsx(btnClassName, 'rounded-l-none rounded-r-xl')}
       >
-        N/A
+        Cancel
       </Button>
     </Row>
   )

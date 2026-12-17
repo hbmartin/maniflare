@@ -17,7 +17,7 @@ import { XMarkIcon } from '@heroicons/react/20/solid'
 import { ModActionBadge, ModActionTag } from 'web/components/moderation/mod-action'
 
 function getResolveButtonLabel(outcome: resolution | undefined, prob: number | undefined) {
-  return outcome === 'CANCEL' ? 'N/A' : outcome === 'MKT' ? `${prob ?? ''}%` : (outcome ?? '')
+  return outcome === 'CANCEL' ? 'Cancelled' : outcome === 'MKT' ? `${prob ?? ''}%` : (outcome ?? '')
 }
 
 export function ResolutionPanel(props: {
@@ -102,7 +102,10 @@ export function ResolutionPanel(props: {
           ) : outcome === 'NO' ? (
             <>Pay out members who bought NO.</>
           ) : outcome === 'CANCEL' ? (
-            <>Cancel all bets and refund the mana members spent. You repay earned fees.</>
+            <>
+              Cancel every bet: members get back what they paid, less what their sales returned. You
+              repay earned fees.
+            </>
           ) : outcome === 'MKT' ? (
             <Col className="gap-2">
               <Col className=" gap-2">
@@ -123,6 +126,7 @@ export function ResolutionPanel(props: {
             size="xl"
             color="indigo"
             label={getResolveButtonLabel(outcome, prob)}
+            cancel={outcome === 'CANCEL'}
             marketTitle={contract.question}
             disabled={!outcome}
             onResolve={resolve}
@@ -136,7 +140,9 @@ export function ResolutionPanel(props: {
             loading={isSubmitting}
             onClick={resolve}
           >
-            Resolve to {getResolveButtonLabel(outcome, prob)}
+            {outcome === 'CANCEL'
+              ? 'Cancel market'
+              : `Resolve to ${getResolveButtonLabel(outcome, prob)}`}
           </Button>
         )}
       </Row>

@@ -1,4 +1,5 @@
 import clsx from 'clsx'
+import { difference } from 'lodash'
 import Link from 'next/link'
 import { memo, useEffect, useRef, useState } from 'react'
 
@@ -19,6 +20,7 @@ import { Avatar } from 'web/components/widgets/avatar'
 import { Skeleton } from 'web/components/widgets/skeleton'
 import { Content } from 'web/components/widgets/read-content'
 import { UserLink } from 'web/components/widgets/user-link'
+import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 import {
@@ -27,7 +29,6 @@ import {
   activityItems,
   activityRequest,
   broadcastItemKeys,
-  broadcastNeedsCheck,
   contractsById,
   groupByMarket,
   mergePages,
@@ -91,7 +92,6 @@ export function ClubActivity(props: { topicId?: string }) {
           request={request}
           filter={filter}
           following={following}
-          scoped={following || !!topicId}
           fresh={fresh.requestKey === requestKey ? fresh.keys : NONE}
           onReload={(arrived) => {
             setFresh({ requestKey, keys: arrived })
@@ -159,15 +159,12 @@ function ActivityResults(props: {
   request: ReturnType<typeof activityRequest>
   filter: ActivityFilter
   following: boolean
-  /** Only markets already listed can gain items (following, or a topic). */
-  scoped: boolean
   /** The items the "N new" pill brought in, which slide in. */
   fresh: string[]
   onReload: (arrived: string[]) => void
   onShowAll: () => void
 }) {
-  const { request, filter, following, scoped, fresh, onReload, onShowAll } = props
-  const user = useUser()
+  const { request, filter, following, fresh, onReload, onShowAll } = props
   const [offset, setOffset] = useState(0)
   const [attempt, setAttempt] = useState(0)
   const [page, setPage] = useState<ActivityPage>()
@@ -206,22 +203,58 @@ function ActivityResults(props: {
     groups.filter((g) => g.items.some((i) => i.kind === 'result')).map((g) => g.contract.id)
   )
 
-  const addPending = (keys: string[]) => {
-    const shown = new Set(items.map((i) => i.key))
-    const unseen = keys.filter((k) => !shown.has(k))
-    if (unseen.length) setPending((prev) => [...prev, ...unseen.filter((k) => !prev.includes(k))])
-  }
-  // In a topic or Markets I follow, an item on a market the page doesn't
-  // list may belong: the first page, read again a moment later, says. One
-  // read covers the broadcasts meanwhile, however busy the Club is.
+  // A broadcast only says something may have arrived. The server says what:
+  // it applies rules a broadcast doesn't tell (the topic, follows, hidden and
+  // noisy comments), so the page reads its first page again a moment later.
+  // One read covers the broadcasts meanwhile, however busy the Club is, and a
+  // hidden tab waits to read until it's shown again.
+  const visible = useIsPageVisible()
   const check = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const countFresh = useEvent((fresh: ActivityPage) =>
-    addPending(newItemKeys(fresh, new Set(items.map((i) => i.key))))
-  )
+  const missed = useRef(false)
+  const failures = useRef(0)
+  const countFresh = useEvent((fresh: ActivityPage) => {
+    const arrived = newItemKeys(fresh, items)
+    if (arrived.length)
+      setPending((prev) => {
+        const added = difference(arrived, prev)
+        return added.length ? [...prev, ...added] : prev
+      })
+  })
   const checkFirstPage = useEvent(() => {
     check.current = undefined
-    load(0).then(countFresh, () => {})
+    if (!visible) {
+      missed.current = true
+      return
+    }
+    load(0).then(
+      (fresh) => {
+        failures.current = 0
+        countFresh(fresh)
+      },
+      // A broadcast said something may have arrived: try again, a few times,
+      // further apart, rather than wait for the next one.
+      () => {
+        if (failures.current >= FIRST_PAGE_CHECK_RETRIES) {
+          failures.current = 0
+          return
+        }
+        failures.current += 1
+        if (!check.current)
+          check.current = setTimeout(
+            checkFirstPage,
+            FIRST_PAGE_CHECK_DELAY_MS * 2 ** failures.current
+          )
+      }
+    )
   })
+  const scheduleCheck = useEvent(() => {
+    if (!check.current) check.current = setTimeout(checkFirstPage, FIRST_PAGE_CHECK_DELAY_MS)
+  })
+  useEffect(() => {
+    if (!visible || !missed.current) return
+    missed.current = false
+    scheduleCheck()
+  }, [visible, scheduleCheck])
   useEffect(() => () => clearTimeout(check.current), [])
 
   useApiSubscription({
@@ -230,14 +263,10 @@ function ActivityResults(props: {
     onBroadcast: ({ topic, data }) => {
       const scope = {
         types: typesFor(filter),
-        contractIds: scoped ? new Set(Object.keys(known)) : undefined,
-        followerId: following ? user?.id : undefined,
         blockedUserIds: request.blockedUserIds ?? NONE,
         blockedContractIds: request.blockedContractIds ?? NONE,
       }
-      addPending(broadcastItemKeys(topic, data, scope))
-      if (!check.current && broadcastNeedsCheck(topic, data, scope))
-        check.current = setTimeout(checkFirstPage, SCOPED_CHECK_DELAY_MS)
+      if (broadcastItemKeys(topic, data, scope).length) scheduleCheck()
     },
   })
 
@@ -315,7 +344,8 @@ function ActivityResults(props: {
 
 const NO_TEXTS: Record<string, string> = {}
 
-const SCOPED_CHECK_DELAY_MS = 2000
+const FIRST_PAGE_CHECK_DELAY_MS = 2000
+const FIRST_PAGE_CHECK_RETRIES = 3
 
 function EmptyActivity(props: {
   filter: ActivityFilter

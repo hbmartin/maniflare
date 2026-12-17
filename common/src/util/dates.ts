@@ -36,7 +36,6 @@ export function formatDateAndTime(time: number, now: number, timeZone: string) {
   }).format(time)
 }
 
-/** The full date and time, for a tooltip: "Dec 25, 2026, 11:59 PM PST". */
 /**
  * The calendar day `time` falls on in `timeZone`, as YYYY-MM-DD: a key for
  * grouping by day that agrees with the dates shown in that timezone.
@@ -50,6 +49,70 @@ export function calendarDay(time: number, timeZone: string) {
   }).format(time)
 }
 
+const CALENDAR_DAY = /^(\d{4})-(\d{2})-(\d{2})$/
+
+/** A real calendar date as YYYY-MM-DD: "2026-02-31" and "2026-13-01" aren't. */
+function parseCalendarDay(date: string) {
+  const match = CALENDAR_DAY.exec(date)
+  if (!match) return undefined
+  const [year, month, day] = match.slice(1).map(Number)
+  const utc = new Date(Date.UTC(year, month - 1, day))
+  const real =
+    utc.getUTCFullYear() === year && utc.getUTCMonth() === month - 1 && utc.getUTCDate() === day
+  return real ? { year, month, day } : undefined
+}
+
+/** Whether `date` is a real calendar date as YYYY-MM-DD. */
+export const isCalendarDay = (date: string) => parseCalendarDay(date) !== undefined
+
+/**
+ * The moment `date` (YYYY-MM-DD) begins in `timeZone`: its first instant,
+ * which isn't always midnight. Where clocks go forward at midnight (Chile's
+ * America/Santiago on 2026-09-06), the day starts at 1 AM. Where they go back
+ * to midnight (Cuba's America/Havana on 2026-11-01), midnight comes twice and
+ * the day starts at the first. Local time only moves forward through a day,
+ * so the start is found by searching the hours around midnight UTC for the
+ * first instant whose date there is `date`.
+ */
+export function startOfDay(date: string, timeZone: string) {
+  const parsed = parseCalendarDay(date)
+  if (!parsed) return undefined
+  const midnightUtc = Date.UTC(parsed.year, parsed.month - 1, parsed.day)
+  // Every timezone's midnight is within 14 hours of UTC's.
+  let before = midnightUtc - 15 * HOUR
+  let from = midnightUtc + 15 * HOUR
+  while (from - before > 1) {
+    const middle = Math.floor((before + from) / 2)
+    if (calendarDay(middle, timeZone) >= date) from = middle
+    else before = middle
+  }
+  return from
+}
+
+/** The calendar day after `date` (YYYY-MM-DD), or undefined if `date` isn't one. */
+function nextDay(date: string) {
+  const parsed = parseCalendarDay(date)
+  if (!parsed) return undefined
+  const { year, month, day } = parsed
+  return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10)
+}
+
+/**
+ * The calendar days `from` through `to` (YYYY-MM-DD) in `timeZone`, as
+ * instants: `start` is the first of `from`, and `end` the first of the day
+ * after `to`, so the last day is whole, to its final millisecond, even when
+ * a clock change makes it 23 or 25 hours long. An end whose day is missing,
+ * or isn't a date, is left open.
+ */
+export function dayBounds(from: string | undefined, to: string | undefined, timeZone: string) {
+  const dayAfter = to ? nextDay(to) : undefined
+  return {
+    start: from ? startOfDay(from, timeZone) : undefined,
+    end: dayAfter ? startOfDay(dayAfter, timeZone) : undefined,
+  }
+}
+
+/** The full date and time, for a tooltip: "Dec 25, 2026, 11:59 PM PST". */
 export function formatFullDateTime(time: number, timeZone: string) {
   return dateTimeFormat('en-US', {
     timeZone,

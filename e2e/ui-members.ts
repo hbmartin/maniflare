@@ -82,6 +82,16 @@ const visitorAddresses = {
   // The sticky bet bar and two-answer rows on a phone (ui-market.spec.ts).
   'bar-author': '10.0.19.1',
   'bar-bettor': '10.0.19.2',
+  // Review fixes for #178–#182: Home keeps a Member's choices and focus
+  // (ui-home.spec.ts); the market's Rules draft, Liquidity, pinned toolbar
+  // and deferred tabs (ui-market.spec.ts).
+  'home-keep': '10.0.20.1',
+  'home-keep-maker': '10.0.20.2',
+  'rules-draft': '10.0.20.3',
+  'liquidity-closed': '10.0.20.4',
+  'pinned-author': '10.0.20.5',
+  'pinned-admin': '10.0.20.6',
+  'tabs-deferred': '10.0.20.7',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {

@@ -105,10 +105,12 @@ export const getChoiceChanceChart = (
 
 // The lines over part of the chart's span, as a zoomed chart shows them: each
 // starts at its chance when the window opens and ends at its chance when it
-// closes. A line with nothing in the window is left out.
+// closes. A line with nothing in the window is left out, as is one that ended
+// before it: an answer that settled earlier isn't in the window's legend.
 export const clipChanceLines = (lines: ChanceLine[], start: number, end: number) =>
   lines.flatMap((line) => {
     const { points } = line
+    if ((points.at(-1)?.x ?? -Infinity) < start) return []
     const opening = getStepValueAt(points, start)
     const inside = points.filter((p) => p.x > start && p.x <= end)
     const clipped = [...(opening === undefined ? [] : [{ x: start, y: opening }]), ...inside]

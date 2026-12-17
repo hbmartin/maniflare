@@ -156,7 +156,7 @@ export type MoneyRanking = 'bettingProfit' | 'totalGain'
 
 /**
  * Every ranked Member's live money, best first by `by`, each with its rank:
- * only Members with exactly the same figure share one (rankScores).
+ * only Members level to a millionth of a Mana share one (rankScores).
  */
 export async function getMoneyRanking(pg: SupabaseDirectClient, by: MoneyRanking) {
   const money = await getRankedMembersMoney(pg)

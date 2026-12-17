@@ -59,7 +59,7 @@ test('a result is the time its market resolved, in its label’s words', () => {
     [
       ['result-multi-40', 'Blue'],
       ['result-yes-30', 'Yes'],
-      ['result-cancelled-20', 'N/A'],
+      ['result-cancelled-20', ''],
     ]
   )
 })

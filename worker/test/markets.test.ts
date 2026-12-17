@@ -914,7 +914,7 @@ describe('markets', () => {
       ).toBe(0)
     })
 
-    it('deletes a Market resolved N/A', async () => {
+    it('deletes a cancelled Market', async () => {
       await json(await apiCall(alice, 'delete-market', { contractId: 'bin' }), 403)
       await json(await apiCall(alice, 'delete-market', { contractId: 'resolved' }))
       expect(await one(`select deleted from contracts where id = 'resolved'`)).toEqual({

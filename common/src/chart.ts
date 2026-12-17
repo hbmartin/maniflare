@@ -12,10 +12,14 @@ export type MultiBase64Points = { [answerId: string]: string }
 /** [x, y] */
 export type SerializedPoint = Readonly<[number, number]>
 
-// Encodes chart points compactly for page props. Node only (uses Buffer).
+// Encodes chart points compactly for page props, as base64url. With btoa,
+// not Node's Buffer: a browser bundle that names Buffer gets its polyfill.
 export function pointsToBase64(points: SerializedPoint[]) {
-  const floats = new Float64Array(points.flatMap((p) => [p[0], p[1]]))
-  return Buffer.from(floats.buffer).toString('base64url')
+  const bytes = new Uint8Array(new Float64Array(points.flatMap((p) => [p[0], p[1]])).buffer)
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
 export function base64toPoints(base64urlString: string) {

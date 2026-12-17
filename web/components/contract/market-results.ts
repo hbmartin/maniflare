@@ -70,7 +70,8 @@ function severalAnswersParts(contract: Contract): string[] | undefined {
   if (weights.length) {
     return sortBy(weights, ([, pct]) => -pct).map(([id, pct]) => {
       const answer = byId.get(id)
-      return `${answer ? answerName(answer) : 'An answer'} ${Math.round(pct)}%`
+      // A 99.6 / 0.4 split reads ">99% · <1%", never "100% · 0%".
+      return `${answer ? answerName(answer) : 'An answer'} ${formatChance(pct / 100)}`
     })
   }
   const yes = contract.answers.filter((a) => a.resolution === 'YES').map(answerName)
@@ -96,7 +97,8 @@ export function yourResult(
   metric: ContractMetric | undefined
 ): YourResult | undefined {
   if (!metric || !(metric.totalAmountInvested > 0)) return undefined
-  if (contract.resolution === 'CANCEL') return { kind: 'refunded', text: refundText(metric) }
+  if (contract.resolution === 'CANCEL')
+    return { kind: 'refunded', text: refundText(cancellationNet(metric)) }
   const shown = getMoneyNumber(metric.profit)
   return {
     kind: shown > 0 ? 'won' : shown < 0 ? 'lost' : 'even',
@@ -106,25 +108,32 @@ export function yourResult(
 }
 
 /**
- * What a cancellation settled, as it works it out: what the Member put in,
- * less what their sales already returned. That can be negative, when they
+ * What a Cancellation settled for a Member, as it works it out: what they put
+ * in, less what their sales already returned. That can be negative, when they
  * sold for more than they paid: then the difference was taken back.
  */
-function refundText(metric: ContractMetric) {
-  const net = metric.totalAmountInvested - (metric.totalAmountSold ?? 0)
-  // The direction comes from the amount settled, not the amount shown: Ṁ0.25
-  // back is a refund, though it rounds to Ṁ0.
-  if (net > REFUND_DUST) return `${refundAmount(net)} refunded`
-  if (net < -REFUND_DUST)
-    return `${refundAmount(-net)} taken back: your sales returned more than you paid`
-  return 'Nothing to refund: your sales returned what you paid'
+export const cancellationNet = (metric: ContractMetric) =>
+  (metric.totalAmountInvested ?? 0) - (metric.totalAmountSold ?? 0)
+
+/** A Cancellation's net, in words: "You got Ṁ12 back", or "Ṁ5 taken back: …". */
+export function refundText(net: number) {
+  // The direction comes from the amount settled: Ṁ0.25 back is still
+  // something back, and only float noise is nothing.
+  if (net > SETTLEMENT_DUST) return `You got ${settledAmount(net)} back`
+  if (net < -SETTLEMENT_DUST)
+    return `${settledAmount(-net)} taken back: your sales returned more than you paid`
+  return 'Nothing to give back: your sales returned what you paid'
 }
 
-// Below this a settlement is float noise, not a payment.
-const REFUND_DUST = 0.005
+/** Below this a settlement is float noise, not a payment. */
+export const SETTLEMENT_DUST = 0.005
 
-const refundAmount = (amount: number) =>
-  getMoneyNumber(amount) === 0 ? formatMoneyWithDecimals(amount) : formatMoney(amount)
+/**
+ * An amount a resolution paid or took back: under Ṁ1 to the cent, since
+ * whole mana would round Ṁ0.25 to Ṁ0 and Ṁ0.60 to Ṁ1.
+ */
+export const settledAmount = (amount: number) =>
+  Math.abs(amount) < 1 ? formatMoneyWithDecimals(amount) : formatMoney(amount)
 
 /** "bet YES on Blue at 45%": what the first caller did, and the Chance then. */
 export function firstCallerText(contract: Contract, caller: FirstCaller) {

@@ -34,11 +34,14 @@ export const nextInstanceMidnightMs = (now: Date, timeZone: string): number =>
 
 /**
  * Check if user can claim daily free loan (hasn't claimed since today's
- * midnight in the instance timezone).
+ * start in the instance timezone).
  */
-export const canClaimDailyFreeLoan = (lastClaimTime: number | null | undefined): boolean => {
+export const canClaimDailyFreeLoan = (
+  lastClaimTime: number | null | undefined,
+  now: Date = new Date()
+): boolean => {
   if (!lastClaimTime) return true
-  return new Date(lastClaimTime) < getInstanceMidnight()
+  return new Date(lastClaimTime) < getInstanceMidnight(now)
 }
 
 /**

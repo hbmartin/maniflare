@@ -23,8 +23,8 @@ test('a multiple-choice Position names its one answer, or counts several', () =>
   )
 })
 
-test('a resolved Market gives the result, or the refund of a cancel', () => {
+test('a resolved Market gives the result, or says a Cancellation undid the bets', () => {
   assert.equal(resultWords({ value: 150, profit: 50 }, false), 'Your result +Ṁ50')
   assert.equal(resultWords({ value: 0, profit: -10 }, false), 'Your result −Ṁ10')
-  assert.equal(resultWords({ value: 100, profit: 0 }, true), 'Your bets were refunded')
+  assert.equal(resultWords({ value: 100, profit: 0 }, true), 'Your bets were cancelled')
 })

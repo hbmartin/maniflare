@@ -1,4 +1,4 @@
-import { groupBy, orderBy } from 'lodash'
+import { groupBy, max, orderBy } from 'lodash'
 
 import type { APIParams, APIResponse } from 'common/api/schema'
 import type { Bet } from 'common/bet'
@@ -7,7 +7,8 @@ import type { Contract } from 'common/contract'
 
 // Club activity: bets, comments, new markets and results, grouped by market.
 // The page reads it from get-site-activity, and counts what arrives live
-// behind an "N new" pill instead of moving the list.
+// behind an "N new" pill instead of moving the list. Broadcasts only say when
+// to ask: the server decides what's new, by the rules it reads the page with.
 
 export const ACTIVITY_FILTERS = [
   { value: 'all', label: 'All' },
@@ -143,27 +144,23 @@ export function groupByMarket(items: ActivityItem[], known: Record<string, Contr
   return orderBy(groups, (g) => g.items[0].time, 'desc')
 }
 
-/** What the page shows: the scope new items are counted against. */
+/** What the page shows, as far as the page itself can tell. */
 type ActivityScope = {
   types: ActivityType[]
-  /** Only these markets count (following, or a topic); all when undefined. */
-  contractIds?: Set<string>
-  /** With "Markets I follow": the Member, whose new markets they follow. */
-  followerId?: string
   blockedUserIds: string[]
   blockedContractIds: string[]
 }
 
 /**
- * The keys of the items a broadcast adds to `scope`, as activityItems would
- * key them: what the "N new" pill counts.
+ * The keys of the items a broadcast may add to `scope`, as activityItems
+ * would key them. Only a pre-filter for asking the server: it also applies
+ * the topic, follows, blocked topics, hidden and noisy comments, and unlisted
+ * and cancelled markets, which a broadcast doesn't tell.
  */
 export function broadcastItemKeys(topic: string, data: any, scope: ActivityScope): string[] {
-  const { types, contractIds, followerId, blockedUserIds, blockedContractIds } = scope
+  const { types, blockedUserIds, blockedContractIds } = scope
   const shows = (contractId: string, userId: string | undefined) =>
-    !blockedContractIds.includes(contractId) &&
-    !(userId && blockedUserIds.includes(userId)) &&
-    (!contractIds || contractIds.has(contractId))
+    !blockedContractIds.includes(contractId) && !(userId && blockedUserIds.includes(userId))
 
   switch (topic) {
     case 'global/new-bet': {
@@ -186,12 +183,7 @@ export function broadcastItemKeys(topic: string, data: any, scope: ActivityScope
     case 'global/new-contract': {
       const contract = data?.contract as Contract | undefined
       if (!types.includes('markets') || !contract) return []
-      const following = !!followerId && contract.creatorId === followerId
-      const visible =
-        !blockedContractIds.includes(contract.id) &&
-        !blockedUserIds.includes(contract.creatorId) &&
-        (!contractIds || following)
-      return visible ? [`market-${contract.id}`] : []
+      return shows(contract.id, contract.creatorId) ? [`market-${contract.id}`] : []
     }
     case 'global/updated-contract': {
       const contract = data?.contract as Partial<Contract> & { id: string }
@@ -204,31 +196,22 @@ export function broadcastItemKeys(topic: string, data: any, scope: ActivityScope
 }
 
 /**
- * Whether a broadcast may add items the page can't count by itself: when
- * the page is scoped (a topic, or Markets I follow), an item on a market it
- * doesn't list may still belong, and only the server knows the market's
- * topics and follows. The page asks it, by reading its first page again.
+ * The keys of a fresh first page's items that arrived since the page loaded:
+ * newer than the newest item it shows, or as new and not shown (two can share
+ * a millisecond). An older item the fresh page reaches
+ * only because a shown one was hidden isn't news. Items on markets the fresh
+ * page doesn't know are left out, as the list leaves them out.
  */
-export function broadcastNeedsCheck(topic: string, data: any, scope: ActivityScope): boolean {
-  if (!scope.contractIds) return false
-  const counted = new Set(broadcastItemKeys(topic, data, scope))
-  const anywhere = broadcastItemKeys(topic, data, {
-    ...scope,
-    contractIds: undefined,
-    followerId: undefined,
-  })
-  return anywhere.some((key) => !counted.has(key))
-}
-
-/**
- * The keys of a fresh first page's items that the page doesn't show: what
- * arrived since it loaded, in its scope. Items on markets the fresh page
- * doesn't know are left out, as the list leaves them out.
- */
-export function newItemKeys(fresh: ActivityPage, shown: Set<string>): string[] {
+export function newItemKeys(fresh: ActivityPage, shown: ActivityItem[]): string[] {
+  const newest = max(shown.map((item) => item.time)) ?? -Infinity
+  const shownKeys = new Set(shown.map((item) => item.key))
   const known = contractsById(fresh)
   return activityItems(fresh)
-    .filter((item) => known[item.contractId] && !shown.has(item.key))
+    .filter(
+      (item) =>
+        known[item.contractId] &&
+        (item.time > newest || (item.time === newest && !shownKeys.has(item.key)))
+    )
     .map((item) => item.key)
 }
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type RefObject, useEffect, useState } from 'react'
 import { toast } from 'react-hot-toast'
 
 import { MAX_DESCRIPTION_LENGTH, type Contract } from 'common/contract'
@@ -9,14 +9,23 @@ import { Row } from '../layout/row'
 
 export function DescriptionEditor({
   contract,
+  draft,
   onClose,
 }: {
   contract: Contract
+  /**
+   * Where the unsaved text is kept, outside this editor: the market page
+   * remounts its overview when the market closes, and the edit must survive.
+   */
+  draft: RefObject<string | undefined>
   onClose: () => void
 }) {
   const [saving, setSaving] = useState(false)
-  const composer = usePlainTextComposer({ defaultValue: contract.description })
+  const composer = usePlainTextComposer({ defaultValue: draft.current ?? contract.description })
   const tooLong = composer.value.length > MAX_DESCRIPTION_LENGTH
+  useEffect(() => {
+    draft.current = composer.value
+  }, [draft, composer.value])
 
   async function save() {
     if (saving || tooLong) return

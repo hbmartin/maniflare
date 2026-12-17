@@ -15,6 +15,7 @@ import { groupBy, keyBy, mapValues, sortBy, sumBy, uniqBy } from 'lodash'
 import { memo, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { ParentFeedComment } from 'web/components/comments/comment'
 import { ContractCommentInput } from './market-editors'
+import { commentDraftKey } from 'web/components/composer/draft-keys'
 import { FeedCommentThread } from 'web/components/comments/comment-thread'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
@@ -376,7 +377,7 @@ export const CommentsTabContent = memo(function CommentsTabContent(props: {
   )
 })
 
-// Mount the rich editor on first interaction. Existing drafts and replies open
+// Mount the composer on first interaction. Existing drafts and replies open
 // directly, so coming back to a market never hides an unfinished comment.
 function DiscussionComposer(props: {
   contract: Contract
@@ -393,13 +394,14 @@ function DiscussionComposer(props: {
   // Clearing the answer or trade you're replying to keeps what you've typed
   // open. Posting clears the reply too, and closes the box.
   const [keptOpen, setKeptOpen] = useState(false)
-  const [draft] = usePersistentLocalState<unknown>(undefined, `text comment ${contract.id}comment `)
+  const [draft] = usePersistentLocalState<unknown>(undefined, commentDraftKey(contract.id))
+  const hasDraft = typeof draft === 'string' && draft.trim() !== ''
   if (user?.isBannedFromPosting) return null
   if (isBlocked(privateUser, contract.creatorId))
     return (
       <p className="text-ink-600 mb-3 text-sm">Commenting is unavailable because of a block.</p>
     )
-  if (active || keptOpen || replyTo || draft)
+  if (active || keptOpen || replyTo || hasDraft)
     return (
       <ContractCommentInput
         // eslint-disable-next-line jsx-a11y/no-autofocus -- the member selected the composer

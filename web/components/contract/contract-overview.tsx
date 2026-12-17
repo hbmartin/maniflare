@@ -39,7 +39,6 @@ import {
   BinaryMultiAnswersPanel,
   versusOutcome,
 } from 'web/components/answers/binary-multi-answers-panel'
-import { NumberDistributionChart, NumericBetPanel } from 'web/components/answers/numeric-bet-panel'
 import {
   BinaryResolutionOrChance,
   MultiDateResolutionOrExpectation,
@@ -54,13 +53,7 @@ import { useAnnotateChartTools } from 'web/hooks/use-chart-annotations'
 import { useUser } from 'web/hooks/use-user'
 import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 import { createValueStore } from 'web/hooks/use-value-store'
-import {
-  AnswersResolvePanel,
-  IndependentAnswersResolvePanel,
-  IndependentAnswersUnresolvePanel,
-} from '../answers/answer-resolve-panel'
 import { AnswersPanel } from '../answers/answers-panel'
-import { BuyPanel } from '../bet/bet-panel'
 import { NextMarketPrompt } from '../bet/next-market-prompt'
 
 import { ChartAnnotations, EditChartAnnotationsButton } from '../charts/chart-annotations'
@@ -75,12 +68,36 @@ import { PollPanel } from '../poll/poll-panel'
 import { AlertBox } from '../widgets/alert-box'
 import { GradientContainer } from '../widgets/gradient-container'
 import { ChanceRoll } from '../motion/chance-roll'
-import { BetDialog, MultiBetDialog } from '../bet/bet-dialog'
+import {
+  LazyBetDialog,
+  LazyMultiBetDialog,
+  preloadBetDialog,
+  preloadBetDialogProps,
+} from '../bet/lazy-bet-dialog'
 import { StickyBetBar } from './sticky-bet-bar'
 import { isAdminOrMod } from 'common/user'
 
 // The other kinds of market draw their charts with d3, which comes in its own
 // chunk once one of them is shown rather than with every market page.
+// Only some markets show these, or only once asked: a number market's bet
+// panel, the inline bet panel of a stonk or pseudo-numeric market, and the
+// resolve panels. Each loads with the market that shows it.
+const NumericBetPanel = dynamic(() =>
+  import('web/components/answers/numeric-bet-panel').then((m) => m.NumericBetPanel)
+)
+const NumberDistributionChart = dynamic(() =>
+  import('web/components/answers/numeric-bet-panel').then((m) => m.NumberDistributionChart)
+)
+const BuyPanel = dynamic(() => import('../bet/bet-panel').then((m) => m.BuyPanel))
+const AnswersResolvePanel = dynamic(() =>
+  import('../answers/answer-resolve-panel').then((m) => m.AnswersResolvePanel)
+)
+const IndependentAnswersResolvePanel = dynamic(() =>
+  import('../answers/answer-resolve-panel').then((m) => m.IndependentAnswersResolvePanel)
+)
+const IndependentAnswersUnresolvePanel = dynamic(() =>
+  import('../answers/answer-resolve-panel').then((m) => m.IndependentAnswersUnresolvePanel)
+)
 const NumberContractChart = dynamic(
   () => import('../charts/contract/number').then((m) => m.NumberContractChart),
   { ssr: false }
@@ -406,6 +423,7 @@ function BinaryOverview(props: BinaryOverviewProps) {
               aria-haspopup="dialog"
               className="motion-press flex-1 rounded-xl bg-teal-700 px-3 py-3 text-lg font-semibold text-white hover:bg-teal-800 dark:text-teal-50"
               onClick={() => setBetting({ outcome: 'YES', from: 'bet panel' })}
+              {...preloadBetDialogProps}
             >
               Bet YES
             </button>
@@ -414,11 +432,12 @@ function BinaryOverview(props: BinaryOverviewProps) {
               aria-haspopup="dialog"
               className="motion-press flex-1 rounded-xl bg-scarlet-700 px-3 py-3 text-lg font-semibold text-white hover:bg-scarlet-800 dark:text-scarlet-50"
               onClick={() => setBetting({ outcome: 'NO', from: 'bet panel' })}
+              {...preloadBetDialogProps}
             >
               Bet NO
             </button>
             {betting && (
-              <BetDialog
+              <LazyBetDialog
                 contract={contract}
                 initialOutcome={betting.outcome}
                 trackingLocation={betting.from}
@@ -433,7 +452,7 @@ function BinaryOverview(props: BinaryOverviewProps) {
       </div>
       <StickyBetBar
         watched={inline}
-        enabled={canBet && !contract.isResolved && !betting && !props.hideBetBar}
+        enabled={canBet && !contract.isResolved && !props.hideBetBar}
         chance={
           <>
             <span className="text-primary-700 text-2xl font-bold tabular-nums">{chance}</span>{' '}
@@ -442,12 +461,14 @@ function BinaryOverview(props: BinaryOverviewProps) {
         }
         options={[
           {
+            id: 'YES',
             name: 'Bet YES',
             label: 'Bet YES',
             className: 'bg-teal-700 text-white dark:text-teal-50',
             onClick: () => setBetting({ outcome: 'YES', from: 'sticky bet bar' }),
           },
           {
+            id: 'NO',
             name: 'Bet NO',
             label: 'Bet NO',
             className: 'bg-scarlet-700 text-white dark:text-scarlet-50',
@@ -1005,11 +1026,12 @@ const BinaryChoiceOverview = (
           <BinaryMultiAnswersPanel
             contract={contract}
             onBet={(outcome) => setBetting({ outcome, from: 'answer rows' })}
+            preloadBet={preloadBetDialog}
           />
         </div>
       )}
       {betting && (
-        <MultiBetDialog
+        <LazyMultiBetDialog
           contract={contract}
           initialOutcome={betting.outcome}
           trackingLocation={betting.from}
@@ -1021,12 +1043,13 @@ const BinaryChoiceOverview = (
       )}
       <StickyBetBar
         watched={inline}
-        enabled={canBet && !contract.isResolved && !betting && !props.hideBetBar}
+        enabled={canBet && !contract.isResolved && !props.hideBetBar}
         chance={null}
         options={contract.answers.map((answer) => {
           const outcome = versusOutcome(contract, answer)
           const chance = formatPercent(answer.prob)
           return {
+            id: answer.id,
             name: `Bet on ${answer.text}, ${chance}`,
             label: (
               <>

@@ -219,4 +219,6 @@ test('lines clipped to a window open at their chance then and close at its edge'
   ])
   // A line that starts after the window has nothing in it.
   assert.deepEqual(clipChanceLines([{ ...line, points: [{ x: 40, y: 0.2 }] }], 15, 25), [])
+  // Nor does one that ended before it, like an answer that settled earlier.
+  assert.deepEqual(clipChanceLines([{ ...line, points: line.points.slice(0, 2) }], 15, 25), [])
 })

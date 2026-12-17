@@ -210,7 +210,7 @@ function PositionDetails({ position, userId }: { position: Position; userId: str
         {sold > 0 && <Value name="Sold for" amount={sold} />}
         {status !== 'sold' && (
           <Value
-            name={open ? 'Value now' : status === 'cancelled' ? 'Refund' : 'Payout'}
+            name={open ? 'Value now' : status === 'cancelled' ? 'Got back' : 'Payout'}
             amount={payout}
             signed={status === 'cancelled'}
           />

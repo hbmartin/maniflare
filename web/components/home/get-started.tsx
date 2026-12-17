@@ -26,12 +26,15 @@ const STEPS: Record<StepKey, { title: string; hint: string; href?: string }> = {
 
 /**
  * The Get started checklist: a new Member's first steps, with the quest
- * bonus for creating a market. It shows open until every step is done; the
- * Member can fold it to one row that names the next step, or dismiss it.
+ * bonus for creating a market. Until every step is done it shows open on
+ * wider screens and folded to one row, naming the next step, on a phone,
+ * where the markets below come first. The Member can fold or open it, which
+ * holds on every screen, or dismiss it.
  */
 export function GetStarted(props: {
   steps: Step[]
-  folded: boolean
+  /** As the Member chose; unset, the width decides, in CSS. */
+  folded: boolean | undefined
   onFold: (folded: boolean) => void
   onDismiss: () => void
 }) {
@@ -40,6 +43,11 @@ export function GetStarted(props: {
   const next = steps.find((step) => !step.done)
   const fresh = useFreshChecks(steps)
   const listId = useId()
+  // With no choice, the server can't know the width: CSS folds it below
+  // `sm`, and once hydrated the button says which it is.
+  const byWidth = folded === undefined
+  const wide = useIsWide(byWidth)
+  const expanded = byWidth ? !!wide : !folded
   return (
     <section
       aria-labelledby="get-started-title"
@@ -49,9 +57,9 @@ export function GetStarted(props: {
         <h2 className={clsx(SECTION_HEADING_CLASS, 'min-w-0 flex-1')}>
           <button
             type="button"
-            aria-expanded={!folded}
+            aria-expanded={expanded}
             aria-controls={listId}
-            onClick={() => onFold(!folded)}
+            onClick={() => onFold(expanded)}
             className="flex min-h-11 w-full min-w-0 items-center gap-x-2 text-left"
           >
             <span id="get-started-title" className="shrink-0">
@@ -60,29 +68,44 @@ export function GetStarted(props: {
             <span className="text-ink-600 shrink-0 text-sm font-normal tabular-nums">
               {done} of {steps.length} done
             </span>
-            {folded && next && (
-              <span className="text-ink-600 min-w-0 truncate text-sm font-normal">
+            {folded !== false && next && (
+              <span
+                className={clsx(
+                  'text-ink-600 min-w-0 truncate text-sm font-normal',
+                  byWidth && 'sm:hidden'
+                )}
+              >
                 · Next: {STEPS[next.key].title.toLowerCase()}
               </span>
             )}
             <ChevronDownIcon
               aria-hidden
-              className={clsx('text-ink-600 ml-auto h-5 w-5 shrink-0', !folded && 'rotate-180')}
+              className={clsx(
+                'text-ink-600 ml-auto h-5 w-5 shrink-0',
+                byWidth ? 'sm:rotate-180' : !folded && 'rotate-180'
+              )}
             />
           </button>
         </h2>
-        {!folded && (
+        {folded !== true && (
           <button
             type="button"
             onClick={onDismiss}
             aria-label="Dismiss get started"
-            className="text-primary-700 min-h-11 shrink-0 text-sm font-semibold"
+            className={clsx(
+              'text-primary-700 min-h-11 shrink-0 text-sm font-semibold',
+              byWidth && 'max-sm:hidden'
+            )}
           >
             Dismiss
           </button>
         )}
       </div>
-      <ol id={listId} hidden={folded} className="grid gap-x-6 pb-2 sm:grid-cols-2">
+      <ol
+        id={listId}
+        hidden={folded === true}
+        className={clsx('grid gap-x-6 pb-2 sm:grid-cols-2', byWidth && 'max-sm:hidden')}
+      >
         {steps.map(({ key, done }) => {
           const { title, hint, href } = STEPS[key]
           return (
@@ -127,6 +150,23 @@ export function GetStarted(props: {
 }
 
 const NO_STEPS: StepKey[] = []
+
+// Tailwind's `sm`: from here up an unchosen checklist shows open.
+const WIDE_QUERY = '(min-width: 640px)'
+
+/** Whether the screen is `sm` or wider, once hydrated; undefined before. */
+function useIsWide(enabled: boolean) {
+  const [wide, setWide] = useState<boolean>()
+  useEffect(() => {
+    if (!enabled) return
+    const query = window.matchMedia(WIDE_QUERY)
+    const update = () => setWide(query.matches)
+    update()
+    query.addEventListener?.('change', update)
+    return () => query.removeEventListener?.('change', update)
+  }, [enabled])
+  return wide
+}
 
 /**
  * Which done steps are fresh: done since this browser last showed the

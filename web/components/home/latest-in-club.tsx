@@ -101,7 +101,9 @@ function Item({ item }: { item: LatestItem }) {
       : item.kind === 'market'
         ? 'created'
         : item.kind === 'result'
-          ? 'resolved'
+          ? contract.resolution === 'CANCEL'
+            ? 'cancelled'
+            : 'resolved'
           : betWords(item.bet.amount, contract.outcomeType === 'BINARY' ? item.bet.outcome : '')
   return (
     <>
@@ -120,7 +122,7 @@ function Item({ item }: { item: LatestItem }) {
         >
           {contract.question}
         </Link>
-        {item.kind === 'result' && <> {item.outcome}</>}
+        {item.kind === 'result' && item.outcome && <> {item.outcome}</>}
         <span className="text-ink-600">
           {' · '}
           <TimeText time={item.time} />

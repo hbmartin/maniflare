@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   HOME_CEILING_KIB,
   ROUTE_CEILING_KIB,
+  WARMUP_CEILING_KIB,
   measureRoutes,
   overBudget,
 } from './check-client-budget.mjs'
@@ -57,5 +58,11 @@ describe('overBudget', () => {
       expect.stringMatching(/^\/: .* over Home's/),
       expect.stringMatching(/^\/admin: adds .* over the/),
     ])
+  })
+})
+
+describe('the ceilings', () => {
+  it("hold Home's warmup of the market page to what that route may add", () => {
+    expect(WARMUP_CEILING_KIB).toBeLessThanOrEqual(ROUTE_CEILING_KIB)
   })
 })
