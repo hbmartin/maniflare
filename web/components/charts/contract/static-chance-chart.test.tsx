@@ -9,7 +9,12 @@ import { setInstanceTimezoneSource } from 'common/instance-timezone'
 import { formatPercent } from 'common/util/format'
 import { DateContext } from 'web/lib/member-timezone'
 import { getAnswerColor } from './answer-colors'
-import { getBinaryChanceChart, getChoiceChanceChart, getStepPath } from './chance-lines'
+import {
+  clipChanceLines,
+  getBinaryChanceChart,
+  getChoiceChanceChart,
+  getStepPath,
+} from './chance-lines'
 import { StaticMarketChart } from './static-chance-chart'
 
 const opened = Date.parse('2027-01-01T08:00:00Z')
@@ -167,4 +172,51 @@ test('an answer without a line yet is left for the drawn chart to fetch', () => 
     lines.map((l) => l.id),
     ['a']
   )
+})
+
+test('an answer sharing an earlier answer’s colour is drawn dashed, line and swatch', () => {
+  const answers = [answer('a', 0, 0.4), answer('i', 8, 0.3), answer('b', 1, 0.3)]
+  const contract = choice(answers)
+  const history = Object.fromEntries(answers.map((a) => [a.id, [{ x: opened, y: 0.33 }]]))
+  const { lines } = getChoiceChanceChart(contract, history, ['a', 'b', 'i'], renderedAt)
+  assert.deepEqual(
+    lines.map((l) => [l.id, !!l.dashed]),
+    [
+      ['a', false],
+      ['b', false],
+      ['i', true],
+    ]
+  )
+  assert.equal(lines[2].color, lines[0].color)
+  const html = render(<StaticMarketChart contract={contract} points={history} />)
+  assert.match(html, /stroke-dasharray="6 4"[^>]*data-line="i"/)
+  assert.doesNotMatch(html, /stroke-dasharray="6 4"[^>]*data-line="a"/)
+  assert.equal(html.match(/data-swatch="dashed"/g)?.length, 1)
+})
+
+test('the chart’s first and last dates carry their exact time', () => {
+  const html = render(<StaticMarketChart contract={binary()} points={[]} />)
+  assert.match(html, /<time dateTime="2027-01-01T08:00:00.000Z" title="Jan 1, 2027, 12:00 AM PST">/)
+})
+
+test('lines clipped to a window open at their chance then and close at its edge', () => {
+  const line = {
+    id: 'a',
+    label: 'A',
+    color: 'red',
+    points: [
+      { x: 0, y: 0.5 },
+      { x: 10, y: 0.6 },
+      { x: 20, y: 0.7 },
+      { x: 30, y: 0.8 },
+    ],
+  }
+  const [clipped] = clipChanceLines([line], 15, 25)
+  assert.deepEqual(clipped.points, [
+    { x: 15, y: 0.6 },
+    { x: 20, y: 0.7 },
+    { x: 25, y: 0.7 },
+  ])
+  // A line that starts after the window has nothing in it.
+  assert.deepEqual(clipChanceLines([{ ...line, points: [{ x: 40, y: 0.2 }] }], 15, 25), [])
 })

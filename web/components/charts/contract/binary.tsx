@@ -2,7 +2,7 @@ import { scaleLinear, scaleTime } from 'd3-scale'
 import { first, last, maxBy, minBy } from 'lodash'
 import { useMemo } from 'react'
 
-import { getProbability } from 'common/calculate'
+import { getDisplayProbability } from 'common/calculate'
 import { ChartPosition } from 'common/chart-position'
 import { BinaryContract } from 'common/contract'
 import { YES_GRAPH_COLOR } from 'common/envs/constants'
@@ -80,7 +80,9 @@ export const BinaryContractChart = (props: {
 
   const start = startTime ?? Math.min(first(betPoints)?.x ?? Infinity, contract.createdTime)
   const end = getEndDate(contract)
-  const endP = getProbability(contract as BinaryContract)
+  // Where the line ends: the chance now, or what the market resolved to, as
+  // the server-rendered line and the page's headline show.
+  const endP = getDisplayProbability(contract as BinaryContract)
   const stringifiedBetPoints = JSON.stringify(betPoints)
 
   const now = useMemo(() => Date.now(), [stringifiedBetPoints, endP])

@@ -8,7 +8,7 @@ import { ChartAnnotation } from 'common/chart-annotation'
 import { buildArray } from 'common/util/array'
 
 import { scaleLinear, scaleTime } from 'd3-scale'
-import { last, pick, sortBy } from 'lodash'
+import { last, mapValues, pick, sortBy } from 'lodash'
 import { useMemo } from 'react'
 import { Row } from 'web/components/layout/row'
 import { MultiValueHistoryChart } from '../svg-charts'
@@ -16,7 +16,7 @@ import { formatDateInRange, formatPct, PointerMode, TooltipProps } from '../help
 import { getEndDate, getRightmostVisibleDate } from '../chart-zoom'
 import type { ZoomParams } from '../chart-zoom'
 import { GRAPH_Y_DIVISOR } from 'web/components/charts/contract/chart-constants'
-import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
+import { getAnswerColor, getDashedAnswerIds } from 'web/components/charts/contract/answer-colors'
 
 const getAnswers = (contract: MultiContract) => {
   const { answers, outcomeType } = contract
@@ -123,7 +123,12 @@ export const ChoiceContractChart = (props: {
   const chosenAnswerIds = buildArray(selectedAnswerIds, highlightAnswerId)
   const chosenKey = chosenAnswerIds.join(',')
 
-  const graphedData = useMemo(() => pick(data, chosenAnswerIds), [data, chosenKey])
+  // Lines drawn together in one colour: the later answer's is dashed.
+  const graphedData = useMemo(() => {
+    const picked = pick(data, chosenAnswerIds)
+    const dashed = getDashedAnswerIds(answers.filter((a) => a.id in picked))
+    return mapValues(picked, (line, id) => ({ ...line, dashed: dashed.has(id) }))
+  }, [data, chosenKey, answers])
 
   // What is on screen, in milliseconds, when the chart can be zoomed.
   const viewDomain = zoomParams?.viewXScale.domain()
