@@ -192,7 +192,7 @@ function MarketValue({
               strokeDasharray={100 * probability + ' 100'}
             />
           </svg>
-          <span className="sr-only">Yes probability </span>
+          <span className="sr-only">Chance of Yes </span>
           <span className={clsx(formatPercent(probability).length > 4 && 'text-base')}>
             {formatPercent(probability)}
           </span>

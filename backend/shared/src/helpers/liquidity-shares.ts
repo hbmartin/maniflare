@@ -17,6 +17,7 @@ import {
 } from 'common/contract'
 import { getNewLiquidityProvision } from 'common/add-liquidity'
 import { DRIZZLE_PRICE_WINDOW_MS } from 'common/liquidity-drizzle'
+import { formatMoney } from 'common/util/format'
 import {
   getJointPending,
   getLiquidityPoolsAndBuckets,
@@ -141,11 +142,14 @@ export const getNewAnswerLiquidityIssue = async (
   const poolValue =
     getCpmmMultiSumToOneShareIssueValue(market.pools.answers, jointPending, visitedByAnswer) - cost
   if (!(Number.isFinite(poolValue) && poolValue > 0))
-    throw new APIError(500, `Market ${contractId}'s pools have no value to price liquidity at`)
+    throw new APIError(500, `Market ${contractId} has no value to issue liquidity shares against`)
 
   const issue = getLiquidityIssue(liquidities, userId, cost, poolValue)
   if (!Number.isFinite(issue.shares))
-    throw new APIError(500, `Liquidity of ${cost} can't be issued shares in market ${contractId}`)
+    throw new APIError(
+      500,
+      `Liquidity of ${formatMoney(cost)} can't be issued shares in market ${contractId}`
+    )
   return issue
 }
 

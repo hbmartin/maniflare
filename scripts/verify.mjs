@@ -136,6 +136,9 @@ export function affectedPlan(files, exists = (file) => existsSync(path.join(root
     if (changedSources.length)
       add('lint:mechanical', 'mechanical ESLint rules on changed sources', ...changedSources)
   }
+  const wordRules = ['GLOSSARY.md', 'scripts/ui-words-allowlist.json', 'scripts/check-ui-words.mjs']
+  if (web || files.some((file) => wordRules.includes(file)))
+    add('check:ui-words', 'interface text uses the glossary terms')
   if (worker || scheduler || shared || changes.includes('backend/api/src/coordinator.ts'))
     add('lint:typed', 'checks scoped Worker or backend promises')
   if (files.length) add('format:check', 'check formatting')

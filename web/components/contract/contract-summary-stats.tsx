@@ -2,13 +2,13 @@ import { ClockIcon } from '@heroicons/react/outline'
 import clsx from 'clsx'
 
 import { Contract, NO_CLOSE_TIME_TYPES } from 'common/contract'
-import { instanceTimezone } from 'common/instance-timezone'
 import { maybePluralize, shortFormatNumber } from 'common/util/format'
-import { dateTimeFormat } from 'common/util/intl'
 import { DAY_MS } from 'common/util/time'
+import { DateTime } from 'web/components/widgets/date-time'
 import { InfoTip } from 'web/components/widgets/info-tip'
 import { isBlocked, usePrivateUser, useUser } from 'web/hooks/use-user'
 import { BountyLeft } from './bountied-question'
+import { DeadlineText } from 'web/components/widgets/countdown'
 import { ReactButton } from './react-button'
 
 export function ContractSummaryStats(props: { contract: Contract; isClosed: boolean }) {
@@ -20,14 +20,6 @@ export function ContractSummaryStats(props: { contract: Contract; isClosed: bool
     !closeTime ||
     (NO_CLOSE_TIME_TYPES.includes(outcomeType) &&
       closeTime - contract.createdTime > 900 * 365 * DAY_MS)
-  const time = isResolved ? resolutionTime : neverCloses ? undefined : closeTime
-  const label = isResolved
-    ? 'Resolved'
-    : neverCloses
-      ? 'No deadline'
-      : isClosed
-        ? 'Closed'
-        : 'Closes'
   return (
     <>
       {outcomeType === 'BOUNTIED_QUESTION' ? (
@@ -39,7 +31,7 @@ export function ContractSummaryStats(props: { contract: Contract; isClosed: bool
             {maybePluralize(outcomeType === 'POLL' ? 'voter' : 'trader', uniqueBettorCount)}
             {outcomeType !== 'POLL' && (
               <InfoTip title="Traders">
-                Each person who has traded on this market counts once, even if they placed several
+                Each member who has bet on this market counts once, even if they placed several
                 bets.
               </InfoTip>
             )}
@@ -48,9 +40,17 @@ export function ContractSummaryStats(props: { contract: Contract; isClosed: bool
       )}
       <div className="order-last flex w-full flex-wrap items-center gap-x-1.5 gap-y-1 sm:order-0 sm:w-auto">
         <ClockIcon className="h-4 w-4 shrink-0" aria-hidden />
-        <span className={clsx(isClosed && !isResolved && 'font-semibold')}>{label}</span>
-        {time != null && (
-          <time dateTime={new Date(time).toISOString()}>{formatMarketDeadline(time)}</time>
+        {isResolved ? (
+          <span>Resolved {resolutionTime != null && <DateTime time={resolutionTime} />}</span>
+        ) : neverCloses || !closeTime ? (
+          <span>No deadline</span>
+        ) : (
+          <DeadlineText
+            time={closeTime}
+            verbs={['Closes', 'Closed']}
+            withTime
+            className={clsx(isClosed && 'font-semibold')}
+          />
         )}
       </div>
       {!isBlocked(privateUser, contract.creatorId) && (
@@ -73,14 +73,3 @@ export function ContractSummaryStats(props: { contract: Contract; isClosed: bool
     </>
   )
 }
-
-const formatMarketDeadline = (time: number) =>
-  dateTimeFormat('en-US', {
-    timeZone: instanceTimezone(),
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  }).format(time)

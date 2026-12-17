@@ -5,7 +5,6 @@ import { ResolveConfirmationButton } from './buttons/confirmation-button'
 import { PseudoNumericContract } from 'common/contract'
 import { APIError, api } from 'web/lib/api/api'
 import { getPseudoProbability } from 'common/pseudo-numeric'
-import { BETTORS } from 'common/user'
 import { Button } from './buttons/button'
 import { AmountInput } from './widgets/amount-input'
 import { ResolutionExplainer, ResolveHeader } from './resolution-panel'
@@ -103,10 +102,10 @@ export function NumericResolutionPanel(props: {
         <div className="flex items-center gap-2 text-sm">
           {
             outcomeMode === 'CANCEL' ? (
-              <>Cancel all trades and return mana back to {BETTORS}.</>
+              <>Cancel all bets and refund the mana members spent.</>
             ) : outcomeMode === 'NUMBER' ? (
               <>
-                Pay out {BETTORS} who brought the market closer to the correct value.
+                Pay out members who brought the market closer to the correct value.
                 <AmountInput
                   amount={value}
                   onChangeAmount={setValue}

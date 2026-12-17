@@ -28,7 +28,7 @@ export const leaveReview: APIHandler<'leave-review'> = onlyUsersWhoCanPerformAct
 
     const reviewer = await getUser(auth.uid, pg)
     if (!reviewer) {
-      throw new APIError(404, `No user found with id ${auth.uid}`)
+      throw new APIError(404, "We couldn't find you. Sign in again.")
     }
 
     const existingReview = await pg.oneOrNone(

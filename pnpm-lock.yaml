@@ -156,9 +156,6 @@ importers:
 
   client-common:
     dependencies:
-      dayjs:
-        specifier: 1.11.4
-        version: 1.11.4
       lodash:
         specifier: 4.17.21
         version: 4.17.21

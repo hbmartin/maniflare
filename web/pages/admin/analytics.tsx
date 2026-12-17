@@ -34,7 +34,7 @@ import { withServerApi } from 'web/lib/api/server-api'
 
 export const getServerSideProps = withServerApi(async (_ctx, api) => {
   const user = await api('me', {})
-  if (user.role !== 'admin') return { redirect: { destination: '/home', permanent: false } }
+  if (user.role !== 'admin') return { redirect: { destination: '/', permanent: false } }
   return { props: { auth: user } }
 })
 
@@ -94,7 +94,7 @@ function Report(props: { report: Extract<AnalyticsReport, { available: true }>; 
     <>
       {report.sampled && (
         <p className="text-ink-600 text-sm" role="note">
-          Analytics Engine kept a sample of this period's points, so these counts are estimates.{' '}
+          Analytics Engine kept a sample of this period's data, so these counts are estimates.{' '}
           {member
             ? "Some of this member's activity may be missing."
             : 'Members with little activity may be missing from member counts.'}

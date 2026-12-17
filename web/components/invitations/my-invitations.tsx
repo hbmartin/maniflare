@@ -6,10 +6,12 @@ import {
   type Invitation,
   type InvitationNomination,
 } from 'common/invitation'
+import { formatDeadline } from 'common/util/dates'
 import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { api } from 'web/lib/api/api'
+import { useMemberTimezone } from 'web/lib/member-timezone'
 import { deliveryMessage, retryAtFrom } from './delivery-message'
 import { useRowAction } from './use-row-action'
 
@@ -72,13 +74,14 @@ function MyInvitationRow(props: {
   const { invitation, canResend, onChange } = props
   const status = invitationStatus(invitation)
   const { busy, message, act } = useRowAction(onChange)
+  const timeZone = useMemberTimezone()
   const resend = () =>
     act(async () => {
       try {
         return deliveryMessage(await api('resend-my-invitation', { id: invitation.id }))
       } catch (error) {
         const retryAt = retryAtFrom(error)
-        if (retryAt) return `You can resend at ${new Date(retryAt).toLocaleString()}.`
+        if (retryAt) return `You can resend ${formatDeadline(retryAt, Date.now(), timeZone)}.`
         throw error
       }
     })

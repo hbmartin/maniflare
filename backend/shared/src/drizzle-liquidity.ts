@@ -88,7 +88,7 @@ const drizzleMarketMain = async (contractId: string): Promise<DrizzleMarketResul
     const checkedAt = performance.now()
     const snapshot = await getDrizzlePriceSnapshot(pgTrans, contractId)
     const fetched = await getContract(pgTrans, contractId)
-    if (!fetched) throw new APIError(404, 'Contract not found.')
+    if (!fetched) throw new APIError(404, 'Market not found')
     const contract = fetched as CPMMContract | CPMMMultiContract
 
     const { subsidyPool, slug, uniqueBettorCount } = contract

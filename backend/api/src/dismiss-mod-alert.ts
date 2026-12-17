@@ -34,7 +34,7 @@ export const dismissmodalert: APIHandler<'dismiss-mod-alert'> = async ({ alertId
   }
 
   if (result.rowCount === 0) {
-    throw new APIError(400, 'No mod alert to dismiss')
+    throw new APIError(400, 'No Mod alert to dismiss')
   }
 
   log('dismissed mod alert', auth.uid, { alertId, count: result.rowCount })

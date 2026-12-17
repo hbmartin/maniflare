@@ -48,7 +48,7 @@ export function TopicOptions(props: {
   const groupOptionItems = buildArray(
     isMember &&
       isMobile && {
-        name: 'Add questions',
+        name: 'Add markets',
         icon: <PlusCircleIcon className="h-5 w-5" />,
         onClick: () => setShowAddContract(true),
       },
@@ -93,7 +93,7 @@ export function TopicOptions(props: {
       />
       <Modal open={editingName} setOpen={setEditingName}>
         <Col className={'bg-canvas-50 rounded-md p-4'}>
-          <span className={'text-lg font-bold'}>Edit Topic Name</span>
+          <span className={'text-lg font-bold'}>Edit topic name</span>
           <div className={''}>
             <EditableTopicName
               group={group}

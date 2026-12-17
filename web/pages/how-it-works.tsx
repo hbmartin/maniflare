@@ -3,18 +3,25 @@ import { useRef, useState } from 'react'
 import { formatMoneyPrecise, formatPercent } from 'common/util/format'
 import { SEO } from 'web/components/SEO'
 import { Button } from 'web/components/buttons/button'
+import { ExplainerPanel } from 'web/components/explainer-panel'
 import { Page } from 'web/components/layout/page'
 import { InfoTip } from 'web/components/widgets/info-tip'
 import { initialScenario, simulateBet } from 'web/lib/bet-simulator'
 
-export default function CalculatorPage() {
+// How the Club works. The explainer and the bet simulator for now; the full
+// page, section by section, comes with the welcome (review Q30).
+export default function HowItWorksPage() {
   return (
-    <Page trackPageView="calculator">
+    <Page trackPageView="how it works">
       <SEO
-        title="Bet simulator"
-        description="Practice placing a bet without spending mana."
-        url="/calculator"
+        title="How it works"
+        description="How markets, chances and mana work, with a bet simulator to practice on."
+        url="/how-it-works"
       />
+      <div className="mx-auto w-full max-w-2xl px-3 pt-5 sm:px-0">
+        <h1 className="text-ink-1000 text-3xl font-bold tracking-tight">How it works</h1>
+        <ExplainerPanel className="mt-4 max-w-none" />
+      </div>
       <BetSimulator />
     </Page>
   )
@@ -61,8 +68,14 @@ function BetSimulator() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-3 py-5 sm:px-0">
-      <h1 className="text-ink-1000 text-3xl font-bold tracking-tight">Bet simulator</h1>
+    <section
+      id="simulator"
+      aria-labelledby="simulator-title"
+      className="mx-auto w-full max-w-2xl scroll-mt-16 px-3 py-5 sm:px-0"
+    >
+      <h2 id="simulator-title" className="text-ink-1000 text-2xl font-bold tracking-tight">
+        Bet simulator
+      </h2>
       <p className="text-ink-700 mt-1">Try a bet and see how the chances change. No mana moves.</p>
       <form
         className="border-ink-200 bg-canvas-0 mt-5 flex min-w-0 flex-col gap-5 rounded-2xl border p-4 sm:p-6"
@@ -122,7 +135,7 @@ function BetSimulator() {
           <div className="grid gap-3 pb-4 sm:grid-cols-2">
             <p className="text-ink-700 text-sm sm:col-span-2">
               The pools hold shares for each side. The weight controls how those pools set the
-              price. A weight of 0.5 gives both sides equal influence.
+              chance. A weight of 0.5 gives both sides equal influence.
             </p>
             {field('yes', 'Yes pool')}
             {field('no', 'No pool')}
@@ -152,7 +165,7 @@ function BetSimulator() {
               <h2 className="font-semibold">Chance of Yes</h2>
               <InfoTip title="Market impact">
                 A Yes bet increases this chance. A No bet lowers it. More liquidity makes each bet
-                move the price less.
+                move the chance less.
               </InfoTip>
             </div>
             <div className="text-primary-700 mt-1 text-3xl font-bold tabular-nums">
@@ -180,7 +193,7 @@ function BetSimulator() {
               <p>Liquidity only. No shares purchased.</p>
             )}
             <p className="text-ink-600 mt-2 text-sm">
-              This example excludes fees and other traders’ orders.
+              This example excludes fees and other members’ limit orders.
             </p>
           </section>
         )}
@@ -196,6 +209,6 @@ function BetSimulator() {
           {status || (issue && !editing && <span className="sr-only">{issue.message}</span>)}
         </p>
       </form>
-    </div>
+    </section>
   )
 }

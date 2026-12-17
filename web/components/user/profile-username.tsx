@@ -35,7 +35,7 @@ export function RestrictedBadge({ user, bans }: { user: RestrictedBadgeUser; ban
   if (user.isBannedFromPosting) {
     return (
       <Tooltip
-        text="Permanently banned from posting, trading, and market control"
+        text="Permanently banned from posting, betting and market control"
         placement="bottom"
       >
         <span className="ml-1.5 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-700 dark:text-red-100">
@@ -107,7 +107,7 @@ function CoreBadge() {
 // Show a normal checkmark next to our mods
 function ModBadge() {
   return (
-    <Tooltip text="Moderator" placement="right">
+    <Tooltip text="Mod" placement="right">
       <ShieldCheckIcon
         className="h-4 w-4 text-purple-700 dark:text-purple-400"
         aria-hidden="true"
@@ -119,7 +119,7 @@ function ModBadge() {
 // Show a fresh badge next to new users
 function FreshBadge() {
   return (
-    <Tooltip text="I'm new here!" placement="right">
+    <Tooltip text="I'm new here" placement="right">
       <LuSprout className="h-4 w-4 text-green-500" aria-hidden="true" />
     </Tooltip>
   )
@@ -127,7 +127,7 @@ function FreshBadge() {
 
 function MarketCreatorBadge() {
   return (
-    <Tooltip text="Question Creator" placement="right">
+    <Tooltip text="Market creator" placement="right">
       <ScalesIcon className="h-4 w-4 text-amber-400" aria-hidden="true" />
     </Tooltip>
   )
@@ -157,7 +157,7 @@ export const ProfileUsername = (props: {
         }
         {user.userDeleted ? (
           <span className="ml-1.5 rounded-full bg-yellow-100 px-2.5 py-0.5 text-center text-xs font-medium text-yellow-800 dark:bg-yellow-700 dark:text-yellow-100">
-            Deleted account
+            Deleted
           </span>
         ) : hasAnyBan ? (
           <RestrictedBadge user={user} bans={bans} />

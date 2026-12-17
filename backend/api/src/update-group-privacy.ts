@@ -14,13 +14,13 @@ export const updategroupprivacy: APIHandler<'updategroupprivacy'> = async (props
 
   const group = await pg.oneOrNone(`select * from groups where id = $1`, [groupId])
 
-  if (!group) throw new APIError(404, 'Group cannot be found')
+  if (!group) throw new APIError(404, 'Topic not found')
 
   if (requester?.role !== 'admin' && !isAdmin(auth))
-    throw new APIError(403, 'You do not have permission to change group privacy')
+    throw new APIError(403, "You do not have permission to change this topic's privacy")
 
   if (privacy == group.privacy_status) {
-    throw new APIError(403, 'Group privacy is already set to this!')
+    throw new APIError(403, 'This topic already has that privacy setting')
   }
 
   await pg.none(`update groups set privacy_status = $1 where id = $2`, [privacy, group.id])

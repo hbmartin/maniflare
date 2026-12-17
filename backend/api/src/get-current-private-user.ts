@@ -9,6 +9,6 @@ export const getCurrentPrivateUser: APIHandler<'me/private'> = async (_, auth) =
     [auth.uid],
     (r) => r?.data
   )
-  if (!privateUser) throw new APIError(404, 'Your account was not found')
+  if (!privateUser) throw new APIError(404, "We couldn't find you. Sign in again.")
   return privateUser
 }

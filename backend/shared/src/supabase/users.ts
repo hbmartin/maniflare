@@ -18,7 +18,7 @@ export const getUserIdFromUsername = async (pg: SupabaseDirectClient, username?:
     [username],
     (r) => r?.id as string
   )
-  if (!id) throw new APIError(400, 'No user found with that username')
+  if (!id) throw new APIError(400, 'No member found with that username')
   return id
 }
 
@@ -92,7 +92,7 @@ export const incrementBalance = async (
 ): Promise<(Partial<User> & { id: string }) | undefined> => {
   if (!deltas.balance && !deltas.totalDeposits) return undefined
   const [update] = await bulkIncrementBalances(db, [{ id, ...deltas }])
-  if (!update) throw new APIError(404, `User ${id} not found`)
+  if (!update) throw new APIError(404, `Member ${id} not found`)
   return {
     id,
     balance: update.balance,

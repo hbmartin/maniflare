@@ -17,7 +17,7 @@ import { Card } from 'web/components/widgets/card'
 
 export const getServerSideProps = withServerApi(async (_ctx, api) => {
   const user = await api('me', {})
-  if (user.role !== 'admin') return { redirect: { destination: '/home', permanent: false } }
+  if (user.role !== 'admin') return { redirect: { destination: '/', permanent: false } }
   const initial = await api('get-system-trading-status', {}).catch(() => null)
   return { props: { auth: user, initial } }
 })
@@ -41,7 +41,7 @@ export default function AdminPage({ initial }: { initial: Status | null }) {
           description="Invite members, resend or revoke invitations"
           href="/admin/invitations"
         />
-        <LabCard title="Accounts and member details" href="/admin/user-info" />
+        <LabCard title="Member details and status" href="/admin/user-info" />
         <LabCard title="Edit a profile" href="/admin/update-user" />
         <h2 className="mb-3 text-xl font-bold">Mana and operations</h2>
         <SystemControls initial={initial} />
@@ -90,7 +90,7 @@ function SystemControls({ initial }: { initial: Status | null }) {
   if (!status)
     return (
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2" role="status">
-        {busy ? 'Checking trading and loans…' : 'Couldn’t confirm trading and loan status.'}
+        {busy ? 'Checking betting and loans…' : 'Couldn’t confirm betting and loan status.'}
         <Button disabled={busy} onClick={() => update()}>
           Check again
         </Button>
@@ -101,14 +101,14 @@ function SystemControls({ initial }: { initial: Status | null }) {
       <Row className="items-center justify-between gap-2 py-3">
         <span className="font-semibold">Controls {unlocked ? 'unlocked' : 'locked'}</span>
         <ShortToggle
-          ariaLabel="Unlock trading and loan controls"
+          ariaLabel="Unlock betting and loan controls"
           on={unlocked}
           setOn={setUnlocked}
           disabled={busy}
         />
       </Row>
       {(['MANA', 'LOAN'] as const).map((token) => {
-        const label = token === 'MANA' ? 'Mana trading' : 'Loans'
+        const label = token === 'MANA' ? 'Betting' : 'Loans'
         return (
           <Row key={token} className="items-center justify-between gap-2 py-3">
             <span role="status">

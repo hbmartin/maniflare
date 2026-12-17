@@ -62,7 +62,7 @@ export function ContextualEditorPanel(props: {
           Starting chance · {probability ?? 50}% Yes
         </summary>
         <p className="text-sm">
-          Leave this at 50% if you’re unsure. The odds change as members bet.
+          Leave this at 50% if you’re unsure. The chance changes as members bet.
         </p>
         <div className="flex items-center gap-3">
           <label htmlFor="initial-probability">Yes</label>

@@ -67,7 +67,7 @@ export function DailyLoan(props: {
     try {
       const result = await api('claim-free-loan', {})
       if (result.success) {
-        toast.success(`Claimed ${formatMoney(result.amount)} daily free loan!`)
+        toast.success(`Claimed ${formatMoney(result.amount)} daily free loan`)
         refreshFreeLoan()
         refreshPortfolio?.()
       } else {
@@ -84,7 +84,7 @@ export function DailyLoan(props: {
   const handleChestClick = useCallback(() => {
     // Flagged accounts can't borrow.
     if (!userCanTakeLoans) {
-      toast.error('Your account is not eligible for loans')
+      toast.error('You are not eligible for loans')
       return
     }
 
@@ -117,7 +117,7 @@ export function DailyLoan(props: {
   const getTooltipText = () => {
     if (isLoading) return 'Loading...'
     if (canClaimFreeLoan && freeLoanAmount >= 1) {
-      return `Claim ${formatMoney(freeLoanAmount)} daily free loan!`
+      return `Claim ${formatMoney(freeLoanAmount)} daily free loan`
     }
     if (alreadyClaimedToday) {
       return 'Daily loan already claimed'
@@ -126,7 +126,7 @@ export function DailyLoan(props: {
       return 'At maximum loan limit'
     }
     if (hasNoEligiblePositions) {
-      return 'Invest more to earn daily loan'
+      return 'Hold more positions to earn a daily loan'
     }
     return 'View your loans'
   }

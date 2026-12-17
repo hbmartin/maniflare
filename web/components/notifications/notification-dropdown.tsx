@@ -132,7 +132,7 @@ function useNotificationFollowItem(notification: Notification) {
       ? {
           name: failed ? 'Manage followed markets' : 'Checking follow status…',
           isLink: failed,
-          linkProps: { href: '/home?t=Following' },
+          linkProps: { href: '/?t=Following' },
         }
       : {
           name: following ? 'Unfollow market' : 'Follow market',

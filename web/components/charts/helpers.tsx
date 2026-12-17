@@ -6,13 +6,16 @@ import { Contract } from 'common/contract'
 import { ENV_CONFIG } from 'common/envs/constants'
 import { ChartAnnotation } from 'common/chart-annotation'
 import { buildArray } from 'common/util/array'
-import { Axis } from 'd3-axis'
+import { formatDate } from 'common/util/dates'
+import { dateTimeFormat } from 'common/util/intl'
+import { DAY_MS } from 'common/util/time'
+import { Axis, axisBottom } from 'd3-axis'
 import { ScaleTime, scaleTime } from 'd3-scale'
 import { pointer, select } from 'd3-selection'
 import { CurveFactory, area, line } from 'd3-shape'
 import { ZoomBehavior, zoom, zoomIdentity } from 'd3-zoom'
 import dayjs from 'dayjs'
-import { clamp, sortBy } from 'lodash'
+import { clamp, sortBy, uniqBy } from 'lodash'
 import React, {
   ReactNode,
   SVGProps,
@@ -644,6 +647,23 @@ export const getVisibleNumericYRange = (params: {
 
   const padding = (dataMax - dataMin) * paddingFraction
   return [Math.max(dataMin - padding, contractMin), Math.min(dataMax + padding, contractMax)]
+}
+
+/**
+ * A time axis by the date rule (dev-docs/ui-style-guide.md): times for a range
+ * of a day or less, otherwise dates ("Dec 13"), each date once, in `timeZone`.
+ */
+export function timeAxis(scale: ScaleTime<number, number>, count: number, timeZone: string) {
+  const [start, end] = scale.domain()
+  const withinDay = end.valueOf() - start.valueOf() <= DAY_MS
+  // The year shows on a tick in another year than the range's end.
+  const format = (tick: Date) =>
+    withinDay
+      ? dateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }).format(tick)
+      : formatDate(tick.valueOf(), end.valueOf(), timeZone)
+  // Past a day, ticks a few hours apart would repeat a date.
+  const ticks = uniqBy(scale.ticks(count), format)
+  return axisBottom<Date>(scale).tickValues(ticks).tickFormat(format)
 }
 
 export const formatPct = (n: number) => {

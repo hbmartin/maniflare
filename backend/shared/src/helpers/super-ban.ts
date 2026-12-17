@@ -69,13 +69,13 @@ async function getResolverUser(bannedByUserId: string) {
 
 export async function superBanUserCore(userId: string, bannedByUserId: string, reason: string) {
   if ((await getUserRole(createSupabaseDirectClient(), userId)) === 'admin') {
-    throw new APIError(403, 'Cannot ban admin')
+    throw new APIError(403, 'Admins cannot be banned')
   }
 
   const resolver = await getResolverUser(bannedByUserId)
   const creator = await getUser(userId)
   if (!creator) {
-    throw new APIError(500, 'Creator not found')
+    throw new APIError(500, "The market's creator was not found")
   }
 
   const pg = createSupabaseDirectClient()
@@ -129,7 +129,7 @@ export async function superBanUserCore(userId: string, bannedByUserId: string, r
           continue
         }
         log.error('Error resolving contracts:', { error })
-        throw new APIError(500, 'Failed to update one or more contracts.')
+        throw new APIError(500, 'Failed to update one or more markets.')
       }
     }
   } else {

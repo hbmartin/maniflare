@@ -20,12 +20,12 @@ export const DeleteMarketButton = (props: { className?: string; contractId: stri
         deleteMarket({ contractId })
           .then(() => window.location.reload())
           .catch((e) => {
-            toast.error(e.message ?? 'Failed to delete question')
+            toast.error(e.message ?? 'Failed to delete market')
             setLoading(false)
           })
       }}
     >
-      Delete question
+      Delete market
     </Button>
   )
 }

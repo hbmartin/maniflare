@@ -23,9 +23,9 @@ How martins.club writes what Members read. The words themselves are defined in `
 
 ## Words
 
-- Use the terms in `GLOSSARY.md`, and none of the words its _Avoid_ lines list. A check in `pnpm verify` flags them in JSX text and in `title`, `aria-label`, `placeholder` and `alt` props; its allowlist holds the real exceptions, such as "12 traders" as a **Market**'s count.
-- Sentence case everywhere: "Total gain", not "Total Gain".
-- "mana" is lower case in a sentence. The amount is written with the Ṁ glyph.
+- Use the terms in `GLOSSARY.md`, and none of the words its _Avoid_ lines list. `pnpm check:ui-words` (part of `pnpm lint`) flags them in JSX text and in `title`, `aria-label`, `placeholder` and `alt` props. Its allowlist, `scripts/ui-words-allowlist.json`, holds the real exceptions with a reason each, such as "Profit" on a single **Position**.
+- Sentence case everywhere: "Total gain", not "Total Gain". The glossary capitalizes its terms to mark them; interface text doesn't, so they are lower case in a sentence ("3 members are waiting", "the whole club"). Roles keep their capital: Admin, Mod.
+- "mana" is lower case in a sentence. Amounts come from `formatMoney` and its kin in `common/util/format`, which write the Ṁ glyph; `pnpm lint:mechanical` flags mana built by hand.
 - No exclamation marks in interface text.
 - An empty state says why it is empty and gives one next step. "Clear your filters" appears only when filters are set.
 

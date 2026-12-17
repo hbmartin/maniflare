@@ -16,14 +16,14 @@ export const updategroup: APIHandler<'updategroup'> = async (props, auth) => {
     )
 
     if (requester?.role !== 'admin') {
-      throw new APIError(403, 'You do not have permission to update this group')
+      throw new APIError(403, 'You do not have permission to update this topic')
     }
   }
 
   if (data.name) {
     const existingName = await pg.oneOrNone(`select 1 from groups where name = $1`, [data.name])
     if (existingName) {
-      throw new APIError(400, `The group ${data.name} already exists`)
+      throw new APIError(400, `The topic ${data.name} already exists`)
     }
   }
 

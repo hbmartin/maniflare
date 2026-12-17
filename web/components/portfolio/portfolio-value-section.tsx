@@ -93,7 +93,7 @@ export const PortfolioValueSection = memo(function PortfolioValueSection(props: 
       return (
         <Col className={'text-ink-500 mt-2'}>
           <Row className={'gap-2'}>
-            <span>No portfolio history, yet.</span>
+            <span>No net worth history yet.</span>
           </Row>
         </Col>
       )
@@ -231,7 +231,7 @@ function TwombaPortfolioValueSkeleton(props: {
     <Col>
       <Col className={clsx('gap-2')}>
         <Row className="text-ink-800 w-full items-center justify-between text-xl font-semibold">
-          Portfolio
+          Net worth
           <Row className="items-center gap-2">
             <PortfolioLoanButton userId={userId} />
           </Row>

@@ -36,7 +36,7 @@ const linkInTx = (pg: SupabaseDirectClient, props: APIParams<'link-market'>, aut
     const child = await getContract(tx, contractId)
     if (!child) throw new APIError(404, 'Market not found')
     if (child.creatorId !== auth.uid && !isAdminOrModActor(auth))
-      throw new APIError(403, "Only the market's creator or a mod can link it to another market")
+      throw new APIError(403, "Only the market's creator or a Mod can link it to another market")
 
     const childError = getLinkChildError({
       visibility: child.visibility,
@@ -79,7 +79,7 @@ export const unlinkMarket: APIHandler<'unlink-market'> = onlyUsersWhoCanPerformA
     if (!allowed)
       throw new APIError(
         403,
-        "Only the market's creator, the linked market's creator or a mod can unlink it"
+        "Only the market's creator, the linked market's creator or a Mod can unlink it"
       )
 
     const removed = await deleteMarketLink(pg, contractId, link.parent_contract_id)

@@ -289,7 +289,7 @@ export default function LimitOrderPanel(props: {
       toast.success(
         `Filled ${formatMoney(bet.amount)} of ${formatMoney(amount)}.` +
           (remaining > 0.01
-            ? ` ${formatMoney(remaining)} ${immediate ? 'expires immediately.' : 'placed as an open order.'}`
+            ? ` ${formatMoney(remaining)} ${immediate ? 'expires immediately.' : 'placed as an open limit order.'}`
             : '')
       )
       const fullBet: Bet = {
@@ -385,10 +385,10 @@ export default function LimitOrderPanel(props: {
       <Col className={clsx('relative w-full gap-1', compact ? 'mt-2' : 'mt-6')}>
         <div>
           <label htmlFor={limitProbInputId} className="text-ink-600">
-            {isPseudoNumeric ? 'Value' : `Probability (%)`}
+            {isPseudoNumeric ? 'Value' : `Chance (%)`}
           </label>
           <InfoTip title="Limit orders">
-            Pick the price you’re willing to trade at. Your order fills only at that price or
+            Pick the chance you’re willing to bet at. Your limit order fills only at that chance or
             better. An immediate fill is the part you could buy now. Any unfilled amount can expire
             without buying shares.
           </InfoTip>
@@ -397,7 +397,7 @@ export default function LimitOrderPanel(props: {
           <div className="font-sm md:font-lg relative w-full">
             <Input
               id={limitProbInputId}
-              aria-label={isPseudoNumeric ? 'Limit value' : 'Limit probability (%)'}
+              aria-label={isPseudoNumeric ? 'Limit value' : 'Chance limit (%)'}
               type="number"
               min={isPseudoNumeric ? contract.min : 1}
               max={isPseudoNumeric ? contract.max : 99}
@@ -520,7 +520,7 @@ export default function LimitOrderPanel(props: {
             Estimated immediate fill <MoneyDisplay amount={filledAmount} /> of{' '}
             <MoneyDisplay amount={orderAmount} />.
             {orderAmount - filledAmount > 0.01 &&
-              ' The remainder waits for your price until canceled, expired or the market closes.'}
+              ' The remainder waits for your chance until canceled, expired or the market closes.'}
           </div>
         )}
 
@@ -605,7 +605,7 @@ export default function LimitOrderPanel(props: {
                   ) : !outcome ? (
                     'Choose YES or NO'
                   ) : !limitProb ? (
-                    'Enter a probability'
+                    'Enter a chance'
                   ) : !betAmount ? (
                     'Enter an amount'
                   ) : (
@@ -633,7 +633,7 @@ export default function LimitOrderPanel(props: {
                       </svg>
                     </div>
                     <span className="text-ink-600 text-sm">
-                      {isSubmitting ? 'Placing trade...' : 'Trade placed'}
+                      {isSubmitting ? 'Placing bet...' : 'Bet placed'}
                     </span>
                   </Row>
                   <button

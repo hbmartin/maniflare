@@ -18,7 +18,7 @@ type Destination = {
   trackingName?: string
 }
 
-const markets = { name: 'Markets', icon: 'home', href: '/home', trackingName: 'Browse' } as const
+const markets = { name: 'Markets', icon: 'home', href: '/', trackingName: 'Browse' } as const
 const myBets = { name: 'My bets', icon: 'portfolio', href: '/me/bets' } as const
 const create = {
   name: 'Create',
@@ -26,7 +26,7 @@ const create = {
   href: '/create',
   trackingName: 'New Bet',
 } as const
-const inbox = { name: 'Inbox', icon: 'bell', href: '/notifications' } as const
+const inbox = { name: 'Inbox', icon: 'bell', href: '/inbox' } as const
 const more = { name: 'More', icon: 'hamburger-menu' } as const
 const signIn = { name: 'Sign in', icon: 'enter' } as const
 
@@ -50,7 +50,7 @@ export function PrimaryNavigation(props: {
         : [markets, myBets, create, inbox, more]
 
   const current =
-    path === '/home' || path === '/browse' || router.pathname === '/[username]/[contractSlug]'
+    path === '/' || router.pathname === '/[username]/[contractSlug]'
       ? markets
       : user && path === '/' + user.username && router.query.tab === 'trades'
         ? myBets

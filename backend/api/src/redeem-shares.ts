@@ -135,7 +135,7 @@ export const redeemShares = async (
           continue
         }
         if (!isFinite(netAmount)) {
-          throw new APIError(500, 'Invalid redemption amount, no clue what happened here.')
+          throw new APIError(500, 'Invalid redemption amount.')
         }
         totalAmountRedeemed += netAmount
         const answerId = metric.answerId ?? undefined

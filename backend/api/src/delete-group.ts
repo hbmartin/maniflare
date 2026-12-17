@@ -14,7 +14,7 @@ export const deleteGroup = async (props: { id: string } | { slug: string }, auth
   const group = await pg.oneOrNone<Row<'groups'>>(query)
 
   if (!group) {
-    throw new APIError(404, 'Group not found')
+    throw new APIError(404, 'Topic not found')
   }
 
   log(`delete group ${group.name} ${group.slug} initiated by ${auth.uid}`, group)
@@ -28,7 +28,7 @@ export const deleteGroup = async (props: { id: string } | { slug: string }, auth
     )
 
     if (requester?.role !== 'admin') {
-      throw new APIError(403, 'You do not have permission to delete this group')
+      throw new APIError(403, 'You do not have permission to delete this topic')
     }
   }
 
@@ -43,7 +43,7 @@ export const deleteGroup = async (props: { id: string } | { slug: string }, auth
   if (contractCount > 0) {
     throw new APIError(
       400,
-      `Only topics with no questions can be deleted. There are still ${contractCount} questions tagged with this topic.`
+      `Only topics with no markets can be deleted. This topic still has ${contractCount} markets.`
     )
   }
 

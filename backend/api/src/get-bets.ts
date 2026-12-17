@@ -51,10 +51,7 @@ const getBetsInternal = async (props: ValidatedAPIParams<'bets'>) => {
   if (limit === 0) {
     return []
   } else if (limit > NON_POINTS_BETS_LIMIT && !points) {
-    throw new APIError(
-      400,
-      'Non-points limit must be less than or equal to ' + NON_POINTS_BETS_LIMIT
-    )
+    throw new APIError(400, `limit must be at most ${NON_POINTS_BETS_LIMIT} unless points is set`)
   }
   const pg = createSupabaseDirectClient()
   if (id) {

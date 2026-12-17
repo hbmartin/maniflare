@@ -21,7 +21,7 @@ export const internalFollowTopic = async (
   }
   const followed = await followTopic({ groupId: group.id })
     .then(() => {
-      toast(`You'll see markets related to ${group.name} on your home feed!`)
+      toast(`You'll see markets related to ${group.name} on your home feed.`)
       return true
     })
     .catch((e) => {

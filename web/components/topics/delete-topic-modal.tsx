@@ -31,17 +31,17 @@ export function DeleteTopicModal(props: {
       </p>
       {privacyStatus === 'public' && (
         <p className="mb-2">
-          Topics should only be deleted if they are low quality or duplicate. Ask a moderator if you
+          Topics should only be deleted if they are low quality or duplicate. Ask a Mod if you
           aren't sure.
         </p>
       )}
       <p className="mb-2">
-        To delete, first untag all questions tagged with this topic, then type "{name}" below to
+        To delete, first remove this topic from all its markets, then type "{name}" below to
         confirm.
       </p>
 
       <Input
-        placeholder="The name of this group"
+        placeholder="The name of this topic"
         className="mb-2 mt-2 w-full"
         value={confirm}
         onChange={(e) => setConfirm(e.target.value)}
@@ -54,7 +54,7 @@ export function DeleteTopicModal(props: {
             .then(() => {
               setLoading(false)
               toast.success('Topic deleted')
-              router.replace('/browse')
+              router.replace('/')
             })
             .catch((e) => {
               setLoading(false)
@@ -67,7 +67,7 @@ export function DeleteTopicModal(props: {
         size="xl"
         className="w-full"
       >
-        {loading ? 'Deleting...' : 'Delete Topic'}
+        {loading ? 'Deleting...' : 'Delete topic'}
       </Button>
 
       {error && <p className="mt-2 text-red-500">{error}</p>}

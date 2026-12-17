@@ -208,7 +208,11 @@ async function setPendingDescription(page: Page, html: string) {
   }, html)
 }
 
-async function onboard(page: Page, username: string, landsOn: RegExp = /\/home/) {
+async function onboard(
+  page: Page,
+  username: string,
+  landsOn: RegExp | ((url: URL) => boolean) = (url) => url.pathname === '/'
+) {
   await expect(page).toHaveURL(/\/onboarding/)
   await fillUntilEnabled(page, 'Username', username, 'Join')
   await page.getByRole('button', { name: 'Join' }).click()
@@ -259,7 +263,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       'Explore markets and see what your club predicts.'
     )
     await sidebar.getByRole('link', { name: /Inbox/ }).click()
-    await expect(operator).toHaveURL(/\/notifications/)
+    await expect(operator).toHaveURL(/\/inbox/)
     await expect(sidebar.getByText('E2E Markets', { exact: true })).toBeVisible()
     await expect(sidebar.locator(BRANDING_LOGO)).toBeVisible()
     await expect(operator.locator('link[rel="icon"]')).toHaveAttribute(
@@ -267,7 +271,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       '/media/branding/favicon'
     )
     await sidebar.getByRole('link', { name: 'Markets', exact: true }).click()
-    await expect(operator).toHaveURL(/\/home/)
+    await expect(operator).toHaveURL((url) => url.pathname === '/')
   }
 
   // An API key made in Settings works for scripts until it is deleted.
@@ -411,7 +415,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       .getByRole('navigation', { name: 'Sidebar' })
       .getByRole('link', { name: 'Markets', exact: true })
       .click()
-    await expect(operator).toHaveURL(/\/home$/)
+    await expect(operator).toHaveURL((url) => url.pathname === '/')
     // Saves reach localStorage in a batch a moment later.
     await expect.poll(readDraft).toContain('Saved prefix and final edits')
     await operator.goto('/create')
@@ -422,7 +426,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       .getByRole('navigation', { name: 'Sidebar' })
       .getByRole('link', { name: 'Markets', exact: true })
       .click()
-    await expect(operator).toHaveURL(/\/home$/)
+    await expect(operator).toHaveURL((url) => url.pathname === '/')
     await expect.poll(readDraft).toContain('Draft image')
     await operator.goto('/create')
     await expect(editor.getByRole('img', { name: 'Draft image' })).toBeVisible()
@@ -495,7 +499,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     })
     try {
       const page = await noJs.newPage()
-      const response = await page.goto('/home')
+      const response = await page.goto('/')
       expect(response?.headers()['cache-control']).toContain('no-store')
       await expect(
         page.getByRole('navigation', { name: 'Sidebar' }).getByRole('link', {
@@ -539,13 +543,13 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       // Not the default list: the server renders that one's first page, with
       // the member's blocks applied in its search (ui-markets.spec.ts). The
       // block faked above is only in the browser, which any other list waits for.
-      await freshHome.goto('/home?f=all')
+      await freshHome.goto('/?f=all')
       await expect(
         freshHome.getByRole('navigation', { name: 'Sidebar' }).getByRole('link', {
           name: /Inbox/,
         })
       ).toBeVisible()
-      await expect(freshHome.getByText('Loading questions…')).toBeVisible()
+      await expect(freshHome.getByText('Loading markets…')).toBeVisible()
       expect(searchRequests).toEqual([])
 
       const firstSearch = freshHome.waitForResponse(
@@ -578,14 +582,14 @@ test('sign in, invite, create a market, bet, and see it live', async ({
             json: { message: 'Test profile failure' },
           })
         )
-        await warmHome.goto('/home?f=open')
+        await warmHome.goto('/?f=open')
         await expect(
           warmHome.getByRole('navigation', { name: 'Bottom navigation' }).getByRole('link', {
             name: 'My bets',
             exact: true,
           })
         ).toBeVisible()
-        await expect(warmHome.getByText('Could not load your questions.')).toBeVisible()
+        await expect(warmHome.getByText('Could not load your markets.')).toBeVisible()
         await expect(warmHome.getByRole('button', { name: 'Reload' })).toBeVisible()
         await expectNoAuthPrompt(warmHome)
       } finally {
@@ -636,7 +640,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   await test.step('a client navigation to Home clears a rejected session', async () => {
     const tab = await browser.newPage({ baseURL, storageState: cookieOnly })
     try {
-      await tab.goto('/browse')
+      await tab.goto('/leaderboards')
       const sidebar = tab.getByRole('navigation', { name: 'Sidebar' })
       await expect(sidebar.getByRole('link', { name: /Inbox/ })).toBeVisible()
       const cookie = cookieOnly.cookies.find(({ name }) => name === 'maniflare.session_token')
@@ -645,7 +649,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
 
       await sidebar.getByRole('link', { name: 'Markets', exact: true }).click()
       await expect(tab).toHaveURL(
-        (url) => url.pathname === '/sign-in' && url.searchParams.get('next') === '/home'
+        (url) => url.pathname === '/sign-in' && !url.searchParams.has('next')
       )
       expect((await tab.context().cookies()).map(({ name }) => name)).not.toContain(cookie.name)
     } finally {
@@ -664,7 +668,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   await member.goto(memberLink)
   await member.getByRole('button', { name: `Sign in as ${MEMBER}` }).click()
   await expect(member).toHaveURL(/\/onboarding$/)
-  const inviteeDestination = '/home?from=invitation'
+  const inviteeDestination = '/?from=invitation'
   const inviteeHome = await member.request.get(inviteeDestination, {
     maxRedirects: 0,
   })
@@ -679,14 +683,14 @@ test('sign in, invite, create a market, bet, and see it live', async ({
 
   await test.step('signing in leaves no sign-in page to go back to', async () => {
     await expectFirstPageOfTab(member)
-    await expect(member.getByRole('link', { name: 'Back to home' })).toBeVisible()
+    await expect(member.getByRole('link', { name: 'Back to Markets' })).toBeVisible()
     await member.goBack()
     await expect(member).not.toHaveURL(/\/(sign-in|onboarding)/)
     // A member who opens a sign-in step anyway is sent on.
     await member.goto(`/sign-in?next=${encodeURIComponent(marketPath)}`)
     await expect(member).toHaveURL((url) => url.pathname === marketPath)
     await member.goto('/onboarding')
-    await expect(member).toHaveURL(/\/home$/)
+    await expect(member).toHaveURL((url) => url.pathname === '/')
     await member.goto(marketPath)
   })
 
@@ -706,11 +710,11 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     try {
       for (const tab of [earlier, later]) {
         await tab.goto('/invite')
-        await tab.getByRole('tab', { name: 'Trades', exact: true }).click()
+        await tab.getByRole('tab', { name: 'Bets', exact: true }).click()
       }
       const closed = (tab: Page) => tab.getByRole('button', { name: 'Closed', exact: true })
       await closed(earlier).click()
-      await earlier.getByRole('menuitem', { name: 'Limit Orders', exact: true }).click()
+      await earlier.getByRole('menuitem', { name: 'Limit orders', exact: true }).click()
       await closed(later).click()
       await later.getByRole('menuitem', { name: 'Open', exact: true }).click()
 
@@ -732,11 +736,11 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     tab.on('pageerror', (error) => pageErrors.push(error.message))
     const question = tab.getByText('Will the end-to-end test pass?').first()
     const pages: [string, Locator][] = [
-      ['/home', question],
+      ['/', question],
       [marketPath, question],
       ['/operator', tab.getByText('@operator', { exact: true }).first()],
       // Shown once the signed-in notifications have mounted.
-      ['/notifications', tab.getByRole('tab', { name: 'Activity' })],
+      ['/inbox', tab.getByRole('tab', { name: 'Activity' })],
       ['/explore', question],
       // The member's profile.
       ['/invite', tab.getByText('@invite', { exact: true }).first()],
@@ -820,10 +824,10 @@ test('sign in, invite, create a market, bet, and see it live', async ({
 // A session cookie the API no longer accepts (revoked, its User
 // deactivated, the auth secret rotated) gets through the Worker's page gate,
 // which only sees that there is one. The page clears it and goes to sign-in,
-// rather than going round between / and /home.
+// rather than going round between Home and sign-in.
 test('a session that has ended goes to sign-in, cleared', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL })
-  const next = '/home?q=will+it+rain'
+  const next = '/?q=will+it+rain'
   const signedOut = (url: URL) =>
     url.pathname === '/sign-in' && url.searchParams.get('next') === next
   try {
@@ -854,7 +858,7 @@ test('clears both rejected session cookie variants from Browse and SSR pages', a
   context,
   baseURL,
 }) => {
-  const browse = '/browse?f=open'
+  const browse = '/?f=open'
   const links = '/links?from=old-session'
   const addCookie = (name: string) =>
     context.addCookies([
@@ -875,7 +879,7 @@ test('clears both rejected session cookie variants from Browse and SSR pages', a
   for (const cookie of names) {
     await addCookie(cookie)
     const [browseEntry] = await Promise.all([
-      page.waitForResponse((response) => new URL(response.url()).pathname === '/browse'),
+      page.waitForResponse((response) => new URL(response.url()).pathname === '/'),
       page.goto(browse),
     ])
     expect(browseEntry.status()).toBe(200)
@@ -929,14 +933,14 @@ test('a deactivated member goes to sign-in, cleared', async ({ browser, baseURL 
         route.fulfill({
           status: 403,
           json: {
-            message: 'This account is deactivated',
+            message: "You've been deactivated",
             details: { deactivated: true },
           },
         })
     )
-    await page.goto('/home')
+    await page.goto('/')
     await expect(page).toHaveURL(
-      (url) => url.pathname === '/sign-in' && url.searchParams.get('next') === '/home'
+      (url) => url.pathname === '/sign-in' && !url.searchParams.has('next')
     )
     expect((await context.cookies()).map(({ name }) => name)).not.toContain(
       'maniflare.session_token'
@@ -994,7 +998,7 @@ test('static files named by their content are cached for a year', async ({ reque
 async function expectInvitesInMenu(page: Page, visible: boolean, checkMobile = false) {
   const check = async (view: Page) => {
     const menu = await openMoreMenu(view)
-    const invites = menu.getByRole('link', { name: 'Invites', exact: true })
+    const invites = menu.getByRole('link', { name: 'Invitations', exact: true })
     if (visible) await expect(invites).toHaveAttribute('href', '/me/invitations')
     else await expect(invites).toHaveCount(0)
     await view.keyboard.press('Escape')
@@ -1006,7 +1010,7 @@ async function expectInvitesInMenu(page: Page, visible: boolean, checkMobile = f
   const mobile = await page.context().newPage()
   try {
     await mobile.setViewportSize({ width: 390, height: 844 })
-    await mobile.goto(new URL('/home', page.url()).href)
+    await mobile.goto(new URL('/', page.url()).href)
     await check(mobile)
   } finally {
     await mobile.close()
@@ -1139,7 +1143,8 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     await updatePolicy(admin, 'approval')
     await user.bringToFront()
     await user.goto('/me/invitations')
-    await expect(user.getByText(/12\.345/)).toBeVisible()
+    // Mana shows rounded, as every amount does: 12.345 reads Ṁ12.
+    await expect(user.getByText(/The current amount is Ṁ12\./)).toBeVisible()
     await expectInvitesInMenu(user, true, true)
     await fillUntilEnabled(user, 'Email', nomineeEmail, 'Nominate')
     await updatePolicy(admin, 'users')
@@ -1162,7 +1167,7 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
       .getByRole('navigation', { name: 'Sidebar' })
       .getByRole('link', { name: /Inbox/ })
       .click()
-    await expect(operator).toHaveURL(/\/notifications/)
+    await expect(operator).toHaveURL(/\/inbox/)
     await user.reload()
     await fillUntilEnabled(user, 'Email', nomineeEmail, 'Nominate')
     await user.getByRole('button', { name: 'Nominate', exact: true }).click()
@@ -1197,7 +1202,7 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     const menu = await openMoreMenu(user)
     const [read] = await Promise.all([
       myInvitationsRead(user),
-      menu.getByRole('link', { name: 'Invites', exact: true }).click(),
+      menu.getByRole('link', { name: 'Invitations', exact: true }).click(),
     ])
     expect(await read.json()).toMatchObject({
       settings: { policy: 'admins' },

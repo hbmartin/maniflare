@@ -24,7 +24,7 @@ export default function StatsPage() {
         {data && (
           <>
             <Row className="flex-wrap gap-8">
-              <Figure label="Users" value={data.users.toLocaleString()} />
+              <Figure label="Members" value={data.users.toLocaleString()} />
               <Figure
                 label="Pending invitations"
                 value={data.pendingInvitations.toLocaleString()}
@@ -41,10 +41,10 @@ export default function StatsPage() {
                 </tr>
               </thead>
               <tbody className="divide-ink-200 divide-y">
-                <PeriodRow label="Active users" counts={data.activeUsers} />
-                <PeriodRow label="New users" counts={data.newUsers} />
+                <PeriodRow label="Active members" counts={data.activeUsers} />
+                <PeriodRow label="New members" counts={data.newUsers} />
                 <PeriodRow label="Markets created" counts={data.marketsCreated} />
-                <PeriodRow label="Trades" counts={data.bets} />
+                <PeriodRow label="Bets" counts={data.bets} />
                 <PeriodRow label="Comments" counts={data.comments} />
                 <PeriodRow label="Volume" counts={data.volume} format={formatMoney} />
               </tbody>

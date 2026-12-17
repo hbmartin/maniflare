@@ -34,6 +34,7 @@ import { getMultiNumericAnswerBucketRangeNames } from 'common/number'
 import { getPseudoProbability } from 'common/pseudo-numeric'
 import { STONK_INITIAL_PROB } from 'common/stonk'
 import { removeUndefinedProps } from 'common/util/object'
+import { formatMoney } from 'common/util/format'
 import { randomString } from 'common/util/random'
 import { slugify } from 'common/util/slugify'
 import { camelCase, first } from 'lodash'
@@ -139,7 +140,7 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
   // since closed, resolved, or become ineligible. Do this before defaults too.
   const duplicateSubmissionUrl = await getDuplicateSubmissionUrl(idempotencyKey, pg)
   if (duplicateSubmissionUrl) {
-    throw new APIError(400, 'Contract has already been created at ' + duplicateSubmissionUrl)
+    throw new APIError(400, 'This market has already been created at ' + duplicateSubmissionUrl)
   }
 
   // The market this one is about. Checked before any mana moves; the link is
@@ -147,7 +148,7 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
   let linkParentCloseTime: number | undefined
   if (linkedToContractId) {
     if (visibility !== 'public')
-      throw new APIError(400, 'Only public markets can be linked to another market.')
+      throw new APIError(400, 'Only listed markets can be linked to another market.')
     const parent = await getLinkParentCandidate(pg, linkedToContractId)
     const linkError = getLinkParentError(parent)
     if (linkError) throw new APIError(400, linkError)
@@ -167,7 +168,7 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
       ? totalBounty
       : getAnte(outcomeType, numAnswers, liquidityTier)
   const totalMarketCost = ante + (extraLiquidity ?? 0)
-  if (ante < 1) throw new APIError(400, 'Ante must be at least 1')
+  if (ante < 1) throw new APIError(400, `Liquidity must be at least ${formatMoney(1)}`)
 
   // Copy the parent's deadline once unless explicitly overridden. STONKs and
   // bounties keep their native no-close default; polls can inherit or opt out.
@@ -181,7 +182,7 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
     defaultCloseTime !== undefined &&
     (!Number.isFinite(defaultCloseTime) || defaultCloseTime <= Date.now())
   )
-    throw new APIError(400, 'Question must close in the future')
+    throw new APIError(400, 'The market must close in the future')
 
   const isFree = userId === FREE_MARKET_USER_ID && totalMarketCost <= 100
   const providerId = isFree ? HOUSE_LIQUIDITY_PROVIDER_ID : userId
@@ -201,7 +202,7 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
           (NO_CLOSE_TIME_TYPES.includes(outcomeType) ? undefined : defaultCloseTime)
     }
     if (closeTime !== undefined && (!Number.isFinite(closeTime) || closeTime <= Date.now()))
-      throw new APIError(400, 'Question must close in the future')
+      throw new APIError(400, 'The market must close in the future')
 
     const proposedSlug = slugify(question)
 
@@ -211,20 +212,17 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
       [userId, proposedSlug]
     )
     const user = first(userAndSlugResult[0].map(convertUser))
-    if (!user) throw new APIError(401, 'Your account was not found')
+    if (!user) throw new APIError(401, "We couldn't find you. Sign in again.")
 
     if (!isFree && totalMarketCost > user.balance)
-      throw new APIError(403, `Balance must be at least ${totalMarketCost}.`)
+      throw new APIError(403, `Your balance must be at least ${formatMoney(totalMarketCost)}.`)
     if (isFree) {
       const contractsToday = await tx.oneOrNone(
         `select count(*) as count from contracts where creator_id = $1 and created_time > $2`,
         [userId, Date.now() - DAY_MS]
       )
       if (contractsToday && contractsToday.count >= 5)
-        throw new APIError(
-          403,
-          'Tumblingnomics has reached its breaking point. No more free markets today.'
-        )
+        throw new APIError(403, 'You have created 5 free markets today, the daily limit.')
     }
     const slug = getSlug(!!first(userAndSlugResult[1]), proposedSlug)
 
@@ -351,8 +349,14 @@ function getCloseTimestamp(
   return Date.now() + 7 * 24 * 60 * 60 * 1000
 }
 
+// A market's address is /[creator]/[slug], so a slug that names one of the
+// profile's own pages would be hidden behind it.
+const PROFILE_PAGE_SLUGS = ['calibration', 'performance']
+
 const getSlug = (preexistingContract: boolean, proposedSlug: string) => {
-  return preexistingContract ? proposedSlug + '-' + randomString() : proposedSlug
+  return preexistingContract || PROFILE_PAGE_SLUGS.includes(proposedSlug)
+    ? proposedSlug + '-' + randomString()
+    : proposedSlug
 }
 
 function validateMarketBody(body: Body) {
@@ -376,7 +380,7 @@ function validateMarketBody(body: Body) {
     throw new APIError(400, 'Only polls without a close time can never close.')
 
   if (groupIds && groupIds.length > MAX_GROUPS_PER_MARKET)
-    throw new APIError(400, `You may only tag up to ${MAX_GROUPS_PER_MARKET} topics on a question`)
+    throw new APIError(400, `A market can have up to ${MAX_GROUPS_PER_MARKET} topics`)
 
   let min: number | undefined,
     max: number | undefined,
@@ -411,7 +415,7 @@ function validateMarketBody(body: Body) {
     if (initialProb < 1 || initialProb > 99)
       if (outcomeType === 'PSEUDO_NUMERIC')
         throw new APIError(400, `Initial value is too ${initialProb < 1 ? 'low' : 'high'}`)
-      else throw new APIError(400, 'Invalid initial probability.')
+      else throw new APIError(400, 'The starting chance must be between 1% and 99%.')
   }
   if (outcomeType === 'STONK') {
     initialProb = STONK_INITIAL_PROB
@@ -545,7 +549,7 @@ function validateMarketBody(body: Body) {
 function validateMarketType<T extends z.ZodType>(outcome: string, schema: T, val: unknown) {
   const result = schema.safeParse(val)
   if (result.success) return result.data as z.infer<T>
-  throw new APIError(400, `Wrong props for ${outcome} question.`, result.error.message)
+  throw new APIError(400, `Wrong props for ${outcome} market.`, result.error.message)
 }
 
 async function getGroupCheckPermissions(pg: SupabaseDirectClient, groupId: string, actor: Actor) {
@@ -561,7 +565,7 @@ async function getGroupCheckPermissions(pg: SupabaseDirectClient, groupId: strin
   )
 
   if (!result) {
-    throw new APIError(404, 'No group exists with the given group ID.')
+    throw new APIError(404, 'No topic exists with the given topic ID.')
   }
 
   const { member_role, ...group } = result
@@ -584,7 +588,7 @@ async function getGroupCheckPermissions(pg: SupabaseDirectClient, groupId: strin
   ) {
     throw new APIError(
       403,
-      `User does not have permission to add this market to group "${group.name}".`
+      `You don't have permission to add this market to the topic "${group.name}".`
     )
   }
 

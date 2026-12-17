@@ -197,7 +197,7 @@ export function AnswerFields(props: {
                       <span className="min-w-0 wrap-break-word">{answer}</span>
                       <AnswerProbInput
                         className="min-h-11"
-                        label={'Starting probability for ' + answer}
+                        label={'Starting chance for ' + answer}
                         prob={answerProbs[i] ?? 0}
                         onChange={(prob) =>
                           onEdit(

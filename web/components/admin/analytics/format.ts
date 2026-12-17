@@ -11,18 +11,21 @@ export const formatMs = (ms: number) =>
 export const formatShare = (part: number, total: number) =>
   total > 0 ? `${((part / total) * 100).toFixed(part === 0 ? 0 : 1)}%` : '–'
 
-// Hours are the browser's; days are UTC days, as the queries count them.
-const hourFormat = dateTimeFormat(undefined, { hour: 'numeric' })
-const dayFormat = dateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
-const hourDetailFormat = dateTimeFormat(undefined, {
-  month: 'short',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: '2-digit',
-})
+// Hours are in the Member's timezone; days are UTC days, as the queries count them.
+const dayOptions = { month: 'short', day: 'numeric', timeZone: 'UTC' } as const
 
-/** A bucket's label: its hour for a day's report, its date otherwise. */
-export const formatBucket = (time: number, hourly: boolean, detailed = false) =>
-  hourly
-    ? (detailed ? hourDetailFormat : hourFormat).format(time)
-    : `${dayFormat.format(time)}${detailed ? ' (UTC)' : ''}`
+/**
+ * A bucket's label: its hour for a day's report ("3 PM"), its date otherwise
+ * ("Dec 13"). `detailed` gives an hour its date ("Dec 13, 3:00 PM") and marks
+ * a day as UTC.
+ */
+export function formatBucket(time: number, hourly: boolean, timeZone: string, detailed = false) {
+  if (!hourly)
+    return `${dateTimeFormat('en-US', dayOptions).format(time)}${detailed ? ' (UTC)' : ''}`
+  return dateTimeFormat(
+    'en-US',
+    detailed
+      ? { timeZone, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }
+      : { timeZone, hour: 'numeric' }
+  ).format(time)
+}

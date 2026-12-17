@@ -1,7 +1,7 @@
 import { formatWithToken } from 'common/util/format'
 
 import { ContractMetric } from 'common/contract-metric'
-import { BETTORS, User } from 'common/user'
+import { User } from 'common/user'
 import { removeUndefinedProps } from 'common/util/object'
 import { useEffect, useState } from 'react'
 import { Leaderboard } from 'web/components/leaderboard'
@@ -75,11 +75,11 @@ export function ContractLeaderboard(props: {
 
   return top && top.length > 0 ? (
     <Leaderboard
-      title={`🏅 Top ${BETTORS}`}
+      title="🏅 Top members"
       entries={top || []}
       columns={[
         {
-          header: 'Total profit',
+          header: 'Profit',
           renderCell: (entry) =>
             formatWithToken({
               amount: entry.score,

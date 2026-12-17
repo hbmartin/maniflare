@@ -27,8 +27,8 @@ export const addOrRemoveTopicFromContract: APIHandler<'market/:contractId/group'
 
     const contract = await getContract(pg, contractId)
 
-    if (!group) throw new APIError(404, 'Group cannot be found')
-    if (!contract) throw new APIError(404, 'Contract cannot be found')
+    if (!group) throw new APIError(404, 'Topic not found')
+    if (!contract) throw new APIError(404, 'Market not found')
 
     const { count: existingCount } = await pg.one(
       renderSql(
@@ -45,7 +45,7 @@ export const addOrRemoveTopicFromContract: APIHandler<'market/:contractId/group'
       !isAdmin(auth) &&
       ![UNSUBSIDIZED_GROUP_ID, UNRANKED_GROUP_ID].includes(groupId)
     ) {
-      throw new APIError(403, `A question can only have up to ${MAX_GROUPS_PER_MARKET} topic tags.`)
+      throw new APIError(403, `A market can have up to ${MAX_GROUPS_PER_MARKET} topics`)
     }
 
     const canUpdate = canUserAddGroupToMarket({
@@ -57,7 +57,7 @@ export const addOrRemoveTopicFromContract: APIHandler<'market/:contractId/group'
     })
 
     if (!canUpdate) {
-      throw new APIError(403, 'Permission denied')
+      throw new APIError(403, "You don't have permission to change this market's topics")
     }
 
     if (remove) {

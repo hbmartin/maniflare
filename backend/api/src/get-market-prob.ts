@@ -24,7 +24,7 @@ export const getMarketProb: APIHandler<'market/:id/prob'> = async (props) => {
   } | null
   const answers = results[1]
 
-  if (!contract) throw new APIError(404, 'Contract not found')
+  if (!contract) throw new APIError(404, 'Market not found')
 
   if (contract.mechanism === 'cpmm-1') {
     // The pool comes back as JSON text.

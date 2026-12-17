@@ -12,16 +12,13 @@ export const creategroup: APIHandler<'creategroup'> = async (props, auth) => {
   const { name, about, memberIds, privacyStatus } = props
 
   const creator = await getUser(auth.uid)
-  if (!creator) throw new APIError(401, 'Your account was not found')
+  if (!creator) throw new APIError(401, "We couldn't find you. Sign in again.")
 
   // Reserve the official Manifold Sports topic namespace. These groups are
   // created server-side (ensureOfficialGroup), never through this endpoint, so
   // only admins are allowed to create anything under the prefix here.
   if (/^ms-official(-|$)/.test(slugify(name)) && !isAdmin(auth)) {
-    throw new APIError(
-      403,
-      'Topics starting with "ms-official" are reserved for official Manifold Sports topics.'
-    )
+    throw new APIError(403, 'Topic names starting with "ms-official" are reserved.')
   }
 
   const pg = createSupabaseDirectClient()
@@ -31,7 +28,7 @@ export const creategroup: APIHandler<'creategroup'> = async (props, auth) => {
 
   const existingName = await pg.oneOrNone(`select 1 from groups where name = $1`, [name])
   if (existingName) {
-    throw new APIError(400, `The group ${name} already exists`)
+    throw new APIError(400, `The topic ${name} already exists`)
   }
 
   log('creating group ', {

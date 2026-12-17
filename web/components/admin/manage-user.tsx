@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { toast } from 'react-hot-toast'
 
 import type { UserRole } from 'common/user'
+import { formatMoney } from 'common/util/format'
 import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
+import { DateTime } from 'web/components/widgets/date-time'
 import { Input } from 'web/components/widgets/input'
 import { api } from 'web/lib/api/api'
 
@@ -42,7 +44,7 @@ export function ManageUser(props: {
   const deactivate = () => {
     if (
       confirm(
-        'Deactivate this User? They are signed out and can’t sign in until reactivated. Their Markets, trades and comments stay.'
+        'Deactivate this member? They are signed out and can’t sign in until reactivated. Their markets, bets and comments stay.'
       )
     )
       run(() => api('admin-deactivate-user', { userId }), 'Deactivated.')
@@ -68,11 +70,11 @@ export function ManageUser(props: {
       </Row>
 
       <Row className="flex-wrap items-center gap-2">
-        <span className="text-ink-600 w-28 text-sm">Account</span>
+        <span className="text-ink-600 w-28 text-sm">Status</span>
         {deactivatedTime ? (
           <>
             <span className="text-sm text-red-600">
-              Deactivated {new Date(deactivatedTime).toLocaleString()}
+              Deactivated <DateTime time={deactivatedTime} />
             </span>
             <Button
               size="xs"
@@ -117,7 +119,7 @@ function GrantMana(props: { userId: string; disabled: boolean }) {
         amount: value,
         message: message.trim() || undefined,
       })
-      toast.success(`Granted M${value}.`)
+      toast.success(`Granted ${formatMoney(value)}.`)
       setAmount('')
       setMessage('')
     } catch (e) {

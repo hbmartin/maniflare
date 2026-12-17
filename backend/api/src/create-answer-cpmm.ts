@@ -18,6 +18,7 @@ import { noFees } from 'common/fees'
 import { getAnswerCostFromLiquidity } from 'common/tier'
 import { User } from 'common/user'
 import { filterDefined } from 'common/util/array'
+import { formatMoney } from 'common/util/format'
 import { floatingEqual } from 'common/util/math'
 import { removeUndefinedProps } from 'common/util/object'
 import { randomString } from 'common/util/random'
@@ -74,16 +75,17 @@ const createAnswerCpmmFull = async (contractId: string, text: string, userId: st
 
 const verifyContract = async (contractId: string, creatorId: string) => {
   const contract = await getContractSupabase(contractId)
-  if (!contract) throw new APIError(404, 'Contract not found')
+  if (!contract) throw new APIError(404, 'Market not found')
   if (contract.token !== 'MANA') {
-    throw new APIError(403, 'Can only add answers to mana questions')
+    throw new APIError(403, 'Answers can only be added to mana markets')
   }
-  if (!isMultiCpmm(contract)) throw new APIError(403, 'Requires a cpmm multiple choice contract')
+  if (!isMultiCpmm(contract))
+    throw new APIError(403, 'Answers can only be added to multiple choice markets')
   if (contract.outcomeType === 'NUMBER')
-    throw new APIError(403, 'Cannot create new answers for numeric contracts')
+    throw new APIError(403, "Answers can't be added to numeric markets")
 
   const { closeTime } = contract
-  if (closeTime && Date.now() > closeTime) throw new APIError(403, 'Trading is closed')
+  if (closeTime && Date.now() > closeTime) throw new APIError(403, 'This market is closed')
 
   const addAnswersMode = contract.addAnswersMode
 
@@ -96,7 +98,7 @@ const verifyContract = async (contractId: string, creatorId: string) => {
     contract.creatorId !== creatorId &&
     (await getUserRole(createSupabaseDirectClient(), creatorId)) !== 'admin'
   ) {
-    throw new APIError(403, 'Only the creator or an admin can create an answer')
+    throw new APIError(403, "Only the market's creator or an Admin can add an answer")
   }
 
   return contract
@@ -173,18 +175,18 @@ const createAnswerCpmmMain = async (
     // cpmm-multi-1 market to cpmm-multi-2 since verifyContract read it, and
     // the mechanism picks the split.
     const current = (await getContract(tx, contract.id)) as CPMMMultiContract | undefined
-    if (!current) throw new APIError(404, 'Contract not found')
+    if (!current) throw new APIError(404, 'Market not found')
     if (current.resolution || current.resolutionTime)
       throw new APIError(403, 'This market has already resolved')
     if (current.closeTime && Date.now() > current.closeTime)
-      throw new APIError(403, 'Trading is closed')
+      throw new APIError(403, 'This market is closed')
     const { answers, mechanism } = current
     // Every multiple choice Market opens as cpmm-multi-2
     // (CPMM_MULTI_2_CREATION_ENABLED), and only it splits Other losslessly.
     if (shouldAnswersSumToOne && mechanism !== 'cpmm-multi-2')
       throw new APIError(
         403,
-        "Answers can't be added to this market: it uses the older multiple choice pools."
+        "Answers can't be added to this market: it uses an older kind of multiple choice market."
       )
 
     // The answer's cost, from the market and its answers as they are now: a
@@ -193,9 +195,12 @@ const createAnswerCpmmMain = async (
     const answerCost = getAnswerCostFromLiquidity(current.totalLiquidity, answers.length)
 
     const user = await getUser(creatorId, tx)
-    if (!user) throw new APIError(401, 'Your account was not found')
+    if (!user) throw new APIError(401, "We couldn't find you. Sign in again.")
     if (user.balance < answerCost)
-      throw new APIError(403, 'Insufficient balance, need M' + answerCost)
+      throw new APIError(
+        403,
+        `Your balance is too low: adding an answer costs ${formatMoney(answerCost)}`
+      )
 
     const unresolvedAnswers = answers.filter((a) => !a.resolution)
     const maxAnswers = getMaximumAnswers(shouldAnswersSumToOne)
@@ -355,12 +360,12 @@ const percent = (prob: number, round?: 'up' | 'down') => {
 // percent of it: "about".
 export const addAnswerRefusalMessage = (refusal: AddAnswerRefusal, answers: Answer[]) => {
   if (refusal.cause === 'pools')
-    return "Can't add an answer: one of this market's answers has a pool that's empty, or too small or too large to price."
+    return "Can't add an answer: one of this market's answers has too little or too much liquidity to set its chance."
   if (refusal.cause === 'precision')
-    return "Can't add an answer: this market's pools are too large or too small to split without rounding errors."
+    return "Can't add an answer: this market's liquidity is too large or too small to split without rounding errors."
   const otherIs = percent(refusal.otherProb)
   if (refusal.cause === 'other-pool')
-    return `Can't add an answer: Other's pool holds too few NO shares to be split at its price of ${otherIs}.`
+    return `Can't add an answer: Other holds too few NO shares to be split at its chance of ${otherIs}.`
   const { otherProbNeeded, answerId, answerProb, answerProbNeeded } = refusal
   const otherNeeds = percent(otherProbNeeded, 'up')
   // Where one answer holds nearly all of the price, it's what a trader sees
@@ -383,7 +388,7 @@ export const addAnswerRefusalMessage = (refusal: AddAnswerRefusal, answers: Answ
       'down'
     )}.`
   }
-  return `Can't add an answer while Other is at ${otherIs}. It needs about ${otherNeeds}: the listed answers can't give up enough of their prices to make room for a new one.`
+  return `Can't add an answer while Other is at ${otherIs}. It needs about ${otherNeeds}: the listed answers can't give up enough of their chances to make room for a new one.`
 }
 
 // cpmm-multi-2: split "Other" into the new answer and a new Other with

@@ -24,16 +24,16 @@ export const getMarketLoanMax: APIHandler<'get-market-loan-max'> = async (props,
 
   const user = await getUser(auth.uid)
   if (!user) {
-    throw new APIError(404, `User ${auth.uid} not found`)
+    throw new APIError(404, "We couldn't find you. Sign in again.")
   }
 
   const contract = await getContract(pg, contractId)
   if (!contract) {
-    throw new APIError(404, `Contract ${contractId} not found`)
+    throw new APIError(404, `Market ${contractId} not found`)
   }
 
   if (!('mechanism' in contract)) {
-    throw new APIError(400, 'Contract must be a market contract')
+    throw new APIError(400, "Loans aren't available on this kind of market")
   }
 
   // Check market eligibility for new loans

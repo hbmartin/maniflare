@@ -88,7 +88,7 @@ test('Markets separates deadlines and personal follows and opens one link per ro
       })
       try {
         const document = await context.newPage()
-        const response = await document.goto('/home?s=newest&f=open&ct=ALL&hb=0')
+        const response = await document.goto('/?s=newest&f=open&ct=ALL&hb=0')
         expect(response?.headers()['cache-control']).toContain('private')
         const rows = document.getByRole('list', { name: 'Market results' })
         await expect(rows.locator(`[data-market-id="${latest.id}"] a`)).toContainText(
@@ -112,12 +112,12 @@ test('Markets separates deadlines and personal follows and opens one link per ro
     page.on('request', recordRequest)
     await page.setViewportSize({ width: 390, height: 844 })
     await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
-    await page.goto('/home')
+    await page.goto('/')
     await expect(page.getByRole('heading', { level: 1, name: 'Markets' })).toBeVisible()
-    const odds = page.getByRole('button', { name: 'About Reading the odds' })
+    const odds = page.getByRole('button', { name: 'About Reading a chance' })
     await expect(odds).toBeEnabled()
     await odds.press('Enter')
-    const note = page.getByRole('dialog', { name: 'Reading the odds' })
+    const note = page.getByRole('dialog', { name: 'Reading a chance' })
     await expect(note).toContainText('7 times out of 10')
     const tip = (await note.boundingBox())!
     expect(tip.x).toBeGreaterThanOrEqual(0)
@@ -226,7 +226,7 @@ test('Markets separates deadlines and personal follows and opens one link per ro
       .first()
       .click()
     await page.getByRole('menuitem', { name: 'See info' }).click()
-    const info = page.getByRole('dialog').getByText('Question created', { exact: true })
+    const info = page.getByRole('dialog').getByText('Market created', { exact: true })
     await expect(info).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(info).toBeHidden()
@@ -272,8 +272,8 @@ test('Markets separates deadlines and personal follows and opens one link per ro
     await fitsViewport(page)
     await page.getByRole('searchbox', { name: 'Search my bets' }).fill('volunteers')
     await expect(row(held)).toHaveCount(0)
-    await row(latest).getByRole('button', { name: 'View trades' }).click()
-    await expect(row(latest).getByRole('button', { name: 'Hide trades' })).toHaveAttribute(
+    await row(latest).getByRole('button', { name: 'View bets' }).click()
+    await expect(row(latest).getByRole('button', { name: 'Hide bets' })).toHaveAttribute(
       'aria-expanded',
       'true'
     )
@@ -293,10 +293,10 @@ test('Markets separates deadlines and personal follows and opens one link per ro
       await expect(link).toHaveAttribute('aria-current', 'page')
       await expect(page).toHaveURL('/me/bets?tab=' + label.toLowerCase())
       if (label === 'Orders') {
-        await row(later).getByRole('button', { name: 'Cancel order' }).click()
+        await row(later).getByRole('button', { name: 'Cancel limit order' }).click()
         await row(later).getByRole('button', { name: 'Confirm cancellation' }).click()
         await expect(row(later)).toHaveCount(0)
-        await expect(page.getByText('Order cancelled', { exact: true })).toBeVisible()
+        await expect(page.getByText('Limit order cancelled', { exact: true })).toBeVisible()
       }
       if (label === 'Settled') {
         await expect(row(held)).toContainText('Payout')
@@ -317,6 +317,7 @@ test('explains a simulated bet and restores a saved multiple-choice market on a 
   await join(page, 'learning')
   await page.setViewportSize({ width: 360, height: 740 })
   await page.goto('/calculator')
+  await expect(page).toHaveURL(/\/how-it-works#simulator$/)
   const amount = page.getByLabel('Bet amount', { exact: true })
   await expect(amount).toHaveValue('10')
   await amount.fill('0')

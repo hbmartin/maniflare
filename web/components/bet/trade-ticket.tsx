@@ -119,7 +119,7 @@ export function TradeTicket(props: TradeTicketProps) {
     return (
       <Col className="gap-1">
         {heading}
-        <p className="text-ink-600 py-4 text-sm">Trading has closed on this market.</p>
+        <p className="text-ink-600 py-4 text-sm">Betting has closed on this market.</p>
       </Col>
     )
 
@@ -141,7 +141,7 @@ export function TradeTicket(props: TradeTicketProps) {
     >
       {(selectedOutcome) => {
         const label = sideProb
-          ? `${pseudonym[selectedOutcome ?? 'YES'].pseudonymName} probability`
+          ? `Chance of ${pseudonym[selectedOutcome ?? 'YES'].pseudonymName}`
           : probabilityLabel
         return (
           <Col className="mb-2 gap-1">

@@ -86,7 +86,7 @@ export const resolveMarketHelper = async (
 
     unresolvedContract = c as MarketContract
     if (unresolvedContract.isResolved) {
-      throw new APIError(403, 'Contract is already resolved')
+      throw new APIError(403, 'This market has already resolved')
     }
     // Re-check the answer against this transaction's read of the contract:
     // the caller validated it against a snapshot taken outside the transaction.
@@ -625,7 +625,7 @@ export const checkForNegativeBalancesAndPayouts = (
   if (significantNegativeUpdatesOnNegativeBalanceUsers.length > 0) {
     throw new APIError(
       400,
-      `Negative balances & payouts too large as a result. Please tag @mods for help resolving this market.`
+      'Resolving this way would leave some members with large negative balances. Ask a Mod for help resolving this market.'
     )
   }
 }

@@ -15,7 +15,6 @@ import {
 } from '@floating-ui/react'
 import clsx from 'clsx'
 import { FullUser } from 'common/api/user-types'
-import dayjs from 'dayjs'
 import {
   Children,
   HTMLAttributes,
@@ -37,6 +36,7 @@ import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 import SuperBanControl from '../SuperBanControl'
 import { Avatar } from '../widgets/avatar'
+import { DateTime } from '../widgets/date-time'
 import { Linkify } from '../widgets/linkify'
 import { ProfileUsername } from 'web/components/user/profile-username'
 import { MOD_ACTION_TEXT_CLASS } from '../moderation/mod-action'
@@ -47,30 +47,6 @@ type UserHovercardProps = {
   className?: string | undefined
   asChild?: boolean
   stopClickPropagation?: boolean
-}
-
-function formatLastActive(lastActiveTime: number) {
-  if (lastActiveTime === 0) return 'Never'
-
-  const now = dayjs()
-  const lastActiveDate = dayjs(lastActiveTime)
-  const days = now.diff(lastActiveDate, 'day')
-
-  if (days === 0) return 'today'
-  if (days === 1) return 'yesterday'
-  if (days <= 7) return `${days} days ago`
-  if (days <= 30) {
-    const weeks = Math.floor(days / 7)
-    if (weeks === 1) return '1 week ago'
-    return `${weeks} weeks ago`
-  }
-  if (days <= 365) {
-    const months = Math.floor(days / 30)
-    if (months === 1) return '1 month ago'
-    if (months <= 12) return `${months} months ago`
-    return 'in the last year'
-  }
-  return 'over a year'
 }
 
 export function UserHovercard({
@@ -207,12 +183,12 @@ const FetchUserHovercardContent = forwardRef(
 
             <Row className="gap-4 text-sm">
               <div className="text-ink-400">
-                Joined {dayjs(user.createdTime).format('MMM DD, YYYY')}
+                Joined <DateTime time={user.createdTime} format="date" />
               </div>
               {isMod && (
                 <SimpleCopyTextButton
                   text={user.id}
-                  tooltip="Copy user id"
+                  tooltip="Copy member ID"
                   className={clsx('px-1! py-px!', MOD_ACTION_TEXT_CLASS)}
                   eventTrackingName={'admin copy user id'}
                 />
@@ -224,7 +200,8 @@ const FetchUserHovercardContent = forwardRef(
         <div className="relative z-10 py-1">
           <Row className="items-center justify-between px-4 py-2">
             <div className="text-ink-700 text-sm">
-              <span className="font-semibold">Last active:</span> {formatLastActive(lastActiveTime)}
+              <span className="font-semibold">Last active:</span>{' '}
+              {lastActiveTime === 0 ? 'Never' : <DateTime time={lastActiveTime} />}
             </div>
             {isMod && <SuperBanControl userId={userId} onModalOpenChange={onModalOpenChange} />}
           </Row>

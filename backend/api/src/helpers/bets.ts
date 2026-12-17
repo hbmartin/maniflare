@@ -80,7 +80,7 @@ const assertContractTradeable = (
   assertManaMarket(contract)
   if (contract.deleted) throw new APIError(403, 'Market is deleted.')
   if (contract.closeTime && Date.now() > contract.closeTime)
-    throw new APIError(403, 'Trading is closed.')
+    throw new APIError(403, 'This market is closed.')
   if (contract.isResolved) throw new APIError(403, 'Market is resolved.')
 }
 
@@ -101,27 +101,27 @@ const assertTraderCanTrade = (args: {
   const { user, contract, systemStatus, userBans, isApi, isAdminTrade } = args
   // No row (a fresh instance) means trading is on.
   if (systemStatus && !systemStatus.status) {
-    throw new APIError(403, `Trading with ${contract.token ?? 'MANA'} is currently disabled.`)
+    throw new APIError(403, `Betting with ${contract.token ?? 'MANA'} is currently disabled.`)
   }
-  if (!user) throw new APIError(404, 'User not found.')
+  if (!user) throw new APIError(404, "We couldn't find you. Sign in again.")
   if (user.userDeleted && !isAdminTrade) {
-    throw new APIError(403, 'Your account is deleted.')
+    throw new APIError(403, 'Your profile has been deleted')
   }
   // Check new granular trading ban
   if (!isAdminTrade && isUserBanned(userBans, 'trading')) {
     const message = getUserBanMessage(userBans, 'trading')
     const errorMsg = message
-      ? `You are banned from trading. Reason: ${message}`
-      : 'You are banned from trading'
+      ? `You are banned from betting. Reason: ${message}`
+      : 'You are banned from betting'
     throw new APIError(403, errorMsg)
   }
   if (contract.outcomeType === 'STONK' && isApi) {
-    throw new APIError(403, 'API users cannot bet on STONK contracts.')
+    throw new APIError(403, "You can't bet on STONK markets with an API key.")
   }
   if (contract.creatorBannedFromBetting && user.id === contract.creatorId && !isAdminTrade) {
     throw new APIError(
       403,
-      'You have blocked yourself from betting on this market. Contact a moderator if you need this reversed.'
+      'You have blocked yourself from betting on this market. Contact a Mod if you need this reversed.'
     )
   }
 }
@@ -246,7 +246,7 @@ export const fetchContractBetDataAndValidate = async (
   const systemStatus = results[6][0]
   const userBans = results[7] as UserBan[]
 
-  if (!contract) throw new APIError(404, 'Contract not found.')
+  if (!contract) throw new APIError(404, 'Market not found')
   if (contract.mechanism === 'none' || contract.mechanism === 'qf')
     throw new APIError(400, 'This is not a market')
 
@@ -478,11 +478,7 @@ export const updateMakers = async (
 export const getRoundedLimitProb = (limitProb: number | undefined) => {
   if (limitProb === undefined) return limitProb
   const isRounded = floatingEqual(Math.round(limitProb * 100), limitProb * 100)
-  if (!isRounded)
-    throw new APIError(
-      400,
-      'limitProb must be in increments of 0.01 (i.e. whole percentage points)'
-    )
+  if (!isRounded) throw new APIError(400, 'limitProb must be a whole percent (a multiple of 0.01)')
 
   return Math.round(limitProb * 100) / 100
 }

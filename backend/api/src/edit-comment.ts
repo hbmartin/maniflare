@@ -27,7 +27,7 @@ export const editComment: APIHandler<'edit-comment'> = onlyUsersWhoCanPerformAct
           throw new APIError(400, 'Comment does not belong to this market')
 
         if (editor.id !== comment.userId && editor.role !== 'admin')
-          throw new APIError(403, 'User is not the creator of the comment.')
+          throw new APIError(403, 'You can only edit your own comments.')
 
         // The edit log keeps the version this edit replaces, so the edit
         // applies only if no other edit landed since it was read.

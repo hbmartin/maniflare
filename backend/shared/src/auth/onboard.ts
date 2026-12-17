@@ -37,7 +37,7 @@ export async function onboardUser(db: Db, userId: string, props: { username: str
         tx.oneOrNone(`select 1 from users where id = $1`, [userId]),
         tx.oneOrNone(`select 1 from users where lower(username) = lower($1)`, [username]),
       ])
-      if (existing) throw new APIError(403, 'User already exists')
+      if (existing) throw new APIError(403, "You're already a member")
       if (!invitation) throw new APIError(403, 'This email has no invitation')
       if (taken) throw new APIError(403, 'Username already taken')
 
@@ -109,7 +109,7 @@ export async function onboardUser(db: Db, userId: string, props: { username: str
     if (e.code === '23505')
       throw new APIError(
         403,
-        /username/.test(e.message) ? 'Username already taken' : 'User already exists'
+        /username/.test(e.message) ? 'Username already taken' : "You're already a member"
       )
     throw e
   }

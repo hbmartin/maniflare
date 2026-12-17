@@ -31,8 +31,8 @@ export function UnresolveButton(props: { contractId: string; modAction?: boolean
       >
         <h1 className="dark:text-warning mb-4 block text-2xl font-normal">⚠️ Unresolve</h1>
         <div className="text-ink-700 mb-3">
-          Unresolving will undo the resolution of this market. This will claw back any winnings from
-          traders and put them back in the market. If you are sure you want to do this, type in
+          Unresolving will undo the resolution of this market. This will take back any payouts from
+          members and put them back in the market. If you are sure you want to do this, type in
           'UNRESOLVE'
         </div>
         <Row className={'gap-2'}>

@@ -29,7 +29,7 @@ const invitationColumns = `
  * What a Mod or User hears for an email that has an account, deactivated or
  * not, or a pending Invitation: one answer, so it says no more than that.
  */
-export const NEUTRAL_REFUSAL = 'That email already has an account or an invitation'
+export const NEUTRAL_REFUSAL = 'That email already belongs to a member or has an invitation'
 
 const enrolledEmailFromSql = (emailSql: string) =>
   `from auth_user a join users u on u.id = a.id where a.email = ${emailSql}`
@@ -75,8 +75,8 @@ export async function assertInvitable(
   )
   if (!user) return
   if (opts.neutral) throw new APIError(403, NEUTRAL_REFUSAL)
-  if (user.deactivated_time) throw new APIError(403, 'That email belongs to a deactivated User')
-  throw new APIError(403, 'That email already belongs to a User')
+  if (user.deactivated_time) throw new APIError(403, 'That email belongs to a deactivated member')
+  throw new APIError(403, 'That email already belongs to a member')
 }
 
 const retryAtSql = `max(
@@ -127,7 +127,7 @@ type InvitationCreateDecision =
 function throwInvitationRefusal(decision: InvitationCreateDecision): never {
   switch (decision.status) {
     case 'deactivated':
-      throw new APIError(403, 'This account is deactivated')
+      throw new APIError(403, "You've been deactivated")
     case 'banned':
       throw new APIError(403, 'You are banned from inviting')
     case 'mode':
@@ -359,7 +359,7 @@ export async function resendOwnInvitation(
 
   switch (decision.status) {
     case 'deactivated':
-      throw new APIError(403, 'This account is deactivated')
+      throw new APIError(403, "You've been deactivated")
     case 'banned':
       throw new APIError(403, 'You are banned from inviting')
     case 'missing':

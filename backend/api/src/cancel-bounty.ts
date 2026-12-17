@@ -9,15 +9,15 @@ export const cancelbounty: APIHandler<'cancel-bounty'> = async (props, auth) => 
 
   const contract = await getContractSupabase(contractId)
 
-  if (!contract) throw new APIError(404, 'Contract not found')
+  if (!contract) throw new APIError(404, 'Market not found')
 
   if (contract.mechanism !== 'none' || contract.outcomeType != 'BOUNTIED_QUESTION')
-    throw new APIError(403, 'This is contract not a bounty')
+    throw new APIError(403, "This market doesn't have a bounty")
 
   if (!contract.creatorId || (contract.creatorId !== auth.uid && !isAdmin(auth)))
     throw new APIError(403, 'You are not allowed to cancel this bounty')
 
-  if (contract.bountyLeft <= 0) throw new APIError(403, 'Bounty already fully dispersed')
+  if (contract.bountyLeft <= 0) throw new APIError(403, 'All of this bounty has been given out')
 
   const txn = await runCancelBountyTxn(
     {

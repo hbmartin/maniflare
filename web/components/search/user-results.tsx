@@ -27,7 +27,7 @@ export function UserResults(props: {
         <Row className="text-ink-500 items-center gap-1 text-sm">
           <hr className="border-ink-300 ml-2 grow sm:ml-0" />
           <span>
-            {userResults.length} user{userResults.length > 1 && 's'}
+            {userResults.length} member{userResults.length > 1 && 's'}
           </span>
           <hr className="border-ink-300 mr-2 grow sm:mr-0" />
         </Row>

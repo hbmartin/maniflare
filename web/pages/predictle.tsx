@@ -371,7 +371,7 @@ function PredictleGame(props: {
 
     setAnnouncement(
       allCorrect
-        ? 'All correct! Puzzle solved.'
+        ? 'All correct. Puzzle solved.'
         : newAttemptCount >= GUESS_LIMIT
           ? 'No guesses left. The final chances are now visible.'
           : 'Guess ' +
@@ -435,7 +435,7 @@ function PredictleGame(props: {
           Sort these markets from <span className="font-semibold">highest</span> to{' '}
           <span className="font-semibold">lowest</span> chance of Yes.
           <InfoTip title="How to play Predictle">
-            Drag the handles or use the arrows to move a question. Submit a guess to lock correct
+            Drag the handles or use the arrows to move a market. Submit a guess to lock correct
             positions. The chances are fixed when the puzzle is created.
           </InfoTip>
         </div>
@@ -500,7 +500,7 @@ function PredictleGame(props: {
                   >
                     <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />
                   </svg>
-                  <span>Higher probability</span>
+                  <span>Higher chance</span>
                 </Row>
                 {orderedMarkets.map((market, index) => (
                   <Draggable
@@ -552,7 +552,7 @@ function PredictleGame(props: {
                   >
                     <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
                   </svg>
-                  <span>Lower probability</span>
+                  <span>Lower chance</span>
                 </Row>
               </Col>
             </div>
@@ -573,7 +573,7 @@ function PredictleGame(props: {
               : 'bg-linear-to-r from-violet-600 via-fuchsia-500 to-pink-500 shadow-fuchsia-200 motion-safe:hover:scale-[1.02] hover:shadow-xl hover:shadow-fuchsia-200 motion-safe:active:scale-[0.98] dark:shadow-fuchsia-500/30 dark:hover:shadow-fuchsia-500/40'
           )}
         >
-          <span className="relative z-10">Submit Guess</span>
+          <span className="relative z-10">Submit guess</span>
         </button>
       ) : (
         <Col className="gap-3">
@@ -589,19 +589,19 @@ function PredictleGame(props: {
             <div className="text-xl font-bold">
               {gameState.won
                 ? attemptNumber === 1
-                  ? 'Perfect!'
-                  : `You got it in ${attemptNumber} tries!`
-                : 'Better luck tomorrow!'}
+                  ? 'Perfect'
+                  : `You got it in ${attemptNumber} tries`
+                : 'Better luck tomorrow'}
             </div>
             {gameState.won && (
               <div className="mt-1 text-sm opacity-90">
                 {percentileData && percentileData.totalUsers > 1
-                  ? `You did better than ${percentileData.percentile}% of players today!`
+                  ? `You did better than ${percentileData.percentile}% of members today.`
                   : attemptNumber === 1
-                    ? 'Aced it on the first try!'
+                    ? 'Aced it on the first try.'
                     : attemptNumber === 2 || attemptNumber === 3
-                      ? 'Great job!'
-                      : 'You made it!'}
+                      ? 'Great job.'
+                      : 'You made it.'}
               </div>
             )}
           </div>
@@ -826,7 +826,7 @@ Play at ${url}`
       {copyFailed
         ? 'Couldn’t copy. Try again'
         : copied
-          ? '✓ Copied to clipboard!'
+          ? '✓ Copied to clipboard'
           : '📋 Copy results'}
     </button>
   )
@@ -849,7 +849,7 @@ export default function PredictlePage() {
     <Page trackPageView="predictle" hideFooter>
       <SEO
         title="Predictle"
-        description="A daily game where you arrange prediction markets by probability."
+        description="A daily game where you arrange prediction markets by chance."
         url="/predictle"
         image="/predictle-logo.png"
       />
@@ -876,7 +876,7 @@ export default function PredictlePage() {
               explore the club’s markets.
             </p>
             <Link
-              href="/home"
+              href="/"
               className="text-primary-700 inline-flex min-h-12 items-center font-semibold underline"
             >
               Browse markets

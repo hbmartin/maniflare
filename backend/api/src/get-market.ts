@@ -19,7 +19,7 @@ export const getMarket = async (
   )
 
   const contract = first(res[0].map(convertContract))
-  if (!contract) throw new APIError(404, 'Contract not found')
+  if (!contract) throw new APIError(404, 'Market not found')
 
   const answers = res[1].map(convertAnswer)
   if (contract && 'answers' in contract) {

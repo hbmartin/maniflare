@@ -71,7 +71,7 @@ function BetGroupStatusText(props: {
           : `from ${expectedValueBefore} to ${expectedValueAfter}`}
       </>
       {isApi && <InfoTooltip text="Placed via the API">🤖</InfoTooltip>}
-      <RelativeTimestamp time={bet.createdTime} shortened={true} />
+      <RelativeTimestamp time={bet.createdTime} />
     </div>
   )
 }

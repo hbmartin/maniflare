@@ -6,7 +6,7 @@ import { withoutWebGL } from './webgl'
 
 const EMAIL = 'auth-history@e2e.test'
 const USERNAME = 'onboardingfan_12345678901'
-const DESTINATION = '/home?from=saved-onboarding'
+const DESTINATION = '/?from=saved-onboarding'
 
 async function returnToTab(page: Page) {
   await page.bringToFront()
@@ -144,7 +144,7 @@ test(
       })
 
       const home = await context.newPage()
-      await home.goto('/home')
+      await home.goto('/')
       const profilePath = '/' + USERNAME
       const menu = await openMoreMenu(home)
       const profile = menu.locator('a[href="' + profilePath + '"]')
@@ -152,8 +152,8 @@ test(
         await profile.evaluate((link) => link.setAttribute('target', '_blank'))
         const [fresh] = await Promise.all([home.waitForEvent('popup'), profile.click()])
         await expect(fresh).toHaveURL(profilePath)
-        expect(await fresh.evaluate(() => document.referrer)).toMatch(/\/home$/)
-        await expect(fresh.getByRole('link', { name: 'Back to home' })).toBeVisible()
+        expect(new URL(await fresh.evaluate(() => document.referrer)).pathname).toBe('/')
+        await expect(fresh.getByRole('link', { name: 'Back to Markets' })).toBeVisible()
         await fresh.close()
         if (!(await profile.isVisible())) await openMoreMenu(home)
         await profile.evaluate((link) => link.removeAttribute('target'))
@@ -172,7 +172,7 @@ test(
         await expect(home).toHaveURL(updated)
         await expect(back).toBeVisible()
         await back.click({ timeout: 5000 })
-        await expect(home).toHaveURL('/home')
+        await expect(home).toHaveURL('/')
         // WebKit changes the history URL before Next renders the destination.
         // Wait for the new page so Forward cannot match the outgoing Back button.
         await expect(home.getByRole('heading', { name: 'Markets', exact: true })).toBeVisible()

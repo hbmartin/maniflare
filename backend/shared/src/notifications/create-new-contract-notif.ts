@@ -81,7 +81,7 @@ export const createNewContractNotification = async (
   await bulkInsertNotifications(bulkNotifications, pg)
 
   await sendBulkEmails(
-    `${contractCreator.name} asked ${contract.question}`,
+    `New market from ${contractCreator.name}: ${contract.question}`,
     'new-market-from-followed-user-bulk',
     bulkEmails,
     contractCreator.name

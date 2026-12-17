@@ -148,7 +148,7 @@ function WatchedContractsTable(props: {
       {!noResults && pagination.items.length === 0 && <LoadingIndicator />}
       {noResults && (
         <div className="text-ink-500 px-2">
-          No watched markets found. You can watch up to {MAX_WATCHED_MARKETS} markets.
+          No followed markets found. You can follow up to {MAX_WATCHED_MARKETS} markets.
         </div>
       )}
       <PaginationNextPrev className="px-2 pb-2" {...pagination} />

@@ -24,22 +24,22 @@ const resolveMarketMain: APIHandler<'market/:contractId/resolve'> = async (props
 
   const { contractId } = props
   const contract = await getContract(db, contractId)
-  if (!contract) throw new APIError(404, 'Contract not found')
+  if (!contract) throw new APIError(404, 'Market not found')
 
   const { creatorId, outcomeType } = contract
   if (outcomeType === 'STONK') {
-    throw new APIError(403, 'STONK contracts cannot be resolved')
+    throw new APIError(403, 'STONK markets cannot be resolved')
   }
 
   const caller = await getUser(auth.uid)
-  if (!caller) throw new APIError(400, 'Caller not found')
-  if (caller.userDeleted) throw new APIError(403, 'Your account has been deleted')
+  if (!caller) throw new APIError(400, "We couldn't find you. Sign in again.")
+  if (caller.userDeleted) throw new APIError(403, 'Your profile has been deleted')
   if (creatorId !== auth.uid) throwErrorIfNotMod(auth)
 
   const creator = caller.id === creatorId ? caller : await getUser(creatorId)
-  if (!creator) throw new APIError(500, 'Creator not found')
+  if (!creator) throw new APIError(500, "The market's creator was not found")
 
-  if (contract.resolution) throw new APIError(403, 'Contract already resolved')
+  if (contract.resolution) throw new APIError(403, 'This market has already resolved')
 
   const resolutionParams = getResolutionParams(contract, props)
 

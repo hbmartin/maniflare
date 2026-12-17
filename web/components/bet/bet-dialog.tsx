@@ -103,7 +103,7 @@ export function BetDialog(props: {
             <Row className="items-baseline justify-between gap-2">
               <span className="text-ink-500 text-sm">
                 {sideProb
-                  ? `${pseudonym[selectedOutcome ?? 'YES'].pseudonymName} probability`
+                  ? `Chance of ${pseudonym[selectedOutcome ?? 'YES'].pseudonymName}`
                   : 'Chance of Yes'}
               </span>
               <span className="text-2xl">
@@ -172,7 +172,7 @@ function ThreeWayTradeDialog(props: {
       trackingLocation={trackingLocation}
       onBetPlaced={onBetPlaced}
       description={description}
-      probabilityLabel={`${answer.text} probability`}
+      probabilityLabel={`Chance of ${answer.text}`}
       below={
         <AnswerPicker
           contract={contract}

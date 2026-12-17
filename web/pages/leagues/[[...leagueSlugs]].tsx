@@ -5,7 +5,6 @@ import { useRouter } from 'next/router'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 
-import { formatInstanceTime, getCountdownStringHoursMinutes } from 'client-common/lib/time'
 import type { APIResponse } from 'common/api/schema'
 import { APIError } from 'common/api/utils'
 import type { User } from 'common/user'
@@ -34,7 +33,7 @@ import { Avatar } from 'web/components/widgets/avatar'
 import { Carousel } from 'web/components/widgets/carousel'
 import { UserBadge } from 'web/components/user/profile-username'
 import { UserHovercard } from 'web/components/user/user-hovercard'
-import { Countdown } from 'web/components/widgets/countdown'
+import { DateTime } from 'web/components/widgets/date-time'
 import { InfoTooltip } from 'web/components/widgets/info-tooltip'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { SelectDropdown } from 'web/components/widgets/select-dropdown'
@@ -215,7 +214,7 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
     <Page trackPageView={'leagues'}>
       <SEO
         title="Leagues"
-        description="See the top-ranking users this season in each league."
+        description="See this season’s top-ranking members in each division."
         url={url}
       />
 
@@ -233,7 +232,7 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
           </p>
           {seasonInfo?.standingsPublishedAt != null && (
             <p className="text-ink-500 text-sm">
-              Standings updated {formatInstanceTime(seasonInfo.standingsPublishedAt)}
+              Standings updated <DateTime time={seasonInfo.standingsPublishedAt} />
             </p>
           )}
         </Col>
@@ -254,19 +253,30 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
               <ClockIcon className="text-ink-400 h-4 w-4" />
               {closingPeriod ? (
                 <span className="text-ink-600 text-sm">
-                  Finals — ends within{' '}
-                  <span className="font-medium">
-                    {getCountdownStringHoursMinutes(randomPeriodEnd)}
-                  </span>
+                  Finals — ends{' '}
+                  <DateTime
+                    time={randomPeriodEnd.getTime()}
+                    format="deadline"
+                    className="font-medium"
+                  />{' '}
+                  at the latest
                 </span>
               ) : seasonStatus === 'complete' ? (
-                <span className="text-ink-600 text-sm">Ended {formatInstanceTime(seasonEnd)}</span>
+                <span className="text-ink-600 text-sm">
+                  Ended <DateTime time={seasonEnd.getTime()} format="date" />
+                </span>
               ) : (
                 <span className="text-ink-600 text-sm">
-                  Ends in{' '}
-                  <InfoTooltip text="Once the countdown ends, leaderboards freeze at a random time in the following 24h.">
-                    <Countdown className="font-mono text-sm font-medium" endDate={countdownEnd} />
-                  </InfoTooltip>
+                  Ends{' '}
+                  <DateTime
+                    time={countdownEnd.getTime()}
+                    format="deadline"
+                    className="font-medium"
+                  />{' '}
+                  <InfoTooltip
+                    text="Then leaderboards freeze at a random time in the following 24h."
+                    size="sm"
+                  />
                 </span>
               )}
             </Row>
@@ -293,7 +303,7 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
 
         {seasonLoaded && user && !userRow && (
           <p className="bg-canvas-50 text-ink-700 rounded-xl p-4">
-            You don’t have a placement this season. You can still browse the group rankings.
+            You don’t have a placement this season. You can still browse the cohort rankings.
           </p>
         )}
 
@@ -336,9 +346,9 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
 
             {/* Cohort Selector */}
             <Row className="items-center gap-3">
-              <span className="text-ink-500 text-sm">Group:</span>
+              <span className="text-ink-500 text-sm">Cohort:</span>
               <SelectDropdown<string>
-                aria-label="Select group"
+                aria-label="Select cohort"
                 value={cohort}
                 onChange={onSetCohort}
                 options={(divisionToCohorts[division] ?? []).map((c) => ({
@@ -378,9 +388,9 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
         ) : (
           <div className="text-ink-700">
             <h2 className="text-lg font-semibold">No standings yet</h2>
-            <p>There are no groups to show for this season.</p>
+            <p>There are no cohorts to show for this season.</p>
             <Link
-              href="/home"
+              href="/"
               className="text-primary-700 inline-flex min-h-11 items-center font-semibold"
             >
               Browse open markets

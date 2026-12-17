@@ -1,6 +1,5 @@
 import { scaleLinear, scaleTime } from 'd3-scale'
 import { curveLinear } from 'd3-shape'
-import dayjs from 'dayjs'
 import { useLayoutEffect, useMemo } from 'react'
 import { SingleValueHistoryChart } from 'web/components/charts/generic-charts'
 import { Period } from 'common/period'
@@ -10,16 +9,18 @@ import { Col } from '../layout/col'
 import { GraphValueType, emptyGraphValues } from 'web/components/portfolio/portfolio-value-types'
 import { findMinMax } from 'web/lib/util/minMax'
 import { HistoryPoint } from 'common/chart'
+import { formatDateAndTime } from 'common/util/dates'
+import { useMemberTimezone } from 'web/lib/member-timezone'
 
 export type PortfolioMode = 'balance' | 'investment' | 'all' | 'profit'
 const MANA_COLOR = '#7c3aed'
 
+// Only shown on hover, in the browser, so the server never renders it.
 const PortfolioTooltip = (props: { date: Date }) => {
-  const d = dayjs(props.date)
+  const timeZone = useMemberTimezone()
   return (
     <Col className="text-xs font-semibold sm:text-sm">
-      <div>{d.format('MMM/D/YY')}</div>
-      <div className="text-2xs text-ink-600 font-normal sm:text-xs">{d.format('h:mm A')}</div>
+      {formatDateAndTime(props.date.getTime(), Date.now(), timeZone)}
     </Col>
   )
 }

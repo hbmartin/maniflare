@@ -25,7 +25,7 @@ export const getGroupIdFromSlug = async (
 
 export async function addUserToTopic(groupId: string, userId: string) {
   if (TOPIC_IDS_YOU_CANT_FOLLOW.includes(groupId)) {
-    throw new APIError(403, 'You can not follow this topic.')
+    throw new APIError(403, "You can't follow this topic.")
   }
   const pg = createSupabaseDirectClient()
 
@@ -34,11 +34,11 @@ export async function addUserToTopic(groupId: string, userId: string) {
       'select 1 from group_members where member_id = $1 and group_id = $2',
       [userId, groupId]
     )
-    if (newMemberExists) throw new APIError(403, 'User already exists in group!')
+    if (newMemberExists) throw new APIError(403, 'Already following this topic')
 
     const group = await tx.oneOrNone('select * from groups where id = $1', [groupId])
 
-    if (!group) throw new APIError(404, 'Group cannot be found')
+    if (!group) throw new APIError(404, 'Topic not found')
 
     const privateUser = await getPrivateUser(userId)
     if (privateUser && privateUser.blockedGroupSlugs.includes(group.slug)) {

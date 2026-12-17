@@ -43,7 +43,7 @@ export const UserPositionSearchButton = (props: {
         <DropdownMenu
           buttonContent={
             <div className={'hover:bg-ink-200 cursor-pointer rounded-lg px-2 py-1.5'}>
-              <Tooltip text={'Change or clear user positions'}>
+              <Tooltip text={'Change or clear member positions'}>
                 <Avatar
                   username={displayUser.username}
                   avatarUrl={displayUser.avatarUrl}
@@ -57,14 +57,14 @@ export const UserPositionSearchButton = (props: {
           items={[
             {
               icon: <XIcon className={'h-4 w-4'} />,
-              name: 'Clear user',
+              name: 'Clear member',
               onClick: () => {
                 setDisplayUser(undefined)
               },
             },
             {
               icon: <TbUserSearch className={'h-4 w-4'} />,
-              name: 'Change user',
+              name: 'Change member',
               onClick: () => {
                 setSearchUsers(true)
               },
@@ -75,7 +75,7 @@ export const UserPositionSearchButton = (props: {
         <IconButton
           size={'xs'}
           className="min-h-11 min-w-11 shrink-0"
-          aria-label={searchUsers ? 'Close user position search' : 'Graph user positions'}
+          aria-label={searchUsers ? 'Close member position search' : 'Graph member positions'}
           onClick={() => {
             track('click graph user positions button')
             if (searchUsers) {
@@ -91,7 +91,7 @@ export const UserPositionSearchButton = (props: {
           {searchUsers ? (
             <XIcon className={'h-5 w-5'} />
           ) : (
-            <Tooltip text={'Graph user positions'}>
+            <Tooltip text={'Graph member positions'}>
               <TbUserSearch className={'h-5 w-5'} />
             </Tooltip>
           )}
@@ -102,8 +102,8 @@ export const UserPositionSearchButton = (props: {
           <Input
             // eslint-disable-next-line jsx-a11y/no-autofocus -- the field just opened
             autoFocus={true}
-            aria-label="Search traders"
-            placeholder="Search traders"
+            aria-label="Search members"
+            placeholder="Search members"
             type={'text'}
             className="min-w-0 w-full"
             value={term}
@@ -121,7 +121,7 @@ export const UserPositionSearchButton = (props: {
               </button>
             ) : loading || !users?.length ? (
               <p role="status" className="px-2 py-3">
-                {loading ? 'Searching…' : 'No traders found'}
+                {loading ? 'Searching…' : 'No members found'}
               </p>
             ) : (
               <ul>

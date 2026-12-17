@@ -54,9 +54,7 @@ export function BanBanner({ bans }: { bans: UserBan[] }) {
           }`}
         >
           <Row className="items-center gap-2 text-sm">
-            <span className="font-semibold">
-              {alertsOnly ? 'Moderator Alert' : 'Account Restricted'}
-            </span>
+            <span className="font-semibold">{alertsOnly ? 'Mod alert' : 'Restricted'}</span>
             {!alertsOnly && (
               <>
                 <span className="hidden sm:inline">-</span>
@@ -77,7 +75,7 @@ export function BanBanner({ bans }: { bans: UserBan[] }) {
             )}
             {alertsOnly && (
               <span className="hidden text-yellow-100 sm:inline">
-                {alertCount} message{alertCount > 1 ? 's' : ''} from moderators
+                {alertCount} message{alertCount > 1 ? 's' : ''} from Mods
               </span>
             )}
           </Row>
@@ -85,7 +83,7 @@ export function BanBanner({ bans }: { bans: UserBan[] }) {
             onClick={() => setShowDetailsModal(true)}
             className="rounded-sm bg-white/20 px-3 py-1 text-xs font-medium hover:bg-white/30"
           >
-            View Details
+            View details
           </button>
         </Row>
       </div>
@@ -95,12 +93,10 @@ export function BanBanner({ bans }: { bans: UserBan[] }) {
         <Col className="bg-canvas-0 gap-6 rounded-lg p-6">
           {/* Header */}
           <div className="border-ink-200 border-b pb-4">
-            <h2 className="text-xl font-bold">
-              {alertsOnly ? 'Moderator Alerts' : 'Account Status'}
-            </h2>
+            <h2 className="text-xl font-bold">{alertsOnly ? 'Mod alerts' : 'Restrictions'}</h2>
             <p className="text-ink-500 text-sm">
               {alertsOnly ? (
-                `${modAlerts.length} message${modAlerts.length !== 1 ? 's' : ''} from moderators`
+                `${modAlerts.length} message${modAlerts.length !== 1 ? 's' : ''} from Mods`
               ) : (
                 <>
                   {activeBanTypes.length} restriction
@@ -126,7 +122,7 @@ export function BanBanner({ bans }: { bans: UserBan[] }) {
                   <div className="flex h-6 w-6 items-center justify-center rounded-full bg-yellow-100">
                     <span className="text-xs font-bold text-yellow-600">!</span>
                   </div>
-                  <h3 className="font-semibold">Moderator Alerts</h3>
+                  <h3 className="font-semibold">Mod alerts</h3>
                 </Row>
               )}
               {modAlerts.map((alert) => (
@@ -176,7 +172,7 @@ function BanDetailsSection({
         <div className="flex h-6 w-6 items-center justify-center rounded-full bg-red-100">
           <span className="text-xs font-bold text-red-600">!</span>
         </div>
-        <h3 className="font-semibold">Active Restrictions</h3>
+        <h3 className="font-semibold">Active restrictions</h3>
       </Row>
       {/* Ban type cards with integrated reasons */}
       <div className="grid gap-3">

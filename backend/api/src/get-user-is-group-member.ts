@@ -10,7 +10,7 @@ export const getuserisgroupmember: APIHandler<'getuserisgroupmember'> = async (p
   const group = await pg.oneOrNone<{ id: string }>('select id from groups where slug = $1', [
     groupSlug,
   ])
-  if (!group) throw new APIError(404, 'Group not found')
+  if (!group) throw new APIError(404, 'Topic not found')
   const isGroupMember = await pg.one(
     `select exists(
         select 1 from group_members

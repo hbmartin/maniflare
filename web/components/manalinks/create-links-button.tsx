@@ -13,7 +13,6 @@ import { getManalinkUrl } from 'web/lib/util/manalink'
 import { Input } from '../widgets/input'
 import { ExpandingInput } from '../widgets/expanding-input'
 import { Select } from '../widgets/select'
-import { ENV_CONFIG } from 'common/envs/constants'
 import { CopyLinkRow } from '../buttons/copy-link-button'
 import { useCanSendMana } from 'web/hooks/use-can-send-mana'
 import { api } from 'web/lib/api/api'
@@ -125,9 +124,7 @@ function CreateManalinkForm(props: {
                 Amount
               </label>
               <div className="relative">
-                <span className="text-ink-400 absolute mx-3 mt-3.5 text-sm">
-                  {ENV_CONFIG.moneyMoniker}
-                </span>
+                <span className="text-ink-400 absolute mx-3 mt-3.5 text-sm">Ṁ</span>
                 <Input
                   id="manalink-amount"
                   className="w-full pl-10"

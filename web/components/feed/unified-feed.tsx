@@ -175,8 +175,8 @@ export function UnifiedFeed(props: { className?: string }) {
         <div className="text-ink-1000 m-4 flex w-full flex-col items-center justify-center">
           <div>No activity found.</div>
           <br />
-          <Link href="/home" className="text-primary-700 hover:underline">
-            Browse new questions
+          <Link href="/" className="text-primary-700 hover:underline">
+            Browse new markets
           </Link>
           <Link href="/create" className="text-primary-700 hover:underline">
             Create a market

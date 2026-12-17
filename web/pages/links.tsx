@@ -13,7 +13,6 @@ import { SEO } from 'web/components/SEO'
 import { Subtitle } from 'web/components/widgets/subtitle'
 import { Title } from 'web/components/widgets/title'
 import { withServerApi } from 'web/lib/api/server-api'
-import { ENV_CONFIG } from 'common/envs/constants'
 import { linkClaimed, ManalinkCardFromView } from 'web/components/manalink-card'
 import { Pagination } from 'web/components/widgets/pagination'
 import ShortToggle from 'web/components/widgets/short-toggle'
@@ -61,8 +60,8 @@ export default function LinkPage(props: { user: User | null; userLinks: LinkAndC
           )}
         </Row>
         <p>
-          Admins can create links to share mana ({ENV_CONFIG.moneyMoniker}). Open a link and select
-          Claim to add the mana to your balance.
+          Admins can create links to share mana (Ṁ). Open a link and select Claim to add the mana to
+          your balance.
         </p>
 
         <Row className="items-baseline justify-between">
@@ -94,11 +93,7 @@ function ManalinksDisplay(props: { items: LinkAndClaims[]; highlightedSlug: stri
   const displayedItems = items.slice(start, end)
 
   if (items.length === 0) {
-    return (
-      <p className="text-ink-500">
-        You don't have any active manalinks. Create one to spread the wealth!
-      </p>
-    )
+    return <p className="text-ink-500">You don't have any active Manalinks.</p>
   } else {
     return (
       <>

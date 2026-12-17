@@ -39,7 +39,7 @@ export const Review = (props: {
         </UserHovercard>
         <Row className="items-center gap-2">
           <StarDisplay rating={rating as Rating} />
-          <RelativeTimestamp time={created} className="-ml-1" shortened={true} />
+          <RelativeTimestamp time={created} className="-ml-1" />
         </Row>
       </Row>
       {text && !isEmpty && <Content content={text} size="sm" className="mt-2" />}

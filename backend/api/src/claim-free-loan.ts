@@ -17,6 +17,7 @@ import { UserBan } from 'common/user'
 import { Txn } from 'common/txn'
 import { insertTxnQuery, newTxn } from 'shared/txn/run-txn'
 import { filterDefined } from 'common/util/array'
+import { formatMoney } from 'common/util/format'
 import {
   getUnresolvedContractMetricsContractsAnswers,
   getUnresolvedStatsForToken,
@@ -36,14 +37,14 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
 
   const user = await getUser(userId)
   if (!user) {
-    throw new APIError(404, `User ${userId} not found`)
+    throw new APIError(404, "We couldn't find you. Sign in again.")
   }
 
   // Daily free loans are open to everyone — they're borrowed against the
   // user's own positions. Bonus-blocked accounts ('ineligible', e.g.
   // super-banned) are held back.
   if (!canTakeLoans(user)) {
-    throw new APIError(403, 'Your account is not eligible for daily free loans.')
+    throw new APIError(403, "You're not eligible for daily free loans")
   }
 
   // Bans are tracked in user_bans, NOT in bonusEligibility, so this check is
@@ -63,8 +64,8 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
     throw new APIError(
       403,
       banMessage
-        ? `You are banned from trading. Reason: ${banMessage}`
-        : 'You are banned from trading'
+        ? `You are banned from betting. Reason: ${banMessage}`
+        : 'You are banned from betting'
     )
   }
 
@@ -304,7 +305,7 @@ const planFreeLoan = async (tx: SupabaseTransaction, userId: string, midnightPT:
   const amount = Math.min(totalFreeLoanAvailable, availableUnderCap, availableToday)
 
   if (amount < 1) {
-    throw new APIError(400, 'No free loan available to claim (minimum 1 mana)')
+    throw new APIError(400, `No free loan available to claim (minimum ${formatMoney(1)})`)
   }
 
   // Distribute proportionally by free loan contribution

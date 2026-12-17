@@ -419,7 +419,7 @@ function FilterModal(props: {
         <Col role="group" aria-labelledby="filter-section-market-type" className="gap-2">
           <Row id="filter-section-market-type" className="items-center gap-1 font-semibold">
             <FaFileContract className="h-4 w-4" />
-            Market Type
+            Market type
           </Row>
           <Row className="flex-wrap gap-1">
             {CONTRACT_TYPES.map(({ label: contractTypeLabel, value: contractTypeValue }) => (

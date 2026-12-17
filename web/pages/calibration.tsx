@@ -42,7 +42,7 @@ export default function CalibrationPage(props: {
 
   return (
     <Page trackPageView={'platform calibration page'}>
-      <SEO title={`Platform calibration`} description={`${name}'s overall track record`} />
+      <SEO title={`Club calibration`} description={`${name}'s overall calibration`} />
 
       <Col className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-12">
@@ -52,7 +52,7 @@ export default function CalibrationPage(props: {
             </h1>
             <InfoTip title="Calibration">
               If 10 events each had a 70% chance, you’d expect about 7 to happen. Calibration
-              compares those estimates with what actually happened across many questions.
+              compares those estimates with what actually happened across many markets.
             </InfoTip>
           </div>
           <p className="text-ink-600 max-w-2xl text-lg leading-relaxed">
@@ -102,7 +102,7 @@ function CalibrationCard(props: {
         <Row className="flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-ink-900 text-xl font-semibold tracking-tight">
-              Overall Calibration
+              Overall calibration
             </h2>
             <p className="text-ink-500 mt-0.5 text-sm">
               Predicted vs actual outcomes across all markets
@@ -128,7 +128,7 @@ function CalibrationCard(props: {
           {/* Y-axis label */}
           <div className="absolute -left-2 top-1/2 -translate-y-1/2 -rotate-90">
             <span className="text-ink-500 whitespace-nowrap text-xs font-medium uppercase tracking-wider">
-              Resolved Yes
+              Resolved yes
             </span>
           </div>
 
@@ -142,7 +142,7 @@ function CalibrationCard(props: {
           {/* X-axis label */}
           <div className="mt-4 text-center">
             <span className="text-ink-500 text-xs font-medium uppercase tracking-wider">
-              Market Probability
+              Market chance
             </span>
           </div>
         </div>
@@ -181,30 +181,30 @@ function CalibrationCard(props: {
             <div className="border-ink-100 dark:border-ink-200 bg-canvas-50 rounded-lg border p-4">
               <ol className="text-ink-600 space-y-3 text-sm leading-relaxed">
                 <MethodologyStep number={1}>
-                  Every hour we sample {formatPct(SAMPLING_P)} of all past trades on resolved binary
-                  questions with {TRADER_THRESHOLD} or more traders. Current sample size:{' '}
-                  <span className="text-ink-800 font-semibold">{formatLargeNumber(n)}</span> trades.
+                  Every hour we sample {formatPct(SAMPLING_P)} of all past bets on resolved binary
+                  markets with {TRADER_THRESHOLD} or more traders. Current sample size:{' '}
+                  <span className="text-ink-800 font-semibold">{formatLargeNumber(n)}</span> bets.
                 </MethodologyStep>
                 <MethodologyStep number={2}>
-                  For each sampled trade, we find the average probability between the start and end.
+                  For each sampled bet, we find the average chance between the start and end.
                 </MethodologyStep>
                 <MethodologyStep number={3}>
-                  We group trades with similar probabilities together.
+                  We bucket bets with similar chances together.
                 </MethodologyStep>
                 <MethodologyStep number={4}>
-                  Then, we check for trades that said there was e.g. a 60% chance, and how often
-                  those markets resolve yes. For perfect calibration, we expect 60% of them to have
+                  Then, we check for bets that said there was e.g. a 60% chance, and how often those
+                  markets resolve yes. For perfect calibration, we expect 60% of them to have
                   resolved yes.
                 </MethodologyStep>
                 <MethodologyStep number={5}>
-                  We repeat this at each probability interval to plot the calibration curve.
+                  We repeat this at each chance interval to plot the calibration curve.
                 </MethodologyStep>
               </ol>
               <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 dark:border-amber-800/50 dark:bg-amber-900/20">
                 <p className="text-xs leading-relaxed text-amber-800 dark:text-amber-200">
-                  <span className="font-semibold">Note:</span> This methodology uses trade-weighted
-                  rather than time-weighted calibration. Market accuracy may be better than
-                  reflected here, as large miscalibrated trades are usually corrected immediately.
+                  <span className="font-semibold">Note:</span> This methodology uses bet-weighted
+                  rather than time-weighted calibration. Market calibration may be better than
+                  reflected here, as large miscalibrated bets are usually corrected immediately.
                 </p>
               </div>
             </div>
@@ -279,7 +279,7 @@ function CalibrationChart(props: {
       }
       Tooltip={({ point }) => (
         <div className="text-ink-900 text-sm">
-          <div className="text-ink-500 mb-1 text-xs uppercase tracking-wide">Calibration Point</div>
+          <div className="text-ink-500 mb-1 text-xs uppercase tracking-wide">Calibration point</div>
           <div className="font-semibold">Predicted: {formatPct(point.x)}</div>
           <div className="font-semibold">Actual: {formatPct(point.y)}</div>
         </div>

@@ -177,7 +177,7 @@ export function PollPanel(props: {
               {maybePluralize('option', effectiveMaxSelections)}
             </>
           )}
-          {pollType === 'ranked-choice' && <>Rank options in order of preference</>}
+          {pollType === 'ranked-choice' && <>Rank options by preference</>}
         </div>
       )}
 

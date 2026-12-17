@@ -115,8 +115,7 @@ function PositionSummary(props: BetsSummaryProps) {
                   <div className="text-ink-500 whitespace-nowrap text-sm">
                     Value
                     <InfoTip title="Stock value" className="-my-1">
-                      What these shares are worth at the current stock price. Selling can move the
-                      price.
+                      What these shares are worth at the stock’s current value. Selling can move it.
                     </InfoTip>
                   </div>
                   <div className="whitespace-nowrap">
@@ -151,10 +150,10 @@ function PositionSummary(props: BetsSummaryProps) {
             ) : (
               <Col className="hidden sm:inline">
                 <div className="text-ink-500 whitespace-nowrap text-sm">
-                  Expected value{' '}
-                  <InfoTip title="Expected value" className="-my-1">
-                    An estimate based on today’s odds. For example, 10 Yes shares at a 70% chance
-                    are worth about Ṁ7. Selling can change the price.
+                  Value now{' '}
+                  <InfoTip title="Value now" className="-my-1">
+                    What these shares are worth at the current chance. For example, 10 Yes shares at
+                    a 70% chance are worth about Ṁ7. Selling can move the chance.
                   </InfoTip>
                 </div>
                 <div className="whitespace-nowrap">
@@ -170,8 +169,8 @@ function PositionSummary(props: BetsSummaryProps) {
             <div className="text-ink-500 whitespace-nowrap text-sm">
               Spent{' '}
               <InfoTip title="Spent" className="-my-1">
-                This is the average price paid for each share multiplied by the number of shares
-                still held.
+                This is the average paid for each share multiplied by the number of shares still
+                held.
               </InfoTip>
             </div>
             <div className="whitespace-nowrap">
@@ -197,10 +196,10 @@ function PositionSummary(props: BetsSummaryProps) {
         {isBinary && !resolution && (
           <Col className="hidden sm:inline">
             <div className="text-ink-500 whitespace-nowrap text-sm">
-              Expected value{' '}
-              <InfoTip title="Expected value" className="-my-1">
-                An estimate based on today’s odds. For example, 10 Yes shares at a 70% chance are
-                worth about Ṁ7. Selling can change the price.
+              Value now{' '}
+              <InfoTip title="Value now" className="-my-1">
+                What these shares are worth at the current chance. For example, 10 Yes shares at a
+                70% chance are worth about Ṁ7. Selling can move the chance.
               </InfoTip>
             </div>
             <div className="whitespace-nowrap">
@@ -285,7 +284,7 @@ function PositionSummary(props: BetsSummaryProps) {
                 onClick={() => setShowAdminSellModal(true)}
               >
                 <ModActionBadge admin className="mr-1" />
-                Admin Sell
+                Admin sell
               </Button>
               {showAdminSellModal && (
                 <SellSharesModal

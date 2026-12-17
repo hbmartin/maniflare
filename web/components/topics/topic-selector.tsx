@@ -89,7 +89,7 @@ export function TopicSelector(props: {
         {label && (
           <Label className="justify-start gap-2 px-1 py-2 text-base">
             {label}{' '}
-            <InfoTooltip text="Question will be displayed alongside the other questions in the category." />
+            <InfoTooltip text="The market will be shown alongside the other markets in this topic." />
           </Label>
         )}
         <div className="relative w-full">

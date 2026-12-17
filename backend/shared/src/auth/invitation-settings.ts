@@ -115,7 +115,7 @@ export async function checkInvitationActor(
       userId,
     ]))
   ) {
-    throw new APIError(403, 'This account is deactivated')
+    throw new APIError(403, "You've been deactivated")
   }
   if (
     checkPostingBan &&

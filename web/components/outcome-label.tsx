@@ -196,7 +196,7 @@ export function CancelLabel() {
 }
 
 function ProbLabel() {
-  return <span className="text-sky-600">PROB</span>
+  return <span className="text-sky-600">PARTIAL</span>
 }
 
 export function MultiLabel() {

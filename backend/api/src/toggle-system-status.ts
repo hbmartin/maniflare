@@ -7,7 +7,7 @@ export const toggleSystemTradingStatus: APIHandler<'toggle-system-trading-status
   auth
 ) => {
   if (!isAdmin(auth)) {
-    throw new APIError(403, 'Only admins can toggle system status')
+    throw new APIError(403, 'Only Admins can toggle system status')
   }
 
   const pg = createSupabaseDirectClient()

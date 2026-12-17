@@ -120,9 +120,9 @@ test('the numeric sell preview recovers when the selected range can be priced', 
         />
       )
     )
-    assert.match(host.textContent ?? '', /current odds/)
+    assert.match(host.textContent ?? '', /current chances/)
     assert.equal(sell()?.disabled, true)
-    assert.ok(host.querySelector('button[aria-label="Close probability distribution"]'))
+    assert.ok(host.querySelector('button[aria-label="Close chance distribution"]'))
     const upper = host.querySelectorAll<HTMLElement>('[role="slider"]')[1]
     assert.ok(upper)
     act(() => {
@@ -132,7 +132,7 @@ test('the numeric sell preview recovers when the selected range can be priced', 
     assert.match(sell()?.textContent ?? '', /between 0 and 1/)
     assert.equal(sell()?.disabled, true)
     await act(() => new Promise((resolve) => setTimeout(resolve, 325)))
-    assert.doesNotMatch(host.textContent ?? '', /current odds/)
+    assert.doesNotMatch(host.textContent ?? '', /current chances/)
     assert.equal(sell()?.disabled, false)
   } finally {
     act(() => root.unmount())

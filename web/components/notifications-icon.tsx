@@ -69,7 +69,7 @@ function useUnseenCount(userId: string | undefined) {
     userId ? `notifications-seen-time-${userId}` : ''
   )
   const enabled = authorized && ready
-  const viewingInbox = pathname === '/notifications'
+  const viewingInbox = pathname === '/inbox'
   const timeZone = useMemo(() => getLocalTimezone() || 'UTC', [shownCount])
 
   useEffect(() => {

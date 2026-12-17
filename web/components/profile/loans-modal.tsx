@@ -66,9 +66,7 @@ export function LoansModal(props: {
               Free loans are claimed daily via the golden chest and are interest-free. They are
               distributed proportionally across your unresolved positions.
             </p>
-            <p className="text-ink-500 text-xs">
-              All loans are deducted when the question resolves.
-            </p>
+            <p className="text-ink-500 text-xs">Each loan is deducted when its market resolves.</p>
           </Col>
         </Col>
 

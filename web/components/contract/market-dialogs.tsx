@@ -13,7 +13,7 @@ export const AddLiquidityModal = dynamic(
   { loading: (props) => <LoadingContent {...props} floating /> }
 )
 export const PaymentsModal = dynamic(
-  () => import('web/pages/payments').then((module) => module.PaymentsModal),
+  () => import('web/pages/send-mana').then((module) => module.PaymentsModal),
   { loading: (props) => <LoadingContent {...props} floating /> }
 )
 export const ShareBetModal = dynamic(

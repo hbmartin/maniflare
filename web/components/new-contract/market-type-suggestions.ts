@@ -37,7 +37,7 @@ export function suggestMarketType(
         suggestedAddAnswersMode: 'ONLY_CREATOR',
         removeOtherAnswer: true,
         reason:
-          'You have an "Other" answer. Enable adding answers later, which adds a built-in "other" option to markets where only one answer can resolve YES. Traders can then buy and sell shares in the "Other" option, and keep those shares across any answers added later',
+          'You have an "Other" answer. Enable adding answers later, which adds a built-in "other" option to markets where only one answer can resolve YES. Members can then buy and sell shares in the "Other" option, and keep those shares across any answers added later',
         confidence: 'high',
       }
     }

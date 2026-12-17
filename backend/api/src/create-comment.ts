@@ -42,7 +42,7 @@ export const createComment: APIHandler<'comment'> = onlyUsersWhoCanPerformAction
       isModComment,
     } = props
     if (isModComment && !isMod(auth) && !isAdmin(auth)) {
-      throw new APIError(403, 'Only moderators can post mod comments')
+      throw new APIError(403, 'Only Mods can post Mod comments')
     }
     return await createCommentOnContractInternal(contractId, auth, {
       content,
@@ -244,10 +244,10 @@ export const validateComment = async (
   const you = await getUser(userId, pg)
   const contract = await getContract(pg, contractId)
 
-  if (!you) throw new APIError(401, 'Your account was not found')
-  if (you.userDeleted) throw new APIError(403, 'Your account is deleted')
+  if (!you) throw new APIError(401, "We couldn't find you. Sign in again.")
+  if (you.userDeleted) throw new APIError(403, 'Your profile has been deleted')
 
-  if (!contract) throw new APIError(404, 'Contract not found')
+  if (!contract) throw new APIError(404, 'Market not found')
 
   const contentJson =
     (content ? sanitizeRichText(content) : null) || anythingToRichText({ html, markdown })

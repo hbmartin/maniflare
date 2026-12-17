@@ -23,7 +23,7 @@ export const setUserRole: APIHandler<'admin-set-user-role'> = async ({ userId, r
   try {
     await pg.tx(async (tx) => {
       const user = await tx.oneOrNone(`select 1 from users where id = $1`, [userId])
-      if (!user) throw new APIError(404, 'User not found')
+      if (!user) throw new APIError(404, 'Member not found')
       await tx.none(`update users set role = $2 where id = $1`, [userId, role])
       // Checked in the same batch, so two Admins demoting each other at once
       // can't both succeed.
@@ -31,7 +31,7 @@ export const setUserRole: APIHandler<'admin-set-user-role'> = async ({ userId, r
     })
   } catch (e) {
     if (e instanceof DbError && e.code === '23514')
-      throw new APIError(403, 'The instance needs at least one Admin')
+      throw new APIError(403, 'The club needs at least one Admin')
     throw e
   }
   log('set user role', { userId, role, by: auth.uid })
@@ -44,12 +44,12 @@ export const deactivateUserByAdmin: APIHandler<'admin-deactivate-user'> = async 
   auth
 ) => {
   throwErrorIfNotAdmin(auth)
-  if (userId === auth.uid) throw new APIError(400, 'Deactivate your own account from its settings')
+  if (userId === auth.uid) throw new APIError(400, 'Deactivate yourself from your own settings')
   const pg = createSupabaseDirectClient()
   const user = await pg.oneOrNone<{ role: string | null }>(`select role from users where id = $1`, [
     userId,
   ])
-  if (!user) throw new APIError(404, 'User not found')
+  if (!user) throw new APIError(404, 'Member not found')
   if (user.role === 'admin') throw new APIError(403, 'Remove their Admin role first')
   await deactivateUser(pg, getEnv(), userId, { adminId: auth.uid })
   log('deactivated user', { userId, by: auth.uid })
@@ -78,8 +78,8 @@ export const grantMana: APIHandler<'admin-grant-mana'> = async (
     `select deactivated_time from users where id = $1`,
     [userId]
   )
-  if (!user) throw new APIError(404, 'User not found')
-  if (user.deactivated_time) throw new APIError(400, 'This User is deactivated')
+  if (!user) throw new APIError(404, 'Member not found')
+  if (user.deactivated_time) throw new APIError(400, 'This member has been deactivated')
   const txn = await pg.tx((tx) =>
     runTxnFromBank(tx, {
       fromType: 'BANK',

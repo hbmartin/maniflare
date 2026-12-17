@@ -40,11 +40,11 @@ for (const cached of [false, true]) {
           </AuthProvider>
         )
       })
-      assert.match(container.textContent ?? '', /Loading questions/)
+      assert.match(container.textContent ?? '', /Loading markets/)
       assert.doesNotMatch(container.textContent ?? '', /Personalized Browse/)
 
       await act(async () => finish(Response.json({}, { status: 503 })))
-      assert.match(container.textContent ?? '', /Could not load your questions/)
+      assert.match(container.textContent ?? '', /Could not load your markets/)
       assert.equal(container.querySelector('button')?.textContent, 'Reload')
       assert.doesNotMatch(container.textContent ?? '', /Personalized Browse/)
     } finally {
@@ -79,11 +79,11 @@ test('Home shows once the private User loads after the first load failed', async
         </AuthProvider>
       )
     })
-    assert.match(container.textContent ?? '', /Could not load your questions/)
+    assert.match(container.textContent ?? '', /Could not load your markets/)
 
     await act(async () => finishProfile())
     assert.match(container.textContent ?? '', /Personalized Browse/)
-    assert.doesNotMatch(container.textContent ?? '', /Could not load your questions/)
+    assert.doesNotMatch(container.textContent ?? '', /Could not load your markets/)
   } finally {
     await act(async () => root.unmount())
     vi.restoreAllMocks()

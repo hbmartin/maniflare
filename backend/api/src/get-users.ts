@@ -18,7 +18,7 @@ export const getUsers: APIHandler<'users'> = async ({ limit, before, order }) =>
 
   if (before) {
     const beforeUser = await pg.oneOrNone(`select created_time from users where id = $1`, [before])
-    if (!beforeUser) throw new APIError(404, `Could not find user with id: ${before}`)
+    if (!beforeUser) throw new APIError(404, `Could not find a member with id ${before}`)
 
     q.push(where('created_time < $1', beforeUser.created_time))
   }

@@ -42,19 +42,19 @@ import { ModActionTag } from 'web/components/moderation/mod-action'
 
 import { TokenNumber } from 'web/components/widgets/token-number'
 
-export default function Payments() {
+export default function SendManaPage() {
   const { payments, load } = useAllManaPayments()
   return (
     <Page trackPageView={'managrams page'}>
       <SEO
-        title="Mana transfers"
-        description="See mana sent between club members."
-        url="/payments"
+        title="Send mana"
+        description="Send mana to a member, and see the transfers between members."
+        url="/send-mana"
       />
       <Col>
         <div className="flex items-center gap-1 px-4 py-4">
-          <h1 className="text-3xl font-bold">Mana transfers</h1>
-          <InfoTip title="Mana transfers">
+          <h1 className="text-3xl font-bold">Send mana</h1>
+          <InfoTip title="Send mana">
             Mana (Ṁ) is play money you can use to make predictions. The club can see transfers and
             any notes sent with them.
           </InfoTip>
@@ -124,7 +124,7 @@ const PaymentsContent = (props: {
           className="border-ink-200 dark:border-ink-300 bg-canvas-0 hover:bg-canvas-50 text-ink-700 flex items-center gap-2 rounded-lg border px-5 py-2.5 font-medium shadow-xs transition-all hover:shadow-md"
         >
           <QrcodeIcon className="h-4 w-4" />
-          {user && user.id === forUser?.id ? 'Receive' : 'QR Code'}
+          {user && user.id === forUser?.id ? 'Receive' : 'QR code'}
         </button>
       </Row>
 
@@ -159,8 +159,8 @@ const EmptyPaymentsState = () => (
     <div className="bg-canvas-100 dark:bg-ink-200 mb-4 rounded-full p-3">
       <PaperAirplaneIcon className="text-ink-400 h-6 w-6 rotate-45" />
     </div>
-    <span className="text-ink-700 font-medium">No payments yet</span>
-    <span className="text-ink-500 mt-1 text-sm">Send mana to another user to get started</span>
+    <span className="text-ink-700 font-medium">No transfers yet</span>
+    <span className="text-ink-500 mt-1 text-sm">Send mana to another member to get started</span>
   </Col>
 )
 
@@ -268,7 +268,7 @@ const PaymentRow = (props: {
           </UserHovercard>
         </Row>
         <span className="text-ink-500 text-xs">
-          <RelativeTimestamp time={payment.createdTime} shortened={true} />
+          <RelativeTimestamp time={payment.createdTime} />
         </span>
         {payment.data.message && (
           <div className="text-ink-600 mt-1.5 text-sm leading-relaxed">
@@ -340,8 +340,8 @@ export const PaymentsModal = (props: {
         {/* Header */}
         <div className="from-primary-600 to-primary-500 bg-linear-to-r px-6 py-5">
           <div>
-            <h2 className="text-lg font-semibold text-white">Send Mana</h2>
-            <p className="text-sm text-white/70">Transfer mana to another user</p>
+            <h2 className="text-lg font-semibold text-white">Send mana</h2>
+            <p className="text-sm text-white/70">Transfer mana to another member</p>
           </div>
         </div>
 
@@ -508,7 +508,7 @@ const QRModal = (props: { show: boolean; setShow: (show: boolean) => void; user:
       <Col className="bg-canvas-0 overflow-hidden rounded-xl shadow-xl">
         {/* Header */}
         <div className="from-primary-600 to-primary-500 bg-linear-to-r px-6 py-5">
-          <h2 className="text-lg font-semibold text-white">Receive Mana</h2>
+          <h2 className="text-lg font-semibold text-white">Receive mana</h2>
           <p className="text-sm text-white/70">
             Scan to send {formatMoney(amount ?? 10)} to @{user.username}
           </p>
@@ -527,12 +527,12 @@ const QRModal = (props: { show: boolean; setShow: (show: boolean) => void; user:
           {/* Advanced Options */}
           <details className="group">
             <summary className="text-ink-600 hover:text-ink-800 cursor-pointer text-sm font-medium transition-colors">
-              Advanced Options
+              Advanced options
             </summary>
             <Col className="mt-4 gap-4">
               <Col className="gap-2">
                 <label htmlFor="default-amount" className="text-ink-600 text-sm font-medium">
-                  Default Amount
+                  Default amount
                 </label>
                 <AmountInput
                   id="default-amount"
@@ -544,11 +544,11 @@ const QRModal = (props: { show: boolean; setShow: (show: boolean) => void; user:
               </Col>
               <Col className="gap-2">
                 <label htmlFor="default-message" className="text-ink-600 text-sm font-medium">
-                  Default Message
+                  Default message
                 </label>
                 <ExpandingInput
                   id="default-message"
-                  placeholder="What this transaction is for (e.g. tacos)"
+                  placeholder="What this transfer is for (e.g. tacos)"
                   className="min-h-[60px] w-full py-3! text-sm"
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}

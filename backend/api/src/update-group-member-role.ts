@@ -17,9 +17,9 @@ export const updatememberrole: APIHandler<'updatememberrole'> = async (props, au
 
     const requesterUser = await tx.oneOrNone(`select data from users where id = $1`, [auth.uid])
 
-    if (!group) throw new APIError(404, 'Group cannot be found')
-    if (!affectedMember) throw new APIError(404, 'Member cannot be found in group')
-    if (!requesterUser) throw new APIError(401, 'Your account was not found')
+    if (!group) throw new APIError(404, 'Topic not found')
+    if (!affectedMember) throw new APIError(404, 'Member not found in this topic')
+    if (!requesterUser) throw new APIError(401, "We couldn't find you. Sign in again.")
 
     const isAdminRequest = isAdmin(auth)
     const isModRequest = isMod(auth)
@@ -32,7 +32,7 @@ export const updatememberrole: APIHandler<'updatememberrole'> = async (props, au
       const requesterRole = requesterMembership?.role
 
       if (requesterRole !== 'admin' && (!requesterRole || auth.uid !== affectedMember.member_id)) {
-        throw new APIError(403, 'User does not have permission to change roles')
+        throw new APIError(403, "You don't have permission to change roles")
       }
 
       if (auth.uid === affectedMember.member_id && role !== 'member')

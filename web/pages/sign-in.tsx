@@ -368,8 +368,8 @@ export default function SignInPage(props: SignInPageProps) {
         >
           <Col className="gap-4">
             <p className="text-ink-700 text-sm">
-              If {email.trim()} has an invitation or an account, a sign-in code is on its way. It
-              works for 10 minutes.
+              If {email.trim()} belongs to a member or has an invitation, a sign-in code is on its
+              way. It works for 10 minutes.
             </p>
             <SignInCodeInput value={code} onChange={changeCode} readOnly={busy} />
             <SignInSubmitButton loading={busy} disabled={code.length !== SIGN_IN_CODE_LENGTH}>

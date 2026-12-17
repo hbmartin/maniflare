@@ -1,5 +1,4 @@
 import dayjs from 'dayjs'
-import { BETTOR } from 'common/user'
 import { useUser } from 'web/hooks/use-user'
 import { Row } from 'web/components/layout/row'
 import { Avatar, type AvatarSizeType, EmptyAvatar } from 'web/components/widgets/avatar'
@@ -63,11 +62,11 @@ function LiquidityStatusText(props: {
           <UserLink user={bettor} className="font-semibold" />
         </UserHovercard>
       ) : (
-        <span>{isSelf ? 'You' : `A ${BETTOR}`}</span>
+        <span>{isSelf ? 'You' : 'A Member'}</span>
       )}
       <span>
         {isAnte
-          ? 'created question with'
+          ? 'created the market with'
           : amount >= 0
             ? 'added'
             : withdrawnBy
@@ -76,8 +75,8 @@ function LiquidityStatusText(props: {
               : 'withdrew'}
       </span>
       <MoneyDisplay amount={Math.abs(amount)} />
-      <span>subsidy</span>
-      <RelativeTimestamp time={createdTime} shortened />
+      <span>liquidity</span>
+      <RelativeTimestamp time={createdTime} />
     </div>
   )
 }

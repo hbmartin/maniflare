@@ -66,7 +66,7 @@ import TrophyIcon from 'web/lib/icons/trophy-icon.svg'
 import { api } from 'web/lib/api/api'
 import { withServerApi } from 'web/lib/api/server-api'
 import Custom404 from 'web/pages/404'
-import { UserPayments } from 'web/pages/payments'
+import { UserPayments } from 'web/pages/send-mana'
 
 export const getServerSideProps = withServerApi(async (ctx, api) => {
   const username = String(ctx.params?.username)
@@ -118,8 +118,8 @@ const DeletedUser = () => {
         <meta name="robots" content="noindex, nofollow" />
       </Head>
       <div className="flex h-full flex-col items-center justify-center">
-        <Title>Deleted account</Title>
-        <p>This user's account has been deleted.</p>
+        <Title>Deactivated member</Title>
+        <p>This member has been deactivated.</p>
       </div>
     </Page>
   )
@@ -295,7 +295,7 @@ function UserProfile(props: {
         {user.userDeleted && (
           <Row className={clsx('mx-4 items-center gap-2 text-sm', MOD_ACTION_TEXT_CLASS)}>
             <ModActionTag />
-            This account has been deleted. Only mods can see this profile.
+            This member has been deactivated. Only Mods can see this profile.
           </Row>
         )}
         {expandProfileInfo && (
@@ -334,7 +334,8 @@ function UserProfile(props: {
                 ),
               },
               (isCurrentUser || !!user.lastBetTime) && {
-                title: 'Trades',
+                title: 'Bets',
+                queryString: 'trades',
                 prerender: true,
                 stackedTabIcon: <ManaCircleIcon className="h-5 w-5" />,
                 content: (
@@ -349,7 +350,7 @@ function UserProfile(props: {
                         />
 
                         <div className="text-ink-800 border-ink-300 mx-2 mt-6 gap-2 border-t pt-4 text-xl font-semibold lg:mx-0">
-                          Trades
+                          Bets
                         </div>
 
                         <Spacer h={4} />
@@ -361,7 +362,7 @@ function UserProfile(props: {
                       <section className="mx-4 py-10 text-center">
                         <h2 className="text-xl font-bold">Your first bet will appear here</h2>
                         <Link
-                          href="/home"
+                          href="/"
                           className="bg-primary-500 hover:bg-primary-solid-hover mt-4 inline-flex min-h-11 items-center rounded-xl px-5 font-semibold text-white"
                         >
                           Browse open markets
@@ -372,7 +373,8 @@ function UserProfile(props: {
                 ),
               },
               hasCreatedQuestion && {
-                title: 'Questions',
+                title: 'Markets',
+                queryString: 'questions',
                 prerender: true,
                 stackedTabIcon: <ScaleIcon className="h-5" />,
                 content: (
@@ -414,7 +416,8 @@ function UserProfile(props: {
                 ),
               },
               {
-                title: 'Payments',
+                title: 'Transfers',
+                queryString: 'payments',
                 stackedTabIcon: <CashIcon className="h-5" />,
                 content: (
                   <>
@@ -424,7 +427,8 @@ function UserProfile(props: {
                 ),
               },
               isCurrentUser && {
-                title: 'Account',
+                title: 'Settings',
+                queryString: 'account',
                 stackedTabIcon: <UserCircleIcon className="h-5" />,
                 content: <ProfileAccount />,
               }
@@ -494,7 +498,7 @@ function ProfilePublicStats(props: {
         </Link>
       )}
 
-      <Link className={linkClass} href={`/${user.username}/calibration`}>
+      <Link className={linkClass} href={`/${user.username}/performance`}>
         <PresentationChartLineIcon className="mb-1 mr-1 inline h-4 w-4" />
         Calibration
       </Link>
@@ -552,43 +556,43 @@ function AchievementsSection(props: { userId: string }) {
   const defs = [
     {
       id: 'totalVolumeMana',
-      title: 'Any Whales?',
-      desc: 'Total trading volume.',
+      title: 'Any whales?',
+      desc: 'Total betting volume.',
       fmt: () => formatMoney(data.totalVolumeMana),
     },
     {
       id: 'creatorTraders',
-      title: 'Fan Favorite',
-      desc: 'Unique traders on your markets.',
+      title: 'Fan favorite',
+      desc: 'Members who bet on your markets.',
       fmt: () => formatWithCommas(data.creatorTraders),
     },
     {
       id: 'totalLiquidityCreatedMarkets',
-      title: 'No Slippage Here',
+      title: 'No slippage here',
       desc: 'Total liquidity across all your created markets.',
       fmt: () => formatMoney(data.totalLiquidityCreatedMarkets),
     },
     {
       id: 'profitableMarketsCount',
-      title: 'Market Maven',
+      title: 'Market maven',
       desc: 'Number of markets you made a profit on.',
       fmt: () => formatWithCommas(data.profitableMarketsCount),
     },
     {
       id: 'unprofitableMarketsCount',
-      title: 'Ineffective Altruism',
+      title: 'Ineffective altruism',
       desc: 'Number of markets you lost mana on.',
       fmt: () => formatWithCommas(data.unprofitableMarketsCount),
     },
     {
       id: 'largestProfitableTradeValue',
-      title: 'Biggest Win',
+      title: 'Biggest win',
       desc: 'Largest profit made on a single market.',
       fmt: () => formatMoney(data.largestProfitableTradeValue),
     },
     {
       id: 'largestUnprofitableTradeValue',
-      title: 'Wealth Redistributor',
+      title: 'Wealth redistributor',
       desc: 'Largest loss made on a single market.',
       fmt: () => formatMoney(data.largestUnprofitableTradeValue),
     },
@@ -600,20 +604,20 @@ function AchievementsSection(props: { userId: string }) {
     },
     {
       id: 'seasonsDiamondOrHigher',
-      title: 'Diamond Hands',
+      title: 'Diamond hands',
       desc: 'Seasons finished Diamond or higher.',
       fmt: () => formatWithCommas(data.seasonsDiamondOrHigher),
     },
     {
       id: 'seasonsMasters',
-      title: 'Master Mind',
+      title: 'Master mind',
       desc: 'Seasons finished Masters.',
       fmt: () => formatWithCommas(data.seasonsMasters),
     },
     {
       id: 'largestLeagueSeasonEarnings',
-      title: 'Sensational Season',
-      desc: 'Largest earnings in a single season.',
+      title: 'Sensational season',
+      desc: 'Most mana earned in a single season.',
       fmt: () => formatMoney(data.largestLeagueSeasonEarnings),
     },
 
@@ -625,20 +629,20 @@ function AchievementsSection(props: { userId: string }) {
     },
     {
       id: 'totalTradesCount',
-      title: 'High Frequency Trader',
-      desc: 'Total number of trades executed (excludes API trades).',
+      title: 'Always betting',
+      desc: 'Total number of bets placed (not counting API bets).',
       fmt: () => formatWithCommas(data.totalTradesCount),
     },
     {
       id: 'totalMarketsCreated',
-      title: 'Doing The Hard Part',
-      desc: 'Public markets you’ve created (not unlisted or deleted).',
+      title: 'Doing the hard part',
+      desc: 'Listed markets you’ve created (not unlisted or deleted).',
       fmt: () => formatWithCommas(data.totalMarketsCreated),
     },
     {
       id: 'accountAgeYears',
-      title: 'Age Is Just A Number',
-      desc: 'Account age in years.',
+      title: 'Age is just a number',
+      desc: 'Time since you joined.',
       fmt: () => {
         const yearsFloat = data.accountAgeYears
         const totalMonths = Math.round(yearsFloat * 12)
@@ -651,8 +655,8 @@ function AchievementsSection(props: { userId: string }) {
     },
     {
       id: 'longestBettingStreak',
-      title: 'Longest Daily Streak',
-      desc: 'Longest consecutive days trading.',
+      title: 'Longest daily streak',
+      desc: 'Longest run of consecutive days betting.',
       fmt: () => formatWithCommas(data.longestBettingStreak),
     },
   ] as const
@@ -673,30 +677,30 @@ function AchievementsSection(props: { userId: string }) {
   })
 
   const bucketOf = (rank: number | null) => {
-    if (rank == null) return 'To Earn'
-    if (rank <= 50) return 'Top 50 Users'
-    if (rank <= 200) return 'Top 200 Users'
-    if (rank <= 1000) return 'Top 1000 Users'
-    if (rank <= 5000) return 'Top 5000 Users'
-    if (rank <= 20000) return 'Top 20,000 Users'
-    return 'To Earn'
+    if (rank == null) return 'To earn'
+    if (rank <= 50) return 'Top 50 members'
+    if (rank <= 200) return 'Top 200 members'
+    if (rank <= 1000) return 'Top 1000 members'
+    if (rank <= 5000) return 'Top 5000 members'
+    if (rank <= 20000) return 'Top 20,000 members'
+    return 'To earn'
   }
 
   const bucketOrder = [
-    'Top 50 Users',
-    'Top 200 Users',
-    'Top 1000 Users',
-    'Top 5000 Users',
-    'Top 20,000 Users',
-    'To Earn',
+    'Top 50 members',
+    'Top 200 members',
+    'Top 1000 members',
+    'Top 5000 members',
+    'Top 20,000 members',
+    'To earn',
   ] as const
   const byBucket: Record<(typeof bucketOrder)[number], (typeof ACHS)[number][]> = {
-    'Top 50 Users': [],
-    'Top 200 Users': [],
-    'Top 1000 Users': [],
-    'Top 5000 Users': [],
-    'Top 20,000 Users': [],
-    'To Earn': [],
+    'Top 50 members': [],
+    'Top 200 members': [],
+    'Top 1000 members': [],
+    'Top 5000 members': [],
+    'Top 20,000 members': [],
+    'To earn': [],
   }
 
   ACHS.forEach((a) => {
@@ -775,23 +779,23 @@ function AchievementBadgeCard(props: {
   rank: number | null
   percentile: number | null
   bucket:
-    | 'Top 50 Users'
-    | 'Top 200 Users'
-    | 'Top 1000 Users'
-    | 'Top 5000 Users'
-    | 'Top 20,000 Users'
-    | 'To Earn'
+    | 'Top 50 members'
+    | 'Top 200 members'
+    | 'Top 1000 members'
+    | 'Top 5000 members'
+    | 'Top 20,000 members'
+    | 'To earn'
   imageSrc?: string
 }) {
   const { title, description, value, rank, percentile, bucket, imageSrc } = props
 
   const bucketStyle: Record<typeof props.bucket, string> = {
-    'Top 50 Users': 'from-fuchsia-500 to-indigo-500',
-    'Top 200 Users': 'from-indigo-500 to-sky-500',
-    'Top 1000 Users': 'from-sky-500 to-teal-500',
-    'Top 5000 Users': 'from-emerald-500 to-lime-500',
-    'Top 20,000 Users': 'from-slate-500 to-zinc-500',
-    'To Earn': 'from-zinc-400 to-zinc-600',
+    'Top 50 members': 'from-fuchsia-500 to-indigo-500',
+    'Top 200 members': 'from-indigo-500 to-sky-500',
+    'Top 1000 members': 'from-sky-500 to-teal-500',
+    'Top 5000 members': 'from-emerald-500 to-lime-500',
+    'Top 20,000 members': 'from-slate-500 to-zinc-500',
+    'To earn': 'from-zinc-400 to-zinc-600',
   }
 
   return (
@@ -812,7 +816,7 @@ function AchievementBadgeCard(props: {
           <div
             className={clsx(
               ' ring-ink-300/50 flex h-32 w-32 items-center justify-center overflow-hidden rounded-full ring-1',
-              bucket === 'To Earn' && 'opacity-40 grayscale'
+              bucket === 'To earn' && 'opacity-40 grayscale'
             )}
           >
             {imageSrc ? (
@@ -825,7 +829,7 @@ function AchievementBadgeCard(props: {
               />
             ) : null}
           </div>
-          <div className={clsx('pt-4 text-center', bucket === 'To Earn' && 'opacity-40')}>
+          <div className={clsx('pt-4 text-center', bucket === 'To earn' && 'opacity-40')}>
             <div className="text-ink-900  text-lg font-semibold">{title}</div>
             <div className="text-ink-600 mt-1 text-sm leading-snug">{description}</div>
             <div className="text-ink-900 mt-3 text-lg">{value}</div>
@@ -840,7 +844,7 @@ function AchievementBadgeCard(props: {
                   ? `In the top ${(() => {
                       const s = Number(Math.max(percentile, 0.01).toFixed(2)).toString()
                       return s
-                    })()}% of all users`
+                    })()}% of all members`
                   : 'N/A'}
               </div>
               <div className="text-ink-600 text-sm">Value: {value}</div>

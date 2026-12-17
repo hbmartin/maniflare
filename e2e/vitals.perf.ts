@@ -28,7 +28,7 @@ test('Home and a market page on a throttled phone', async ({ browser, baseURL })
   const search = await lookup.request.get('/api/search-markets-full', { params: { term: target } })
   const [market] = (await search.json()) as { slug: string; creatorUsername: string }[]
   await lookup.close()
-  const pages = { home: '/home', market: `/${market.creatorUsername}/${market.slug}` }
+  const pages = { home: '/', market: `/${market.creatorUsername}/${market.slug}` }
 
   const results: Record<string, Record<keyof Sample, number>> = {}
   for (const [name, path] of Object.entries(pages)) {

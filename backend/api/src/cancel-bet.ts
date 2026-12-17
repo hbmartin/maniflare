@@ -15,7 +15,7 @@ export const cancelBet: APIHandler<'bet/cancel/:betId'> = async ({ betId }, auth
   )
   if (!bet) throw new APIError(404, 'Bet not found')
   if (bet.userId !== auth.uid) throw new APIError(403, 'You can only cancel your own bets')
-  if (bet.limitProb === undefined) throw new APIError(403, 'Not a limit order. Cannot cancel.')
+  if (bet.limitProb === undefined) throw new APIError(403, 'Only a limit order can be cancelled')
   if (bet.isCancelled) throw new APIError(403, 'Bet already cancelled')
   const { query, bets } = cancelLimitOrdersQuery([bet as LimitBet])
   await pg.multi(query)

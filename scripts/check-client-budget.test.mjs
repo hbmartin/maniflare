@@ -12,7 +12,7 @@ const sizes = {
   'static/chunks/main.js': 100 * KIB,
   'static/chunks/pages/_app.js': 150 * KIB,
   'static/chunks/framework.js': 50 * KIB,
-  'static/chunks/pages/home.js': 40 * KIB,
+  'static/chunks/pages/index.js': 40 * KIB,
   'static/chunks/pages/create.js': 90 * KIB,
   'static/css/app.css': 999 * KIB,
 }
@@ -29,13 +29,13 @@ describe('measureRoutes', () => {
   it("counts the app's shared code once, and each page's own on top", () => {
     const routes = measureRoutes(
       manifest({
-        '/home': ['static/chunks/framework.js', 'static/chunks/pages/home.js'],
+        '/': ['static/chunks/framework.js', 'static/chunks/pages/index.js'],
         '/create': ['static/chunks/main.js', 'static/chunks/pages/create.js'],
         '/_error': ['static/chunks/pages/_error.js'],
       }),
       sizeOf
     )
-    expect(routes.map((r) => r.route)).toEqual(['/home', '/create'])
+    expect(routes.map((r) => r.route)).toEqual(['/', '/create'])
     const home = routes[0]
     expect(home.shared).toBe(250 * KIB)
     expect(home.own).toBe(90 * KIB)
@@ -49,12 +49,12 @@ describe('overBudget', () => {
   it('holds Home to its total and other routes to what they add', () => {
     expect(
       overBudget([
-        { route: '/home', shared: 0, own: 0, total: (HOME_CEILING_KIB + 1) * KIB },
+        { route: '/', shared: 0, own: 0, total: (HOME_CEILING_KIB + 1) * KIB },
         { route: '/create', shared: 900 * KIB, own: ROUTE_CEILING_KIB * KIB, total: 0 },
         { route: '/admin', shared: 0, own: (ROUTE_CEILING_KIB + 1) * KIB, total: 0 },
       ])
     ).toEqual([
-      expect.stringMatching(/^\/home: .* over Home's/),
+      expect.stringMatching(/^\/: .* over Home's/),
       expect.stringMatching(/^\/admin: adds .* over the/),
     ])
   })

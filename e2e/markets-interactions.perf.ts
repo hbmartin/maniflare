@@ -30,7 +30,7 @@ test('Markets discovery and Inbox interactions', async ({ browser, baseURL }) =>
         .value
     const query = page.locator('input[inputmode=search]').first()
     const rows = page.locator('[data-market-id]')
-    await page.goto('/home')
+    await page.goto('/')
     await expect(rows).toHaveCount(40)
     // Measure once the initial work has settled, matching the idle smoke check.
     await page.waitForTimeout(1000)
@@ -64,7 +64,7 @@ test('Markets discovery and Inbox interactions', async ({ browser, baseURL }) =>
       await page.waitForFunction(() => document.querySelectorAll('[data-market-id]').length === 40)
       await query.blur()
       const filterStart = performance.now()
-      await page.goto('/home?hb=1', { waitUntil: 'commit' })
+      await page.goto('/?hb=1', { waitUntil: 'commit' })
       await page.waitForFunction(
         () => {
           const rows = document.querySelectorAll('[data-market-id]')
@@ -74,17 +74,17 @@ test('Markets discovery and Inbox interactions', async ({ browser, baseURL }) =>
         { timeout: 8000 }
       )
       const filter = performance.now() - filterStart
-      const link = page.locator('nav a[href="/notifications"]:visible').first()
+      const link = page.locator('nav a[href="/inbox"]:visible').first()
       const navStart = performance.now()
       // Use the same keyboard activation for both versions. On the original
       // mobile layout the browser scales the page wider than its viewport,
       // so Playwright cannot reliably translate the bottom bar's coordinates.
       await link.press('Enter')
       await page.waitForFunction(
-        () => location.pathname === '/notifications' && !!document.querySelector('[role=tab]')
+        () => location.pathname === '/inbox' && !!document.querySelector('[role=tab]')
       )
       const inbox = performance.now() - navStart
-      await page.goto('/home')
+      await page.goto('/')
       await page.waitForFunction(() => document.querySelectorAll('[data-market-id]').length === 40)
       if (i >= 0) samples.push({ mobile, i, search, filter, inbox, idle, ...assets })
     }

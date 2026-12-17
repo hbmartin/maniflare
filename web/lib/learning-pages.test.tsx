@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { test, vi } from 'vitest'
 
 import { instanceDateString } from 'common/instance-timezone'
-import CalculatorPage from 'web/pages/calculator'
+import CalculatorPage from 'web/pages/how-it-works'
 import PredictlePage from 'web/pages/predictle'
 
 const puzzle = vi.hoisted(() => vi.fn())

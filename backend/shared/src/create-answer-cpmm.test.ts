@@ -234,7 +234,7 @@ describeSqlite('createAnswerCPMM', () => {
     setUp({ closeTime: Date.now() - 1000 })
     await expect(createAnswer()).rejects.toMatchObject({
       code: 403,
-      message: 'Trading is closed',
+      message: 'This market is closed',
     })
     expectNothingWritten()
   })
@@ -243,7 +243,8 @@ describeSqlite('createAnswerCPMM', () => {
     setUp({ mechanism: 'cpmm-multi-1' })
     await expect(createAnswer()).rejects.toMatchObject({
       code: 403,
-      message: "Answers can't be added to this market: it uses the older multiple choice pools.",
+      message:
+        "Answers can't be added to this market: it uses an older kind of multiple choice market.",
     })
     expectNothingWritten()
   })
@@ -280,7 +281,7 @@ describeSqlite('createAnswerCPMM', () => {
   it('says how high Other has to be where no one answer holds the price', async () => {
     setUp({}, [atItsFloor('Brazil', 0, 0.5), atItsFloor('France', 1, 0.495), lowOther(2)])
     await expectRefusedWith(
-      `Can't add an answer while Other is at 0.5%. It needs about 1.1%: the listed answers can't give up enough of their prices to make room for a new one.`
+      `Can't add an answer while Other is at 0.5%. It needs about 1.1%: the listed answers can't give up enough of their chances to make room for a new one.`
     )
   })
 })
@@ -319,7 +320,7 @@ describe('addAnswerRefusalMessage', () => {
         [brazil]
       )
     ).toBe(
-      "Can't add an answer while Other is at 1.2%. It needs about 1.4%: the listed answers can't give up enough of their prices to make room for a new one."
+      "Can't add an answer while Other is at 1.2%. It needs about 1.4%: the listed answers can't give up enough of their chances to make room for a new one."
     )
     // Only a few ulps count as rounding: a level a hair above 1.1% is shown
     // as 1.2%, which is above it.
@@ -357,13 +358,13 @@ describe('addAnswerRefusalMessage', () => {
       )}..." down to about 98.9%.`
     )
     expect(addAnswerRefusalMessage({ cause: 'other-pool', otherProb: 0.3 }, [])).toBe(
-      "Can't add an answer: Other's pool holds too few NO shares to be split at its price of 30%."
+      "Can't add an answer: Other holds too few NO shares to be split at its chance of 30%."
     )
     expect(addAnswerRefusalMessage({ cause: 'pools' }, [])).toBe(
-      "Can't add an answer: one of this market's answers has a pool that's empty, or too small or too large to price."
+      "Can't add an answer: one of this market's answers has too little or too much liquidity to set its chance."
     )
     expect(addAnswerRefusalMessage({ cause: 'precision' }, [])).toBe(
-      "Can't add an answer: this market's pools are too large or too small to split without rounding errors."
+      "Can't add an answer: this market's liquidity is too large or too small to split without rounding errors."
     )
   })
 })

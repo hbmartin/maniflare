@@ -10,20 +10,17 @@ export const pinComment: APIHandler<'pin-comment'> = async ({ commentPath }, aut
   // Comment path is of the form /[username]/[contractId]/comment/[commentId] because firebase
   const [, contractId, , commentId] = commentPath.split('/')
   if (!contractId || !commentId) {
-    throw new APIError(
-      400,
-      'Invalid comment path. If you can read this, tell sinclair to change this endpoint to have more sensible inputs'
-    )
+    throw new APIError(400, 'Invalid comment path')
   }
 
   const pg = createSupabaseDirectClient()
   const contract = await getContract(pg, contractId)
-  if (!contract) throw new APIError(404, 'Contract not found')
+  if (!contract) throw new APIError(404, 'Market not found')
 
   const isContractCreator = contract.creatorId === auth.uid
 
   if (!isAdmin(auth) && !isContractCreator && !isMod(auth)) {
-    throw new APIError(403, 'Only the market creator or mod can pin/unpin comments')
+    throw new APIError(403, "Only the market's creator or a Mod can pin or unpin comments")
   }
 
   const comment = await getComment(pg, commentId)

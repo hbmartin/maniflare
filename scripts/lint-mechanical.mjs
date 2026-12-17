@@ -42,6 +42,52 @@ export const mechanicalRules = {
     },
   })),
 
+  // Mana is written by formatMoney and its kin (common/util/format), which
+  // round, sign and group it the one way the style guide sets. Building
+  // "Ṁ" + a number by hand skips that.
+  'mana-format': rule((context) => {
+    const file = path.relative(root, context.getFilename())
+    // Files that use the glyph itself, not an amount.
+    const glyphOnly = {
+      'web/public/custom-components/manaCoin.tsx': 'the coin image’s alt text',
+      'web/components/editor/emoji/emoji-suggestion.ts': 'the :mana: emoji’s character',
+      'web/components/widgets/amount-input.tsx': 'the input’s prefix, beside the number typed',
+      'web/components/charts/helpers.tsx': 'the axis kind the chart compares against',
+      'web/components/charts/generic-charts.tsx': 'the axis kind the chart compares against',
+      'web/components/portfolio/portfolio-graph.tsx': 'the axis kind the chart compares against',
+    }
+    if (file in glyphOnly) return {}
+    const message = 'Write mana with formatMoney or formatMoneyChange from common/util/format.'
+    const endsWithGlyph = (text) => /(Ṁ|M\$)\s*$/.test(text)
+    return {
+      MemberExpression(node) {
+        if (memberName(node) === 'moneyMoniker') context.report({ node, message })
+      },
+      TemplateLiteral(node) {
+        if (node.quasis.slice(0, -1).some((quasi) => endsWithGlyph(quasi.value.cooked ?? '')))
+          context.report({ node, message })
+      },
+      Literal(node) {
+        if (typeof node.value === 'string' && /M\$\d/.test(node.value))
+          context.report({ node, message })
+      },
+      JSXText(node) {
+        const next = node.parent?.children?.[node.parent.children.indexOf(node) + 1]
+        if (endsWithGlyph(node.value) && next?.type === 'JSXExpressionContainer')
+          context.report({ node, message })
+      },
+      BinaryExpression(node) {
+        if (
+          node.operator === '+' &&
+          node.left.type === 'Literal' &&
+          typeof node.left.value === 'string' &&
+          endsWithGlyph(node.left.value)
+        )
+          context.report({ node, message })
+      },
+    }
+  }),
+
   'persistent-local-storage': rule((context) => ({
     CallExpression(node) {
       const method = memberName(node.callee)
@@ -184,7 +230,7 @@ function applicableRules(file) {
     rules.push('cached-intl')
   }
   if (/^(client-common\/|web\/)/.test(file)) {
-    rules.push('persistent-local-storage', 'state-updater-setter')
+    rules.push('mana-format', 'persistent-local-storage', 'state-updater-setter')
   }
   return rules
 }

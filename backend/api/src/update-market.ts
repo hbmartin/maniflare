@@ -23,7 +23,7 @@ export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWh
   'updateMarket',
   async (body, auth) => {
     const { contractId, ...fields } = body
-    if (isEmpty(fields)) throw new APIError(400, 'Must provide some change to the contract')
+    if (isEmpty(fields)) throw new APIError(400, 'Must provide some change to the market')
 
     const {
       visibility,
@@ -46,7 +46,7 @@ export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWh
     const description = anythingToRichText({ raw, html, markdown, jsonString })
     const pg = createSupabaseDirectClient()
     const contract = await getContract(pg, contractId)
-    if (!contract) throw new APIError(404, `Contract ${contractId} not found`)
+    if (!contract) throw new APIError(404, `Market ${contractId} not found`)
     if (contract.creatorId !== auth.uid) throwErrorIfNotMod(auth)
     if (contract.deleted && !isAdmin(auth))
       throw new APIError(403, 'Deleted markets cannot be edited')
@@ -56,7 +56,7 @@ export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWh
 
     if (isUpdatingHomePageScoreAdjustment) {
       if (!isAdmin(auth) && !isMod(auth)) {
-        throw new APIError(403, 'Only admins or mods can update the home page score adjustment')
+        throw new APIError(403, 'Only Admins or Mods can update the home page score adjustment')
       }
       if (homePageScoreAdjustment === undefined) {
         throw new APIError(
@@ -81,7 +81,7 @@ export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWh
     if (creatorBannedFromBetting !== undefined) {
       // Only the creator or a mod/admin can set this flag
       if (contract.creatorId !== auth.uid && !isAdmin(auth) && !isMod(auth)) {
-        throw new APIError(403, 'Only the creator or a moderator can set the creator betting ban')
+        throw new APIError(403, 'Only the creator or a Mod can set the creator betting ban')
       }
       // Only a mod/admin can unset it
       if (
@@ -90,12 +90,12 @@ export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWh
         !isAdmin(auth) &&
         !isMod(auth)
       ) {
-        throw new APIError(403, 'Only a moderator or admin can reverse the creator betting ban')
+        throw new APIError(403, 'Only a Mod or Admin can reverse the creator betting ban')
       }
     }
 
     if (contract.isResolved && closeTime !== undefined) {
-      throw new APIError(403, 'Cannot update closeTime for resolved contracts')
+      throw new APIError(403, "A resolved market's close time can't be changed")
     }
 
     const update = removeUndefinedProps({

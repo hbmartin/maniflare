@@ -40,7 +40,7 @@ export function CreateTopicModal(props: {
       } else if ('message' in e) {
         setErrorText(e.message)
       } else {
-        setErrorText('An error occured. Please try again.')
+        setErrorText('An error occurred. Please try again.')
       }
       setIsSubmitting(false)
       return e

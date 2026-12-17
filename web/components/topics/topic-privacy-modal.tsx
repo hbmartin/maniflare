@@ -45,20 +45,20 @@ export const PRIVACY_STATUS_ITEMS = {
     icon: <GlobeIcon className="h-4 w-4" />,
     bigIcon: <GlobeIcon className="h-6 w-6" />,
     status: 'Public',
-    descriptor: 'Anyone can view and follow this topic, and tag their questions with this topic',
+    descriptor: 'Anyone can view and follow this topic, and add their markets to it',
   },
   curated: {
     icon: <ShieldCheckIcon className="h-4 w-4" />,
     bigIcon: <ShieldCheckIcon className="h-6 w-6" />,
     status: 'Curated',
     descriptor:
-      'Anyone can view and follow this topic, but only admins and moderators can tag/untag questions with this topic',
+      'Anyone can view and follow this topic, but only its admins and mods can add or remove markets',
   },
   private: {
     icon: <LockClosedIcon className="h-4 w-4" />,
     bigIcon: <LockClosedIcon className="h-6 w-6" />,
     status: 'Private',
     descriptor:
-      'The content in this topic is not viewable by the public. Only approved users can see this topic. Admins may view it too.',
+      'The content in this topic isn’t visible to the whole club. Only approved members can see this topic. Admins may view it too.',
   },
 }

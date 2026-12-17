@@ -13,19 +13,16 @@ export const hideComment: APIHandler<'hide-comment'> = onlyUsersWhoCanPerformAct
     // Comment path is of the form /[username]/[contractId]/comment/[commentId] because firebase
     const [, contractId, , commentId] = commentPath.split('/')
     if (!contractId || !commentId) {
-      throw new APIError(
-        400,
-        'Invalid comment path. If you can read this, tell sinclair to change this endpoint to have more sensible inputs'
-      )
+      throw new APIError(400, 'Invalid comment path')
     }
 
     const pg = createSupabaseDirectClient()
     const user = await getUser(auth.uid)
-    if (!user) throw new APIError(404, 'User not found')
-    if (user.userDeleted) throw new APIError(403, 'Your account has been deleted')
+    if (!user) throw new APIError(404, "We couldn't find you. Sign in again.")
+    if (user.userDeleted) throw new APIError(403, 'Your profile has been deleted')
 
     const contract = await getContract(pg, contractId)
-    if (!contract) throw new APIError(404, 'Contract not found')
+    if (!contract) throw new APIError(404, 'Market not found')
 
     const isContractCreator = contract.creatorId === auth.uid
     const isAdminUser = isAdmin(auth)
@@ -34,12 +31,15 @@ export const hideComment: APIHandler<'hide-comment'> = onlyUsersWhoCanPerformAct
     // For delete action, only admins and mods can delete (not contract creators)
     if (action === 'delete') {
       if (!isAdminUser && !isModUser) {
-        throw new APIError(403, 'Only admins and mods can delete comments')
+        throw new APIError(403, 'Only Admins and Mods can delete comments')
       }
     } else {
       // For hide action, contract creators, admins, and mods can hide
       if (!isAdminUser && !isContractCreator && !isModUser) {
-        throw new APIError(403, 'Only the market creator, admin, or mod can hide/unhide comments')
+        throw new APIError(
+          403,
+          "Only the market's creator, an Admin or a Mod can hide or unhide comments"
+        )
       }
     }
 
@@ -52,7 +52,7 @@ export const hideComment: APIHandler<'hide-comment'> = onlyUsersWhoCanPerformAct
         (await getUserRole(tx, comment.userId)) != null &&
         (action === 'delete' || !comment.hidden)
       ) {
-        throw new APIError(403, 'You cannot hide or delete comments from admins or mods')
+        throw new APIError(403, 'You cannot hide or delete comments from Admins or Mods')
       }
 
       if (action === 'delete') {

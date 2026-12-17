@@ -7,7 +7,6 @@ import {
   formatMoney,
   formatMoneyChange,
   formatMoneyNoMoniker,
-  formatMoneyNumberUSLocale,
   formatMoneyPrecise,
   formatMoneyWithDecimals,
   formatNumber,
@@ -152,11 +151,5 @@ describe('formatNumber', () => {
     expect(formatNumber(1_234.5678, { minimumFractionDigits: 2, maximumFractionDigits: 2 })).toBe(
       '1,234.57'
     )
-  })
-})
-
-describe('formatMoneyNumberUSLocale', () => {
-  it('rounds to a whole number with en-US grouping', () => {
-    expect(formatMoneyNumberUSLocale(1234.4)).toBe('1,234')
   })
 })

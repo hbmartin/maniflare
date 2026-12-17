@@ -99,13 +99,13 @@ export default function AdminUpdateUserPage() {
       }
 
       const result = await api('me/update', updates)
-      toast.success('User updated successfully!')
+      toast.success('Profile updated.')
 
       // Update selected user with new data
       setSelectedUser(result)
     } catch (error) {
       console.error('Error updating user:', error)
-      toast.error(error instanceof Error ? error.message : 'Failed to update user')
+      toast.error(error instanceof Error ? error.message : 'Failed to update the profile')
     } finally {
       setIsSubmitting(false)
     }
@@ -118,14 +118,14 @@ export default function AdminUpdateUserPage() {
       <NoSEO />
       <div className="mx-8">
         <Title>
-          Admin - Update User
+          Edit a profile
           <ModActionTag admin className="ml-2 align-middle" />
         </Title>
 
         <Col className="gap-6">
           {/* User Search Section */}
           <div>
-            <h2 className="mb-4 text-lg font-semibold">Search for User</h2>
+            <h2 className="mb-4 text-lg font-semibold">Find a member</h2>
             <div className="relative">
               <Input
                 type="text"
@@ -155,7 +155,7 @@ export default function AdminUpdateUserPage() {
           {/* Selected User Info */}
           {selectedUser && (
             <div className="border-ink-200 rounded-lg border p-6">
-              <h2 className="mb-4 text-lg font-semibold">Selected User</h2>
+              <h2 className="mb-4 text-lg font-semibold">Selected member</h2>
               <Row className="mb-4 items-center gap-4">
                 <Avatar
                   username={selectedUser.username}
@@ -238,7 +238,7 @@ export default function AdminUpdateUserPage() {
                     id="bio"
                     value={formData.bio}
                     onChange={(e) => setFormData((prev) => ({ ...prev, bio: e.target.value }))}
-                    placeholder="e.g. Account moved to @NewHandle"
+                    placeholder="e.g. Moved to @NewHandle"
                     rows={3}
                     className="w-full max-w-md"
                   />
@@ -290,7 +290,7 @@ export default function AdminUpdateUserPage() {
 
                 <Row className="gap-4">
                   <Button type="submit" disabled={isSubmitting} loading={isSubmitting}>
-                    Update User
+                    Update profile
                   </Button>
 
                   <Button type="button" color="gray" onClick={() => setSelectedUser(null)}>

@@ -10,7 +10,7 @@ import { Button } from 'web/components/buttons/button'
 import { SimpleCopyTextButton } from 'web/components/buttons/copy-link-button'
 import { Col } from 'web/components/layout/col'
 import { Modal } from 'web/components/layout/modal'
-import { QueryUncontrolledTabs, useTabQueryState } from 'web/components/layout/tabs'
+import { QueryUncontrolledTabs, useTabQueryState, type Tab } from 'web/components/layout/tabs'
 import { BlockUser } from 'web/components/profile/block-user'
 import { useAdmin, useTrusted } from 'web/hooks/use-admin'
 import { usePrivateUser } from 'web/hooks/use-user'
@@ -102,13 +102,13 @@ export function UserSettingButton(props: { user: User }) {
                       onClick={() => router.push(`/admin/user-info?userId=${userId}`)}
                     >
                       <ModActionBadge admin className="mr-1" />
-                      Manage Account
+                      Member details
                     </Button>
                   )}
                   <SuperBanControl userId={userId} />
                   <Button color="purple" size="xs" onClick={() => setShowBanModal(true)}>
                     <ModActionBadge className="mr-1" />
-                    Manage Bans
+                    Manage bans
                   </Button>
                   <Button
                     color="purple"
@@ -137,7 +137,7 @@ export function UserSettingButton(props: { user: User }) {
                     }}
                   >
                     <ModActionBadge className="mr-1" />
-                    {user.isBot ? 'Unmark Bot' : 'Mark Bot'}
+                    {user.isBot ? 'Unmark bot' : 'Mark as bot'}
                   </Button>
                 </Row>
               )}
@@ -147,7 +147,7 @@ export function UserSettingButton(props: { user: User }) {
                 <ModActionTag admin />
                 <SimpleCopyTextButton
                   text={user.id}
-                  tooltip="Copy user id"
+                  tooltip="Copy member ID"
                   className="px-1! py-px! text-white/70! hover:text-white!"
                   eventTrackingName={'admin copy user id'}
                 />
@@ -160,15 +160,17 @@ export function UserSettingButton(props: { user: User }) {
             <QueryUncontrolledTabs
               className={'mb-4'}
               defaultIndex={tabIndex}
-              tabs={buildArray([
+              tabs={buildArray<Tab>([
                 isYou
                   ? [
                       {
-                        title: 'Edit Profile',
+                        title: 'Edit profile',
                         content: <EditProfile auth={{ user, privateUser: currentPrivateUser }} />,
                       },
                       {
-                        title: 'Account Settings',
+                        title: 'Settings',
+                        // Keeps the link ?tab=account settings working.
+                        queryString: 'Account settings',
                         content: <AccountSettings user={user} privateUser={currentPrivateUser} />,
                       },
                     ]

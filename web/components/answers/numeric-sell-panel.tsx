@@ -95,7 +95,7 @@ export const NumericSellPanel = (props: {
         }),
         {
           loading: 'Selling shares...',
-          success: 'Shares sold!',
+          success: 'Shares sold',
           error: (e) => e.message,
         }
       )
@@ -213,9 +213,9 @@ export const NumericSellPanel = (props: {
   return (
     <Col className={'mt-2 gap-2'}>
       <Row className={'justify-between'}>
-        <span className={'mb-2 text-xl'}>Probability Distribution</span>
+        <span className={'mb-2 text-xl'}>Chance distribution</span>
         <IconButton
-          aria-label="Close probability distribution"
+          aria-label="Close chance distribution"
           className={'w-12'}
           disabled={isSubmitting}
           onClick={cancel}
@@ -275,7 +275,7 @@ export const NumericSellPanel = (props: {
       </Col>
       {rangeQuoted && quoteStatus === 'unavailable' && (
         <p className="text-ink-600 mx-4" role="status">
-          This range can’t be priced at the current odds. Choose a different range.
+          This range can’t be priced at the current chances. Choose a different range.
         </p>
       )}
       {showQuote && (
@@ -284,8 +284,8 @@ export const NumericSellPanel = (props: {
             <span className={''}>Sale value:</span>
             {isLoanOwed && <span>Loan repayment</span>}
             Profit
-            <div className="text-ink-500">{'Expected value'}</div>
-            Payout
+            <div className="text-ink-500">{'Estimate'}</div>
+            You receive
             <div>Fees</div>
           </Col>
           <Col className={'text-ink-700 items-end gap-2'}>

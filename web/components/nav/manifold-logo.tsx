@@ -3,7 +3,6 @@ import clsx from 'clsx'
 
 import { isAprilFools } from 'common/util/time'
 import { LogoIcon } from 'web/components/icons/logo-icon'
-import { useUser } from 'web/hooks/use-user'
 import { instanceWordmark, useInstance } from 'web/lib/instance'
 import { InstanceLogoImage } from './instance-logo-image'
 
@@ -29,12 +28,11 @@ function JesterHatLogoSvg({ className }: { className?: string }) {
 }
 
 export function ManifoldLogo(props: { className?: string }) {
-  const user = useUser()
   const { name } = useInstance()
 
   return (
     <Link
-      href={user ? '/home' : '/'}
+      href="/"
       prefetch={false}
       className={clsx(
         'text-primary-700 flex min-h-11 min-w-0 items-center gap-2 rounded-lg',

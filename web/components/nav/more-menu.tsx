@@ -15,8 +15,8 @@ import { ProfileSummary } from './profile-summary'
 const community = [
   ['Activity', '/activity'],
   ['Explore', '/explore'],
-  ['Topics', '/browse?t=Topics'],
-  ['Members', '/browse?t=Users'],
+  ['Topics', '/?t=Topics'],
+  ['Members', '/?t=Users'],
   ['Leagues', '/leagues'],
   ['Leaderboards', '/leaderboards'],
   ['Club calibration', '/calibration'],
@@ -25,10 +25,10 @@ const community = [
 const tools = [
   ['Your feed', '/feed'],
   ['Live activity', '/live'],
-  ['My calibration', '/my-calibration'],
-  ['Calculator', '/calculator'],
-  ['Mana transfers', '/payments'],
-  ['Mana links', '/links'],
+  ['Performance', '/my-calibration'],
+  ['How it works', '/how-it-works'],
+  ['Send mana', '/send-mana'],
+  ['Manalinks', '/links'],
 ] as const
 
 export function MoreMenu(props: { user: User; showInvites: boolean; onClose: () => void }) {
@@ -62,12 +62,12 @@ export function MoreMenu(props: { user: User; showInvites: boolean; onClose: () 
           <ProfileSummary user={user} showUsername className="bg-canvas-50" />
           <div className="my-2 grid grid-cols-2 gap-x-1">
             <MenuLink name="Balance & net worth" href="/me?tab=summary" />
-            <MenuLink name="Account" href="/me/account" />
-            {showInvites && <MenuLink name="Invites" href="/me/invitations" />}
+            <MenuLink name="Settings" href="/settings" />
+            {showInvites && <MenuLink name="Invitations" href="/me/invitations" />}
             {user.role === 'admin' && <MenuLink name="Admin" href="/admin" admin />}
           </div>
           <section className="border-ink-200 border-y py-3">
-            <h2 className="text-ink-600 px-2 pb-1 text-sm font-bold">Community</h2>
+            <h2 className="text-ink-600 px-2 pb-1 text-sm font-bold">Club</h2>
             <div className="grid grid-cols-2 gap-x-1">
               {community.map(([name, href]) => (
                 <MenuLink key={href} name={name} href={href} />

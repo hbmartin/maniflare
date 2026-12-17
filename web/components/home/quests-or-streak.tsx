@@ -138,7 +138,7 @@ export function QuestsModal(props: {
             complete={shareStatus.currentCount >= shareStatus.requiredCount}
             status={`(${shareStatus.currentCount}/${shareStatus.requiredCount})`}
             reward={QUEST_DETAILS.SHARES.rewardAmount}
-            info={'Share a question with a friend!'}
+            info={'Share a market with a friend.'}
           />
           <Col className="gap-2">
             <Row className={'text-primary-700'}>Weekly</Row>
@@ -204,7 +204,7 @@ const QuestRow = (props: {
               {info && <InfoTooltip className={'mb-1! ml-1 h-4! w-4!'} text={info} />}
             </span>
             <span className={clsx('text-ink-500 text-sm', complete && 'text-indigo-500')}>
-              {complete ? 'Complete!' : status}
+              {complete ? 'Complete' : status}
             </span>
           </Col>
         </Row>

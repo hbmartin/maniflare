@@ -85,10 +85,10 @@ export function MarketControls({
             {title}
           </h1>
           {!directory && (
-            <InfoTip title="Reading the odds">
+            <InfoTip title="Reading a chance">
               A 70% chance means you’d expect Yes about 7 times out of 10 in similar situations.
               Bets can move that estimate. A rise from 70% to 75% is 5 percentage points. For
-              questions with several answers, the bars show the two leaders.
+              markets with several answers, the bars show the two leaders.
             </InfoTip>
           )}
         </div>
@@ -263,7 +263,7 @@ function Filters({ params, update, reset, close: onClose }: Controls & { close: 
           />
           <Select
             label="Minimum liquidity"
-            hint="Liquidity is the mana available for trading. With more liquidity, the same bet usually moves the odds less. Volume measures how much people have already traded."
+            hint="Liquidity is the mana a market holds to take the other side of bets. With more liquidity, the same bet usually moves the chance less. Volume measures how much members have already bet."
             options={[
               { value: '', label: 'Any amount' },
               ...liquidityTiers.map((n) => ({ value: String(n), label: formatMoney(n) })),

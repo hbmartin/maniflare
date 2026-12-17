@@ -9,12 +9,12 @@ export const getServerSideProps = withServerApi(async (_ctx, api) => {
   return { props: {} }
 })
 
-export default function AccountPage() {
+export default function SettingsPage() {
   return (
-    <Page trackPageView="account page">
+    <Page trackPageView="settings page">
       <NoSEO />
       <div className="w-full px-4">
-        <PageHeader>Account</PageHeader>
+        <PageHeader>Settings</PageHeader>
         <ProfileAccount />
       </div>
     </Page>

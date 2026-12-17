@@ -242,7 +242,7 @@ export function MarketTopics({
           <PlusIcon className="h-4 w-4" /> {groups.length ? 'Edit topics' : 'Add topics'}
         </button>
         <InfoTip title="Topics">
-          Choose topics to help members find this market alongside related questions.
+          Choose topics to help members find this market alongside related markets.
         </InfoTip>
       </div>
       <Modal open={open} setOpen={setOpen} size="md">

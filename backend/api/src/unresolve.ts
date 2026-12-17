@@ -168,7 +168,7 @@ const unresolveInTransaction = async (
   userId: string
 ) => {
   const contract = await getContract(tx, contractId)
-  if (!contract) throw new APIError(404, `Contract ${contractId} not found`)
+  if (!contract) throw new APIError(404, `Market ${contractId} not found`)
 
   // A deleted market's page is unreachable, so unresolving one strands it
   // closed-and-unresolved with no way for the creator to resolve it again.
@@ -194,13 +194,13 @@ const verifyUserCanUnresolve = async (
   answerId?: string
 ) => {
   const user = await getUser(userId, pg)
-  if (!user) throw new APIError(404, 'User not found')
+  if (!user) throw new APIError(404, "We couldn't find you. Sign in again.")
   const isMod = !!user.role
-  if (user.userDeleted) throw new APIError(403, 'Your account has been deleted')
+  if (user.userDeleted) throw new APIError(403, 'Your profile has been deleted')
 
   assertManaMarket(contract)
   if ('isSpicePayout' in contract && contract.isSpicePayout === true)
-    throw new APIError(400, 'Legacy prize-point payouts cannot be reversed')
+    throw new APIError(400, 'Payouts in a legacy currency cannot be reversed')
 
   const { creatorId, mechanism } = contract
 
@@ -210,21 +210,19 @@ const verifyUserCanUnresolve = async (
   // (reserved — see the CPMMMulti doc comment in common/src/contract.ts), this relaxes too.
   if (mechanism === 'cpmm-1' || (isMultiCpmm(contract) && contract.shouldAnswersSumToOne)) {
     if (answerId !== undefined) {
-      throw new APIError(400, `Specifying answerId is not allowed for unresolving this contract`)
+      throw new APIError(400, `Specifying answerId is not allowed for unresolving this market`)
     }
     if (!contract.isResolved || !contract.resolutionTime)
-      throw new APIError(400, `Contract ${contract.id} is not resolved`)
+      throw new APIError(400, 'This market is not resolved')
 
     resolutionTime = contract.resolutionTime
   } else {
     // Is independent multi.
-    if (!isMultiCpmm(contract)) throw new APIError(400, 'Invalid contract mechanism')
+    if (!isMultiCpmm(contract))
+      throw new APIError(400, 'Only a multiple choice market can be unresolved without an answerId')
 
     if (!answerId) {
-      throw new APIError(
-        400,
-        `answerId is required for cpmm-multi-1 contracts with shouldAnswersSumToOne = false`
-      )
+      throw new APIError(400, `answerId is required for a market whose answers resolve separately`)
     }
 
     // Authorization, payout reversal and metrics are all scoped to this
@@ -238,10 +236,7 @@ const verifyUserCanUnresolve = async (
   }
 
   if (resolutionTime < TXNS_PR_MERGED_ON)
-    throw new APIError(
-      400,
-      `Contract ${contract.id} was resolved before payouts were unresolvable transactions.`
-    )
+    throw new APIError(400, `This market was resolved before resolutions could be undone.`)
 
   if (
     !isMod &&
@@ -250,8 +245,8 @@ const verifyUserCanUnresolve = async (
   ) {
     throw new APIError(
       400,
-      `${
-        answerId ? 'Answer' : 'Contract'
+      `This ${
+        answerId ? 'answer' : 'market'
       } was resolved more than ${MINUTES_ALLOWED_TO_UNRESOLVE} minutes ago.`
     )
   }
@@ -268,12 +263,12 @@ const verifyUserCanUnresolve = async (
       [contract.id]
     )
     if (lastResolution && lastResolution.user_id !== userId) {
-      throw new APIError(400, `Contract most recently resolved by a mod.`)
+      throw new APIError(400, 'A Mod resolved this market last, so only a Mod can unresolve it.')
     }
   }
 
   if (creatorId !== userId && !isMod)
-    throw new APIError(403, `User ${userId} must be a mod to unresolve.`)
+    throw new APIError(403, "Only the market's creator or a Mod can unresolve it.")
 
   return { resolutionTime, isMod }
 }

@@ -40,7 +40,7 @@ export const rebalancePosition: APIHandler<'market/:contractId/rebalance'> = asy
   const pg = createSupabaseDirectClient()
 
   const contract = await getContract(pg, contractId)
-  if (!contract) throw new APIError(404, 'Contract not found.')
+  if (!contract) throw new APIError(404, 'Market not found')
   if (!isMultiCpmm(contract) || !contract.shouldAnswersSumToOne) {
     throw new APIError(400, 'Rebalance is only supported on sum-to-one multi-choice markets.')
   }
@@ -77,7 +77,7 @@ const rebalanceInTransaction = async (
       throw new APIError(400, 'Market has fewer than two answers.')
     }
     if (userRows.length === 0) {
-      throw new APIError(404, 'User not found.')
+      throw new APIError(404, "We couldn't find you. Sign in again.")
     }
     // Markets here are in mana only.
     const preBalance = Number(userRows[0].balance)

@@ -13,13 +13,10 @@ export const deleteMe: APIHandler<'me/delete'> = async (body, auth) => {
   const { username } = body
   const user = await getUser(auth.uid)
   if (!user) {
-    throw new APIError(401, 'Your account was not found')
+    throw new APIError(401, "We couldn't find you. Sign in again.")
   }
   if (user.username != username) {
-    throw new APIError(
-      400,
-      `Incorrect username. You are logged in as ${user.username}. Are you sure you want to delete this account?`
-    )
+    throw new APIError(400, `That's not your username. You are signed in as ${user.username}.`)
   }
   const pg = createSupabaseDirectClient()
   try {
@@ -30,7 +27,7 @@ export const deleteMe: APIHandler<'me/delete'> = async (body, auth) => {
     })
   } catch (e) {
     if (e instanceof DbError && e.code === '23514')
-      throw new APIError(403, 'You are the only Admin. Make another User an Admin first.')
+      throw new APIError(403, 'You are the only Admin. Make another member an Admin first.')
     throw e
   }
 }

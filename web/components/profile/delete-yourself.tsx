@@ -22,25 +22,25 @@ export function DeleteYourselfButton(props: { username: string }) {
     <ConfirmationButton
       openModalBtn={{
         className: 'p-2',
-        label: 'Deactivate this account',
+        label: 'Deactivate me',
         icon: <TrashIcon className="mr-1 h-5 w-5" />,
         color: 'red',
       }}
       submitBtn={{
-        label: 'Deactivate account',
-        color: deleteAccountConfirmation == 'deactivate my account' ? 'red' : 'gray',
+        label: 'Deactivate',
+        color: deleteAccountConfirmation == 'deactivate me' ? 'red' : 'gray',
       }}
       onSubmitWithSuccess={async () => {
-        if (deleteAccountConfirmation == 'deactivate my account') {
+        if (deleteAccountConfirmation == 'deactivate me') {
           toast
             .promise(deleteAccount(), {
-              loading: 'Deactivating account...',
+              loading: 'Deactivating...',
               success: () => {
                 signOut()
-                return 'Account deactivated'
+                return 'Deactivated'
               },
               error: () => {
-                return 'Failed to deactivate account'
+                return 'Failed to deactivate'
               },
             })
             .then(() => {
@@ -56,16 +56,15 @@ export function DeleteYourselfButton(props: { username: string }) {
       <Col>
         <Title>Are you sure?</Title>
         <div className="mb-2">
-          You'll be signed out and won't be able to sign in again. Only an Admin can reactivate your
-          account.
+          You'll be signed out and won't be able to sign in again. Only an Admin can reactivate you.
         </div>
         <div className="mb-6">
-          Other members will still see your username, trades, and comments on markets. Consider
+          Other members will still see your username, bets, and comments on markets. Consider
           changing your username first.
         </div>
         <Input
           type="text"
-          placeholder="Type 'deactivate my account' to confirm"
+          placeholder="Type 'deactivate me' to confirm"
           className="w-full"
           value={deleteAccountConfirmation}
           onChange={(e) => setDeleteAccountConfirmation(e.target.value)}

@@ -8,7 +8,7 @@ export const getComments: APIHandler<'comments'> = async (props, auth) => {
   const { userId, contractSlug } = props
 
   if (!props.contractId && !contractSlug && !userId) {
-    throw new APIError(400, 'You must specify a contract or user')
+    throw new APIError(400, 'You must specify a market or a member')
   }
   const contractId =
     props.contractId ??

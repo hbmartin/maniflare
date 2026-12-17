@@ -5,6 +5,7 @@ import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { Table } from 'web/components/widgets/table'
 import { Tooltip } from 'web/components/widgets/tooltip'
+import { useMemberTimezone } from 'web/lib/member-timezone'
 import { formatBucket, formatCount } from './format'
 
 type Bucket = Extract<AnalyticsReport, { available: true }>['activity'][number]
@@ -47,6 +48,7 @@ function ColumnChart(props: {
   hourly: boolean
 }) {
   const { label, buckets, measure, hourly } = props
+  const timeZone = useMemberTimezone()
   const peak = Math.max(...buckets.map((b) => b[measure]))
   const first = buckets[0]
   const last = buckets[buckets.length - 1]
@@ -64,7 +66,7 @@ function ColumnChart(props: {
         {buckets.map((bucket) => (
           <Tooltip
             key={bucket.time}
-            text={`${formatBucket(bucket.time, hourly, true)}: ${formatCount(bucket[measure])}`}
+            text={`${formatBucket(bucket.time, hourly, timeZone, true)}: ${formatCount(bucket[measure])}`}
             className="flex h-full min-w-0 flex-1 items-end justify-center"
             noTap
           >
@@ -79,8 +81,8 @@ function ColumnChart(props: {
         ))}
       </div>
       <Row className="text-ink-500 justify-between text-xs">
-        <span>{formatBucket(first.time, hourly)}</span>
-        {buckets.length > 1 && <span>{formatBucket(last.time, hourly)}</span>}
+        <span>{formatBucket(first.time, hourly, timeZone)}</span>
+        {buckets.length > 1 && <span>{formatBucket(last.time, hourly, timeZone)}</span>}
       </Row>
     </Col>
   )
@@ -88,6 +90,7 @@ function ColumnChart(props: {
 
 function ActivityTable(props: { activity: Bucket[]; hourly: boolean }) {
   const { activity, hourly } = props
+  const timeZone = useMemberTimezone()
   return (
     <Table className="mt-2">
       <thead>
@@ -103,7 +106,7 @@ function ActivityTable(props: { activity: Bucket[]; hourly: boolean }) {
       <tbody>
         {activity.map((bucket) => (
           <tr key={bucket.time}>
-            <td>{formatBucket(bucket.time, hourly, true)}</td>
+            <td>{formatBucket(bucket.time, hourly, timeZone, true)}</td>
             {MEASURES.map(({ key }) => (
               <td key={key} className="text-right">
                 {formatCount(bucket[key])}

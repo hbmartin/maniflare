@@ -5,6 +5,7 @@ import { calculateLoanWithInterest, LoanWithInterest, MS_PER_DAY } from 'common/
 import { Txn } from 'common/txn'
 import { insertTxnQuery, newTxn } from 'shared/txn/run-txn'
 import { filterDefined } from 'common/util/array'
+import { formatMoney } from 'common/util/format'
 import { getUnresolvedContractMetricsContractsAnswers } from 'shared/update-user-portfolio-histories-core'
 import { keyBy, sumBy, uniq } from 'lodash'
 import { NO_OP_SQL } from 'shared/db/statements'
@@ -26,7 +27,7 @@ export const repayLoan: APIHandler<'repay-loan'> = async (props, auth) => {
   const { amount, contractId, answerId } = props
   const user = await getUser(auth.uid)
   if (!user) {
-    throw new APIError(404, `User ${auth.uid} not found`)
+    throw new APIError(404, "We couldn't find you. Sign in again.")
   }
 
   if (amount <= 0) {
@@ -101,7 +102,7 @@ const planRepayment = async (
     }
 
     if (amount > totalOwed) {
-      throw new APIError(400, `Can only repay up to ${totalOwed.toFixed(2)} on this market`)
+      throw new APIError(400, `You can only repay up to ${formatMoney(totalOwed)} on this market`)
     }
 
     // Distribute repayment: margin loans first, then free loans

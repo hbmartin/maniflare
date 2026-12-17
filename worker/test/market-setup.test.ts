@@ -111,6 +111,15 @@ describe('market setup', () => {
       expect(await balanceOf(maker)).toBeCloseTo(5000 - 150 + 100, 9)
     })
 
+    it("gives a Market another slug than a profile page's", async () => {
+      for (const question of ['Performance', 'Calibration?']) {
+        const { slug } = await json(await create(maker, { question }))
+        expect(slug).toMatch(
+          new RegExp(`^${question.replace('?', '').toLowerCase()}-[A-Za-z0-9]+$`)
+        )
+      }
+    })
+
     it('refuses a Market its creator cannot pay for, writing nothing', async () => {
       const poor = await member('poor', { startingMana: 50 })
       await json(await create(poor, {}), 403)
@@ -303,7 +312,7 @@ describe('market setup', () => {
       try {
         expect(paused).toEqual({ status: false })
         expect(await json(await add(id), 403)).toMatchObject({
-          message: 'Trading with MANA is currently disabled.',
+          message: 'Betting with MANA is currently disabled.',
         })
         expect(await marketAccounting(id)).toEqual(before)
       } finally {

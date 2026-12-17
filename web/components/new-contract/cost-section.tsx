@@ -23,12 +23,12 @@ export function CostSection(props: {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <h2 className="text-ink-1000 text-lg font-semibold">
-            {poll ? 'Poll cost' : 'Starting funds'}
+            {poll ? 'Poll cost' : 'Liquidity'}
           </h2>
           {!poll && (
-            <InfoTip title="Starting funds">
-              You pay this much mana to open the market. More funding makes each bet move the odds
-              less. Extra answers can raise the cost.
+            <InfoTip title="Liquidity">
+              You pay this much mana to open the market. More liquidity makes each bet move the
+              chance less. Extra answers can raise the cost.
             </InfoTip>
           )}
         </div>
@@ -36,7 +36,7 @@ export function CostSection(props: {
           <select
             id="market-funding"
             className={inputStyle + ' w-auto! max-w-full pr-9!'}
-            aria-label="Starting funds"
+            aria-label="Liquidity"
             value={liquidityTier}
             aria-invalid={cost > balance}
             aria-describedby="cost-summary"
@@ -72,7 +72,7 @@ export function CostSection(props: {
                 ' left after publishing.'}
           </>
         )}
-        {!poll && <> You can earn {formatMoney(bonus)} for each new bettor.</>}
+        {!poll && <> You can earn {formatMoney(bonus)} for each new member who bets.</>}
       </p>
     </section>
   )

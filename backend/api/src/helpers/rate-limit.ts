@@ -37,9 +37,9 @@ const getActionDisplayName = (action: string): string => {
     editAnswer: 'editing answers',
     createAnswer: 'creating answers',
     hideComment: 'hiding comments',
-    trade: 'trading',
+    trade: 'betting',
     bet: 'betting',
-    managram: 'sending managrams',
+    managram: 'sending mana',
     addLiquidity: 'adding liquidity',
     removeLiquidity: 'removing liquidity',
     boost: 'boosting markets',
@@ -66,10 +66,10 @@ export const onlyUsersWhoCanPerformAction = <N extends APIPath>(
     const activeBans = results[1] as UserBan[]
 
     if (!user) {
-      throw new APIError(404, 'User not found')
+      throw new APIError(404, "We couldn't find you. Sign in again.")
     }
     if (user.userDeleted) {
-      throw new APIError(403, 'Your account has been deleted')
+      throw new APIError(403, 'Your profile has been deleted')
     }
 
     // Check all relevant ban types for this action

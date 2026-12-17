@@ -39,7 +39,7 @@ export function TradesButton(props: {
   const isPoll = contract.outcomeType === 'POLL'
   const isBounty = contract.outcomeType === 'BOUNTIED_QUESTION'
 
-  const tooltipText = isPoll ? 'Voters' : isBounty ? 'Rewards given' : 'Traders'
+  const tooltipText = isPoll ? 'Voters' : isBounty ? 'Bounties paid' : 'Traders'
 
   return (
     <>
@@ -209,7 +209,7 @@ function BetsModalContent(props: {
           ),
         },
         {
-          title: 'Recent Trades',
+          title: 'Recent bets',
           content: !bets ? (
             <LoadingIndicator />
           ) : (

@@ -76,7 +76,7 @@ const search = async (
   if (offset > MAX_MARKET_SEARCH_OFFSET) {
     throw new APIError(
       400,
-      `offset must be <= ${MAX_MARKET_SEARCH_OFFSET}. Use sort=newest with the beforeTime parameter to page through contracts to see our entire market list.`
+      `offset must be <= ${MAX_MARKET_SEARCH_OFFSET}. Use sort=newest with the beforeTime parameter to page through every market.`
     )
   }
 
@@ -85,7 +85,7 @@ const search = async (
     props.beforeId !== undefined &&
     (sort !== 'newest' || props.beforeTime === undefined || (isRecent && !term))
   ) {
-    throw new APIError(400, 'beforeId requires beforeTime and newest order')
+    throw new APIError(400, 'beforeId requires beforeTime and sort=newest')
   }
   const isFollowed = possibleTopicSlug === 'followed'
   const topicSlugForGroupIdLookup =

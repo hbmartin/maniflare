@@ -11,12 +11,11 @@ import { useState } from 'react'
 import { Row } from 'web/components/layout/row'
 import { OutcomeLabel } from 'web/components/outcome-label'
 import { Table } from 'web/components/widgets/table'
-import { formatTimeShort } from 'client-common/lib/time'
 import { Pagination } from '../widgets/pagination'
 import { MoneyDisplay } from './money-display'
 import { ContractMetric } from 'common/contract-metric'
 import { getPseudonym } from 'web/components/charts/contract/answer-colors'
-import { DateTimeTooltip } from '../widgets/datetime-tooltip'
+import { DateTime } from '../widgets/date-time'
 
 export function ContractBetsTable(props: {
   contract: Contract
@@ -90,7 +89,7 @@ export function ContractBetsTable(props: {
             ) : isStonk ? (
               <th>Stock price</th>
             ) : (
-              <th>Prob</th>
+              <th>Chance</th>
             )}
             <th>Date</th>
           </tr>
@@ -240,9 +239,7 @@ function BetRow(props: { bet: Bet; contract: Contract }) {
         )}
       </td>
       <td className="text-ink-500">
-        <DateTimeTooltip time={createdTime}>
-          <span>{formatTimeShort(createdTime)}</span>
-        </DateTimeTooltip>
+        <DateTime time={createdTime} format="date-time" />
       </td>
     </tr>
   )
@@ -327,9 +324,7 @@ function MultiNumberBetRow(props: {
         </span>
       </td>
       <td className="text-ink-500">
-        <DateTimeTooltip time={createdTime}>
-          <span>{formatTimeShort(createdTime)}</span>
-        </DateTimeTooltip>
+        <DateTime time={createdTime} format="date-time" />
       </td>
     </tr>
   )

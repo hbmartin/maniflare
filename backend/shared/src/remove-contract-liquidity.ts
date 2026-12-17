@@ -117,8 +117,8 @@ export const removeContractLiquidityInTx = async (
   }
 
   const user = await getUser(userId, tx)
-  if (!user) return refuse('not-permitted', 'User not found', 404)
-  if (user.userDeleted) return refuse('not-permitted', 'Your account has been deleted')
+  if (!user) return refuse('not-permitted', "We couldn't find you. Sign in again.", 404)
+  if (user.userDeleted) return refuse('not-permitted', 'Your profile has been deleted')
   const read = await readLiquidityWithdrawalPlan(tx, {
     contractId,
     userId,
@@ -329,7 +329,7 @@ export const readLiquidityWithdrawalPlan = async (
 > => {
   const { contractId, userId, request, switches } = args
   const contract = await getContract(tx, contractId)
-  if (!contract) return refuse('not-found', 'Contract not found', 404)
+  if (!contract) return refuse('not-found', 'Market not found', 404)
   const liquidities = await tx.map(
     `select * from contract_liquidity where contract_id = $1`,
     [contractId],

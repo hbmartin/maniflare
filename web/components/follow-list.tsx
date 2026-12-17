@@ -19,7 +19,7 @@ export function FollowList(props: { userIds?: string[] }) {
 
   return (
     <Col className="gap-2 overflow-auto p-6 pt-4">
-      {userIds.length === 0 && <div className="text-ink-500">No users yet...</div>}
+      {userIds.length === 0 && <div className="text-ink-500">No members yet...</div>}
       {userIds.map((userId) => (
         <UserFollowItem
           key={userId}

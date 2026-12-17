@@ -15,6 +15,7 @@ import { Col } from 'web/components/layout/col'
 import { Page } from 'web/components/layout/page'
 import { Row } from 'web/components/layout/row'
 import { NoSEO } from 'web/components/NoSEO'
+import { DateTime } from 'web/components/widgets/date-time'
 import { Input } from 'web/components/widgets/input'
 import { Subtitle } from 'web/components/widgets/subtitle'
 import { Title } from 'web/components/widgets/title'
@@ -22,6 +23,7 @@ import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 import { STARTING_BALANCE } from 'common/economy'
+import { formatMoney } from 'common/util/format'
 
 // Admins invite people by email. An invitee signs in with a code sent to
 // that email and picks a username; the Invitation sets their starting mana
@@ -222,10 +224,15 @@ function InvitationRow(props: { invitation: Invitation; onChange: () => void }) 
         <span className="text-ink-900">{invitation.email}</span>
         <span className="text-ink-500 text-xs">
           {status}
-          {invitation.role ? ` · ${invitation.role}` : ''} · Ṁ{invitation.startingMana}
-          {invitation.lastSentTime
-            ? ` · sent ${new Date(invitation.lastSentTime).toLocaleString()}`
-            : ''}
+          {invitation.role ? ` · ${invitation.role}` : ''} · {formatMoney(invitation.startingMana)}
+          {invitation.lastSentTime ? (
+            <>
+              {' · sent '}
+              <DateTime time={invitation.lastSentTime} />
+            </>
+          ) : (
+            ''
+          )}
           {invitation.invitedById && (
             <>
               {' · '}

@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { HiSparkles } from 'react-icons/hi'
 import { Row } from '../layout/row'
-import { shortenedFromNow } from 'web/lib/util/shortenedFromNow'
+import { DateTime } from '../widgets/date-time'
 import { FireIcon, UserIcon } from '@heroicons/react/outline'
 import { FaGem } from 'react-icons/fa'
 
@@ -66,7 +66,13 @@ function ProbabilityChange(props: { probChange: number; since?: number }) {
         {positiveChange ? '+' : ''}
         {probChange}%
       </span>{' '}
-      {since ? (shortenedFromNow(since) === '1d' ? 'today' : shortenedFromNow(since)) : 'today'}
+      {since ? (
+        <>
+          since <DateTime time={since} format="date" />
+        </>
+      ) : (
+        'today'
+      )}
     </span>
   )
 }

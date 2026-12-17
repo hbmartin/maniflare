@@ -15,7 +15,7 @@ import {
 export const getUserPortfolioInternal = async (userId: string) => {
   const user = await getUser(userId)
   if (!user) {
-    throw new APIError(404, 'User not found')
+    throw new APIError(404, 'Member not found')
   }
 
   const pg = createSupabaseDirectClient()

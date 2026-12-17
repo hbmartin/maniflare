@@ -125,9 +125,9 @@ export function formatBanTimeRemaining(ms: number): string {
 export function getBanTypeDisplayName(banType: BanType): string {
   const names: Record<BanType, string> = {
     posting: 'Posting',
-    marketControl: 'Market Control',
-    trading: 'Trading',
-    modAlert: 'Mod Alert',
+    marketControl: 'Market control',
+    trading: 'Betting',
+    modAlert: 'Mod alert',
   }
   return names[banType]
 }
@@ -137,8 +137,8 @@ export function getBanTypeDescription(banType: BanType): string {
     posting: 'commenting, adding answers, poll voting',
     marketControl:
       'creating, editing, resolving markets, hiding comments, adding/editing answers, poll voting',
-    trading: 'betting, managrams, liquidity changes, adding answers, poll voting',
-    modAlert: 'warning message from moderators (no actions blocked)',
+    trading: 'betting, transfers, liquidity changes, adding answers, poll voting',
+    modAlert: 'warning message from the Mods (no actions blocked)',
   }
   return descriptions[banType]
 }

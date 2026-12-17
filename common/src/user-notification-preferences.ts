@@ -204,7 +204,7 @@ export const getNotificationDestinationsForUser = (
       sendToEmail: destinations.includes('email') && !optedOutOfEmail,
       sendToBrowser: destinations.includes('browser') && !optedOutOfBrowser,
       urlToManageThisNotification: instanceUrl(
-        `/notifications?tab=settings&section=${notificationPreference}`
+        `/inbox?tab=settings&section=${notificationPreference}`
       ),
       notificationPreference,
     }

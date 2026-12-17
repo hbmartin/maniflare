@@ -235,7 +235,7 @@ export function CancelBountyButton(props: {
       </Row>
 
       <p>
-        If you decide to close this bounty, the remaining money will be returned to you. Please take
+        If you decide to close this bounty, the remaining mana will be returned to you. Please take
         a moment to ensure that everyone who contributed has been fairly compensated.
       </p>
     </ConfirmationButton>

@@ -1,14 +1,15 @@
 import { FormEvent, useState } from 'react'
 
-import { numberFormat } from 'common/util/intl'
+import { formatDeadline } from 'common/util/dates'
 import { APIError } from 'common/api/utils'
-import { ENV_CONFIG } from 'common/envs/constants'
 import type { InviteMode } from 'common/invitation'
+import { formatMoney } from 'common/util/format'
 import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { Input } from 'web/components/widgets/input'
 import { api } from 'web/lib/api/api'
+import { useMemberTimezone } from 'web/lib/member-timezone'
 import { deliveryMessage, retryAtFrom } from './delivery-message'
 
 // A Mod's or User's invite: an Invitation straight away, or a Nomination
@@ -25,11 +26,10 @@ export function InviteForm(props: {
 }) {
   const { mode, startingMana, email, onEmailChange, onInvited, onModeChange } = props
   const nominate = mode === 'nominate'
-  const amount =
-    ENV_CONFIG.moneyMoniker +
-    numberFormat(undefined, { maximumSignificantDigits: 17 }).format(startingMana)
+  const amount = formatMoney(startingMana)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string>()
+  const timeZone = useMemberTimezone()
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -49,10 +49,9 @@ export function InviteForm(props: {
       onInvited()
     } catch (err) {
       const retryAt = retryAtFrom(err)
-      const when = retryAt && new Date(retryAt).toLocaleString()
       setMessage(
-        when
-          ? `You can invite ${email.trim()} again at ${when}.`
+        retryAt
+          ? `You can invite ${email.trim()} again ${formatDeadline(retryAt, Date.now(), timeZone)}.`
           : err instanceof Error
             ? err.message
             : 'Could not invite'
@@ -73,7 +72,7 @@ export function InviteForm(props: {
       <Col className="bg-canvas-0 gap-3 rounded-lg p-4 shadow-xs">
         <p className="text-ink-600 text-sm">
           {nominate
-            ? `Nominate someone by email. If an Admin approves, they get an invitation and receive the starting Mana set at approval. The current amount is ${amount}.`
+            ? `Nominate someone by email. If an Admin approves, they get an invitation and receive the starting mana set at approval. The current amount is ${amount}.`
             : `Invite someone by email. They get an invitation and start with ${amount} when they join.`}
         </p>
         <Row className="items-end gap-3">

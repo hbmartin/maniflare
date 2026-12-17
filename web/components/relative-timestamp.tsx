@@ -1,28 +1,17 @@
-import { DateTimeTooltip } from './widgets/datetime-tooltip'
-import { fromNow } from 'client-common/lib/time'
-
 import { Placement } from '@floating-ui/react'
 
+import { DateTime } from './widgets/date-time'
+
+/** When something happened, "2h ago", after the text it follows. */
 export function RelativeTimestamp(props: {
   time: number
   className?: string
   placement?: Placement
-  shortened?: boolean
 }) {
-  const { time, className, placement, shortened } = props
+  const { time, className, placement } = props
   return (
-    <DateTimeTooltip
-      className="text-ink-400 ml-1 whitespace-nowrap"
-      time={time}
-      placement={placement}
-    >
-      <span className={className}>{shortened ? shortenedFromNow(time) : fromNow(time)}</span>
-    </DateTimeTooltip>
+    <span className="text-ink-400 ml-1 whitespace-nowrap">
+      <DateTime time={time} placement={placement} className={className} />
+    </span>
   )
 }
-
-import dayjs from 'dayjs'
-import relativeTime from 'dayjs/plugin/relativeTime'
-import { shortenedFromNow } from 'web/lib/util/shortenedFromNow'
-
-dayjs.extend(relativeTime)

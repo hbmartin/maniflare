@@ -92,7 +92,7 @@ export const getContractAndMetricsAndLiquidities = async (
   )
 
   const contract = first(results[0].map(convertContract)) as MarketContract
-  if (!contract) throw new APIError(404, 'Contract not found')
+  if (!contract) throw new APIError(404, 'Market not found')
   const answers = results[1].map(convertAnswer)
   if ('answers' in contract) {
     contract.answers = answers
@@ -146,7 +146,7 @@ export const getUserAndPrivateUserOrThrow = async (
   const privateUserRow = rows[1][0] as Row<'private_users'> | null
 
   if (!userRow || !privateUserRow) {
-    throw new APIError(404, 'User or private user not found.')
+    throw new APIError(404, 'Member not found')
   }
 
   return {

@@ -136,7 +136,7 @@ export const EditProfile = (props: { auth: { user: User; privateUser: PrivateUse
     <Col className="gap-5">
       {/* Avatar Section */}
       <Col className="gap-2">
-        <div className="text-ink-600 text-sm font-medium">Profile Picture</div>
+        <div className="text-ink-600 text-sm font-medium">Profile picture</div>
         <Row className="items-center gap-4">
           {avatarLoading ? (
             <div className="flex h-20 w-20 items-center justify-center">
@@ -153,7 +153,7 @@ export const EditProfile = (props: { auth: { user: User; privateUser: PrivateUse
               />
               <Col className="items-start gap-2">
                 <label className="bg-primary-100 text-primary-700 hover:bg-primary-200 cursor-pointer rounded-lg px-3 py-2 text-sm font-medium transition-colors">
-                  Choose File
+                  Choose file
                   <input
                     type="file"
                     name="file"
@@ -230,7 +230,7 @@ export const EditProfile = (props: { auth: { user: User; privateUser: PrivateUse
         className="mt-2 self-start"
         size="lg"
       >
-        {loading ? <LoadingIndicator /> : 'Save Changes'}
+        {loading ? <LoadingIndicator /> : 'Save changes'}
       </Button>
     </Col>
   )

@@ -7,6 +7,7 @@ import { Button } from 'web/components/buttons/button'
 import { ConfirmationButton } from 'web/components/buttons/confirmation-button'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
+import { DateTime } from 'web/components/widgets/date-time'
 import { Input } from 'web/components/widgets/input'
 import { Title } from 'web/components/widgets/title'
 import { createApiKey, deleteApiKey, listApiKeys, type ApiKeySummary } from 'web/lib/auth/client'
@@ -119,8 +120,12 @@ function ApiKeyRow(props: { apiKey: ApiKeySummary; onDelete: () => Promise<void>
       <span className="font-mono">{apiKey.start ?? ''}…</span>
       <span>{apiKey.name ?? 'API key'}</span>
       <span className="text-ink-500 text-sm">
-        made {new Date(apiKey.createdAt).toLocaleDateString()}
-        {apiKey.lastRequest && `, last used ${new Date(apiKey.lastRequest).toLocaleDateString()}`}
+        made <DateTime time={Date.parse(apiKey.createdAt)} />
+        {apiKey.lastRequest && (
+          <>
+            , last used <DateTime time={Date.parse(apiKey.lastRequest)} />
+          </>
+        )}
       </span>
       <ConfirmationButton
         openModalBtn={{

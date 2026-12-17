@@ -1,9 +1,8 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { DotsHorizontalIcon } from '@heroicons/react/solid'
 import { MANALINK_COPY_EVENT } from 'common/events'
 import { formatMoney } from 'common/util/format'
-import { fromNow } from 'client-common/lib/time'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { IconButton } from './buttons/button'
@@ -11,7 +10,8 @@ import { CopyLinkOrShareButton } from 'web/components/buttons/copy-link-button'
 import { ManalinkClaim, ManalinkInfo } from 'common/manalink'
 import Logo from 'web/public/logo.svg'
 import { useDisplayUserById } from 'web/hooks/use-users'
-import { DateTimeTooltip } from './widgets/datetime-tooltip'
+import { useNowAtDeadlines } from 'web/hooks/use-now-at-deadlines'
+import { DateTime } from './widgets/date-time'
 
 export function linkClaimed(info: ManalinkInfo, numClaims: number) {
   return (
@@ -41,15 +41,7 @@ export function ManalinkCard(props: {
           <div>
             {maxUses != null ? `${maxUses - numClaims}/${maxUses} uses left` : `Unlimited use`}
           </div>
-          <div>
-            {expiresTime != null ? (
-              <DateTimeTooltip time={expiresTime}>
-                <span>{getExpirationLabel(expiresTime)}</span>
-              </DateTimeTooltip>
-            ) : (
-              'Never expires'
-            )}
-          </div>
+          <div>{expiresTime != null ? <Expiration time={expiresTime} /> : 'Never expires'}</div>
         </Col>
 
         <Logo
@@ -109,15 +101,7 @@ export function ManalinkCardFromView(props: {
                 ? `${maxUses - claims.length}/${maxUses} uses left`
                 : `Unlimited use`}
             </div>
-            <div>
-              {expiresTime != null ? (
-                <DateTimeTooltip time={expiresTime}>
-                  <span>{getExpirationLabel(expiresTime)}</span>
-                </DateTimeTooltip>
-              ) : (
-                'Never expires'
-              )}
-            </div>
+            <div>{expiresTime != null ? <Expiration time={expiresTime} /> : 'Never expires'}</div>
           </Col>
           <Logo
             aria-hidden="true"
@@ -182,9 +166,7 @@ function Claim(props: { claim: ManalinkClaim }) {
   return (
     <Row className="my-1 gap-2 text-xs">
       <div>{who?.name || 'Loading...'}</div>
-      <DateTimeTooltip time={claim.ts}>
-        <div className="text-ink-500">{fromNow(claim.ts)}</div>
-      </DateTimeTooltip>
+      <DateTime time={claim.ts} className="text-ink-500" />
     </Row>
   )
 }
@@ -225,6 +207,14 @@ function getManalinkUrl(slug: string) {
   return `${location.protocol}//${location.host}/link/${slug}`
 }
 
-function getExpirationLabel(expiresTime: number) {
-  return `Expire${expiresTime < Date.now() ? 'd' : 's'} ${fromNow(expiresTime)}`
+/** "Expires in 9 days", and once passed, "Expired Dec 25". */
+function Expiration(props: { time: number }) {
+  const { time } = props
+  const deadlines = useMemo(() => [time], [time])
+  const now = useNowAtDeadlines(deadlines)
+  return (
+    <span>
+      {time <= now ? 'Expired' : 'Expires'} <DateTime time={time} format="deadline" />
+    </span>
+  )
 }

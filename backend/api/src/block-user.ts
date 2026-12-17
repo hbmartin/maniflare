@@ -9,8 +9,8 @@ export const blockUser: APIHandler<'user/by-id/:id/block'> = async ({ id }, auth
   if (auth.uid === id) throw new APIError(400, 'You cannot block yourself')
   const pg = createSupabaseDirectClient()
   const target = await getUser(id, pg)
-  if (!target) throw new APIError(404, 'User not found')
-  if (target.role) throw new APIError(400, 'You cannot block an admin or mod')
+  if (!target) throw new APIError(404, 'Member not found')
+  if (target.role) throw new APIError(400, 'You cannot block an Admin or Mod')
   await pg.tx(async (tx) => {
     await updatePrivateUser(tx, auth.uid, {
       blockedUserIds: FieldVal.arrayConcat(id),

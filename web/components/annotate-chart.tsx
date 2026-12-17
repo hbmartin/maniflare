@@ -94,7 +94,7 @@ export const AnnotateChartModal = (props: {
           )}
         </Col>
         <Col className={'w-full'}>
-          <span>Probability change as a result</span>
+          <span>Change in chance as a result</span>
           <AmountInput
             inputClassName={'w-24'}
             placeholder={'15'}

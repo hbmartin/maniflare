@@ -5,19 +5,6 @@ import { STONK_NO, STONK_YES } from 'common/stonk'
 import { floatingEqual } from './math'
 import { numberFormat } from './intl'
 
-// Built on first use, not when the module loads: the first Intl formatter in
-// a fresh Worker isolate costs tens of milliseconds, which every cold start
-// paid here, even for API requests that format no money.
-const formatter = {
-  format: (n: number) =>
-    numberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      maximumFractionDigits: 0,
-      minimumFractionDigits: 0,
-    }).format(n),
-}
-
 export type InputTokenType = 'M$' | 'MANA'
 
 export function formatWithToken(variables: {
@@ -71,11 +58,6 @@ function formatMoneyShort(amount: number) {
   const abs = Math.abs(newAmount)
   const text = abs < 10_000 ? formatNumber(abs) : shortFormatNumber(abs)
   return `${signOf(newAmount)}${ENV_CONFIG.moneyMoniker}${text}`
-}
-
-export function formatMoneyNumberUSLocale(amount: number) {
-  const newAmount = getMoneyNumber(amount)
-  return formatter.format(newAmount).replace('$', '')
 }
 
 export function formatMoneyNumber(amount: number) {

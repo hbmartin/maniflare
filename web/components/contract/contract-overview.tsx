@@ -162,7 +162,7 @@ export const ContractOverview = memo(
         )
 
       case 'QUADRATIC_FUNDING':
-        return <AlertBox title="Quadratic Funding markets are deprecated" />
+        return <AlertBox title="Quadratic funding markets are deprecated" />
       case 'MULTIPLE_CHOICE':
         if (isBinaryMulti(contract)) {
           return (
@@ -244,7 +244,7 @@ export const ContractOverview = memo(
       case 'POLL':
         return <PollPanel contract={contract} />
       default:
-        return <AlertBox title="Invalid contract" />
+        return <AlertBox title="Invalid market" />
     }
   }
 )
@@ -313,7 +313,7 @@ function BinaryOverview(props: BinaryOverviewProps) {
               </span>
               <span className="text-ink-700 inline-flex items-center gap-1 text-lg font-semibold">
                 {totalBets ? 'chance of Yes' : 'starting chance of Yes'}
-                <InfoTip title="Market probability">
+                <InfoTip title="Chance">
                   The starting chance is the market’s opening estimate. Bets can move it up or down.
                   At 70%, the market estimates Yes would happen about 7 times out of 10.
                 </InfoTip>
@@ -871,7 +871,7 @@ const NumberOverview = (props: {
           )}
           <button
             type="button"
-            aria-label="Show probability distribution"
+            aria-label="Show distribution"
             aria-pressed={showDistribution}
             className="text-ink-600 hover:text-ink-800 border-ink-300 flex min-h-11 min-w-11 items-center justify-center rounded-lg border"
             onClick={() => setShowDistribution(true)}

@@ -123,7 +123,7 @@ export const NumericBetPanel = (props: {
         ),
         {
           loading: `Placing ${TRADE_TERM}...`,
-          success: `${capitalize(TRADE_TERM)} placed!`,
+          success: `${capitalize(TRADE_TERM)} placed`,
           error: (e) => e.message,
         }
       )
@@ -232,9 +232,9 @@ export const NumericBetPanel = (props: {
       {showDistribution && !!mode && (
         <Col className={'gap-2'}>
           <Row className={'justify-between'}>
-            <span className={' text-xl'}>Probability Distribution</span>
+            <span className={' text-xl'}>Chance distribution</span>
             <IconButton
-              aria-label="Close probability distribution"
+              aria-label="Close chance distribution"
               className={'w-12'}
               onClick={() => setMode(undefined)}
               disabled={isSubmitting}
@@ -349,7 +349,7 @@ export const NumericBetPanel = (props: {
                 <span className="text-green-500">{'+' + currentReturnPercent}</span>
               </Row>
               <Row className={'gap-1'}>
-                <span className={'text-ink-700'}>New expected value:</span>
+                <span className={'text-ink-700'}>New estimate:</span>
                 {formatNumberExpectedValue(potentialExpectedValue, contract)}
               </Row>
             </Col>

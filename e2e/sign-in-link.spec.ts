@@ -544,7 +544,7 @@ for (const { code, message } of [
   },
   {
     code: 'SIGN_IN_ACCOUNT_DEACTIVATED',
-    message: 'This account is deactivated',
+    message: 'This email belongs to a deactivated member',
   },
 ]) {
   test(`returns to the email form after ${message.toLowerCase()}`, async ({ page }) => {
@@ -708,7 +708,7 @@ test('goes on as the same account and recovers from session changes', async ({
   test.slow()
   const currentEmail = 'sign-in-current@e2e.test'
   const switchEmail = 'sign-in-switch@e2e.test'
-  const next = '/home?from=sign-in-link'
+  const next = '/?from=sign-in-link'
   const onboarding = '/onboarding?next=' + encodeURIComponent(next)
   // This multi-tab test checks session handling. Stop the animated
   // backgrounds from competing with the browser actions in CI.
@@ -905,7 +905,7 @@ test('goes on as the same account and recovers from session changes', async ({
               (route) =>
                 route.fulfill({
                   status: 403,
-                  json: { message: 'This account is deactivated' },
+                  json: { message: "You've been deactivated" },
                 }),
               { times: 1 }
             )
@@ -914,7 +914,7 @@ test('goes on as the same account and recovers from session changes', async ({
           const headers = await watchVerifications(linkPage)
           await linkPage.goto(link)
           if (change === 'denied') {
-            await expect(linkPage.getByText('This account is deactivated')).toBeVisible()
+            await expect(linkPage.getByText("You've been deactivated")).toBeVisible()
             await expect(linkPage.getByLabel('Email')).toHaveValue(email)
             expect(headers).toEqual([])
             return

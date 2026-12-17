@@ -326,7 +326,7 @@ function SearchContent(
     props.emptyState ??
     (filter !== 'all' || contractType !== 'ALL' ? (
       <Col className="mt-2 items-center gap-3">
-        <span className="text-ink-700 text-center">No questions found under this filter.</span>
+        <span className="text-ink-700 text-center">No markets found under this filter.</span>
         <Button
           onClick={() =>
             onChange({
@@ -344,7 +344,7 @@ function SearchContent(
       <NoResults />
     ) : (
       <Col className="text-ink-700 mx-2 my-6 text-center">
-        No questions yet.
+        No markets yet.
         {topicSlug && props.emptyTopicAction && (
           <Row className={'mt-2 w-full items-center justify-center'}>{props.emptyTopicAction}</Row>
         )}
@@ -560,7 +560,7 @@ function SearchContent(
         {!hideSearch && (
           <>
             <div id={searchInstructionsId} className="sr-only">
-              Search for markets, users, and topics. Results update below as you type.
+              Search for markets, members, and topics. Results update below as you type.
             </div>
             <Row className="items-center gap-2">
               <SearchInput
@@ -568,12 +568,12 @@ function SearchContent(
                 setValue={setQuery}
                 placeholder={
                   searchType === 'Users'
-                    ? 'Search users'
+                    ? 'Search members'
                     : searchType === 'Questions' || contractsOnly
-                      ? 'Search questions'
+                      ? 'Search markets'
                       : isMobile
                         ? 'Search'
-                        : 'Search questions, users, and topics'
+                        : 'Search markets, members, and topics'
                 }
                 // eslint-disable-next-line jsx-a11y/no-autofocus -- Search popovers and desktop Browse explicitly opt in to input focus.
                 autoFocus={autoFocus}
@@ -684,7 +684,7 @@ function SearchContent(
             <>
               <Row className="text-ink-500 items-center gap-1 text-sm">
                 <hr className="border-ink-300 ml-2 grow sm:ml-0" />
-                <span>Your Followed Topics</span>
+                <span>Your followed topics</span>
                 <hr className="border-ink-300 mr-2 grow sm:mr-0" />
               </Row>
               {usersFollowedGroups ? (
@@ -704,7 +704,7 @@ function SearchContent(
               <>
                 <Row className="text-ink-500 items-center gap-1 text-sm">
                   <hr className="border-ink-300 ml-2 grow sm:ml-0" />
-                  <span>Explore Topics To Follow</span>
+                  <span>Explore topics to follow</span>
                   <hr className="border-ink-300 mr-2 grow sm:mr-0" />
                 </Row>
                 {trendingTopics ? (
@@ -752,7 +752,7 @@ function SearchContent(
                       : shouldLoadMore && !loading
                         ? `${contracts.length}+`
                         : `${contracts.length}`}{' '}
-                  {!query || !contracts?.length ? 'Questions' : 'questions'}
+                  {!query || !contracts?.length ? 'Markets' : 'markets'}
                 </span>
                 <hr className="border-ink-300 mr-2 grow sm:mr-0" />
               </Row>
@@ -797,13 +797,13 @@ function SearchContent(
 const NoResults = () => {
   const [message] = useState(
     sample([
-      'no questions found x.x',
-      'no questions found u_u',
-      'no questions found T_T',
-      'no questions found :c',
-      'no questions found :(',
-      'no questions found :(',
-      'no questions found :(',
+      'no markets found x.x',
+      'no markets found u_u',
+      'no markets found T_T',
+      'no markets found :c',
+      'no markets found :(',
+      'no markets found :(',
+      'no markets found :(',
       'that search is too bananas for me 🍌',
       'only nothingness',
     ])
@@ -832,8 +832,8 @@ export const SearchErrorNotice = (props: {
     <Col role="alert" className="text-ink-700 my-6 items-center gap-3">
       <span>
         {refreshing
-          ? 'Couldn’t refresh questions. Please try again.'
-          : 'Questions couldn’t load. Please try again.'}
+          ? 'Couldn’t refresh markets. Please try again.'
+          : 'Markets couldn’t load. Please try again.'}
       </span>
       <Button color="gray-outline" onClick={onRetry} loading={loading}>
         Retry
