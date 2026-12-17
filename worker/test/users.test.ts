@@ -600,10 +600,15 @@ describe('users', () => {
     })
 
     it("lists a User's balance changes, naming others by username", async () => {
-      const changes = await json<{ key: string; user?: unknown }[]>(
-        await apiCall(bob, 'get-balance-changes', { userId: bob.id })
-      )
+      const { changes, balance } = await json<{
+        changes: { key: string; user?: unknown }[]
+        balance: number
+      }>(await apiCall(bob, 'get-balance-changes', { userId: bob.id }))
       expect(changes.length).toBeGreaterThan(0)
+      // The first page's running balances count back from the Balance now.
+      expect(balance).toBe(
+        (await one<{ balance: number }>('select balance from users where id = ?', bob.id)).balance
+      )
       // Alice, the sender, by her current username alone.
       const { username } = await one<{ username: string }>(
         'select username from users where id = ?',

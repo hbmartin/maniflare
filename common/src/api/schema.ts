@@ -1584,7 +1584,15 @@ export const API = (_apiTypeCheck = {
   'get-balance-changes': {
     method: 'GET',
     visibility: 'undocumented',
-    returns: [] as AnyBalanceChangeType[],
+    returns: {} as {
+      changes: AnyBalanceChangeType[]
+      /**
+       * The Balance just after the page's newest change, read with the page:
+       * the running balances count back from it. Null with a `before` date or
+       * a change type, whose pages don't follow on from the present.
+       */
+      balance: number | null
+    },
     props: z
       .object({
         before: z.coerce.number().optional(),

@@ -5,7 +5,8 @@ import { AnyBalanceChangeType } from 'common/balance-change'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { sqliteAvailable, testDatabase } from 'shared/test/d1'
 
-vi.mock('shared/supabase/init', () => ({
+vi.mock('shared/supabase/init', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/supabase/init')>()),
   createSupabaseDirectClient: vi.fn(),
 }))
 vi.mock('shared/websockets/helpers', () => ({}))
@@ -20,14 +21,16 @@ type Props = {
   offset: number
   changeType?: string
 }
-const handler = (props: Props, viewer = props.userId) =>
+const page = (props: Props, viewer = props.userId) =>
   getBalanceChanges(
     props as never,
     { uid: viewer, role: null, creds: { kind: 'session' } },
     new Request('http://test')
-  ) as Promise<AnyBalanceChangeType[]>
+  ) as Promise<{ changes: AnyBalanceChangeType[]; balance: number | null }>
+const handler = async (props: Props, viewer = props.userId) => (await page(props, viewer)).changes
 
 const ME = 'me'
+const BALANCE = 1234.5
 const T0 = Date.parse('2026-06-01T00:00:00Z')
 const MARKET_CREATED = T0 - 10 * 24 * 60 * 60 * 1000
 
@@ -47,6 +50,7 @@ if (sqliteAvailable)
     vi.mocked(createSupabaseDirectClient).mockReturnValue(database.db)
 
     insert('users', [
+      { id: ME, username: ME, data: {}, balance: BALANCE },
       { id: 'friend', username: 'friend', data: {} },
       { id: 'other', username: 'other', data: {} },
     ])
@@ -403,6 +407,24 @@ describeSqlite('get-balance-changes', () => {
         expect(page).toEqual(full.slice(offset, offset + limit))
       }
     }
+  })
+
+  it('anchors each page’s running balances on the Balance read with it', async () => {
+    const full = await fullLog({ userId: ME, after: 0 })
+    for (const offset of [0, 1, 7, full.length - 1]) {
+      const { balance } = await page({ userId: ME, after: 0, limit: 5, offset })
+      // The Balance now, less every change newer than the page.
+      const newer = full.slice(0, offset).reduce((sum, c) => sum + c.amount, 0)
+      expect(balance).toBeCloseTo(BALANCE - newer)
+    }
+    // A page that doesn't follow on from the present can't say.
+    expect((await page({ userId: ME, after: 0, before: T0, limit: 5, offset: 0 })).balance).toBe(
+      null
+    )
+    expect(
+      (await page({ userId: ME, after: 0, limit: 5, offset: 0, changeType: 'MANA_PAYMENT' }))
+        .balance
+    ).toBe(null)
   })
 
   it('pages a date window exactly as the full window', async () => {

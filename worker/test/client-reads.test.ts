@@ -681,7 +681,9 @@ describe('client reads', () => {
           comments: ids(comments),
           orders: [ids(orders.contracts), orders.bets.length],
           txns: ids(txns),
-          changes: changes.map((change: { contract?: { slug: string } }) => change.contract?.slug),
+          changes: changes.changes.map(
+            (change: { contract?: { slug: string } }) => change.contract?.slug
+          ),
         }
       }
       const all = {

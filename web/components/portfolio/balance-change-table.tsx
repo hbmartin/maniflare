@@ -1,11 +1,13 @@
 import dayjs from 'dayjs'
+import timezone from 'dayjs/plugin/timezone'
+import utc from 'dayjs/plugin/utc'
 import { Col } from 'web/components/layout/col'
-import { formatMoney, formatMoneyChange, formatWithToken } from 'common/util/format'
+import { formatMoney, formatMoneyChange, getMoneyNumber } from 'common/util/format'
 import { Row } from 'web/components/layout/row'
 import clsx from 'clsx'
 import { User } from 'common/user'
 import { sumBy } from 'lodash'
-import { ReactNode, useEffect, useState } from 'react'
+import { ReactNode, useEffect, useRef, useState } from 'react'
 import {
   AnyBalanceChangeType,
   BALANCE_CHANGE_TYPE_LABELS,
@@ -33,12 +35,18 @@ import { ScaleIcon } from '@heroicons/react/24/outline'
 import { CalendarIcon } from '@heroicons/react/20/solid'
 import { Input } from 'web/components/widgets/input'
 import { assertUnreachable } from 'common/util/types'
+import { clearAPIGetterCache } from 'client-common/hooks/use-api-getter'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
+import { useUser } from 'web/hooks/use-user'
+import { useMemberTimezone } from 'web/lib/member-timezone'
 import { Button } from 'web/components/buttons/button'
 import { QuestType } from 'common/quest'
 import { PaginationNextPrev } from '../widgets/pagination'
 import { SelectDropdown } from '../widgets/select-dropdown'
 import { DateTime } from '../widgets/date-time'
+
+dayjs.extend(utc)
+dayjs.extend(timezone)
 
 const BALANCE_CHANGES_PER_PAGE = 50
 
@@ -52,10 +60,15 @@ const CHANGE_TYPE_OPTIONS = [
 
 export const BalanceChangeTable = (props: { user: User }) => {
   const { user } = props
+  const timeZone = useMemberTimezone()
 
   const [page, setPage] = useState(0)
-  const [before, setBefore] = useState<number | undefined>(undefined)
-  const [after, setAfter] = useState<number | undefined>(undefined)
+  // The days chosen, as YYYY-MM-DD: calendar days in the Member's timezone,
+  // whatever timezone the browser is in.
+  const [fromDay, setFromDay] = useState('')
+  const [toDay, setToDay] = useState('')
+  const after = fromDay ? dayjs.tz(fromDay, timeZone).startOf('day').valueOf() : undefined
+  const before = toDay ? dayjs.tz(toDay, timeZone).endOf('day').valueOf() : undefined
   const [showDateFilters, setShowDateFilters] = useState(false)
   const [changeType, setChangeType] = useState<string>('all')
 
@@ -68,7 +81,7 @@ export const BalanceChangeTable = (props: { user: User }) => {
   const pageLimit = isSearching ? 1000 : BALANCE_CHANGES_PER_PAGE + 1
   const changeTypeParam = changeType === 'all' ? undefined : changeType
 
-  const { data: allBalanceChanges, loading } = useAPIGetter(
+  const { data, loading, refresh } = useAPIGetter(
     'get-balance-changes',
     {
       userId: user.id,
@@ -83,28 +96,26 @@ export const BalanceChangeTable = (props: { user: User }) => {
       before ?? 'none'
     }-${after ?? 'none'}-${changeType}`
   )
-  const { data: previousBalanceChangesData } = useAPIGetter(
-    'get-balance-changes',
-    page === 0 || isSearching
-      ? undefined
-      : {
-          userId: user.id,
-          before,
-          after,
-          limit: pageOffset,
-          changeType: changeTypeParam,
-        },
-    undefined,
-    `balance-changes-${user.id}-previous-${pageOffset}-${before ?? 'none'}-${
-      after ?? 'none'
-    }-${changeType}`,
-    page > 0 && !isSearching
-  )
+  // Each visit reads the log again, and so does every change to the Balance:
+  // a page kept from before would count its running balances from a Balance
+  // that has moved.
+  useEffect(() => () => clearAPIGetterCache('get-balance-changes'), [])
+  const liveBalance = useUser()?.balance
+  const shownBalance = useRef(liveBalance)
+  useEffect(() => {
+    if (liveBalance === shownBalance.current) return
+    shownBalance.current = liveBalance
+    clearAPIGetterCache('get-balance-changes')
+    void refresh()
+  }, [liveBalance])
 
   useEffect(() => {
     setPage(0)
   }, [query, before, after, changeType])
-  const previousBalanceChanges = previousBalanceChangesData ?? []
+  const allBalanceChanges = data?.changes
+  // A page from an earlier read shows while the new one loads, without
+  // running balances that may no longer add up.
+  const startBalance = loading ? null : (data?.balance ?? null)
   const currentPageBalanceChanges = isSearching
     ? (allBalanceChanges ?? [])
     : (allBalanceChanges ?? []).slice(0, BALANCE_CHANGES_PER_PAGE)
@@ -146,26 +157,20 @@ export const BalanceChangeTable = (props: { user: User }) => {
               <Row className="flex-nowrap items-center gap-2">
                 <Input
                   type="date"
+                  aria-label="From"
                   className="dark:date-range-input-white text-ink-700 h-8! w-[120px] px-2! py-1! text-sm"
-                  value={after ? dayjs(after).format('YYYY-MM-DD') : ''}
-                  max={before ? dayjs(before).format('YYYY-MM-DD') : undefined}
-                  onChange={(e) =>
-                    setAfter(
-                      e.target.value ? dayjs(e.target.value).startOf('day').valueOf() : undefined
-                    )
-                  }
+                  value={fromDay}
+                  max={toDay || undefined}
+                  onChange={(e) => setFromDay(e.target.value)}
                 />
                 <span className="text-ink-700 whitespace-nowrap text-sm">to</span>
                 <Input
                   type="date"
+                  aria-label="To"
                   className="dark:date-range-input-white text-ink-700 h-8! w-[120px] px-2! py-1! text-sm"
-                  value={before ? dayjs(before).format('YYYY-MM-DD') : ''}
-                  min={after ? dayjs(after).format('YYYY-MM-DD') : undefined}
-                  onChange={(e) =>
-                    setBefore(
-                      e.target.value ? dayjs(e.target.value).endOf('day').valueOf() : undefined
-                    )
-                  }
+                  value={toDay}
+                  min={fromDay || undefined}
+                  onChange={(e) => setToDay(e.target.value)}
                 />
               </Row>
               <Row className="flex-nowrap items-center gap-2">
@@ -174,8 +179,8 @@ export const BalanceChangeTable = (props: { user: User }) => {
                   className="whitespace-nowrap"
                   size="xs"
                   onClick={() => {
-                    setAfter(undefined)
-                    setBefore(undefined)
+                    setFromDay('')
+                    setToDay('')
                   }}
                 >
                   Clear dates
@@ -233,9 +238,8 @@ export const BalanceChangeTable = (props: { user: User }) => {
       <RenderBalanceChanges
         avatarSize={'md'}
         balanceChanges={balanceChanges}
-        previousBalanceChanges={previousBalanceChanges}
-        user={user}
-        hideBalance={!!query || changeType !== 'all'}
+        startBalance={startBalance}
+        hideBalance={!!query || changeType !== 'all' || startBalance === null}
       />
       <PaginationNextPrev
         isStart={page === 0}
@@ -251,14 +255,13 @@ export const BalanceChangeTable = (props: { user: User }) => {
 
 function RenderBalanceChanges(props: {
   balanceChanges: AnyBalanceChangeType[]
-  previousBalanceChanges?: AnyBalanceChangeType[]
-  user: User
+  /** The Balance just after the newest change shown, read with the page. */
+  startBalance: number | null
   avatarSize: 'sm' | 'md'
   hideBalance?: boolean
 }) {
-  const { balanceChanges, previousBalanceChanges = [], user, avatarSize, hideBalance } = props
-  let currBalance = user.balance
-  for (const change of previousBalanceChanges) currBalance -= change.amount
+  const { balanceChanges, startBalance, avatarSize, hideBalance } = props
+  let currBalance = startBalance ?? 0
   const balanceRunningTotals = [
     currBalance,
     ...balanceChanges.map((change) => {
@@ -342,11 +345,6 @@ const BetBalanceChangeRow = (props: {
   const { amount, contract, answer, bet, type } = change
   const { outcome } = bet
   const { slug, question, creatorUsername } = contract
-  const niceAmount = formatWithToken({
-    amount: Math.abs(amount),
-    token: 'M$',
-    short: true,
-  })
   const direction =
     type === 'redeem_shares'
       ? 'sideways'
@@ -403,11 +401,10 @@ const BetBalanceChangeRow = (props: {
           <span
             className={clsx(
               'inline-flex whitespace-nowrap tabular-nums',
-              amount > 0 ? 'text-teal-700' : 'text-ink-600'
+              getMoneyNumber(amount) > 0 ? 'text-teal-700' : 'text-ink-600'
             )}
           >
-            {amount > 0 ? '+' : '-'}
-            {niceAmount}
+            {formatMoneyChange(amount)}
           </span>
         </Row>
         <Row>
@@ -496,10 +493,12 @@ const TxnBalanceChangeRow = (props: {
           )}
 
           <span
-            className={clsx('shrink-0 tabular-nums', amount > 0 ? 'text-teal-700' : 'text-ink-600')}
+            className={clsx(
+              'shrink-0 tabular-nums',
+              getMoneyNumber(amount) > 0 ? 'text-teal-700' : 'text-ink-600'
+            )}
           >
-            {amount > 0 ? '+' : '-'}
-            {formatMoney(amount).replace('-', '')}
+            {formatMoneyChange(amount)}
           </span>
         </Row>
         <div className={'text-ink-600'}>{txnTypeToDescription(type) ?? description ?? type}</div>
