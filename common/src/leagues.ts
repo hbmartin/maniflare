@@ -3,6 +3,7 @@ import { Bet } from './bet'
 import { getProfitMetrics } from './calculate'
 import { Contract } from './contract'
 import { instanceDateString } from './instance-timezone'
+import { startOfDayMs } from './streak-snapshot'
 import type { LeagueChangeData } from './notification'
 import { HOUR_MS } from './util/time'
 import { dateTimeFormat } from './util/intl'
@@ -160,27 +161,20 @@ export const getSeasonMonth = (season: number) => {
   return dateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' }).format(midMonth)
 }
 
-// NOTE: This function calculates approximate dates for display purposes.
-// The ACTUAL season boundaries used for scoring are determined by:
-// - Start time: Previous season's end_time from leagues_season_end_times (or calculated if season 1)
-// - End time: Current season's end_time from leagues_season_end_times
-// See getSeasonStartAndEnd() in backend/shared for the authoritative implementation.
-export const getApproximateSeasonDates = (season: number) => {
-  const start = new Date(LEAGUES_START)
-  start.setMonth(start.getMonth() + season - 1)
-
-  const approxEnd = new Date(LEAGUES_START)
-  approxEnd.setMonth(approxEnd.getMonth() + season)
-  // Add a day, just to be safely after the potential random close time.
-  approxEnd.setDate(approxEnd.getDate() + 1)
-
-  return { start, approxEnd }
-}
-
-export const getSeasonCountdownEnd = (season: number) => {
-  const end = new Date(LEAGUES_START)
-  end.setMonth(end.getMonth() + season)
-  return end
+/**
+ * Midnight in the instance on a calendar day of the month `season` runs in:
+ * the same on the server and in every browser, whatever its timezone. A
+ * season starts on its month's first (season 1 on LEAGUES_START's), and
+ * closes at a random time on the next month's first day, before the second.
+ * The stored end times (get-season-info) are the actual boundaries.
+ */
+export const seasonCalendarDay = (season: number, day = 1) => {
+  const [year, month] = instanceDateString(LEAGUES_START).split('-').map(Number)
+  const target = Date.UTC(year, month + season - 2, day)
+  const noon = target + 12 * HOUR_MS
+  // At UTC noon, far eastern timezones may already be on the following day.
+  const localDateAtNoon = Date.parse(instanceDateString(new Date(noon)))
+  return startOfDayMs(new Date(noon + target - localDateAtNoon))
 }
 
 export type LeagueChangeNotificationData = LeagueChangeData & {

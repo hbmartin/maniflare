@@ -1,10 +1,10 @@
 import { instanceTimezone } from 'common/instance-timezone'
+import { seasonCalendarDay } from 'common/leagues'
 import { SupabaseDirectClient } from 'shared/supabase/init'
 import {
   getSeasonEndTimeRow,
   insertSeasonEndTime,
   updateSeasonStatus,
-  seasonCalendarDay,
   getEffectiveCurrentSeason,
   getSeasonStartAndEnd,
 } from 'shared/supabase/leagues'

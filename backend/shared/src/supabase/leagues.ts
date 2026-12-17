@@ -2,10 +2,7 @@ import { convertLeague } from 'common/db/convert'
 import type { Row } from 'common/db/types'
 import { APIError } from 'common/api/utils'
 
-import { instanceDateString } from 'common/instance-timezone'
-import { startOfDayMs } from 'common/streak-snapshot'
-import { HOUR_MS } from 'common/util/time'
-import { LEAGUES_START, seasonAt } from 'common/leagues'
+import { seasonAt, seasonCalendarDay } from 'common/leagues'
 import { log } from '../utils'
 import { createSupabaseDirectClient, SupabaseDirectClient } from './init'
 
@@ -31,16 +28,6 @@ export async function getLeaguesForUser(
     { userId: userId ?? null, cohort: cohort ?? null, season: season ?? null }
   )
   return rows.map(convertLeague)
-}
-
-/** A calendar day in the season's month, at midnight in the instance. */
-export const seasonCalendarDay = (season: number, day = 1) => {
-  const [year, month] = instanceDateString(LEAGUES_START).split('-').map(Number)
-  const target = Date.UTC(year, month + season - 2, day)
-  const noon = target + 12 * HOUR_MS
-  // At UTC noon, far eastern timezones may already be on the following day.
-  const localDateAtNoon = Date.parse(instanceDateString(new Date(noon)))
-  return startOfDayMs(new Date(noon + target - localDateAtNoon))
 }
 
 export type SeasonStatus = 'active' | 'processing' | 'complete'
