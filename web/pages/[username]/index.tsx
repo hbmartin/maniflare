@@ -1,24 +1,15 @@
-import {
-  CashIcon,
-  ChatAlt2Icon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  PresentationChartLineIcon,
-  ScaleIcon,
-  UserCircleIcon,
-  ViewListIcon,
-} from '@heroicons/react/outline'
+import { CogIcon } from '@heroicons/react/outline'
 import clsx from 'clsx'
-import { RanksType } from 'common/achievements'
-import { DIVISION_NAMES, getLeaguePath } from 'common/leagues'
-import { buildArray } from 'common/util/array'
-import { formatMoney, formatWithCommas } from 'common/util/format'
-import { removeUndefinedProps } from 'common/util/object'
 import Head from 'next/head'
 import Image from 'next/image'
 import Link from 'next/link'
-import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
+
+import { RanksType } from 'common/achievements'
+import { DIVISION_NAMES, getLeaguePath } from 'common/leagues'
+import { User } from 'common/user'
+import { formatMoney, formatWithCommas } from 'common/util/format'
+import { removeUndefinedProps } from 'common/util/object'
 import { UserBetsTable } from 'web/components/bet/user-bets-table'
 import { FollowButton } from 'web/components/buttons/follow-button'
 import { TextButton } from 'web/components/buttons/text-button'
@@ -26,33 +17,27 @@ import { UserSettingButton } from 'web/components/buttons/user-settings-button'
 import { UserCommentsList } from 'web/components/comments/profile-comments'
 import { BackButton } from 'web/components/contract/back-button'
 import { FollowList } from 'web/components/follow-list'
-import { DailyStats } from 'web/components/home/daily-stats'
-import { ManaCircleIcon } from 'web/components/icons/mana-circle-icon'
 import { Col } from 'web/components/layout/col'
 import { Modal } from 'web/components/layout/modal'
 import { Page } from 'web/components/layout/page'
 import { Row } from 'web/components/layout/row'
-import { Spacer } from 'web/components/layout/spacer'
 import { QueryUncontrolledTabs, Tabs } from 'web/components/layout/tabs'
-import { BalanceChangeTable } from 'web/components/portfolio/balance-change-table'
-import { PortfolioSummary } from 'web/components/portfolio/portfolio-summary'
-import { PortfolioValueSection } from 'web/components/portfolio/portfolio-value-section'
-import { BlockedUser } from 'web/components/profile/blocked-user'
-import { ProfileAccount } from 'web/components/profile/profile-account'
-import { UserContractsList } from 'web/components/profile/user-contracts-list'
-import { UserLikedContractsButton } from 'web/components/profile/user-liked-contracts-button'
 import { MOD_ACTION_TEXT_CLASS, ModActionTag } from 'web/components/moderation/mod-action'
-import { UserWatchedContractsButton } from 'web/components/notifications/watched-markets'
+import { BlockedUser } from 'web/components/profile/blocked-user'
+import { ProfileHeader, type ProfileStats } from 'web/components/profile/profile-header'
+import {
+  isMovedProfileTab,
+  PROFILE_TABS,
+  profileQuery,
+  profileTabTarget,
+} from 'web/components/profile/profile-tabs'
+import { UserContractsList } from 'web/components/profile/user-contracts-list'
 import { SEO } from 'web/components/SEO'
 import { UserHandles } from 'web/components/user/user-handles'
-import { Avatar } from 'web/components/widgets/avatar'
-import { FullscreenConfetti } from 'web/components/widgets/fullscreen-confetti'
-import ImageWithBlurredShadow from 'web/components/widgets/image-with-blurred-shadow'
 import { Linkify } from 'web/components/widgets/linkify'
 import { linkClass } from 'web/components/widgets/site-link'
 import { Title } from 'web/components/widgets/title'
 import { UserLink } from 'web/components/widgets/user-link'
-import { ProfileUsername } from 'web/components/user/profile-username'
 import { useAdminOrMod } from 'web/hooks/use-admin'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useFollowers, useFollows } from 'web/hooks/use-follows'
@@ -61,44 +46,58 @@ import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { useLeagueInfo } from 'web/hooks/use-leagues'
 import { usePrivateUser, useUser, useUserWebsocket } from 'web/hooks/use-user'
 import { useUserBans } from 'web/hooks/use-user-bans'
-import { User } from 'common/user'
-import TrophyIcon from 'web/lib/icons/trophy-icon.svg'
 import { api } from 'web/lib/api/api'
 import { withServerApi } from 'web/lib/api/server-api'
+import TrophyIcon from 'web/lib/icons/trophy-icon.svg'
 import Custom404 from 'web/pages/404'
-import { UserPayments } from 'web/pages/send-mana'
 
+// A profile is public and the same for every viewer. Its ?tab= is read in any
+// case; an older name for a tab, or a tab that moved to another page, is
+// redirected (profile-tabs.ts).
 export const getServerSideProps = withServerApi(async (ctx, api) => {
   const username = String(ctx.params?.username)
-  const user = await api('user/:username', { username })
-  const [created, { count, rating, averageRating }] = await Promise.all([
-    api('markets', { userId: user.id, limit: 1 }),
+  const tab = typeof ctx.query.tab === 'string' ? ctx.query.tab : undefined
+  const [user, viewer] = await Promise.all([
+    api('user/:username', { username }),
+    isMovedProfileTab(tab) ? api('me', {}) : undefined,
+  ])
+  const target = profileTabTarget(tab, viewer?.id === user.id)
+  if ('path' in target) return { redirect: { destination: target.path, permanent: false } }
+  if ('tab' in target && tab !== undefined && target.tab !== tab)
+    return {
+      redirect: {
+        destination: '/' + user.username + profileQuery(ctx.query, target.tab),
+        permanent: false,
+      },
+    }
+  const [stats, { count, rating, averageRating }] = await Promise.all([
+    api('get-profile-stats', { userId: user.id }),
     api('get-user-rating', { userId: user.id }),
   ])
   return {
     props: removeUndefinedProps({
       user,
-      username,
+      stats,
       rating,
       reviewCount: count,
       averageRating: averageRating ?? undefined,
       shouldIgnoreUser: !!user.userDeleted,
-      hasCreatedQuestion: created.length > 0,
     }),
   }
 })
 
-export default function UserPage(props: {
-  user: User | null
-  username: string
+type ProfileProps = {
+  user: User
+  stats: ProfileStats
   rating?: number
   reviewCount?: number
   averageRating?: number
   shouldIgnoreUser: boolean
-  hasCreatedQuestion: boolean
-}) {
+}
+
+export default function UserPage(props: ProfileProps) {
   const isAdminOrMod = useAdminOrMod()
-  const { user, ...profileProps } = props
+  const { user } = props
   const privateUser = usePrivateUser()
   const blockedByCurrentUser = privateUser?.blockedUserIds?.includes(user?.id ?? '_') ?? false
   if (!user) return <Custom404 />
@@ -107,7 +106,7 @@ export default function UserPage(props: {
   return privateUser && blockedByCurrentUser ? (
     <BlockedUser user={user} privateUser={privateUser} />
   ) : (
-    <UserProfile user={user} {...profileProps} />
+    <UserProfile {...props} />
   )
 }
 
@@ -125,50 +124,15 @@ const DeletedUser = () => {
   )
 }
 
-function UserProfile(props: {
-  user: User
-  rating?: number
-  reviewCount?: number
-  averageRating?: number
-  shouldIgnoreUser: boolean
-  hasCreatedQuestion: boolean
-}) {
-  const { rating, hasCreatedQuestion, shouldIgnoreUser, reviewCount, averageRating } = props
+function UserProfile(props: ProfileProps) {
+  const { rating, shouldIgnoreUser, reviewCount, averageRating, stats } = props
   const user = useUserWebsocket(props.user.id) ?? props.user
   const isMobile = useIsMobile()
-  const router = useRouter()
   const currentUser = useUser()
   const isCurrentUser = user.id === currentUser?.id
-  const [expandProfileInfo, setExpandProfileInfo] = useState(false)
-  useEffect(() => {
-    // wait for user to load
-    if (currentUser === undefined) return
-    if (!user.isBannedFromPosting && !user.userDeleted && !isCurrentUser) {
-      setExpandProfileInfo(true)
-    }
-  }, [user.isBannedFromPosting, user.userDeleted, currentUser, user.id])
-  const [showConfetti, setShowConfetti] = useState(false)
   const [followsYou, setFollowsYou] = useState(false)
   const { bans: userBans } = useUserBans(user.id)
   const { ref: titleRef, headerStuck } = useHeaderIsStuck()
-
-  useEffect(() => {
-    const claimedMana = router.query['claimed-mana'] === 'yes'
-    setShowConfetti(claimedMana)
-    const query = { ...router.query }
-    if (query.claimedMana || query.show) {
-      const queriesToDelete = ['claimed-mana', 'show', 'badge']
-      queriesToDelete.forEach((key) => delete query[key])
-      router.replace(
-        {
-          pathname: router.pathname,
-          query,
-        },
-        undefined,
-        { shallow: true }
-      )
-    }
-  }, [])
 
   useEffect(() => {
     if (currentUser && currentUser.id !== user.id) {
@@ -178,261 +142,111 @@ function UserProfile(props: {
     }
   }, [currentUser?.id, user?.id])
 
-  const balanceChangesKey = 'balance-changes'
+  const tabs = {
+    markets: (
+      <UserContractsList
+        creator={user}
+        rating={rating}
+        reviewCount={reviewCount}
+        averageRating={averageRating}
+      />
+    ),
+    bets: user.lastBetTime ? (
+      <UserBetsTable user={user} />
+    ) : (
+      <p className="text-ink-600 py-10 text-center">
+        {isCurrentUser ? 'You haven’t bet yet.' : `${user.name} hasn’t bet yet.`}
+      </p>
+    ),
+    comments: <UserCommentsList user={user} />,
+    achievements: <AchievementsSection userId={user.id} />,
+  }
 
   return (
-    <Page
-      key={user.id}
-      trackPageView={'user page'}
-      trackPageProps={{ username: user.username }}
-      className={clsx(isCurrentUser ? 'lg:mt-0!' : 'lg:mt-4')}
-    >
+    <Page key={user.id} trackPageView={'user page'} trackPageProps={{ username: user.username }}>
       <SEO
-        title={`@${user.username}`}
+        title={user.name}
         description={shouldIgnoreUser ? '' : (user.bio ?? '')}
         url={`/${user.username}`}
         shouldIgnore={shouldIgnoreUser}
       />
-      {showConfetti && <FullscreenConfetti />}
 
       <Col className="relative">
-        <Row
-          className={
-            'bg-canvas-0 sticky top-0 z-10 h-12 w-full justify-between gap-1 sm:static sm:h-auto'
-          }
-        >
-          {isMobile && (
-            <>
-              <BackButton className="px-6" />
-
-              <div
-                className={clsx(
-                  'self-center opacity-0 transition-opacity first:ml-4',
-                  headerStuck && 'opacity-100'
-                )}
-                role="button"
-                // Only reachable while shown (it fades in once the header sticks).
-                tabIndex={headerStuck ? 0 : -1}
-                aria-hidden={!headerStuck}
-                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    window.scrollTo({ top: 0, behavior: 'smooth' })
-                  }
-                }}
-              >
-                <UserLink user={user} noLink />
-              </div>
-
-              <UserSettingButton user={user} />
-            </>
-          )}
-        </Row>
-
-        <Row className={clsx('mx-4 flex-wrap justify-between gap-2 py-1')} ref={titleRef}>
-          {isCurrentUser || shouldIgnoreUser ? (
-            <button
-              className="group flex gap-2 py-1 pr-2"
-              onClick={() => setExpandProfileInfo((v) => !v)}
-            >
-              <Col className={'relative max-h-14'}>
-                <ImageWithBlurredShadow
-                  image={
-                    <Avatar
-                      username={user.username}
-                      avatarUrl={user.avatarUrl}
-                      size={'lg'}
-                      className="bg-ink-1000"
-                      noLink
-                    />
-                  }
-                  size={48}
-                />
-
-                <ChevronDownIcon
-                  className={clsx(
-                    'group-hover:bg-primary-700 bg-primary-600 shadow-primary-300 text-ink-0 absolute bottom-0 right-0 z-20 h-5 w-5 rounded-full p-0.5 shadow-xs transition-all',
-                    expandProfileInfo ? 'rotate-180' : 'rotate-0'
-                  )}
-                />
-              </Col>
-              <ProfileUsername
-                className={'font-bold sm:mr-0 sm:text-xl'}
-                user={user}
-                followsYou={followsYou}
-                bans={userBans}
-              />
-            </button>
-          ) : (
-            <Row className="group gap-2 py-1">
-              <ImageWithBlurredShadow
-                image={
-                  <Avatar
-                    username={user.username}
-                    avatarUrl={user.avatarUrl}
-                    size={'lg'}
-                    className="bg-ink-1000"
-                    noLink
-                  />
+        {isMobile && (
+          <Row className="bg-canvas-0 sticky top-0 z-10 h-12 w-full justify-between gap-1">
+            <BackButton className="px-6" />
+            <div
+              className={clsx(
+                'self-center opacity-0 transition-opacity first:ml-4',
+                headerStuck && 'opacity-100'
+              )}
+              role="button"
+              // Only reachable while shown (it fades in once the header sticks).
+              tabIndex={headerStuck ? 0 : -1}
+              aria-hidden={!headerStuck}
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
                 }
-                size={48}
-              />
-              <ProfileUsername
-                className={'font-bold sm:mr-0 sm:text-xl'}
-                user={user}
-                followsYou={followsYou}
-                bans={userBans}
-              />
-            </Row>
-          )}
-
-          <Row className={'items-center gap-1 sm:gap-2'}>
-            {!isCurrentUser && <FollowButton userId={user.id} />}
-            {!isMobile && <UserSettingButton user={user} />}
-          </Row>
-        </Row>
-        {user.userDeleted && (
-          <Row className={clsx('mx-4 items-center gap-2 text-sm', MOD_ACTION_TEXT_CLASS)}>
-            <ModActionTag />
-            This member has been deactivated. Only Mods can see this profile.
+              }}
+            >
+              <UserLink user={user} noLink />
+            </div>
+            <span />
           </Row>
         )}
-        {expandProfileInfo && (
-          <Col className={'mx-4 mt-1 gap-2'}>
-            <ProfilePublicStats user={user} currentUser={currentUser} />
+
+        <div ref={titleRef} className="lg:mt-4">
+          <ProfileHeader
+            user={user}
+            stats={stats}
+            bans={userBans}
+            followsYou={followsYou}
+            actions={
+              isCurrentUser ? (
+                <Link
+                  href="/settings"
+                  className="border-ink-300 text-ink-800 hover:bg-ink-50 inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 font-semibold"
+                >
+                  <CogIcon className="h-5 w-5" aria-hidden />
+                  Edit profile
+                </Link>
+              ) : (
+                <>
+                  <FollowButton userId={user.id} />
+                  <UserSettingButton user={user} />
+                </>
+              )
+            }
+          >
+            {user.userDeleted && (
+              <Row className={clsx('items-center gap-2 text-sm', MOD_ACTION_TEXT_CLASS)}>
+                <ModActionTag />
+                This member has been deactivated. Only Mods can see this profile.
+              </Row>
+            )}
+            <ProfilePublicStats user={user} />
             {user.bio && (
-              <div className="sm:text-md mt-1 text-sm">
+              <div className="sm:text-md text-sm">
                 <Linkify text={user.bio}></Linkify>
               </div>
             )}
-            <UserHandles
-              website={user.website}
-              twitterHandle={user.twitterHandle}
-              className="mt-2"
-            />
-          </Col>
-        )}
+            <UserHandles website={user.website} twitterHandle={user.twitterHandle} />
+          </ProfileHeader>
+        </div>
 
         <Col className="mx-4 mt-3">
           <QueryUncontrolledTabs
             trackingName={'profile tabs'}
             labelsParentClassName="flex-wrap gap-1 overflow-visible!"
             labelClassName="mr-0! min-h-11 flex-auto items-center justify-center rounded-lg px-2! py-2! font-semibold! text-ink-600 hover:bg-canvas-50 aria-selected:bg-primary-50 aria-selected:text-primary-700 motion-safe:transition-colors"
-            saveTabInLocalStorageKey={isCurrentUser ? `profile-tabs-${user.id}` : undefined}
-            tabs={buildArray(
-              isCurrentUser && {
-                title: 'Summary',
-                prerender: true,
-                stackedTabIcon: <PresentationChartLineIcon className="h-5" />,
-                content: (
-                  <>
-                    <MyBetsLink />
-                    <DailyStats className="mt-4 px-3 lg:px-0" user={currentUser} showBalance />
-                    <PortfolioSummary className="mt-4" user={user} />
-                  </>
-                ),
-              },
-              (isCurrentUser || !!user.lastBetTime) && {
-                title: 'Bets',
-                queryString: 'trades',
-                prerender: true,
-                stackedTabIcon: <ManaCircleIcon className="h-5 w-5" />,
-                content: (
-                  <>
-                    {isCurrentUser && <MyBetsLink />}
-                    <Spacer h={2} />
-                    {!isCurrentUser && (
-                      <>
-                        <PortfolioValueSection
-                          user={user}
-                          defaultTimePeriod={currentUser?.id === user.id ? 'weekly' : 'monthly'}
-                        />
-
-                        <div className="text-ink-800 border-ink-300 mx-2 mt-6 gap-2 border-t pt-4 text-xl font-semibold lg:mx-0">
-                          Bets
-                        </div>
-
-                        <Spacer h={4} />
-                      </>
-                    )}
-                    {user.lastBetTime ? (
-                      <UserBetsTable user={user} />
-                    ) : (
-                      <section className="mx-4 py-10 text-center">
-                        <h2 className="text-xl font-bold">Your first bet will appear here</h2>
-                        <Link
-                          href="/"
-                          className="bg-primary-500 hover:bg-primary-solid-hover mt-4 inline-flex min-h-11 items-center rounded-xl px-5 font-semibold text-white"
-                        >
-                          Browse open markets
-                        </Link>
-                      </section>
-                    )}
-                  </>
-                ),
-              },
-              hasCreatedQuestion && {
-                title: 'Markets',
-                queryString: 'questions',
-                prerender: true,
-                stackedTabIcon: <ScaleIcon className="h-5" />,
-                content: (
-                  <>
-                    <Spacer h={4} />
-                    <UserContractsList
-                      creator={user}
-                      rating={rating}
-                      reviewCount={reviewCount}
-                      averageRating={averageRating}
-                    />
-                  </>
-                ),
-              },
-              {
-                title: 'Achievements',
-                prerender: true,
-                stackedTabIcon: <TrophyIcon className="h-5" />,
-                content: (
-                  <>
-                    <Spacer h={4} />
-                    <AchievementsSection userId={user.id} />
-                  </>
-                ),
-              },
-              {
-                title: 'Balance log',
-                stackedTabIcon: <ViewListIcon className="h-5" />,
-                content: <BalanceChangeTable user={user} />,
-                queryString: balanceChangesKey,
-              },
-              {
-                title: 'Comments',
-                stackedTabIcon: <ChatAlt2Icon className="h-5" />,
-                content: (
-                  <Col>
-                    <UserCommentsList user={user} />
-                  </Col>
-                ),
-              },
-              {
-                title: 'Transfers',
-                queryString: 'payments',
-                stackedTabIcon: <CashIcon className="h-5" />,
-                content: (
-                  <>
-                    <Spacer h={4} />
-                    <UserPayments userId={user.id} />
-                  </>
-                ),
-              },
-              isCurrentUser && {
-                title: 'Settings',
-                queryString: 'account',
-                stackedTabIcon: <UserCircleIcon className="h-5" />,
-                content: <ProfileAccount />,
-              }
-            )}
+            tabs={PROFILE_TABS.map((tab) => ({
+              title: tab[0].toUpperCase() + tab.slice(1),
+              queryString: tab,
+              content: <div className="pt-4">{tabs[tab]}</div>,
+            }))}
           />
         </Col>
       </Col>
@@ -440,28 +254,10 @@ function UserProfile(props: {
   )
 }
 
-function MyBetsLink() {
-  return (
-    <Link
-      href="/me/bets"
-      prefetch={false}
-      className="bg-primary-50 text-primary-700 hover:bg-primary-100 mt-4 flex min-h-12 items-center justify-between gap-2 rounded-xl px-4 font-bold motion-safe:transition-colors"
-    >
-      View my bets
-      <ChevronRightIcon aria-hidden="true" className="h-5 w-5" />
-    </Link>
-  )
-}
-
 type FollowsDialogTab = 'following' | 'followers'
 
-function ProfilePublicStats(props: {
-  user: User
-  currentUser: User | undefined | null
-  className?: string
-}) {
-  const { user, className, currentUser } = props
-  const isCurrentUser = user.id === currentUser?.id
+function ProfilePublicStats(props: { user: User }) {
+  const { user } = props
   const [followsOpen, setFollowsOpen] = useState(false)
   const [followsTab, setFollowsTab] = useState<FollowsDialogTab>('following')
   const followingIds = useFollows(user.id)
@@ -474,16 +270,13 @@ function ProfilePublicStats(props: {
   const leagueInfo = useLeagueInfo(user.id)
 
   return (
-    <Row className={clsx('text-ink-600 flex-wrap items-center gap-x-2 text-sm', className)}>
+    <Row className="text-ink-600 flex-wrap items-center gap-x-2 text-sm">
       <TextButton onClick={() => openFollowsDialog('following')}>
-        <span className={clsx('font-semibold')}>{followingIds?.length ?? ''}</span> Following
+        <span className="font-semibold">{followingIds?.length ?? ''}</span> Following
       </TextButton>
       <TextButton onClick={() => openFollowsDialog('followers')}>
-        <span className={clsx('font-semibold')}>{followerIds?.length ?? ''}</span> Followers
+        <span className="font-semibold">{followerIds?.length ?? ''}</span> Followers
       </TextButton>
-
-      {isCurrentUser && <UserLikedContractsButton user={user} />}
-      {isCurrentUser && <UserWatchedContractsButton user={user} />}
 
       {leagueInfo && (
         <Link
@@ -491,24 +284,12 @@ function ProfilePublicStats(props: {
           href={getLeaguePath(leagueInfo.season, leagueInfo.division, leagueInfo.cohort, user.id)}
         >
           <TrophyIcon className="mb-1 mr-1 inline h-4 w-4" />
-          <span className={clsx('font-semibold')}>
+          <span className="font-semibold">
             {DIVISION_NAMES[leagueInfo.division ?? '']}
-          </span>{' '}
-          Rank {leagueInfo.rank}
+          </span> Rank{' '}
+          {leagueInfo.rank}
         </Link>
       )}
-
-      <Link className={linkClass} href={`/${user.username}/performance`}>
-        <PresentationChartLineIcon className="mb-1 mr-1 inline h-4 w-4" />
-        Calibration
-      </Link>
-
-      {/* {isCurrentUser && (
-        <Link href={`/${user.username}/partner`} className={linkClass}>
-          <FaCrown className="mb-1 mr-1 inline h-4 w-4" />
-          Partner
-        </Link>
-      )} */}
 
       <FollowsDialog
         user={user}
@@ -563,25 +344,25 @@ function AchievementsSection(props: { userId: string }) {
     {
       id: 'creatorTraders',
       title: 'Fan favorite',
-      desc: 'Members who bet on your markets.',
+      desc: 'Members who bet on their markets.',
       fmt: () => formatWithCommas(data.creatorTraders),
     },
     {
       id: 'totalLiquidityCreatedMarkets',
       title: 'No slippage here',
-      desc: 'Total liquidity across all your created markets.',
+      desc: 'Total liquidity across the markets they created.',
       fmt: () => formatMoney(data.totalLiquidityCreatedMarkets),
     },
     {
       id: 'profitableMarketsCount',
       title: 'Market maven',
-      desc: 'Number of markets you made a profit on.',
+      desc: 'Markets they made a profit on.',
       fmt: () => formatWithCommas(data.profitableMarketsCount),
     },
     {
       id: 'unprofitableMarketsCount',
       title: 'Ineffective altruism',
-      desc: 'Number of markets you lost mana on.',
+      desc: 'Markets they lost mana on.',
       fmt: () => formatWithCommas(data.unprofitableMarketsCount),
     },
     {
@@ -624,7 +405,7 @@ function AchievementsSection(props: { userId: string }) {
     {
       id: 'numberOfComments',
       title: 'Chatterbox',
-      desc: 'Number of comments you’ve posted.',
+      desc: 'Comments they’ve posted.',
       fmt: () => formatWithCommas(data.numberOfComments),
     },
     {
@@ -636,13 +417,13 @@ function AchievementsSection(props: { userId: string }) {
     {
       id: 'totalMarketsCreated',
       title: 'Doing the hard part',
-      desc: 'Listed markets you’ve created (not unlisted or deleted).',
+      desc: 'Listed markets they’ve created (not unlisted or deleted).',
       fmt: () => formatWithCommas(data.totalMarketsCreated),
     },
     {
       id: 'accountAgeYears',
       title: 'Age is just a number',
-      desc: 'Time since you joined.',
+      desc: 'Time since they joined.',
       fmt: () => {
         const yearsFloat = data.accountAgeYears
         const totalMonths = Math.round(yearsFloat * 12)

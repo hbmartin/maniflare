@@ -145,6 +145,12 @@ const yearMonth = (at: Date) => {
 export const seasonAt = (at: number) => yearMonth(new Date(at)) - yearMonth(LEAGUES_START) + 1
 
 /**
+ * A season's number as the Club counts it: its first season is 1. Stored
+ * seasons count months from LEAGUES_START, as the scoring needs.
+ */
+export const clubSeasonNumber = (season: number, firstSeason: number) => season - firstSeason + 1
+
+/**
  * The name of the month `season` runs in, the same on the server and in every
  * browser: seasons are counted in months from LEAGUES_START (May 2023).
  */
@@ -403,7 +409,7 @@ export const getLeaguePath = (
   userId?: string
 ) => {
   const divisionName = DIVISION_NAMES[division].toLowerCase()
-  return `/leagues/${season}/${divisionName}/${cohort}/${userId ?? ''}`
+  return `/club/leagues/${season}/${divisionName}/${cohort}/${userId ?? ''}`
 }
 
 export const parseLeaguePath = (

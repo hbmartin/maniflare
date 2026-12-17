@@ -7,7 +7,6 @@ import { keyBy, mapValues, uniq, uniqBy } from 'lodash'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { contractColumnsToSelect } from 'shared/utils'
 import { isValidContractSql } from 'shared/supabase/contracts'
-import { HOUR_MS } from 'common/util/time'
 // todo: personalization based on followed users & topics
 // TODO: maybe run comments by gemini to make sure they're interesting
 export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) => {
@@ -46,6 +45,8 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
     comments: [],
     newContracts: [],
     relatedContracts: [],
+    resolvedContracts: [],
+    answerTexts: {},
   }
   // Get followed topic IDs if user wants to filter by followed topics
   let followedTopicIds: string[] = []
@@ -155,11 +156,24 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
        LIMIT $3 OFFSET $4;`
     : 'select null where false;'
 
+  // Results: listed markets, newest resolution first. A deleted market is
+  // resolved too, and isn't one.
+  const resultsQuery = types.includes('results')
+    ? `SELECT c.* FROM contracts c
+       WHERE c.resolution_time is not null
+         AND c.visibility = 'public'
+         AND c.deleted = 0
+         AND ${filters('c.id', 'c.creator_id')}
+       ORDER BY c.resolution_time DESC, c.rowid DESC
+       LIMIT $3 OFFSET $4;`
+    : 'select null where false;'
+
   const multiQuery = `
     ${recentBetsQuery} --0
     ${limitOrdersQuery} --1
     ${recentCommentsQuery} --2
     ${newContractsQuery} --3
+    ${resultsQuery} --4
   `
 
   const results = await pg.multi(multiQuery, [
@@ -195,6 +209,17 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
       : undefined,
   }))
   const newContracts = results[3].slice(0, limit)
+  const resolvedContracts = filterDefined(results[4].slice(0, limit).map(convertContract))
+  // A multiple-choice market resolved to one answer names it by id.
+  const chosenAnswerIds = uniq(
+    filterDefined(
+      resolvedContracts.map((c) =>
+        c.resolution && !['YES', 'NO', 'MKT', 'CANCEL'].includes(c.resolution)
+          ? c.resolution
+          : undefined
+      )
+    )
+  )
 
   const parentCommentIds = uniq(
     filterDefined(recentCommentRecords.map((rc) => rc.reply_to_data?.id))
@@ -237,8 +262,8 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
     ...newContracts.map((c) => c.id), // Include newly created contracts
   ])
 
-  // Parallel fetching of reply counts and related contracts
-  const [replyCountsResult, contractsResult] = await Promise.all([
+  // Parallel fetching of reply counts, related contracts and answer texts
+  const [replyCountsResult, contractsResult, answerRows] = await Promise.all([
     parentCommentIds.length > 0
       ? pg.manyOrNone<{ parent_id: string; total_replies: number }>(
           `SELECT data->>'replyToCommentId' as parent_id, COUNT(*) as total_replies
@@ -250,16 +275,20 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
       : Promise.resolve([]), // Resolve empty array if no parent IDs
     contractIds.length > 0
       ? pg.map(
+          // Closed and resolved markets too: their comments are still news.
           `select ${contractColumnsToSelect} from contracts where id in ($1:list)
           and (resolution is null or resolution != 'CANCEL')
-          and visibility = 'public'
-          -- allow recently resolved contracts to be included
-          and (close_time is null or close_time > $2)
-          `,
-          [contractIds, Date.now() - HOUR_MS],
+          and visibility = 'public'`,
+          [contractIds],
           convertContract
         )
       : Promise.resolve([]), // Resolve empty array if no contract IDs
+    chosenAnswerIds.length > 0
+      ? pg.manyOrNone<{ id: string; text: string | null }>(
+          `select id, text from answers where id in ($1:list)`,
+          [chosenAnswerIds]
+        )
+      : Promise.resolve([]),
   ])
 
   const replyCounts = mapValues(keyBy(replyCountsResult, 'parent_id'), (c) => c.total_replies)
@@ -283,6 +312,8 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) =>
     ),
     newContracts: filterDefined(newContracts.map(convertContract)),
     relatedContracts: filterDefined(contractsResult),
+    resolvedContracts,
+    answerTexts: Object.fromEntries(answerRows.map((a) => [a.id, a.text ?? ''])),
   }
 }
 

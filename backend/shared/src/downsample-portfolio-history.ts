@@ -7,7 +7,7 @@ import { log } from 'shared/utils'
 // the original points move to the archive. Each User is revisited weekly.
 
 const BUCKET_MS = 6 * HOUR_MS
-const COLUMNS = ['balance', 'investment_value', 'total_deposits', 'loan_total', 'profit']
+const COLUMNS = ['balance', 'investment_value', 'total_deposits', 'loan_total']
 
 export async function downsamplePortfolioHistory() {
   const db = createSupabaseDirectClient()

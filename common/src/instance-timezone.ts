@@ -14,19 +14,27 @@ export const setInstanceTimezoneSource = (fn: () => string | undefined) => {
   source = fn
 }
 
-const checked: Record<string, boolean> = {}
+// Canonical names only (IANA has about 600, offsets a few thousand), so a
+// string from a request, such as a cookie's, can't grow this set.
+const canonical = new Set<string>()
 
-export function isValidTimezone(timeZone: string) {
-  if (!(timeZone in checked)) {
-    try {
-      new Intl.DateTimeFormat('en-US', { timeZone })
-      checked[timeZone] = true
-    } catch {
-      checked[timeZone] = false
-    }
+/**
+ * The canonical name of a timezone Intl accepts ("america/los_angeles" is
+ * America/Los_Angeles), or undefined when it isn't one.
+ */
+export function canonicalTimezone(timeZone: string): string | undefined {
+  if (canonical.has(timeZone)) return timeZone
+  if (!timeZone || timeZone.length > 64) return undefined
+  try {
+    const name = new Intl.DateTimeFormat('en-US', { timeZone }).resolvedOptions().timeZone
+    canonical.add(name)
+    return name
+  } catch {
+    return undefined
   }
-  return checked[timeZone]
 }
+
+export const isValidTimezone = (timeZone: string) => canonicalTimezone(timeZone) !== undefined
 
 /** The configured timezone, or the default when unset or not a timezone. */
 export function instanceTimezone(): string {

@@ -110,9 +110,9 @@ test('page trackers never see a Mana Link or sign-in', async ({ page, baseURL })
     },
   ])
   const rejectedSession = page.waitForResponse((response) =>
-    /^\/_next\/data\/[^/]+\/links\.json$/.test(new URL(response.url()).pathname)
+    /^\/_next\/data\/[^/]+\/admin\/manalinks\.json$/.test(new URL(response.url()).pathname)
   )
-  await navigate(page, '/links')
+  await navigate(page, '/admin/manalinks')
   await expect(page).toHaveURL(/\/sign-in/)
   expect(await marked(page)).toBe(false)
   expect((await rejectedSession).status()).toBe(200)

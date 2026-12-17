@@ -1,13 +1,10 @@
 import { expect, type Page } from '@playwright/test'
 
-// Both navigation layouts expose the same secondary destinations.
-export async function openMoreMenu(page: Page) {
-  await page
-    .getByRole('navigation', { name: /^(Sidebar|Bottom navigation)$/ })
-    .getByRole('button', { name: 'More', exact: true })
-    .click()
-  const menu = page.getByRole('dialog', { name: 'More menu' })
+// The avatar menu: at the foot of the sidebar on desktop, in Home's header on
+// phones. It loads after the page, so this waits for its button.
+export async function openAvatarMenu(page: Page) {
+  await page.locator('button[data-avatar-menu]:visible').click()
+  const menu = page.getByRole('menu')
   await expect(menu).toBeVisible()
-  await expect(menu.getByRole('heading', { name: 'More menu' })).toBeVisible()
   return menu
 }

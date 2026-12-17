@@ -5,16 +5,19 @@ import { contractColumnsToSelect } from 'shared/utils'
 import { CPMMMultiContract, isMultiCpmm } from 'common/contract'
 import { APIHandler } from './helpers/endpoint'
 import { sortBy } from 'lodash'
-import { readHeldMarketIds } from './position-stats'
+import { readMarketRows } from './market-row-details'
 
 export const getMarketsByIds: APIHandler<'markets-by-ids'> = ({ ids }) => readMarketsByIds(ids)
 
+// Rows for Home's list: each Market, what its row shows, and which the
+// caller holds, from one read.
 export const getMarketRowSnapshots: APIHandler<'market-row-snapshots'> = async ({ ids }, auth) => {
-  const [markets, heldIds] = await Promise.all([
-    readMarketsByIds(ids),
-    readHeldMarketIds(auth.uid, ids),
-  ])
-  return { rows: markets.map(toMarketRowData), heldIds }
+  const { contracts, details, heldIds } = await readMarketRows(
+    createSupabaseDirectClient(),
+    ids,
+    auth.uid
+  )
+  return { rows: contracts.map(toMarketRowData), heldIds, details }
 }
 
 async function readMarketsByIds(ids: string[]) {

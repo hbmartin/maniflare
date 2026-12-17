@@ -180,6 +180,33 @@ describe('notifications', () => {
     await expectBadgeGroups(4)
   })
 
+  it("counts a day's mana bonuses as one group, as the Inbox shows them", async () => {
+    const viewer = await member('badge_bonuses')
+    const createdTime = Date.parse('2026-08-04T12:00:00Z')
+    const bonus = (id: string, props: Partial<Notification>) =>
+      notify(viewer, id, {
+        createdTime,
+        sourceType: 'bonus',
+        reason: 'unique_bettors_on_your_contract',
+        ...props,
+      })
+    await bonus('first-bonus', { sourceContractId: 'first-market' })
+    await bonus('second-bonus', { sourceContractId: 'second-market' })
+    await notify(viewer, 'quest', {
+      createdTime,
+      sourceType: 'quest_reward',
+      reason: 'quest_payout',
+    })
+    // A comment on a market a bonus came from is its own line.
+    await notify(viewer, 'comment', { createdTime, sourceContractId: 'first-market' })
+
+    const rows = await apiCall(viewer, 'get-unseen-notifications').then((res) =>
+      json<UnseenNotification[]>(res)
+    )
+    expect(new Set(rows.map((row) => unseenNotificationGroupKey(row, 'same-day'))).size).toBe(2)
+    expect(await badgeCount(viewer)).toEqual({ count: 2 })
+  })
+
   it('groups notices by local day under each offset the zone used since', async () => {
     const viewer = await member('badge_seasons')
     for (const time of [

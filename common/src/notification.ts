@@ -47,13 +47,14 @@ export type Notification = {
 
 export type UnseenNotification = Pick<
   Notification,
-  'id' | 'userId' | 'createdTime' | 'reason' | 'sourceContractId' | 'sourceTitle'
+  'id' | 'userId' | 'createdTime' | 'reason' | 'sourceType' | 'sourceContractId' | 'sourceTitle'
 >
 
 export const UNSEEN_NOTIFICATION_BADGE_LIMIT = 30
 
-// Unseen notices with these reasons group by day alone, others by day and
-// market. get-unseen-notifications groups the same way in SQL.
+// Unseen notices with these reasons group by day alone, as a day's mana
+// bonuses do (isManaBonus: the Inbox rolls them into one line); others group
+// by day and market. get-unseen-notifications groups the same way in SQL.
 export const DAY_ONLY_GROUP_REASONS: readonly NotificationReason[] = [
   'contract_from_followed_user',
   'market_movements',
@@ -61,6 +62,7 @@ export const DAY_ONLY_GROUP_REASONS: readonly NotificationReason[] = [
 
 export function unseenNotificationGroupKey(notification: UnseenNotification, day: string) {
   const { reason, sourceContractId, sourceTitle } = notification
+  if (isManaBonus(notification)) return JSON.stringify([day, 'mana-bonuses'])
   const dayOnly = DAY_ONLY_GROUP_REASONS.includes(reason)
   return JSON.stringify([
     day,
@@ -441,6 +443,19 @@ export function getSourceUrl(notification: Notification) {
     return linkComponent ? `${slug}#${linkComponent}` : slug
   }
   return ''
+}
+
+/**
+ * Mana bonuses: those for new traders on a Member's markets, and quest
+ * payouts (the betting streak's among them). The Inbox rolls a day's up
+ * into one line.
+ */
+export function isManaBonus(notification: Pick<Notification, 'sourceType' | 'reason'>) {
+  return (
+    notification.sourceType === 'bonus' ||
+    notification.sourceType === 'quest_reward' ||
+    notification.reason === 'quest_payout'
+  )
 }
 
 export const ReactionNotificationTypes: Partial<notification_source_types>[] = [

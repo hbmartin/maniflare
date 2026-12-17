@@ -1,0 +1,181 @@
+import { env } from 'cloudflare:test'
+import { beforeAll, describe, expect, it } from 'vitest'
+
+import type { MarketRowDetails } from 'common/api/market-row'
+import type { HomeSummary, NeedsYou } from 'common/home'
+import { getQuestWeekStart } from 'common/quest'
+import { startOfDayMs } from 'common/streak-snapshot'
+import type { User } from 'common/user'
+import { creatorOf, DAY_MS, HOUR_MS, seedBet, seedMarket, seedMetric } from './fixtures'
+import { apiCall, captureLogs, json, member, operatorMember, seed, type Member } from './helpers'
+
+// Home through the Worker: Needs you, Your line with the Get started
+// checklist, and what each row of the list shows. The steps share one
+// database and run in order.
+
+const now = Date.now()
+
+beforeAll(captureLogs)
+
+describe('home', () => {
+  let alice: Member
+  let bob: Member
+  let creator: User
+
+  beforeAll(async () => {
+    await operatorMember()
+    alice = await member('homealice', { startingMana: 1000 })
+    bob = await member('homebob', { startingMana: 1000 })
+    creator = creatorOf(alice, 'Alice Liddell')
+    const market = (id: string, props?: Parameters<typeof seedMarket>[2]) =>
+      seedMarket(creator, id, props)
+
+    await market('waiting', { closeTime: now - DAY_MS })
+    await market('closed-poll', {
+      outcomeType: 'POLL',
+      answers: ['Yes', 'No'],
+      voterVisibility: 'everyone',
+      pollType: 'single',
+      closeTime: now - DAY_MS,
+    })
+    await market('soon', { closeTime: now + 2 * DAY_MS })
+    await market('later', { closeTime: now + 14 * DAY_MS })
+    await market('settled', {
+      closeTime: now - 2 * DAY_MS,
+      data: { resolution: 'YES', resolutionTime: now - DAY_MS, isResolved: true },
+    })
+
+    await seedBet(bob, 'soon')
+    await seedMetric(bob, 'soon', { lastBetTime: now - HOUR_MS })
+    await seedMetric(alice, 'soon', {
+      hasYesShares: false,
+      hasNoShares: true,
+      totalShares: { NO: 80 },
+      lastBetTime: now - 2 * HOUR_MS,
+    })
+    await seedMetric(bob, 'later')
+    await seedMetric(bob, 'settled', { payout: 150, profit: 50 })
+    await seedMetric(alice, 'settled', { payout: 110, profit: 10 })
+    await seed('contract_comments', [
+      {
+        contract_id: 'soon',
+        comment_id: 'c1',
+        data: { id: 'c1', userId: alice.id, createdTime: now },
+      },
+      {
+        contract_id: 'soon',
+        comment_id: 'c2',
+        data: { id: 'c2', userId: alice.id, createdTime: now, hidden: true },
+      },
+    ])
+    await seed('user_contract_views', {
+      user_id: bob.id,
+      contract_id: 'later',
+      page_views: 1,
+      last_page_view_ts: now - HOUR_MS,
+    })
+  })
+
+  it('lists what needs the Member: markets to resolve and positions closing soon', async () => {
+    const mine = await json<NeedsYou>(await apiCall(alice, 'home-needs-you'))
+    // A closed poll has no one to resolve it.
+    expect(mine.toResolve.map((m) => m.id)).toEqual(['waiting'])
+    expect(mine.toResolve[0]).toMatchObject({ slug: 'waiting', creatorUsername: 'homealice' })
+    // Alice holds NO on the market closing soon, but no YES position elsewhere.
+    expect(mine.closingSoon.map((m) => m.id)).toEqual(['soon'])
+
+    const bobs = await json<NeedsYou>(await apiCall(bob, 'home-needs-you'))
+    expect(bobs.toResolve).toEqual([])
+    // Not the market closing in two weeks.
+    expect(bobs.closingSoon.map((m) => m.id)).toEqual(['soon'])
+    // 150 YES shares at a 50% chance are worth 75, for 100 spent.
+    expect(bobs.closingSoon[0].position).toEqual({ value: 75, profit: -25, outcome: 'YES' })
+  })
+
+  it('reads a page of rows with their bettors, comments, views and the caller’s position', async () => {
+    const ids = ['soon', 'later', 'settled', 'waiting']
+    const { rows, heldIds, details } = await json<{
+      rows: { id: string }[]
+      heldIds: string[]
+      details: MarketRowDetails[]
+    }>(await apiCall(bob, 'market-row-snapshots', { ids }))
+    expect(rows.map((r) => r.id).sort()).toEqual([...ids].sort())
+    expect(heldIds.sort()).toEqual(['later', 'settled', 'soon'])
+    const byId = Object.fromEntries(details.map((d) => [d.id, d]))
+
+    // The latest bettor first, ringed in the side they hold.
+    expect(byId.soon.bettors).toEqual([
+      { name: 'homebob', side: 'YES' },
+      { name: 'homealice', side: 'NO' },
+    ])
+    expect(byId.soon.comments).toBe(1)
+    expect(byId.soon.seen).toBe(false)
+    expect(byId.later.seen).toBe(true)
+    expect(byId.soon.position).toEqual({ value: 75, profit: -25, outcome: 'YES' })
+    expect(byId.waiting).toMatchObject({ comments: 0, bettors: [] })
+    expect(byId.waiting.position).toBeUndefined()
+    // Resolved: the caller's result as resolution left it, and the biggest winner.
+    expect(byId.settled.position).toEqual({ value: 150, profit: 50, outcome: 'YES' })
+    expect(byId.settled.winner).toEqual({ name: 'homebob', profit: 50 })
+
+    // A creator has seen their own markets.
+    const alices = await json<{ details: MarketRowDetails[] }>(
+      await apiCall(alice, 'market-row-snapshots', { ids })
+    )
+    expect(alices.details.every((d) => d.seen)).toBe(true)
+  })
+
+  it('sums up the Member’s day and week, streak and first steps', async () => {
+    const timeZone = 'UTC'
+    const dayStart = startOfDayMs(new Date(), timeZone)
+    const weekStart = getQuestWeekStart(new Date(), timeZone)
+    await seed('user_portfolio_history', [
+      {
+        user_id: bob.id,
+        ts: weekStart - HOUR_MS,
+        balance: 900,
+        investment_value: 0,
+        total_deposits: 1000,
+        loan_total: 0,
+      },
+      {
+        user_id: bob.id,
+        ts: dayStart - 60_000,
+        balance: 1000,
+        investment_value: 0,
+        total_deposits: 1000,
+        loan_total: 0,
+      },
+    ])
+    await env.DB.prepare(
+      `update users set data = json_set(data, '$.currentBettingStreak', 3, '$.lastBetTime', ?)
+      where id = ?`
+    )
+      .bind(now, bob.id)
+      .run()
+
+    const summary = await json<HomeSummary>(await apiCall(bob, 'home-summary', { timeZone }))
+    expect(summary.netWorth).toBeGreaterThan(0)
+    // This week started from a Betting profit of −100 (when it began before today).
+    expect(Math.round(summary.thisWeek - summary.today)).toBe(
+      weekStart < dayStart - 60_000 ? 100 : 0
+    )
+    expect(summary.streak).toBe(3)
+    expect(summary.streakToday).toBe(true)
+    // Only Admins invite under the default policy.
+    expect(summary.checklist).toEqual({ bet: true, comment: false, create: false, invite: null })
+
+    const alices = await json<HomeSummary>(await apiCall(alice, 'home-summary', { timeZone }))
+    expect(alices.streak).toBe(0)
+    expect(alices.checklist).toMatchObject({ bet: false, comment: true, create: true })
+  })
+
+  it('offers the invite step when the policy lets Members invite', async () => {
+    const operator = await operatorMember()
+    await json(await apiCall(operator, 'admin-update-invitation-settings', { policy: 'users' }))
+    const summary = await json<HomeSummary>(
+      await apiCall(bob, 'home-summary', { timeZone: 'Not/AZone' })
+    )
+    expect(summary.checklist.invite).toBe(false)
+  })
+})

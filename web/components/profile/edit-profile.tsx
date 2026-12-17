@@ -1,4 +1,4 @@
-import { PrivateUser, User } from 'common/user'
+import { DEFAULT_AVATAR_URL, User } from 'common/user'
 
 import { useCallback, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -45,9 +45,9 @@ function EditUserField(props: {
   )
 }
 
-export const EditProfile = (props: { auth: { user: User; privateUser: PrivateUser } }) => {
-  const { privateUser } = props.auth
-  const user = useUser() ?? props.auth.user
+/** The Profile section of Settings: photo, username, bio and links. */
+export const EditProfile = (props: { user: User }) => {
+  const user = useUser() ?? props.user
   const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl || '')
   const [avatarLoading, setAvatarLoading] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -136,7 +136,12 @@ export const EditProfile = (props: { auth: { user: User; privateUser: PrivateUse
     <Col className="gap-5">
       {/* Avatar Section */}
       <Col className="gap-2">
-        <div className="text-ink-600 text-sm font-medium">Profile picture</div>
+        <div className="text-ink-600 text-sm font-medium">Photo</div>
+        {(!avatarUrl || avatarUrl === DEFAULT_AVATAR_URL) && (
+          <p className="text-ink-700 text-sm">
+            Add a photo so the club can tell it’s you on your bets and comments.
+          </p>
+        )}
         <Row className="items-center gap-4">
           {avatarLoading ? (
             <div className="flex h-20 w-20 items-center justify-center">
@@ -145,7 +150,7 @@ export const EditProfile = (props: { auth: { user: User; privateUser: PrivateUse
           ) : (
             <>
               <img
-                alt={`${user.username}'s avatar`}
+                alt={user.username}
                 src={avatarUrl}
                 width={80}
                 height={80}
@@ -153,7 +158,7 @@ export const EditProfile = (props: { auth: { user: User; privateUser: PrivateUse
               />
               <Col className="items-start gap-2">
                 <label className="bg-primary-100 text-primary-700 hover:bg-primary-200 cursor-pointer rounded-lg px-3 py-2 text-sm font-medium transition-colors">
-                  Choose file
+                  {!avatarUrl || avatarUrl === DEFAULT_AVATAR_URL ? 'Add a photo' : 'Change photo'}
                   <input
                     type="file"
                     name="file"
@@ -184,8 +189,12 @@ export const EditProfile = (props: { auth: { user: User; privateUser: PrivateUse
         <label htmlFor="username" className="text-ink-600 text-sm font-medium">
           Username
         </label>
+        <p id="username-help" className="text-ink-600 text-sm">
+          Your name in the club: it shows on your profile, bets and comments.
+        </p>
         <Input
           id="username"
+          aria-describedby="username-help"
           disabled={loading || user.canChangeUsername === false}
           type="text"
           placeholder="Username"
@@ -216,12 +225,6 @@ export const EditProfile = (props: { auth: { user: User; privateUser: PrivateUse
         setValue={setTwitterHandle}
         placeholder="username"
       />
-
-      {/* Email (read-only) */}
-      <Col className="gap-2">
-        <div className="text-ink-600 text-sm font-medium">Email</div>
-        <div className="text-ink-500 text-sm">{privateUser.email ?? '—'}</div>
-      </Col>
 
       {/* Save Button */}
       <Button

@@ -1,8 +1,14 @@
 import { NOW_MS } from 'shared/db/sql'
 import { seesUnlistedOf } from 'shared/helpers/auth'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import type { APIHandler } from './helpers/endpoint'
-import { getMoneyRanking, rankAt, type MemberMoney, type MoneyRanking } from 'shared/member-money'
+import { APIError, type APIHandler } from './helpers/endpoint'
+import {
+  getMembersMoney,
+  getMoneyRanking,
+  rankAt,
+  type MemberMoney,
+  type MoneyRanking,
+} from 'shared/member-money'
 
 // Counts and rankings shown on profiles and leaderboards, and who follows
 // whom.
@@ -38,6 +44,39 @@ export const getUserRanks: APIHandler<'get-user-ranks'> = async ({ userId }) => 
     totalGainRank: rankBy(byGain, 'totalGain'),
     rankedCount: byProfit.length,
     creatorRank: creator.rank,
+  }
+}
+
+// A profile's header: live Betting profit and its rank, the listed markets
+// created, and the resolved Yes/No markets bet on (what Calibration needs).
+// The counts are read in one batch.
+export const getProfileStats: APIHandler<'get-profile-stats'> = async ({ userId }) => {
+  const pg = createSupabaseDirectClient()
+  const [ranking, [[created], [calibration]]] = await Promise.all([
+    getMoneyRanking(pg, 'bettingProfit'),
+    pg.multi(
+      `select count(*) as count from contracts
+       where creator_id = $1 and deleted = 0 and visibility = 'public';
+       select count(distinct cb.contract_id) as count from contract_bets cb
+       join contracts c on c.id = cb.contract_id
+       where cb.user_id = $1
+         and c.outcome_type = 'BINARY'
+         and c.resolution in ('YES', 'NO')
+         and cb.amount > 0
+         and coalesce(cb.is_redemption, 0) = 0;`,
+      [userId]
+    ),
+  ])
+  const index = ranking.findIndex((m) => m.userId === userId)
+  // A bot, or a deactivated or banned Member, isn't ranked: read theirs alone.
+  const money = index === -1 ? (await getMembersMoney(pg, [userId]))[userId] : ranking[index]
+  if (!money) throw new APIError(404, 'Member not found')
+  return {
+    bettingProfit: money.bettingProfit,
+    profitRank: index === -1 ? null : rankAt(ranking, index, 'bettingProfit'),
+    rankedCount: ranking.length,
+    marketsCreated: (created as { count: number }).count,
+    calibrationMarkets: (calibration as { count: number }).count,
   }
 }
 

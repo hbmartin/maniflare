@@ -1,32 +1,9 @@
-import { useContext, useEffect, useState } from 'react'
 import { Placement } from '@floating-ui/react'
 
-import { DateContext } from 'web/lib/member-timezone'
-import { useDateText } from './date-time'
+import { useDateText, useHasPassed } from './date-text'
 import { DateTimeTooltip } from './datetime-tooltip'
 
-// setTimeout fires at once for a delay past 2^31 - 1 ms (about 24.8 days).
-const MAX_DELAY_MS = 2 ** 31 - 1
-
-/**
- * Whether `time` has passed: as of the page's render at first, so the
- * browser hydrates with the server's answer, then kept current.
- */
-export function useHasPassed(time: number) {
-  const { renderedAt } = useContext(DateContext)
-  const [passed, setPassed] = useState(() => time <= renderedAt)
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const check = () => {
-      const left = time - Date.now()
-      setPassed(left <= 0)
-      if (left > 0) timer = setTimeout(check, Math.min(left, MAX_DELAY_MS))
-    }
-    check()
-    return () => clearTimeout(timer)
-  }, [time])
-  return passed
-}
+export { useHasPassed } from './date-text'
 
 /**
  * A deadline with its verb, by the date rule (dev-docs/ui-style-guide.md):

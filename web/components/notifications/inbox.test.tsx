@@ -120,6 +120,35 @@ test('new markets group by creator, and notifications opened elsewhere turn seen
   }
 })
 
+test("a day's mana bonuses group together, apart from their markets' other updates", async () => {
+  clearPersistentLocalState()
+  const user = { id: 'bonuses', username: 'member' } as User
+  const at = new Date(2026, 11, 16, 12).getTime()
+  const base = { userId: user.id, createdTime: at, isSeen: false }
+  const notices = [
+    { ...base, id: 'a', sourceType: 'bonus', sourceContractId: 'm', sourceText: '10' },
+    { ...base, id: 'b', sourceType: 'bonus', sourceContractId: 'n', sourceText: '15' },
+    { ...base, id: 'q', sourceType: 'quest_reward', reason: 'quest_payout', sourceText: '50' },
+    { ...base, id: 'c', sourceType: 'comment', sourceContractId: 'm', sourceTitle: 'Market' },
+    { ...base, id: 'old', sourceType: 'bonus', createdTime: at - 2 * 86_400_000 },
+  ] as Notification[]
+  let current!: ReturnType<typeof useGroupedNotifications>
+  function Inbox() {
+    current = useGroupedNotifications(user, async () => notices, usePersistentLocalState, true)
+    return null
+  }
+  const root = createRoot(document.createElement('div'))
+  try {
+    await act(async () => root.render(<Inbox />))
+    const groups = (current.groupedNotifications ?? []).map((g) =>
+      g.notifications.map((n) => n.id).sort()
+    )
+    assert.deepEqual(groups.sort(), [['a', 'b', 'q'], ['c'], ['old']])
+  } finally {
+    act(() => root.unmount())
+  }
+})
+
 test('an Inbox link submits each unread member once, then retries only a failed batch', async () => {
   const notices = Array.from({ length: 102 }, (_, n) => ({
     id: String(n),

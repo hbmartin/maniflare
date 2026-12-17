@@ -3,16 +3,6 @@ import { DAY_MS, HOUR_MS } from './util/time'
 export const PERIODS = ['1hour', '6hour', 'daily', 'weekly', 'monthly', 'allTime'] as const
 export type Period = (typeof PERIODS)[number]
 
-/** How a figure over each period is labelled: "betting profit, this week". */
-export const PERIOD_LABELS: { [period in Period]: string } = {
-  '1hour': 'last hour',
-  '6hour': 'last 6 hours',
-  daily: 'last 24 hours',
-  weekly: 'this week',
-  monthly: 'this month',
-  allTime: 'all time',
-}
-
 export const periodDurations: {
   [period in Exclude<Period, 'allTime'>]: number
 } = {

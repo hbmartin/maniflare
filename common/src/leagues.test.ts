@@ -3,7 +3,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import { Bet } from './bet'
 import { noFees } from './fees'
 import { setInstanceTimezoneSource } from './instance-timezone'
-import { excludeSelfTrades, seasonAt } from './leagues'
+import { clubSeasonNumber, excludeSelfTrades, getLeaguePath, seasonAt } from './leagues'
 
 describe('adjustBetsForSelfTrades', () => {
   const userId = 'user1'
@@ -388,5 +388,16 @@ describe('seasonAt', () => {
     expect(seasonAt(Date.parse('2027-01-01T07:30:00Z'))).toBe(44)
     setInstanceTimezoneSource(() => 'Europe/London')
     expect(seasonAt(Date.parse('2027-01-01T07:30:00Z'))).toBe(45)
+  })
+})
+
+describe("the Club's seasons", () => {
+  it('numbers them from its first season', () => {
+    expect(clubSeasonNumber(44, 44)).toBe(1)
+    expect(clubSeasonNumber(46, 44)).toBe(3)
+  })
+
+  it("links standings to the Club's Leagues tab, by stored season", () => {
+    expect(getLeaguePath(44, 1, 'bronze-1', 'u1')).toBe('/club/leagues/44/bronze/bronze-1/u1')
   })
 })

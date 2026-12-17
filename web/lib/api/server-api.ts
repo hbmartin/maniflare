@@ -6,7 +6,7 @@ import type {
 
 import { inProcessApi } from 'common/api/in-process'
 import { MARKET_LIST_PAGE_SIZE } from 'common/api/market-search-types'
-import { API, type APIPath } from 'common/api/schema'
+import { API, type APIPath, type APIResponse } from 'common/api/schema'
 import {
   APIError,
   isEndedSessionError,
@@ -23,10 +23,16 @@ import {
   cookieHeaderHasSession,
   SESSION_COOKIE_NAMES,
 } from 'common/auth/session-cookie'
+import type { MarketRowDetails } from 'common/api/market-row'
+import type { HomeSummary, NeedsYou } from 'common/home'
+import { instanceTimezone } from 'common/instance-timezone'
 import type { User } from 'common/user'
 import { appendQuery, formatApiCall, type ApiCaller } from 'common/util/api'
+import { latestActivityParams } from 'web/components/home/latest-items'
 import { isDefaultMarketsSearchUrl } from 'web/components/search/search-query-state'
 import type { InitialMarketPage } from 'web/components/search/use-search-results'
+import { readGetStartedDismissed } from 'web/lib/get-started-cookie'
+import { readTimezoneCookie } from 'web/lib/member-timezone'
 
 // The API for a page rendered on the server: the same endpoints the browser
 // calls, as the User whose request it is. In the Worker the API runs
@@ -145,37 +151,91 @@ function expireSessionCookies(ctx: GetServerSidePropsContext) {
   ctx.res.setHeader('Set-Cookie', [...existing, ...expired])
 }
 
-export type HomePageProps = { auth?: User | null; initialMarkets?: InitialMarketPage }
+export type HomePageProps = {
+  auth?: User | null
+  initialMarkets?: InitialMarketPage
+  rowDetails?: MarketRowDetails[]
+  needsYou?: NeedsYou
+  summary?: HomeSummary
+  /** Latest in the club, without what the Member blocked. */
+  latest?: APIResponse<'get-site-activity'>
+  /** Whether the Member dismissed Get started in this browser. */
+  getStartedDismissed?: boolean
+}
 
 /**
- * Home's getServerSideProps: the signed-in User, so the page renders as them.
- * A session that has ended (or whose User is deactivated) gives null, and the
- * browser clears it and goes to sign-in, replacing the history entry. If the
- * API fails for a moment, the browser loads the User instead.
+ * Home's getServerSideProps: the signed-in User, so the page renders as them,
+ * with Needs you and, for a document, the list's first page and what its rows
+ * show, in one parallel batch. A session that has ended (or whose User is
+ * deactivated) gives null, and the browser clears it and goes to sign-in,
+ * replacing the history entry. If the API fails for a moment, the browser
+ * loads the User instead, and anything else that failed.
  */
+// A market's description can be long, and nothing on Home shows it.
+const withoutDescriptions = (activity: APIResponse<'get-site-activity'>) => {
+  const strip = <T extends { description: unknown }>(contracts: T[]) =>
+    contracts.map((contract) => ({ ...contract, description: '' }))
+  return {
+    ...activity,
+    newContracts: strip(activity.newContracts),
+    relatedContracts: strip(activity.relatedContracts),
+    resolvedContracts: strip(activity.resolvedContracts),
+  }
+}
+
 export const homePageProps = withServerApi<HomePageProps>(async (ctx, api) => {
   try {
-    const markets =
+    const firstPage =
       !isClientNavigation(ctx) && isDefaultMarketsSearchUrl(ctx.resolvedUrl)
         ? api('search-markets-full', {
             token: 'MANA',
             sort: 'newest',
             filter: 'open',
             limit: MARKET_LIST_PAGE_SIZE,
-          }).catch(() => undefined)
+          }).then(
+            async (contracts) => ({
+              contracts,
+              // The rows' details read the page's markets, so they follow it.
+              details: contracts.length
+                ? await api('market-row-snapshots', { ids: contracts.map((c) => c.id) }).then(
+                    (snapshot) => snapshot.details,
+                    () => undefined
+                  )
+                : undefined,
+            }),
+            () => undefined
+          )
         : undefined
-    const [auth, contracts] = await Promise.all([api('me', {}), markets])
+    const cookies = ctx.req.headers.cookie
+    // Your line, Get started and Latest in the club render with the page,
+    // so nothing moves when they arrive. The day and week are the Member's,
+    // as the browser keeps.
+    const timeZone = readTimezoneCookie(cookies)?.timeZone ?? instanceTimezone()
+    const [auth, page, needsYou, summary, latest] = await Promise.all([
+      api('me', {}),
+      firstPage,
+      api('home-needs-you', {}).catch(() => undefined),
+      api('home-summary', { timeZone }).catch(() => undefined),
+      api('me/private', {})
+        .then((blocks) => api('get-site-activity', latestActivityParams(blocks)))
+        .catch(() => undefined),
+    ])
     return {
       props: {
         auth,
-        ...(contracts && {
+        ...(page && {
           initialMarkets: {
             memberId: auth.id,
-            contracts: contracts.map((contract) => ({ ...contract, description: '' })),
-            shouldLoadMore: contracts.length === MARKET_LIST_PAGE_SIZE,
+            contracts: page.contracts.map((contract) => ({ ...contract, description: '' })),
+            shouldLoadMore: page.contracts.length === MARKET_LIST_PAGE_SIZE,
             renderedAt: Date.now(),
           },
         }),
+        ...(page?.details && { rowDetails: page.details }),
+        ...(needsYou && { needsYou }),
+        ...(summary && { summary }),
+        ...(latest && { latest: withoutDescriptions(latest) }),
+        ...(readGetStartedDismissed(cookies, auth.id) && { getStartedDismissed: true }),
       },
     }
   } catch (error) {

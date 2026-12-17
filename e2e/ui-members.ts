@@ -31,6 +31,17 @@ const visitorAddresses = {
   manage: '10.0.2.26',
   'manage-viewer': '10.0.2.27',
   redirects: '10.0.2.28',
+  'home-creator': '10.0.5.1',
+  'home-bettor': '10.0.5.2',
+  // The Club (ui-club.spec.ts).
+  club: '10.0.6.1',
+  'club-author': '10.0.6.2',
+  'club-redirects': '10.0.6.3',
+  // Stage 3, Shell and Inbox: a range of its own.
+  'shell-nav': '10.0.2.101',
+  'shell-phone': '10.0.2.102',
+  'shell-inbox': '10.0.2.103',
+  'shell-member': '10.0.2.104',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {

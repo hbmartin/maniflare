@@ -2,6 +2,7 @@ import { getBalanceChanges } from '../get-balance-changes'
 import { blockUser, unblockUser } from '../block-user'
 import { deleteMe } from '../delete-me'
 import { followUser } from '../follow-user'
+import { getClubLeaderboard } from '../get-club-leaderboard'
 import { getCurrentPrivateUser } from '../get-current-private-user'
 import { getLeaderboard } from '../get-leaderboard'
 import { getManagrams } from '../get-managrams'
@@ -20,6 +21,7 @@ import { updatePrivateUserEndpoint } from '../update-private-user'
 import {
   getIsFollowing,
   getLikedMarkets,
+  getProfileStats,
   getUnresolvedMarketsCount,
   getUserCount,
   getUserFollows,
@@ -50,11 +52,13 @@ export const usersHandlers: Handlers = {
   txns: getTxns,
   managrams: getManagrams,
   leaderboard: getLeaderboard,
+  'club-leaderboard': getClubLeaderboard,
   'get-user-last-active-time': getUserLastActiveTime,
   'get-user-calibration': getUserCalibration,
   'follow-user': followUser,
   'get-user-count': getUserCount,
   'get-user-ranks': getUserRanks,
+  'get-profile-stats': getProfileStats,
   'get-unresolved-markets-count': getUnresolvedMarketsCount,
   'get-liked-markets': getLikedMarkets,
   'get-user-follows': getUserFollows,

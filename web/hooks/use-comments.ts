@@ -1,7 +1,5 @@
-import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
-import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { ContractComment } from 'common/comment'
-import { groupBy, sortBy, uniqBy } from 'lodash'
+import { groupBy } from 'lodash'
 import { useEffect, useState } from 'react'
 import { api } from 'web/lib/api/api'
 
@@ -36,41 +34,6 @@ export function useCommentOnContract(commentId: string | null | undefined) {
     }
   }, [commentId])
   return commentId ? comment : undefined
-}
-
-export const useSubscribeGlobalComments = () => {
-  const [newComments, setNewComments] = usePersistentInMemoryState<ContractComment[]>(
-    [],
-    'global-new-comments'
-  )
-
-  useApiSubscription({
-    topics: [`global/new-comment`],
-    onBroadcast: (msg) => {
-      const newComment = msg.data.comment as ContractComment
-      setNewComments((currentComments) =>
-        sortBy(uniqBy([...currentComments, newComment], 'id'), 'createdTime')
-      )
-    },
-  })
-
-  return newComments
-}
-
-export const useGlobalComments = (limit: number) => {
-  const [comments, setComments] = usePersistentInMemoryState<ContractComment[] | undefined>(
-    undefined,
-    `global-comments-${limit}`
-  )
-
-  // The newest public comments.
-  useEffect(() => {
-    api('get-site-activity', { types: ['comments'], limit }).then(({ comments }) =>
-      setComments(comments.filter((c) => !c.deleted))
-    )
-  }, [limit])
-
-  return comments
 }
 
 export const useCommentThreads = (contractId: string, limit: number, disabled: boolean) => {

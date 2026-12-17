@@ -4,7 +4,6 @@ export type PortfolioMetrics = {
   totalDeposits: number
   loanTotal: number
   timestamp: number
-  profit?: number
   userId: string
 }
 export type LivePortfolioMetrics = PortfolioMetrics & {

@@ -1,0 +1,88 @@
+import { CheckCircleIcon } from '@heroicons/react/solid'
+import clsx from 'clsx'
+import Link from 'next/link'
+
+import { QUEST_DETAILS } from 'common/quest'
+import { formatMoney } from 'common/util/format'
+import type { Step, StepKey } from './get-started-steps'
+
+const STEPS: Record<StepKey, { title: string; hint: string; href?: string }> = {
+  bet: { title: 'Place a bet', hint: 'Pick a market below and choose Yes or No.' },
+  comment: { title: 'Comment on a market', hint: 'Say why you bet the way you did.' },
+  create: { title: 'Create a market', hint: 'Ask the club a question.', href: '/create' },
+  photo: { title: 'Add a photo', hint: 'So members know who you are.', href: '/settings' },
+  invite: {
+    title: 'Invite someone',
+    hint: 'Bring a friend into the club.',
+    href: '/me/invitations',
+  },
+}
+
+/**
+ * The Get started checklist (decision Q22): a new Member's first steps,
+ * with the quest bonus for creating a market. Hidden when every step is done
+ * or the Member dismisses it.
+ */
+export function GetStarted(props: { steps: Step[]; onDismiss: () => void }) {
+  const { steps, onDismiss } = props
+  const done = steps.filter((step) => step.done).length
+  return (
+    <section
+      aria-labelledby="get-started-title"
+      className="bg-canvas-0 border-ink-200 rounded-2xl border px-4 py-3"
+    >
+      <div className="flex items-center gap-3">
+        <h2 id="get-started-title" className="text-ink-1000 text-lg font-bold">
+          Get started
+        </h2>
+        <span className="text-ink-600 text-sm">
+          {done} of {steps.length} done
+        </span>
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss get started"
+          className="text-primary-700 ml-auto min-h-11 text-sm font-semibold"
+        >
+          Dismiss
+        </button>
+      </div>
+      <ol className="grid gap-x-6 sm:grid-cols-2">
+        {steps.map(({ key, done }) => {
+          const { title, hint, href } = STEPS[key]
+          return (
+            <li key={key} className="flex items-start gap-2.5 py-1.5">
+              {done ? (
+                <CheckCircleIcon aria-hidden className="text-primary-500 mt-0.5 h-5 w-5 shrink-0" />
+              ) : (
+                <span
+                  aria-hidden
+                  className="border-ink-300 mt-0.5 h-5 w-5 shrink-0 rounded-full border-2"
+                />
+              )}
+              <div className="min-w-0">
+                <p className={clsx('font-semibold', done ? 'text-ink-600' : 'text-ink-1000')}>
+                  {href && !done ? (
+                    <Link href={href} prefetch={false} className="text-primary-700 hover:underline">
+                      {title}
+                    </Link>
+                  ) : (
+                    title
+                  )}
+                  <span className="sr-only">{done ? ', done' : ', to do'}</span>
+                </p>
+                {!done && (
+                  <p className="text-ink-600 text-sm">
+                    {hint}
+                    {key === 'create' &&
+                      ` Your first each week, if it isn’t a poll, earns a ${formatMoney(QUEST_DETAILS.MARKETS_CREATED.rewardAmount)} quest bonus.`}
+                  </p>
+                )}
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}

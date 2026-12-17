@@ -1,6 +1,10 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 
-import { DEFAULT_INSTANCE_TIMEZONE, isValidTimezone } from 'common/instance-timezone'
+import {
+  canonicalTimezone,
+  DEFAULT_INSTANCE_TIMEZONE,
+  isValidTimezone,
+} from 'common/instance-timezone'
 import { useEvent } from 'client-common/hooks/use-event'
 
 // Dates show in the Member's own timezone (dev-docs/ui-style-guide.md). The
@@ -24,8 +28,9 @@ export function readTimezoneCookie(cookieHeader: string | undefined): SavedTimez
     return undefined
   }
   const chosen = value.startsWith(CHOSEN)
-  const timeZone = chosen ? value.slice(CHOSEN.length) : value
-  return isValidTimezone(timeZone) ? { timeZone, chosen } : undefined
+  // The canonical name, so formatters cached by timezone see one spelling.
+  const timeZone = canonicalTimezone(chosen ? value.slice(CHOSEN.length) : value)
+  return timeZone ? { timeZone, chosen } : undefined
 }
 
 function writeTimezoneCookie(saved: SavedTimezone) {

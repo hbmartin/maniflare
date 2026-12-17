@@ -47,6 +47,11 @@ export default function AdminPage({ initial }: { initial: Status | null }) {
         <SystemControls initial={initial} />
         <LabCard title="Transactions" href="/admin/txns" />
         <LabCard
+          title="Manalinks"
+          description="Links that pay mana to the member who claims them"
+          href="/admin/manalinks"
+        />
+        <LabCard
           title="Scheduled jobs"
           description="Last runs, failures and manual runs"
           href="/admin/jobs"

@@ -343,7 +343,6 @@ describe('users', () => {
           investment_value: 0,
           total_deposits: 1000,
           loan_total: 0,
-          profit: -100,
         },
         {
           user_id: alice.id,
@@ -352,7 +351,6 @@ describe('users', () => {
           investment_value: 0,
           total_deposits: 1000,
           loan_total: 0,
-          profit: -50,
         },
         {
           user_id: alice.id,
@@ -361,7 +359,6 @@ describe('users', () => {
           investment_value: 0,
           total_deposits: 1000,
           loan_total: 0,
-          profit: -40,
         },
         {
           user_id: alice.id,
@@ -370,7 +367,6 @@ describe('users', () => {
           investment_value: 0,
           total_deposits: 1000,
           loan_total: 0,
-          profit: 0,
         },
       ])
     })
@@ -465,9 +461,83 @@ describe('users', () => {
       const calibration = await json(
         await apiCall(bob, 'get-user-calibration', { userId: alice.id })
       )
-      expect(calibration.calibration.yesPoints).toEqual([{ x: 0.5, y: 1 }])
-      expect(calibration.performanceStats.totalVolume).toBe(10)
-      expect(calibration.portfolioHistory).toHaveLength(3)
+      expect(calibration.calibration).toMatchObject({
+        yesPoints: [{ x: 0.5, y: 1 }],
+        noPoints: [],
+        totalBets: 1,
+        markets: 1,
+      })
+      // A YES bet toward 52% on a market that resolved YES: (0.52 − 1)².
+      expect(calibration.calibration.brierScore).toBeCloseTo(0.2304)
+      // Betting profit now, and since the snapshot a year ago (none: all of it).
+      const { bettingProfit } = await json(
+        await apiCall(bob, 'get-user-portfolio', { userId: alice.id })
+      )
+      expect(calibration.performanceStats).toEqual({
+        totalProfit: bettingProfit,
+        profit365: bettingProfit,
+      })
+      await json(await apiCall(bob, 'get-user-calibration', { userId: 'nobody' }), 404)
+    })
+
+    it("shows a profile's header figures, the same for every viewer", async () => {
+      const stats = async (who: Member) =>
+        json(await apiCall(bob, 'get-profile-stats', { userId: who.id }))
+      const alices = await stats(alice)
+      // Betting profit and its rank are the live ones the leaderboard uses.
+      const portfolio = await json(await apiCall(bob, 'get-user-portfolio', { userId: alice.id }))
+      const ranks = await json(await apiCall(bob, 'get-user-ranks', { userId: alice.id }))
+      expect(alices).toMatchObject({
+        bettingProfit: portfolio.bettingProfit,
+        profitRank: ranks.profitRank,
+        rankedCount: ranks.rankedCount,
+        // The one resolved Yes/No market she bet on.
+        calibrationMarkets: 1,
+      })
+      expect(await json(await apiCall(alice, 'get-profile-stats', { userId: alice.id }))).toEqual(
+        alices
+      )
+
+      // Listed markets count; unlisted and deleted ones don't.
+      const before = (await stats(bob)).marketsCreated
+      const market = (id: string, extra: object) => ({
+        id,
+        data: {
+          id,
+          slug: id,
+          question: 'Will it count?',
+          creatorId: bob.id,
+          outcomeType: 'BINARY',
+          mechanism: 'cpmm-1',
+          visibility: 'public',
+          createdTime: now - DAY_MS,
+          token: 'MANA',
+          ...extra,
+        },
+      })
+      await seed('contracts', [
+        market('counted', {}),
+        market('unlisted', { visibility: 'unlisted' }),
+        market('deleted', { deleted: true }),
+      ])
+      expect((await stats(bob)).marketsCreated).toBe(before + 1)
+
+      // Another bet on the same market is still one market.
+      await seed('contract_bets', {
+        contract_id: 'resolved',
+        created_time: now - 4 * DAY_MS,
+        data: {
+          userId: alice.id,
+          contractId: 'resolved',
+          amount: 5,
+          shares: 8,
+          outcome: 'NO',
+          probBefore: 0.52,
+          probAfter: 0.5,
+          createdTime: now - 4 * DAY_MS,
+        },
+      })
+      expect((await stats(alice)).calibrationMarkets).toBe(1)
     })
   })
 
@@ -555,9 +625,9 @@ describe('users', () => {
           .run()
         await env.DB.prepare(
           `insert into user_portfolio_history_latest
-             (user_id, ts, balance, investment_value, total_deposits, profit, last_calculated)
-           values (?, ?, 0, 0, 0, ?, ?)
-           on conflict (user_id) do update set profit = excluded.profit`
+             (user_id, ts, balance, investment_value, total_deposits, last_calculated)
+           values (?, ?, ?, 0, 0, ?)
+           on conflict (user_id) do update set balance = excluded.balance`
         )
           .bind(userId, now, -profit * 10, now)
           .run()
@@ -607,6 +677,80 @@ describe('users', () => {
       expect(await json(await apiCall(bob, 'leaderboard', { kind: 'volume' }))).toEqual([
         { userId: alice.id, score: 12 },
       ])
+    })
+
+    it("ranks every Member on the Club's Leaderboard, live", async () => {
+      type Board = {
+        since: number | null
+        entries: {
+          userId: string
+          score: number
+          rank: number
+          hasBets: boolean
+          rankChange: number | null
+        }[]
+      }
+      const board = await json<Board>(await apiCall(bob, 'club-leaderboard', {}))
+      expect(board.since).toBeNull()
+      const byId = Object.fromEntries(board.entries.map((e) => [e.userId, e]))
+      // Everyone, best first: Members who never bet show at 0.
+      expect(board.entries[0]).toMatchObject({ userId: alice.id, score: 50, rank: 1 })
+      expect(board.entries.at(-1)).toMatchObject({ userId: bob.id, score: -20 })
+      expect(byId[moddy.id]).toMatchObject({ score: 0, rank: 2, hasBets: false })
+      expect(byId[admin.id]).toMatchObject({ score: 0, rank: 2 })
+      expect(byId[alice.id].hasBets).toBe(true)
+      // Nobody was a Member a week ago.
+      expect(board.entries.every((e) => e.rankChange === null)).toBe(true)
+
+      const gain = await json<Board>(await apiCall(bob, 'club-leaderboard', { kind: 'total-gain' }))
+      expect(gain.entries.find((e) => e.userId === alice.id)?.score).toBe(
+        (await one<{ balance: number }>('select balance from users where id = ?', alice.id))
+          .balance - 1000
+      )
+    })
+
+    it('says how far each Member moved this week, from snapshots', async () => {
+      // Alice and Bob joined long ago. A week ago Alice's snapshot showed
+      // −Ṁ100; Bob has none, so he stood where he stands (−Ṁ20), ahead.
+      await env.DB.prepare(`update users set created_time = ? where id in (?, ?)`)
+        .bind(now - 90 * DAY_MS, alice.id, bob.id)
+        .run()
+      const board = await json<{ entries: { userId: string; rankChange: number | null }[] }>(
+        await apiCall(bob, 'club-leaderboard', {})
+      )
+      const moved = Object.fromEntries(board.entries.map((e) => [e.userId, e.rankChange]))
+      expect(moved).toEqual({ [alice.id]: 1, [bob.id]: -3, [admin.id]: null, [moddy.id]: null })
+    })
+
+    it('ranks this month in the Member’s timezone, and within a topic', async () => {
+      const month = await json<{ since: number }>(
+        await apiCall(bob, 'club-leaderboard', { period: 'month', timeZone: 'UTC' })
+      )
+      const today = new Date(now)
+      expect(month.since).toBe(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1))
+      await json(await apiCall(bob, 'club-leaderboard', { timeZone: 'Mars/Olympus' }), 400)
+
+      await seed('groups', {
+        id: 'g-past',
+        slug: 'past',
+        name: 'Past',
+        privacy_status: 'public',
+        creator_id: bob.id,
+      })
+      await seed('group_contracts', { group_id: 'g-past', contract_id: 'resolved' })
+      const topic = await json<{ entries: { userId: string; score: number; hasBets: boolean }[] }>(
+        await apiCall(bob, 'club-leaderboard', { topicId: 'g-past' })
+      )
+      expect(topic.entries[0]).toMatchObject({ userId: alice.id, score: 10, hasBets: true })
+      expect(topic.entries.find((e) => e.userId === bob.id)).toMatchObject({
+        score: 0,
+        hasBets: false,
+      })
+      // A topic ranks all time only.
+      await json(
+        await apiCall(bob, 'club-leaderboard', { topicId: 'g-past', period: 'month' }),
+        400
+      )
     })
 
     it('has only a mana leaderboard', async () => {

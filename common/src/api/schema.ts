@@ -41,6 +41,12 @@ import {
 } from 'common/group'
 import { MARKET_LINK_RELATIONS, MarketLinks } from 'common/market-links'
 import { League, type league_user_info } from 'common/leagues'
+import {
+  CLUB_LEADERBOARD_KINDS,
+  CLUB_LEADERBOARD_PERIODS,
+  type ClubLeaderboard,
+} from 'common/club-leaderboard'
+import { isValidTimezone } from 'common/instance-timezone'
 import { type LinkPreview } from 'common/link-preview'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import type { LiquidityWithdrawalPreview } from 'common/liquidity-withdrawal'
@@ -61,7 +67,8 @@ import {
   searchFollowedProps,
   searchProps,
 } from './market-search-types'
-import type { MarketRowData } from './market-row'
+import type { MarketRowData, MarketRowDetails } from './market-row'
+import type { HomeSummary, NeedsYou } from '../home'
 import {
   FullMarket,
   createMarketProps,
@@ -557,6 +564,25 @@ export const API = (_apiTypeCheck = {
       })
       .strict(),
   },
+  'club-leaderboard': {
+    method: 'GET',
+    visibility: 'undocumented',
+    // Every Member, ranked by live Betting profit or Total gain: all time,
+    // or since the month began in `timeZone` (the Instance timezone if
+    // none). Within a topic, profit on its markets, all time only.
+    returns: {} as ClubLeaderboard,
+    props: z
+      .object({
+        kind: z.enum(CLUB_LEADERBOARD_KINDS).default('profit'),
+        period: z.enum(CLUB_LEADERBOARD_PERIODS).default('all-time'),
+        timeZone: z.string().refine(isValidTimezone, 'Unknown timezone').optional(),
+        topicId: z.string().optional(),
+      })
+      .strict()
+      .refine((p) => !(p.topicId && p.period === 'month'), {
+        message: 'A topic ranks all time only',
+      }),
+  },
   'bet/cancel/:betId': {
     coordinated: true,
     method: 'POST',
@@ -847,8 +873,23 @@ export const API = (_apiTypeCheck = {
   'market-row-snapshots': {
     method: 'POST',
     visibility: 'undocumented',
-    returns: {} as { rows: MarketRowData[]; heldIds: string[] },
+    returns: {} as { rows: MarketRowData[]; heldIds: string[]; details: MarketRowDetails[] },
     props: z.object({ ids: z.array(z.string()).min(1).max(MARKET_LIST_PAGE_SIZE) }).strict(),
+  },
+  // Home's sections above the list: Needs you, rendered with the page, and
+  // Your line with the Get started checklist, read in the browser.
+  'home-needs-you': {
+    method: 'GET',
+    visibility: 'undocumented',
+    returns: {} as NeedsYou,
+    props: z.object({}).strict(),
+  },
+  'home-summary': {
+    method: 'GET',
+    visibility: 'undocumented',
+    returns: {} as HomeSummary,
+    // The Member's timezone, whose day and week the figures cover.
+    props: z.object({ timeZone: z.string().max(64) }).strict(),
   },
   // deprecated. use /market/:id?lite=true instead
   'market/:id/lite': {
@@ -1835,29 +1876,17 @@ export const API = (_apiTypeCheck = {
         yesPoints: { x: number; y: number }[]
         noPoints: { x: number; y: number }[]
         totalBets: number
+        /** The resolved Yes/No markets bet on (CALIBRATION_MIN_MARKETS). */
+        markets: number
+        /** Mean squared gap between the Chance bet toward and the outcome. */
+        brierScore: number | null
       }
       performanceStats: {
+        /** Betting profit, live. */
         totalProfit: number
+        /** Betting profit over the last 12 months, from the snapshot a year ago. */
         profit365: number
-        totalVolume: number
-        winRate: number
-        totalMarkets: number
-        resolvedMarkets: number
-        volatility: number
-        sharpeRatio: number
-        maxDrawdown: number
       }
-      portfolioHistory: {
-        timestamp: number
-        value: number
-        profit: number
-      }[]
-      profitByTopic: {
-        topic: string
-        profit: number
-        volume: number
-        marketCount: number
-      }[]
     },
     props: z
       .object({
@@ -1873,6 +1902,10 @@ export const API = (_apiTypeCheck = {
       comments: CommentWithTotalReplies[]
       newContracts: Contract[]
       relatedContracts: Contract[]
+      /** Markets resolved most recently first (the 'results' type). */
+      resolvedContracts: Contract[]
+      /** The text of each answer a resolved market chose, by answer id. */
+      answerTexts: { [answerId: string]: string }
       hasMore: boolean
     },
     props: z
@@ -1883,39 +1916,14 @@ export const API = (_apiTypeCheck = {
         blockedGroupSlugs: z.array(z.string()).optional(),
         blockedContractIds: z.array(z.string()).optional(),
         topicIds: z.array(z.string()).optional(),
-        types: z.array(z.enum(['bets', 'comments', 'markets', 'limit-orders'])).optional(),
+        types: z
+          .array(z.enum(['bets', 'comments', 'markets', 'limit-orders', 'results']))
+          .optional(),
         minBetAmount: z.coerce.number().optional(),
         onlyFollowedTopics: coerceBoolean.optional(),
         onlyFollowedContracts: coerceBoolean.optional(),
         onlyFollowedUsers: coerceBoolean.optional(),
         userId: z.string().optional(),
-      })
-      .strict(),
-  },
-  'get-unified-feed': {
-    method: 'GET',
-    visibility: 'undocumented',
-    returns: {} as {
-      contracts: Contract[]
-      idsToReason: { [id: string]: string }
-      // Activity data
-      activityBets: Bet[]
-      activityComments: CommentWithTotalReplies[]
-      activityNewContracts: Contract[]
-      activityRelatedContracts: Contract[]
-    },
-    props: z
-      .object({
-        userId: z.string().optional(),
-        feedLimit: z.coerce.number().gt(0).lte(50).default(3),
-        feedOffset: z.coerce.number().gte(0).default(0),
-        activityLimit: z.coerce.number().gt(0).lte(50).default(5),
-        activityOffset: z.coerce.number().gte(0).default(0),
-        ignoreContractIds: z.array(z.string()).optional(),
-        blockedUserIds: z.array(z.string()).optional(),
-        blockedGroupSlugs: z.array(z.string()).optional(),
-        blockedContractIds: z.array(z.string()).optional(),
-        minBetAmount: z.coerce.number().optional(),
       })
       .strict(),
   },
@@ -2037,6 +2045,8 @@ export const API = (_apiTypeCheck = {
     }),
     returns: {} as {
       season: number
+      /** The Club's first season: its seasons are numbered from it. */
+      firstSeason: number
       standingsPublishedAt: number | null
       startTime: number // epoch ms
       endTime: number | null // epoch ms, null if a *mystery* for clients
@@ -2590,6 +2600,22 @@ export const API = (_apiTypeCheck = {
       /** How many Members the money leaderboards rank. */
       rankedCount: number
       creatorRank: number
+    },
+    props: z.object({ userId: z.string() }).strict(),
+  },
+  'get-profile-stats': {
+    method: 'GET',
+    visibility: 'undocumented',
+    // A profile's header, the same for every viewer: live Betting profit and
+    // its rank as the leaderboard ranks it (null for a Member it doesn't
+    // rank), the listed markets they've created, and how many resolved
+    // Yes/No markets their Calibration has to go on.
+    returns: {} as {
+      bettingProfit: number
+      profitRank: number | null
+      rankedCount: number
+      marketsCreated: number
+      calibrationMarkets: number
     },
     props: z.object({ userId: z.string() }).strict(),
   },

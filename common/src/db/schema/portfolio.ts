@@ -14,6 +14,10 @@ export const userPortfolioHistory = sqliteTable(
     investmentValue: real('investment_value'),
     totalDeposits: real('total_deposits'),
     loanTotal: real('loan_total'),
+    // No longer written or read: Betting profit and Total gain are worked
+    // out live (shared/member-money). The three profit columns go in a later
+    // migration, once a Worker that ignores them serves production (see
+    // "Rolling back after a D1 migration" in dev-docs/self-hosting.md).
     profit: real('profit'),
   },
   (t) => [index('user_portfolio_history_user_ts').on(t.userId, t.ts)]

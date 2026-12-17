@@ -1,13 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-import { openMoreMenu } from './navigation'
+import { openAvatarMenu } from './navigation'
 import { join, signIn } from './ui-members'
 
 const searchEndpoint = (url: URL) => url.pathname === '/api/search-markets-full'
 // Followed topics' first page, with the Topics it was read from.
 const followedEndpoint = (url: URL) => url.pathname === '/api/search-followed-markets'
-const snapshotEndpoint = (url: URL) =>
-  url.pathname === '/api/get-daily-changed-metrics-and-contracts'
 
 async function createMarket(page: Page, question: string, groupIds?: string[]) {
   const response = await page.request.post('/api/v0/market', {
@@ -68,7 +66,7 @@ test('onboards and edits profiles with only a username', async ({ page }) => {
   await expect(page.getByText('Profile updated.')).toBeVisible()
 })
 
-test('keeps Live and Leaderboards in sync with the topic URL', async ({ page }) => {
+test('keeps the Leaderboard in sync with the topic URL', async ({ page }) => {
   await signIn(page, 'topic-urls')
   await join(page, 'topic-urls')
   const slowTopic = latch()
@@ -87,8 +85,14 @@ test('keeps Live and Leaderboards in sync with the topic URL', async ({ page }) 
     const pending = page.waitForRequest((request) =>
       new URL(request.url()).pathname.endsWith('/group/slow')
     )
-    await page.goto('/live?topic=slow&extra=a&extra=b#activity')
+    await page.goto('/club/leaderboard?topic=slow&extra=a&extra=b#ranks')
     await pending
+    const ranks = page.waitForRequest((request) => {
+      const url = new URL(request.url())
+      return (
+        url.pathname === '/api/club-leaderboard' && url.searchParams.get('topicId') === 'fast-id'
+      )
+    })
     await page.evaluate(async () => {
       const { next } = window as Window & {
         next?: {
@@ -102,35 +106,32 @@ test('keeps Live and Leaderboards in sync with the topic URL', async ({ page }) 
         }
       }
       if (!next) throw new Error('Next.js Pages Router did not start')
-      await next.router.replace('/live?topic=fast&extra=a&extra=b#activity', undefined, {
+      await next.router.replace('/club/leaderboard?topic=fast&extra=a&extra=b#ranks', undefined, {
         shallow: true,
         scroll: false,
       })
     })
-    await expect(page.getByText('Fast topic activity feed')).toBeVisible()
+    await expect(page.getByText('on Fast topic markets.', { exact: false })).toBeVisible()
+    await ranks
     const finished = page.waitForResponse((response) =>
       new URL(response.url()).pathname.endsWith('/group/slow')
     )
     slowTopic.release()
     await (await finished).finished()
-    await expect(page.getByText('Fast topic activity feed')).toBeVisible()
+    await expect(page.getByText('on Fast topic markets.', { exact: false })).toBeVisible()
 
-    await page.getByRole('button', { name: 'Clear topic filter' }).click()
+    await page.getByRole('button', { name: 'Show all topics' }).click()
     await expect(page).toHaveURL(
       (url) =>
         !url.searchParams.has('topic') &&
         url.searchParams.getAll('extra').join(',') === 'a,b' &&
-        url.hash === '#activity'
+        url.hash === '#ranks'
     )
-    await expect(page.getByText('Club activity feed')).toBeVisible()
+    await expect(page.getByText('What each member has won or lost betting.')).toBeVisible()
 
-    const ranks = page.waitForRequest((request) => {
-      const url = new URL(request.url())
-      return url.pathname === '/api/v0/leaderboard' && url.searchParams.get('groupId') === 'fast-id'
-    })
+    // The old address keeps its topic.
     await page.goto('/leaderboards?topic=fast')
-    await ranks
-    await expect(page).toHaveURL(/\/leaderboards\?topic=fast$/)
+    await expect(page).toHaveURL(/\/club\/leaderboard\?topic=fast$/)
   } finally {
     slowTopic.release()
   }
@@ -165,7 +166,8 @@ test('preserves sibling parameters and history for profile and notification cont
   await expect(page).toHaveURL(
     (url) =>
       url.pathname === `/${username}` &&
-      url.searchParams.get('tab') === 'trades' &&
+      // The old name redirects to the tab's own.
+      url.searchParams.get('tab') === 'bets' &&
       url.searchParams.get('b') === 'query navigation' &&
       url.searchParams.get('extra') === 'kept' &&
       url.hash === '#profile'
@@ -279,18 +281,14 @@ test('opens Account from a missing profile on desktop and mobile', async ({ page
     await page.setViewportSize({ width, height: 844 })
     await page.goto('/404')
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
-    const menu = await openMoreMenu(page)
-    for (const [name, href] of [
-      ['Leagues', '/leagues'],
-      ['Explore', '/explore'],
-      ['Topics', '/?t=Topics'],
-      ['Members', '/?t=Users'],
-      ['Balance & net worth', '/me?tab=summary'],
-    ]) {
-      await expect(menu.getByRole('link', { name, exact: true })).toHaveAttribute('href', href)
+    if (width > 1024) {
+      const menu = await openAvatarMenu(page)
+      await menu.getByRole('menuitem', { name: 'Settings', exact: true }).click()
+      await expect(menu).toHaveCount(0)
+    } else {
+      // A phone reaches Settings from the footer.
+      await page.getByRole('contentinfo').getByRole('link', { name: 'Settings' }).click()
     }
-    await menu.getByRole('link', { name: 'Settings', exact: true }).click()
-    await expect(menu).toHaveCount(0)
     await expect(page).toHaveURL(/\/settings$/)
     await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
@@ -301,8 +299,8 @@ test('opens Account from a missing profile on desktop and mobile', async ({ page
   await expect(page.locator('html')).toHaveClass(/\bdark\b/)
   await page.reload()
   await expect(theme).toHaveValue('dark')
-  await page.getByRole('main').getByRole('link', { name: 'Explore' }).click()
-  await expect(page).toHaveURL(/\/explore$/)
+  // Settings has no Explore link: Markets and the Club are in the nav.
+  await expect(page.getByRole('main').getByRole('link', { name: 'Explore' })).toHaveCount(0)
 })
 
 async function watchNavigationAnimation(link: Locator) {
@@ -374,7 +372,11 @@ test('keeps navigation mounted and animating during desktop and mobile tab switc
   expect(sidebarBox.x + sidebarBox.width).toBeCloseTo(mainBox.x, 1)
   await expect(home).toHaveAttribute('aria-current', 'page')
   await expect(notifications.locator('[data-nav-icon="bell"]')).toBeVisible()
-  await expect(sidebar.getByRole('button', { name: 'More', exact: true })).toBeVisible()
+  await expect(sidebar.getByRole('link', { name: 'Club', exact: true })).toHaveAttribute(
+    'href',
+    '/club'
+  )
+  await expect(sidebar.locator('button[data-avatar-menu]')).toBeVisible()
   await home.hover()
   await home.focus()
   expect(await activeAnimations(homeIcon)).toBe(0)
@@ -405,19 +407,17 @@ test('keeps navigation mounted and animating during desktop and mobile tab switc
     await mobile.goto('/')
     const bar = mobile.getByRole('navigation', { name: 'Bottom navigation' })
     const newBet = bar.getByRole('link', { name: 'Create', exact: true })
-    const more = bar.getByRole('button', { name: 'More', exact: true })
-    const menuIcon = mobile.locator(
-      'nav[aria-label="Bottom navigation"] [data-nav-icon="hamburger-menu"]'
-    )
-    const drawer = mobile.getByRole('dialog', { name: 'More menu' })
+    const club = bar.getByRole('link', { name: 'Club', exact: true })
+    const avatar = mobile.locator('header button[data-avatar-menu]')
+    const drawer = mobile.getByRole('menu')
     const mobileHome = bar.getByRole('link', { name: 'Markets', exact: true })
     const myBets = bar.getByRole('link', { name: 'My bets', exact: true })
     const inbox = bar.getByRole('link', { name: /Inbox/ })
-    await expect(more).toBeVisible()
+    await expect(club).toBeVisible()
     const bounds = (await bar.boundingBox())!
     expect(bounds.height).toBe(64)
     expect(bounds.y + bounds.height).toBe(844)
-    for (const [i, control] of [mobileHome, myBets, newBet, inbox, more].entries()) {
+    for (const [i, control] of [mobileHome, myBets, newBet, club, inbox].entries()) {
       const box = (await control.boundingBox())!
       expect(box.x + box.width / 2).toBeCloseTo((i + 0.5) * 64, 1)
       expect(box.height).toBeGreaterThanOrEqual(44)
@@ -425,20 +425,20 @@ test('keeps navigation mounted and animating during desktop and mobile tab switc
     }
     await expect(newBet.locator('[data-nav-icon="plus-circled"]')).toBeVisible()
 
-    await more.tap()
+    await avatar.tap()
     await expect(drawer).toBeVisible()
-    await expect(drawer.getByRole('heading', { name: 'More menu' })).toBeVisible()
-    await expect.poll(() => activeAnimations(menuIcon)).toBeGreaterThan(0)
+    await expect(drawer.getByRole('menuitem', { name: 'Settings' })).toBeVisible()
+    await expect.poll(() => activeAnimations(avatar)).toBeGreaterThan(0)
     await mobile.keyboard.press('Escape')
     await expect(drawer).toHaveCount(0)
-    await expect(more).toBeFocused()
+    await expect(avatar).toBeFocused()
 
     const frames = await watchBottomBar(bar)
     const newBetAnimation = await watchNavigationAnimation(newBet)
     await newBet.tap()
     await expect(mobile).toHaveURL(/\/create$/)
     await expect(mobile.getByPlaceholder("What's your question?")).toBeFocused()
-    await expect(more).toBeVisible()
+    await expect(club).toBeVisible()
     await expect.poll(() => newBetAnimation.evaluate((motion) => motion.endedOn)).toBe('/create')
 
     const tradesAnimation = await watchNavigationAnimation(myBets)
@@ -471,11 +471,10 @@ test('keeps navigation mounted and animating during desktop and mobile tab switc
     await mobile.setViewportSize({ width: 390, height: 844 })
     await mobile.goto('/')
     await expect(mobileHome).toHaveAttribute('aria-current', 'page')
-    await more.tap()
+    await avatar.tap()
     await expect(drawer).toBeVisible()
-    await expect(drawer.getByRole('heading', { name: 'More menu' })).toBeVisible()
-    expect(await activeAnimations(menuIcon)).toBe(0)
-    await drawer.getByRole('button', { name: 'Close menu' }).tap()
+    expect(await activeAnimations(avatar)).toBe(0)
+    await mobile.keyboard.press('Escape')
     await expect(drawer).toHaveCount(0)
     await newBet.tap()
     await expect(mobile).toHaveURL(/\/create$/)
@@ -496,7 +495,7 @@ test('keeps navigation mounted and animating during desktop and mobile tab switc
     const embed = mobile.frameLocator('iframe[title="Navigation embed"]')
     await expect(embed.getByRole('searchbox', { name: 'Search markets' })).toBeVisible()
     await expect(embed.getByRole('navigation', { name: 'Bottom navigation' })).toHaveCount(0)
-    await expect(embed.getByRole('button', { name: 'More', exact: true })).toHaveCount(0)
+    await expect(embed.getByRole('link', { name: 'Club', exact: true })).toHaveCount(0)
   } finally {
     await mobile.close()
   }
@@ -611,64 +610,6 @@ test('shows navigation in browsers without :has() after redirecting a non-admin'
   }
 })
 
-test('restores the owner tab by name when Questions disappears', async ({
-  page,
-  browser,
-  baseURL,
-}) => {
-  await signIn(page, 'profile')
-  const { id, username } = await join(page, 'profile')
-  const market = await createMarket(page, 'Will this profile market be unlisted?')
-  const profile = '/' + username
-  const storageKey = 'profile-tabs-' + id
-  const account = page.getByRole('tab', { name: 'Settings', exact: true })
-  const summary = page.getByRole('tab', { name: 'Summary', exact: true })
-  const questions = page.getByRole('tab', { name: 'Markets', exact: true })
-  const sidebarProfile = page
-    .getByRole('navigation', { name: 'Sidebar' })
-    .locator('a[href="' + profile + '"]')
-
-  await page.goto(profile)
-  await expect(questions).toBeVisible()
-  await page.evaluate((key) => localStorage.setItem(key, '999'), storageKey)
-  await page.goto(profile + '?tab=account')
-  await expect(account).toHaveAttribute('aria-selected', 'true')
-  await expect
-    .poll(() => page.evaluate((key) => localStorage.getItem(key), storageKey))
-    .toBe('"account"')
-
-  await page.goto('/')
-  const unlisted = await page.request.post('/api/v0/market/' + market.id + '/update', {
-    data: { visibility: 'unlisted' },
-  })
-  expect(unlisted.ok(), await unlisted.text()).toBe(true)
-  await sidebarProfile.click()
-  await expect(questions).toHaveCount(0)
-  await expect(account).toHaveAttribute('tabindex', '0')
-  await expect(
-    page.getByRole('tabpanel', { name: 'Settings' }).getByRole('button', { name: 'Sign out' })
-  ).toBeVisible()
-
-  await page.goto('/')
-  await page.evaluate((key) => localStorage.setItem(key, '999'), storageKey)
-  await page.goto(profile)
-  await expect(summary).toHaveAttribute('tabindex', '0')
-  await summary.press('End')
-  await expect(account).toBeFocused()
-  await expect(account).toHaveAttribute('aria-selected', 'true')
-
-  const viewer = await browser.newPage({ baseURL })
-  try {
-    await signIn(viewer, 'profile-viewer')
-    await join(viewer, 'profile-viewer')
-    await viewer.goto(profile + '?tab=account')
-    await expect(viewer.getByRole('tab', { name: 'Achievements' })).toBeVisible()
-    await expect(viewer.getByRole('tab', { name: 'Settings', exact: true })).toHaveCount(0)
-  } finally {
-    await viewer.close()
-  }
-})
-
 test('Browse finds new markets while open and when returning to the page', async ({
   browser,
   page,
@@ -734,7 +675,7 @@ test('Browse finds new markets while open and when returning to the page', async
     await page.goto('/?s=score&f=resolved&extra=kept#results')
     const filters = page.getByRole('dialog', { name: 'More filters' })
     await page.getByRole('button', { name: /More filters/ }).click()
-    await expect(filters.getByRole('combobox', { name: /Sort/ })).toHaveValue('score')
+    await expect(page.getByRole('combobox', { name: 'Sort by' })).toHaveValue('score')
     await expect(filters.getByRole('combobox', { name: 'Status' })).toHaveValue('resolved')
     await filters.getByRole('button', { name: 'Clear filters' }).click()
     await expect(filters).toBeHidden()
@@ -1078,101 +1019,46 @@ test('preserves Browse topic focus across delayed search results', async ({ page
   }
 })
 
-test('keeps Home balance live and reconciles the narrow net-worth display', async ({ page }) => {
+test('keeps the Balance live in the phone header, the sidebar and Home', async ({ page }) => {
   await signIn(page, 'home')
-  const { id: userId, username } = await join(page, 'home')
-  const { id: marketId } = await createMarket(page, 'Will the Home balance change after a trade?')
-  await page.route(snapshotEndpoint, (route) =>
-    route.fulfill({
-      json: {
-        balance: 965,
-        manaInvestmentValue: -0.5,
-        manaProfit: 3,
-        manaMetrics: [],
-        contracts: [],
-      },
-    })
-  )
-  await page.route('**/api/v0/get-season-info?*', (route) => route.fulfill({ json: { season: 1 } }))
-  await page.route('**/api/league-standings?*', (route) =>
-    route.fulfill({
-      json: [{ userId, season: 1, division: 1, cohort: 'test', rank: 1 }],
-    })
-  )
-  await page.route('**/api/get-predictle-markets?*', (route) =>
-    route.fulfill({ json: { puzzleNumber: 1, markets: [] } })
-  )
-  await page.route('**/api/get-predictle-result?*', (route) =>
-    route.fulfill({ json: { hasResult: false } })
-  )
-
-  await page.setViewportSize({ width: 320, height: 844 })
-  await page.goto('/')
-  const chip = page.locator('a[href="/me?tab=summary"]:visible')
-  await expect(chip).toBeVisible()
-  await chip.click()
-  await expect(page).toHaveURL('/' + username + '?tab=summary')
-  const summary = page.getByRole('tabpanel', { name: 'Summary' })
-  const balance = summary.locator('dl').filter({
-    has: page.getByText('Balance', { exact: true }),
-  })
-  const netWorth = summary.getByRole('button', { name: /Net worth/i })
-  await expect(summary.getByText('Bronze', { exact: true })).toBeVisible()
-  await expect(summary.getByText('Predictle', { exact: true })).toHaveCount(0)
-  // Whole mana: 965 and −0.5 (rounded to −1) reconcile to 964.
-  await expect(netWorth).toContainText('964')
-  await expect(netWorth).toContainText('+3')
-  await expect
-    .poll(async () => {
-      const balanceBox = await balance.boundingBox()
-      const worthBox = await netWorth.boundingBox()
-      return (
-        !!balanceBox &&
-        !!worthBox &&
-        Math.abs(balanceBox.y - worthBox.y) < 1 &&
-        balanceBox.x + balanceBox.width <= worthBox.x &&
-        worthBox.x + worthBox.width <= 320
-      )
-    })
-    .toBe(true)
-  await netWorth.click()
-  const details = page.getByRole('dialog')
-  await expect(details.getByText('Balance at last refresh')).toBeVisible()
-  await expect(details.getByText('Position value after loans')).toBeVisible()
-  await expect(details.locator('dd')).toHaveText([/965$/, /^\u2212.*1$/])
-  await expect(details.getByText(/964$/)).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(details).toBeHidden()
-
-  await page.setViewportSize({ width: 1364, height: 844 })
-  const sidebarProfile = page
-    .getByRole('navigation', { name: 'Sidebar' })
-    .locator('a[href="/' + username + '"]')
+  const { username } = await join(page, 'home')
+  const { id: marketId } = await createMarket(page, 'Will the Home balance change after a bet?')
   const formattedBalance = async () => {
     const response = await page.request.get('/api/v0/me')
     expect(response.ok()).toBe(true)
     const { balance } = await response.json()
-    return Math.floor(balance + 1e-11).toLocaleString('en-US')
+    return 'Ṁ' + Math.round(balance).toLocaleString('en-US')
   }
+
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.goto('/')
+  const header = page.locator('header a[href="/me/bets"]')
+  const line = page.getByRole('region', { name: 'Your mana' })
   const before = await formattedBalance()
-  await expect(balance.locator('dd')).toHaveText(before)
-  await expect(sidebarProfile).toContainText(before)
+  await expect(header).toContainText(before)
+  await expect(line.getByText('Net worth', { exact: true })).toBeVisible()
+  await expect(line).not.toContainText(/NaN|Infinity/)
+  // The header fits a narrow phone without pushing the page sideways.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+
+  await page.setViewportSize({ width: 1364, height: 844 })
+  const sidebar = page
+    .getByRole('navigation', { name: 'Sidebar' })
+    .locator('button[data-avatar-menu]')
+  await expect(sidebar).toContainText(username)
+  await expect(sidebar).toContainText(before)
+
   const bet = await page.request.post('/api/v0/bet', {
     data: { contractId: marketId, outcome: 'YES', amount: 10 },
   })
   expect(bet.ok(), await bet.text()).toBe(true)
   await expect.poll(formattedBalance).not.toBe(before)
   const after = await formattedBalance()
-  await expect(balance.locator('dd')).toHaveText(after)
-  await expect(sidebarProfile).toContainText(after)
+  await expect(sidebar).toContainText(after)
   await page.setViewportSize({ width: 320, height: 844 })
-  await page
-    .getByRole('navigation', { name: 'Bottom navigation' })
-    .getByRole('link', { name: 'Markets', exact: true })
-    .click()
-  await expect(chip).toContainText(after)
+  await expect(header).toContainText(after)
+  await expect(line).not.toContainText(/NaN|Infinity/)
 })
-
 test('aligns Inbox and Invitations page headers', async ({ page }) => {
   await signIn(page, 'headers')
   await join(page, 'headers')
@@ -1187,9 +1073,7 @@ test('aligns Inbox and Invitations page headers', async ({ page }) => {
       exact: true,
     })
     await expect(notifications.locator('..')).toHaveCSS('padding-top', padding)
-    const menu = await openMoreMenu(page)
-    await menu.getByRole('link', { name: 'Invitations' }).click()
-    await expect(menu).toHaveCount(0)
+    await page.goto('/me/invitations')
     const invitations = page.getByRole('heading', {
       name: 'Invitations',
       exact: true,

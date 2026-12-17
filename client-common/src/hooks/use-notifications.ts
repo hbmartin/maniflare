@@ -1,5 +1,6 @@
 import {
   CommentNotificationData,
+  isManaBonus,
   Notification,
   notification_source_types,
   NotificationGroup,
@@ -447,8 +448,9 @@ function groupGeneralNotifications(sortedNotifications: Notification[] | undefin
     sortedNotifications,
     (n) =>
       new Date(n.createdTime).toDateString() +
-      (n.reason === 'quest_payout'
-        ? 'quest_payout'
+      // A day's mana bonuses, whatever they were for, are one line.
+      (isManaBonus(n)
+        ? 'mana-bonuses'
         : n.reason === 'market_movements'
           ? 'market_movements'
           : // New markets group by their creator, as on the Following tab, never

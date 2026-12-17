@@ -1,0 +1,187 @@
+import { expect, test, type Page } from '@playwright/test'
+
+import { join, signIn } from './ui-members'
+
+const DAY = 86_400_000
+
+async function create(
+  page: Page,
+  question: string,
+  days: number,
+  answers?: Record<string, number>
+) {
+  const result = await page.request.post('/api/v0/market', {
+    data: {
+      question,
+      closeTime: Date.now() + days * DAY,
+      liquidityTier: 100,
+      ...(answers
+        ? {
+            outcomeType: 'MULTIPLE_CHOICE',
+            answers: Object.keys(answers),
+            answerProbs: Object.values(answers),
+            shouldAnswersSumToOne: true,
+            addAnswersMode: 'DISABLED',
+          }
+        : { outcomeType: 'BINARY', initialProb: 50 }),
+    },
+  })
+  expect(result.ok(), await result.text()).toBe(true)
+  const { id, url } = await result.json()
+  return { id: id as string, path: new URL(url, 'http://localhost').pathname, question }
+}
+
+async function post(page: Page, path: string, data: object) {
+  const response = await page.request.post(path, { data })
+  expect(response.ok(), await response.text()).toBe(true)
+}
+
+test('Home shows your line, what needs you and the club’s latest above the markets', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const creatorPage = await browser.newPage({ baseURL })
+  try {
+    await signIn(creatorPage, 'home-creator')
+    await join(creatorPage, 'home-creator')
+    await signIn(page, 'home-bettor')
+    await join(page, 'home-bettor')
+    const waiting = await create(creatorPage, 'Will the bake sale raise enough?', 3)
+    const settled = await create(creatorPage, 'Will the choir sing at noon?', 5)
+    const soon = await create(creatorPage, 'Will the ferry run on Sunday?', 2)
+    const unseen = await create(creatorPage, 'Will the library open late?', 10)
+    const picks = await create(creatorPage, 'Which stall sells out first?', 8, {
+      Bread: 40,
+      Jam: 30,
+      Honey: 20,
+      Cheese: 10,
+    })
+    await post(page, '/api/v0/bet', { contractId: waiting.id, outcome: 'YES', amount: 10 })
+    await post(page, '/api/v0/bet', { contractId: settled.id, outcome: 'YES', amount: 20 })
+    await post(page, '/api/v0/bet', { contractId: soon.id, outcome: 'NO', amount: 15 })
+    await post(page, '/api/v0/comment', { contractId: soon.id, markdown: 'The tide decides it' })
+    await post(creatorPage, `/api/v0/market/${waiting.id}/close`, {})
+    await post(creatorPage, `/api/v0/market/${settled.id}/resolve`, { outcome: 'YES' })
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    const rows = page.locator('li[data-market-id]')
+    const row = (market: { question: string }) => rows.filter({ hasText: market.question })
+
+    await test.step('your line and the checklist', async () => {
+      const line = page.getByRole('region', { name: 'Your mana' })
+      for (const label of ['Net worth', 'Today', 'This week']) {
+        await expect(line.getByText(label, { exact: true })).toBeVisible()
+      }
+      await expect(line.getByRole('link', { name: /^Ṁ/ })).toHaveAttribute('href', '/me/bets')
+      const checklist = page.getByRole('region', { name: 'Get started' })
+      await expect(checklist).toContainText('Place a bet, done')
+      await expect(checklist).toContainText('Create a market, to do')
+      await expect(checklist).toContainText('quest bonus')
+      await checklist.getByRole('button', { name: 'Dismiss get started' }).click()
+      await expect(checklist).toBeHidden()
+      await page.reload()
+      await expect(line.getByText('Net worth', { exact: true })).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Get started' })).toHaveCount(0)
+    })
+
+    await test.step('needs you lists your positions closing this week', async () => {
+      const needsYou = page.getByRole('region', { name: 'Needs you' })
+      await expect(needsYou.getByRole('link', { name: soon.question })).toHaveAttribute(
+        'href',
+        soon.path
+      )
+      await expect(needsYou).toContainText(/Closes in .* · You hold Ṁ\d+ NO/)
+      await expect(needsYou.getByRole('link', { name: /^Resolve/ })).toHaveCount(0)
+    })
+
+    await test.step('the club’s latest links to the rest', async () => {
+      const latest = page.getByRole('region', { name: 'Latest in the club' })
+      await expect(latest.getByRole('listitem')).toHaveCount(3)
+      await expect(latest.getByRole('link', { name: 'See all club activity' })).toHaveAttribute(
+        'href',
+        '/club'
+      )
+    })
+
+    await test.step('rows show traders’ faces, comments, positions and what’s new', async () => {
+      await expect(row(soon)).toContainText(/Latest: \S+/)
+      await expect(row(soon)).toContainText('1 comment')
+      await expect(row(soon)).toContainText(/You hold Ṁ\d+ NO · \S*Ṁ\d+/)
+      await expect(row(soon)).toContainText(/Closes in/)
+      await expect(row(unseen).locator('[data-new-to-you]')).toHaveCount(1)
+      await expect(row(unseen)).toContainText('New to you')
+      await expect(row(picks)).toContainText(/Bread\s*40%\s*Jam\s*30%\s*\+2 more/)
+      for (const item of await rows.all()) await expect(item.getByRole('link')).toHaveCount(1)
+    })
+
+    await test.step('the sort control shows the order', async () => {
+      const sort = page.getByRole('combobox', { name: 'Sort by' })
+      await expect(sort).toHaveValue('newest')
+      await expect(sort.locator('option:checked')).toHaveText('Newest')
+      await sort.selectOption('most-popular')
+      await expect(page).toHaveURL((url) => url.searchParams.get('s') === 'most-popular')
+      await expect(page.getByRole('button', { name: 'Open', exact: true })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      )
+    })
+
+    await test.step('resolved rows give the outcome, your result and the biggest winner', async () => {
+      const resolved = page.getByRole('button', { name: 'Resolved', exact: true })
+      await resolved.click()
+      await expect(resolved).toHaveAttribute('aria-pressed', 'true')
+      await expect(page).toHaveURL(
+        (url) =>
+          url.searchParams.get('f') === 'resolved' && url.searchParams.get('s') === 'resolve-date'
+      )
+      await expect(row(settled)).toContainText('YES')
+      await expect(row(settled)).toContainText(/Your result \+Ṁ\d+/)
+      await expect(row(settled)).toContainText(/Biggest winner.*\+Ṁ\d+/)
+      await expect(row(settled).locator('[data-new-to-you]')).toHaveCount(0)
+    })
+
+    await test.step('phone filters keep Apply above the bottom navigation', async () => {
+      await page.setViewportSize({ width: 390, height: 664 })
+      await page.getByRole('button', { name: 'More filters' }).click()
+      const dialog = page.getByRole('dialog', { name: 'More filters' })
+      const apply = dialog.getByRole('button', { name: 'Apply filters' })
+      await expect(apply).toBeInViewport({ ratio: 1 })
+      const bar = page.getByRole('navigation', { name: 'Bottom navigation' })
+      const applyBox = (await apply.boundingBox())!
+      expect(applyBox.y + applyBox.height).toBeLessThanOrEqual((await bar.boundingBox())!.y)
+      await expect(dialog.getByRole('combobox', { name: 'Sort by' })).toHaveCount(0)
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
+    })
+
+    await test.step('Resolve opens the resolver on the creator’s closed market', async () => {
+      await creatorPage.setViewportSize({ width: 390, height: 844 })
+      await creatorPage.goto('/')
+      const needsYou = creatorPage.getByRole('region', { name: 'Needs you' })
+      await expect(needsYou).toContainText('1 member is waiting')
+      const resolve = needsYou.getByRole('link', { name: 'Resolve ' + waiting.question })
+      await expect(resolve).toHaveAttribute('href', waiting.path + '#resolve')
+      await resolve.click()
+      await expect(creatorPage).toHaveURL(waiting.path + '#resolve')
+      await expect(creatorPage.getByText('If you know the answer, resolve')).toBeVisible()
+    })
+
+    await test.step('opening a market clears its dot', async () => {
+      // Back to the Open tab, where the unseen market is.
+      await page.goto('/')
+      await row(unseen).getByRole('link').click()
+      await expect(page).toHaveURL(unseen.path)
+      await expect(page.getByRole('heading', { level: 1, name: unseen.question })).toBeVisible()
+      await expect
+        .poll(async () => {
+          await page.goto('/')
+          return row(unseen).locator('[data-new-to-you]').count()
+        })
+        .toBe(0)
+    })
+  } finally {
+    await creatorPage.close()
+  }
+})

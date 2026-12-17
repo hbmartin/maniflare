@@ -3,6 +3,7 @@ import Link from 'next/link'
 
 import { formatMoney } from 'common/util/format'
 import { useUser } from 'web/hooks/use-user'
+import { AvatarMenu } from './avatar-menu'
 import { ManifoldLogo } from './manifold-logo'
 
 export function MobileClubHeader(props: { className?: string }) {
@@ -16,16 +17,19 @@ export function MobileClubHeader(props: { className?: string }) {
     >
       <ManifoldLogo />
       {user && (
-        <Link
-          href="/me?tab=summary"
-          prefetch={false}
-          className="text-primary-700 flex h-11 max-w-[50%] shrink-0 items-center text-sm font-bold tabular-nums"
-        >
-          <span className="bg-primary-50 truncate rounded-full px-3 py-1.5">
-            <span className="sr-only">Balance </span>
-            {formatMoney(user.balance)}
-          </span>
-        </Link>
+        <div className="flex min-w-0 max-w-[60%] shrink-0 items-center gap-1">
+          <Link
+            href="/me/bets"
+            prefetch={false}
+            className="text-primary-700 flex h-11 min-w-0 items-center text-sm font-bold tabular-nums"
+          >
+            <span className="bg-primary-50 truncate rounded-full px-3 py-1.5">
+              <span className="sr-only">Balance </span>
+              {formatMoney(user.balance)}
+            </span>
+          </Link>
+          <AvatarMenu user={user} layout="header" />
+        </div>
       )}
     </header>
   )

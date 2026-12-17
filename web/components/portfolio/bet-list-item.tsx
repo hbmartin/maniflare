@@ -6,7 +6,14 @@ import toast from 'react-hot-toast'
 
 import { clearAPIGetterCache } from 'client-common/hooks/use-api-getter'
 import type { Bet } from 'common/bet'
-import { formatMoney, formatMoneyChange, formatNumber, getMoneyNumber } from 'common/util/format'
+import {
+  formatChance,
+  formatMoney,
+  formatMoneyChange,
+  formatNumber,
+  getMoneyNumber,
+  MINUS,
+} from 'common/util/format'
 import { DateTime } from 'web/components/widgets/date-time'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { api } from 'web/lib/api/api'
@@ -31,7 +38,10 @@ export function BetListItem(props: {
   return (
     <li data-market-id={row.id} className="py-4 wrap-anywhere">
       <div className="text-ink-600 mb-1 flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-        <Status row={row} now={now} />
+        <span className="flex flex-wrap items-baseline gap-x-3">
+          <Status row={row} now={now} />
+          {'chance' in row && <Chance chance={row.chance} move={row.move} />}
+        </span>
         {'username' in row && <span>@{row.username}</span>}
         {row.type === 'market' && row.unlisted && <span>Unlisted</span>}
       </div>
@@ -130,6 +140,23 @@ function Status({ row, now }: { row: BetRow; now: number }) {
         </>
       ) : (
         'Open'
+      )}
+    </span>
+  )
+}
+
+/** The Chance now, and its move over the last 24 hours: "62% · +4 pts 24h". */
+function Chance({ chance, move }: { chance: number | null; move: number }) {
+  if (chance == null) return null
+  return (
+    <span className="text-ink-800 font-semibold tabular-nums">
+      {formatChance(chance)}
+      <span className="sr-only"> chance</span>
+      {move !== 0 && (
+        <span className={clsx('ml-1.5', move > 0 ? 'text-teal-700' : 'text-scarlet-700')}>
+          {move > 0 ? '+' : MINUS}
+          {Math.abs(move)} pts<span className="sr-only"> over the last</span> 24h
+        </span>
       )}
     </span>
   )

@@ -161,7 +161,30 @@ module.exports = {
       { source: '/payments', destination: '/send-mana', permanent: true },
       { source: '/me/account', destination: '/settings', permanent: true },
       { source: '/calculator', destination: '/how-it-works#simulator', permanent: true },
-      { source: '/:username/calibration', destination: '/:username/performance', permanent: true },
+      // `club` is a reserved username: /club/calibration is the Club's tab.
+      // The lookahead sees the rest of the path, so it checks for "club/".
+      {
+        source: '/:username((?!club/)[^/]+)/calibration',
+        destination: '/:username/performance',
+        permanent: true,
+      },
+      // Stage 3 Part B, the Club: one page, its tabs at /club/<tab>.
+      { source: '/explore', destination: '/club', permanent: true },
+      { source: '/feed', destination: '/club', permanent: true },
+      { source: '/live', destination: '/club', permanent: true },
+      { source: '/activity', destination: '/club', permanent: true },
+      { source: '/leaderboards', destination: '/club/leaderboard', permanent: true },
+      { source: '/club/members', destination: '/club/leaderboard', permanent: true },
+      { source: '/calibration', destination: '/club/calibration', permanent: true },
+      { source: '/leagues/:path*', destination: '/club/leagues/:path*', permanent: true },
+      {
+        source: '/',
+        has: [{ type: 'query', key: 't', value: 'Users' }],
+        destination: '/club/leaderboard',
+        permanent: true,
+      },
+      // Stage 3, Shell and Inbox: Manalinks are an Admin tool.
+      { source: '/links', destination: '/admin/manalinks', permanent: true },
       // NOTE: add any external redirects at common/envs/constants.ts and update native apps.
     ]
   },

@@ -7,9 +7,9 @@ import { NotificationsIcon } from 'web/components/notifications-icon'
 import { useUser } from 'web/hooks/use-user'
 import { goToSignIn } from 'web/lib/auth/client'
 import { track } from 'web/lib/service/analytics'
+import { AvatarMenu } from './avatar-menu'
 import { ManifoldLogo } from './manifold-logo'
 import { NavIcon, playNavAnimation, type NavIconName } from './nav-icons'
-import { ProfileSummary } from './profile-summary'
 
 type Destination = {
   name: string
@@ -26,17 +26,12 @@ const create = {
   href: '/create',
   trackingName: 'New Bet',
 } as const
+const club = { name: 'Club', icon: 'club', href: '/club' } as const
 const inbox = { name: 'Inbox', icon: 'bell', href: '/inbox' } as const
-const more = { name: 'More', icon: 'hamburger-menu' } as const
 const signIn = { name: 'Sign in', icon: 'enter' } as const
 
-export function PrimaryNavigation(props: {
-  layout: 'sidebar' | 'bottom'
-  className: string
-  open: boolean
-  setOpen: (open: boolean) => void
-}) {
-  const { layout, className, open, setOpen } = props
+export function PrimaryNavigation(props: { layout: 'sidebar' | 'bottom'; className: string }) {
+  const { layout, className } = props
   const user = useUser()
   const router = useRouter()
   const path = router.asPath.split(/[?#]/, 1)[0]
@@ -46,22 +41,23 @@ export function PrimaryNavigation(props: {
     user === null
       ? [markets, signIn]
       : user?.isBannedFromPosting
-        ? [markets, myBets, inbox, more]
-        : [markets, myBets, create, inbox, more]
+        ? [markets, myBets, club, inbox]
+        : [markets, myBets, create, club, inbox]
 
   const current =
     path === '/' || router.pathname === '/[username]/[contractSlug]'
       ? markets
       : user && path === '/' + user.username && router.query.tab === 'trades'
         ? myBets
-        : items.find((item) => 'href' in item && item.href === path)
+        : path.startsWith('/club/')
+          ? club
+          : items.find((item) => 'href' in item && item.href === path)
 
   const activate = (event: MouseEvent<HTMLElement>, destination: Destination) => {
     playNavAnimation(event)
     void track(
       (desktop ? 'sidebar: ' : 'navbar: ') + (destination.trackingName ?? destination.name)
     )
-    if (destination === more) setOpen(true)
     if (destination === signIn) goToSignIn()
   }
 
@@ -80,10 +76,13 @@ export function PrimaryNavigation(props: {
       {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics from list-style: none lists */}
       <ul
         role="list"
-        className={clsx(
-          'm-0 list-none p-0',
-          desktop ? 'space-y-1.5' : 'grid h-full auto-cols-fr grid-flow-col'
-        )}
+        className={clsx('m-0 list-none p-0', desktop ? 'space-y-1.5' : 'grid h-full')}
+        // A column per item from the start: on a slow connection the browser
+        // paints the bar before all of it has arrived, and the items it has
+        // would otherwise widen and then narrow.
+        style={
+          desktop ? undefined : { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }
+        }
       >
         {items.map((item) => {
           const pending = loading && item !== markets
@@ -104,7 +103,6 @@ export function PrimaryNavigation(props: {
                   item={item}
                   desktop={desktop}
                   active={item === current}
-                  open={open}
                   onClick={(event) => activate(event, item)}
                 />
               )}
@@ -112,7 +110,7 @@ export function PrimaryNavigation(props: {
           )
         })}
       </ul>
-      {desktop && user && <ProfileSummary user={user} className="mt-auto" />}
+      {desktop && user && <AvatarMenu user={user} layout="sidebar" className="mt-auto pt-4" />}
     </nav>
   )
 }
@@ -121,16 +119,14 @@ function NavigationControl(props: {
   item: Destination
   desktop: boolean
   active: boolean
-  open: boolean
   onClick: (event: MouseEvent<HTMLElement>) => void
 }) {
   const router = useRouter()
-  const { item, desktop, active, open, onClick } = props
+  const { item, desktop, active, onClick } = props
   const featured = item === create
-  const selected = active || (item === more && open)
   const className = clsx(
     'relative flex w-full items-center motion-safe:transition-colors',
-    selected ? 'font-bold' : 'font-semibold',
+    active ? 'font-bold' : 'font-semibold',
     desktop
       ? 'h-12 gap-3 rounded-xl px-3.5 text-[17px]'
       : 'h-full flex-col justify-center gap-1 text-[13px] leading-none focus-visible:-outline-offset-2',
@@ -139,7 +135,7 @@ function NavigationControl(props: {
           'bg-primary-500 hover:bg-primary-solid-hover text-white dark:ring-primary-600 dark:ring-1',
           active && 'ring-primary-200 ring-2 ring-offset-2 ring-offset-canvas-0',
         ]
-      : selected
+      : active
         ? [
             'text-primary-700',
             desktop
@@ -184,13 +180,7 @@ function NavigationControl(props: {
       {content}
     </Link>
   ) : (
-    <button
-      type="button"
-      aria-haspopup={item === more ? 'dialog' : undefined}
-      aria-expanded={item === more ? open : undefined}
-      className={className}
-      onClick={onClick}
-    >
+    <button type="button" className={className} onClick={onClick}>
       {content}
     </button>
   )
