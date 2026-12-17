@@ -19,11 +19,17 @@ import { join, signIn } from './ui-members'
 const DAY = 86_400_000
 const KIB = 1024
 
-// Plain rules for now. The market page's rules will gain an image, a YouTube
-// line, a Market link and a plain link once rules are plain text.
-const RULES =
-  'Resolves YES if the library’s new reading room opens to members before the deadline, as ' +
-  'posted on its noticeboard. A preview evening for volunteers does not count.'
+// The rules carry each kind of embed a lone link makes (ADR 0008), first,
+// where the clipped rules show them and they load.
+const rules = (origin: string, marketUrl: string) =>
+  [
+    'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    marketUrl,
+    'https://example.com/noticeboard',
+    `${origin}/logo.png`,
+    'Resolves YES if the library’s new reading room opens to members before the deadline, as ' +
+      'posted on its noticeboard. A preview evening for volunteers does not count.',
+  ].join('\n')
 
 type Script = { path: string; bytes: number }
 
@@ -94,23 +100,28 @@ test('a cold browser downloads no more JavaScript than the budget allows', async
 }) => {
   await signIn(page, 'budget')
   const { username } = await join(page, 'budget')
-  const created = await page.request.post('/api/v0/market', {
-    data: {
-      question: 'Will the new reading room open before spring?',
-      outcomeType: 'BINARY',
-      initialProb: 50,
-      closeTime: Date.now() + 30 * DAY,
-      liquidityTier: 100,
-      descriptionJson: JSON.stringify({
-        type: 'doc',
-        content: [{ type: 'paragraph', content: [{ type: 'text', text: RULES }] }],
-      }),
-    },
-  })
+  const createMarket = (question: string, description: string) =>
+    page.request.post('/api/v0/market', {
+      data: {
+        question,
+        outcomeType: 'BINARY',
+        initialProb: 50,
+        closeTime: Date.now() + 30 * DAY,
+        liquidityTier: 100,
+        description,
+      },
+    })
+  const linked = await createMarket('Will the shelves arrive this month?', 'By the delivery note.')
+  expect(linked.ok(), await linked.text()).toBe(true)
+  const linkedUrl = new URL((await linked.json()).url, baseURL).href
+  const created = await createMarket(
+    'Will the new reading room open before spring?',
+    rules(new URL(baseURL!).origin, linkedUrl)
+  )
   expect(created.ok(), await created.text()).toBe(true)
   const { id, url } = (await created.json()) as { id: string; url: string }
   const comment = await page.request.post('/api/v0/comment', {
-    data: { contractId: id, markdown: 'The builders were painting the shelves last week.' },
+    data: { contractId: id, content: 'The builders were painting the shelves last week.' },
   })
   expect(comment.ok(), await comment.text()).toBe(true)
   const marketPath = new URL(url, baseURL).pathname
