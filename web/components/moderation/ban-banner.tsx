@@ -148,7 +148,7 @@ export function BanBanner({ bans }: { bans: UserBan[] }) {
           <div className="border-ink-200 border-t pt-4">
             <button
               onClick={() => setShowDetailsModal(false)}
-              className="bg-primary-500 hover:bg-primary-600 w-full rounded-lg px-4 py-2 font-medium text-white transition-colors"
+              className="bg-primary-500 hover:bg-primary-solid-hover w-full rounded-lg px-4 py-2 font-medium text-white transition-colors"
             >
               Got it
             </button>

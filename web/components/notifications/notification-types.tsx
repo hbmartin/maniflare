@@ -1688,7 +1688,7 @@ function AirdropNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      icon={<GiftIcon className="text-primary-500 h-8 w-8" />}
+      icon={<GiftIcon className="text-primary-700 h-8 w-8" />}
       subtitle={<></>}
     >
       Congratulations. You just received{' '}
