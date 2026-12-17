@@ -97,6 +97,11 @@ const vars = {
     // Stage 4: the market chart (e2e/ui-chart.spec.ts).
     'ui-chart@e2e.test',
     'ui-chart-choice@e2e.test',
+    // Stage 5: motion (e2e/ui-motion.spec.ts).
+    'ui-motion-author@e2e.test',
+    'ui-motion-winner@e2e.test',
+    'ui-motion-loser@e2e.test',
+    'ui-motion-calm@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
   ANALYTICS_SQL_DISABLED: 'true',

@@ -59,6 +59,11 @@ const visitorAddresses = {
   'market-resolver': '10.0.10.3',
   'market-caller': '10.0.10.4',
   'market-latecomer': '10.0.10.5',
+  // Stage 5, motion (ui-motion.spec.ts).
+  'motion-author': '10.0.15.1',
+  'motion-winner': '10.0.15.2',
+  'motion-loser': '10.0.15.3',
+  'motion-calm': '10.0.15.4',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {
