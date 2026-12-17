@@ -216,6 +216,9 @@ async function onboard(
   await expect(page).toHaveURL(/\/onboarding/)
   await fillUntilEnabled(page, 'Username', username, 'Join')
   await page.getByRole('button', { name: 'Join' }).click()
+  // A new Member sees the welcome page once, on the way (decision Q29).
+  await expect(page).toHaveURL(/\/welcome/)
+  await page.getByRole('link', { name: 'Skip', exact: true }).click()
   await expect(page).toHaveURL(landsOn)
 }
 
@@ -703,8 +706,6 @@ test('sign in, invite, create a market, bet, and see it live', async ({
 
   // The Operator's page, open all along, shows the price the bet moved.
   await expect(operator.getByText(/^(5[1-9]|[6-9]\d)%$/).first()).toBeVisible()
-
-  await expect(member.locator('[data-celebration]')).toHaveCount(0)
 
   await test.step('the latest portfolio filter selection persists across tabs', async () => {
     await member.evaluate(() => localStorage.setItem('bets-list-filter', '"closed"'))

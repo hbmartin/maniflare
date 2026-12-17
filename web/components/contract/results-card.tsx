@@ -6,9 +6,10 @@ import { Bet } from 'common/bet'
 import { Contract } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
 import { User } from 'common/user'
-import { formatMoneyChange } from 'common/util/format'
+import { formatMoney, formatMoneyChange } from 'common/util/format'
 import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
+import { WinCelebration } from 'web/components/motion/win-celebration'
 import { Row } from 'web/components/layout/row'
 import { Avatar } from 'web/components/widgets/avatar'
 import { DateTime } from 'web/components/widgets/date-time'
@@ -73,20 +74,29 @@ export function ResultsCard(props: {
 
       <div className="grid gap-4 sm:grid-cols-3">
         {user && (
-          // Stage 5 (Q34) hooks the win celebration and the kind loss
-          // message in on data-result.
-          <Col className="gap-1" data-result={result?.kind ?? 'none'}>
+          // A win celebrates, once (decision Q34); a loss gets a kind line.
+          <Col className="relative isolate gap-1" data-result={result?.kind ?? 'none'}>
+            {result?.kind === 'won' && <WinCelebration marketId={contract.id} userId={user.id} />}
             <h3 className="text-ink-600 text-sm">Your result</h3>
             {!result ? (
               <p className="text-ink-700">You didn’t bet on this market.</p>
             ) : result.kind === 'refunded' ? (
-              <p className="text-ink-900 text-lg font-semibold tabular-nums">
-                {result.paid} refunded
-              </p>
+              <p className="text-ink-900 text-lg font-semibold tabular-nums">{result.text}</p>
             ) : (
               <>
-                <p className="text-ink-900 text-lg font-semibold tabular-nums">{result.profit}</p>
+                {result.kind === 'won' ? (
+                  <p className="text-lg font-semibold text-teal-700 tabular-nums">
+                    You won {formatMoney(metric?.profit ?? 0)}
+                  </p>
+                ) : (
+                  <p className="text-ink-900 text-lg font-semibold tabular-nums">{result.profit}</p>
+                )}
                 <p className="text-ink-600 text-sm tabular-nums">Paid {result.paid}</p>
+                {result.kind === 'lost' && (
+                  <p className="text-ink-700 text-sm">
+                    Not this time. The next market is a fresh start.
+                  </p>
+                )}
               </>
             )}
             {result && metric && (

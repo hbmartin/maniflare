@@ -14,7 +14,7 @@ import { withTracking } from 'web/lib/service/analytics'
 import { Button } from '../buttons/button'
 import { ContractsTable } from '../contract/contracts-table'
 import { Input } from '../widgets/input'
-import { LoadingIndicator } from '../widgets/loading-indicator'
+import { SkeletonRows } from 'web/components/widgets/skeleton'
 import { PaginationNextPrev } from '../widgets/pagination'
 
 export const UserWatchedContractsButton = memo(function UserLikedContractsButton(props: {
@@ -133,7 +133,7 @@ function WatchedContractsTable(props: {
           )}
         />
       )}
-      {!noResults && pagination.items.length === 0 && <LoadingIndicator />}
+      {!noResults && pagination.items.length === 0 && <SkeletonRows rows={3} />}
       {noResults && (
         <div className="text-ink-500 px-2">
           No followed markets found. You can follow up to {MAX_WATCHED_MARKETS} markets.

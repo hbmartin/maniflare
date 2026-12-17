@@ -180,6 +180,15 @@ module.exports = {
       },
       // Stage 3, Shell and Inbox: Manalinks are an Admin tool.
       { source: '/links', destination: '/admin/manalinks', permanent: true },
+      // Stage 5, Admin: one Member page replaced user-info and update-user.
+      {
+        source: '/admin/user-info',
+        has: [{ type: 'query', key: 'userId', value: '(?<userId>[^/&]+)' }],
+        destination: '/admin/members/:userId',
+        permanent: true,
+      },
+      { source: '/admin/user-info', destination: '/admin/members', permanent: true },
+      { source: '/admin/update-user', destination: '/admin/members', permanent: true },
       // NOTE: add any external redirects at common/envs/constants.ts and update native apps.
     ]
   },

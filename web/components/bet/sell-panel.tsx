@@ -1,5 +1,4 @@
 import { InfoTip } from 'web/components/widgets/info-tip'
-import { celebrate } from 'web/lib/celebrate'
 import { useUnfilledBetsAndBalanceByUserId } from 'client-common/hooks/use-bets'
 import clsx from 'clsx'
 
@@ -150,7 +149,6 @@ export function SellPanel(props: {
         })
         setIsSubmitting(false)
         setWasSubmitted(true)
-        celebrate('sell')
         setAmount(undefined)
         if (onSellSuccess) onSellSuccess()
       })

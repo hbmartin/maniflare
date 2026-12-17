@@ -19,7 +19,7 @@ import {
 import { formatMoney } from 'common/util/format'
 import { useUsers } from 'web/hooks/use-users'
 import { Col } from '../layout/col'
-import { LoadingIndicator } from '../widgets/loading-indicator'
+import { SkeletonRows } from 'web/components/widgets/skeleton'
 import { Avatar } from '../widgets/avatar'
 import { UserBadge } from 'web/components/user/profile-username'
 import { UserHovercard } from '../user/user-hovercard'
@@ -48,7 +48,7 @@ export const CohortTable = (props: {
   } = props
   const sortedRows = sortBy(rows, (row) => row.rank)
   const users = useUsers(sortedRows.map((row) => row.user_id))
-  if (!users || users.length !== sortedRows.length) return <LoadingIndicator />
+  if (!users || users.length !== sortedRows.length) return <SkeletonRows rows={5} />
 
   const division = sortedRows[0].division
   const nextDivision = division + 1

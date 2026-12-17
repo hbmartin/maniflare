@@ -1,7 +1,6 @@
 import { ChevronUpDownIcon } from '@heroicons/react/20/solid'
 import { ArrowUpOnSquareIcon } from '@heroicons/react/24/outline'
 import { InfoTip } from 'web/components/widgets/info-tip'
-import { celebrate } from 'web/lib/celebrate'
 import { useEvent } from 'client-common/hooks/use-event'
 import { getLimitBetReturns, MultiBetProps } from 'client-common/lib/bet'
 import clsx from 'clsx'
@@ -285,7 +284,6 @@ export default function LimitOrderPanel(props: {
       )
       const remaining = Math.max(0, amount - bet.amount)
       const immediate = expiresMillisAfter === 1
-      if (bet.amount > 0 || !immediate) celebrate('order')
       toast.success(
         `Filled ${formatMoney(bet.amount)} of ${formatMoney(amount)}.` +
           (remaining > 0.01

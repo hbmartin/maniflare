@@ -5,7 +5,7 @@ import { groupConsecutive } from 'common/util/array'
 import Link from 'next/link'
 import { useCallback, useState } from 'react'
 import { getCommentLink } from 'web/components/feed/copy-link-date-time'
-import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
+import { SkeletonRows } from 'web/components/widgets/skeleton'
 import { linkClass } from 'web/components/widgets/site-link'
 import { UserLink } from 'web/components/widgets/user-link'
 import { useDebouncedEffect } from 'web/hooks/use-debounced-effect'
@@ -85,7 +85,7 @@ function UserCommentsListContent(props: { user: User; searchTerm: string }) {
     if (pagination.isComplete) {
       return <p className="text-ink-500 mt-4">No comments yet</p>
     } else {
-      return <LoadingIndicator className="mt-4" />
+      return <SkeletonRows rows={3} className="mt-4" />
     }
   }
 

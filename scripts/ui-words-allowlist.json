@@ -59,7 +59,7 @@
     "web/pages/club/leagues/[[...leagueSlugs]].tsx": {
       "prize": "League prizes: GLOSSARY.md's League definition says \"with Mana prizes\"; the Avoid on prize belongs to Bounty."
     },
-    "web/pages/how-it-works.tsx": {
+    "web/components/how-it-works/bet-simulator.tsx": {
       "profit": "\"Profit if correct\" is the figure for the one simulated bet (a single position).",
       "pool": "The simulator's Advanced section exposes Maniswap's raw AMM inputs (Yes pool, No pool, weight) and links the whitepaper; web/lib/bet-simulator.ts's validation messages use the same words."
     },

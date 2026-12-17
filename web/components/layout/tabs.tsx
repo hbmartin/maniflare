@@ -11,6 +11,7 @@ import { Carousel } from 'web/components/widgets/carousel'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { useEvent } from 'client-common/hooks/use-event'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
+import { useSlidingIndicator } from 'web/components/motion/sliding-indicator'
 
 export type Tab = {
   title: string
@@ -34,6 +35,8 @@ type TabProps = {
   // Default is to lazy render tabs as they are selected. If true, it will render all tabs at once.
   renderAllTabs?: boolean
 }
+
+const SELECTED_TAB = '[role="tab"][aria-selected="true"]'
 
 /** Arrow keys, Home and End move between tabs and select the one reached. */
 function onTabKeyDown(
@@ -73,7 +76,9 @@ export function ControlledTabs(props: TabProps & { activeIndex: number }) {
 
   const hasRenderedIndexRef = useRef(new Set<number>())
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const underline = useRef<HTMLSpanElement>(null)
   hasRenderedIndexRef.current.add(activeIndex)
+  useSlidingIndicator(underline, SELECTED_TAB, activeIndex)
 
   const focusTab = (index: number) => {
     requestAnimationFrame(() => tabRefs.current[index]?.focus())
@@ -84,7 +89,8 @@ export function ControlledTabs(props: TabProps & { activeIndex: number }) {
       <Carousel
         role="tablist"
         className={clsx('border-ink-200 border-b', className)}
-        labelsParentClassName={labelsParentClassName}
+        // Positioned, for the underline that slides between the tabs.
+        labelsParentClassName={clsx('relative', labelsParentClassName ?? 'gap-4')}
         aria-label="Tabs"
       >
         {tabs.map((tab, i) => (
@@ -142,6 +148,11 @@ export function ControlledTabs(props: TabProps & { activeIndex: number }) {
             </Col>
           </button>
         ))}
+        <span
+          ref={underline}
+          aria-hidden
+          className="motion-indicator bg-primary-600 bottom-0 h-0.5"
+        />
       </Carousel>
       {tabs
         .map((tab, i) => ({ tab, i }))

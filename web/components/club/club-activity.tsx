@@ -16,7 +16,7 @@ import { useMarketCardDetails } from 'web/components/markets/use-market-card-det
 import { MultiOutcomeLabel } from 'web/components/outcome-label'
 import { RelativeTimestamp } from 'web/components/relative-timestamp'
 import { Avatar } from 'web/components/widgets/avatar'
-import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
+import { Skeleton } from 'web/components/widgets/skeleton'
 import { Content } from 'web/components/widgets/read-content'
 import { UserLink } from 'web/components/widgets/user-link'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
@@ -52,6 +52,9 @@ export function ClubActivity(props: { topicId?: string }) {
   const [following, setFollowing] = usePersistentInMemoryState(false, `activity-following-${place}`)
   // Bumped to read the activity again from the top.
   const [reload, setReload] = useState(0)
+  // What the "N new" pill brought in, which slides in, for the request
+  // it came to.
+  const [fresh, setFresh] = useState({ requestKey: '', keys: NONE })
 
   const request = activityRequest({
     filter,
@@ -87,20 +90,47 @@ export function ClubActivity(props: { topicId?: string }) {
           filter={filter}
           following={following}
           scoped={following || !!topicId}
-          onReload={() => setReload((n) => n + 1)}
+          fresh={fresh.requestKey === requestKey ? fresh.keys : NONE}
+          onReload={(arrived) => {
+            setFresh({ requestKey, keys: arrived })
+            setReload((n) => n + 1)
+          }}
           onShowAll={() => {
             setFilter('all')
             setFollowing(false)
           }}
         />
       ) : (
-        <LoadingIndicator />
+        <ActivitySkeleton groups={3} />
       )}
     </div>
   )
 }
 
 const NONE: string[] = []
+
+/** The activity while it loads, in its shape: a market and its lines. */
+function ActivitySkeleton(props: { groups: number }) {
+  return (
+    <div role="status" className="flex flex-col gap-3">
+      <span className="sr-only">Loading…</span>
+      {Array.from({ length: props.groups }, (_, i) => (
+        <div
+          key={i}
+          className="bg-canvas-0 border-ink-200 flex flex-col gap-3 rounded-xl border p-3 sm:px-4"
+        >
+          <Skeleton className="h-4 w-3/5 rounded-sm" />
+          {[0, 1].map((line) => (
+            <div key={line} className="flex items-center gap-2 py-1">
+              <Skeleton className="h-6 w-6 shrink-0 rounded-full" />
+              <Skeleton className={clsx('h-3.5 rounded-sm', line ? 'w-1/2' : 'w-2/3')} />
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+}
 
 function FilterPill(props: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   const { on, onClick, children } = props
@@ -129,10 +159,12 @@ function ActivityResults(props: {
   following: boolean
   /** Only markets already listed can gain items (following, or a topic). */
   scoped: boolean
-  onReload: () => void
+  /** The items the "N new" pill brought in, which slide in. */
+  fresh: string[]
+  onReload: (arrived: string[]) => void
   onShowAll: () => void
 }) {
-  const { request, filter, following, scoped, onReload, onShowAll } = props
+  const { request, filter, following, scoped, fresh, onReload, onShowAll } = props
   const user = useUser()
   const [offset, setOffset] = useState(0)
   const [attempt, setAttempt] = useState(0)
@@ -185,14 +217,14 @@ function ActivityResults(props: {
       })
       if (keys.length === 0) return
       const shown = new Set(items.map((i) => i.key))
-      const fresh = keys.filter((k) => !shown.has(k))
-      if (fresh.length) setPending((prev) => [...prev, ...fresh.filter((k) => !prev.includes(k))])
+      const unseen = keys.filter((k) => !shown.has(k))
+      if (unseen.length) setPending((prev) => [...prev, ...unseen.filter((k) => !prev.includes(k))])
     },
   })
 
   const showNew = () => {
     top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-    onReload()
+    onReload(pending)
   }
 
   return (
@@ -205,7 +237,7 @@ function ActivityResults(props: {
           <button
             type="button"
             onClick={showNew}
-            className="bg-primary-500 hover:bg-primary-solid-hover min-h-11 rounded-full px-4 text-sm font-semibold text-white shadow-md"
+            className="motion-arrive bg-primary-500 hover:bg-primary-solid-hover min-h-11 rounded-full px-4 text-sm font-semibold text-white shadow-md"
           >
             {pending.length} new
           </button>
@@ -228,13 +260,14 @@ function ActivityResults(props: {
               items={items}
               answerTexts={page?.answerTexts ?? NO_TEXTS}
               details={results.get(contract.id)}
+              fresh={fresh}
             />
           ))}
         </ul>
       )}
 
       {loading ? (
-        <LoadingIndicator />
+        <ActivitySkeleton groups={page ? 1 : 3} />
       ) : error ? (
         <div role="alert" className="text-center">
           Couldn’t load activity.{' '}
@@ -312,14 +345,25 @@ const MarketActivity = memo(function MarketActivity(props: {
   items: ActivityItem[]
   answerTexts: Record<string, string>
   details: MarketRowDetails | undefined
+  fresh: string[]
 }) {
-  const { contract, items, answerTexts, details } = props
+  const { contract, items, answerTexts, details, fresh } = props
+  // New items slide in: a market that's new to the list all at once.
+  const allFresh = items.every((item) => fresh.includes(item.key))
   return (
-    <li className="bg-canvas-0 border-ink-200 flex flex-col gap-2 rounded-xl border p-3 sm:px-4">
+    <li
+      className={clsx(
+        'bg-canvas-0 border-ink-200 flex flex-col gap-2 rounded-xl border p-3 sm:px-4',
+        allFresh && 'motion-arrive'
+      )}
+    >
       <ContractMention contract={contract} trackingLocation="club activity" />
       <ul className="flex flex-col gap-1">
         {items.map((item) => (
-          <li key={item.key}>
+          <li
+            key={item.key}
+            className={clsx(!allFresh && fresh.includes(item.key) && 'motion-arrive')}
+          >
             {item.kind === 'bet' ? (
               <FeedBet
                 className="border-none px-0! py-1!"

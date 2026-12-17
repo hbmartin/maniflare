@@ -1,0 +1,17 @@
+/* The welcome page's backdrop: the Club's accent glow (GlowBackdrop, its
+   first child) over the canvas. The wrapper isolates the glow behind the
+   page. */
+.backdrop {
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  background-color: rgb(var(--color-canvas-50));
+}
+
+/* The Skip button floats at the top right, clear of a phone's notch. */
+.skip {
+  position: fixed;
+  z-index: 30;
+  top: calc(env(safe-area-inset-top, 0px) + 1rem);
+  right: calc(env(safe-area-inset-right, 0px) + 1rem);
+}

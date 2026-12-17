@@ -29,6 +29,14 @@ How martins.club writes what Members read. The words themselves are defined in `
 - No exclamation marks in interface text.
 - An empty state says why it is empty and gives one next step. "Clear your filters" appears only when filters are set.
 
+## Motion
+
+- Motion marks a change a Member made or is watching: the **Chance** rolls to its new value, the **Balance** counts, the Bet buttons press in, a new **Position** card slides in, a tab's underline slides. It never delays content: a chart shows its data at once, with no draw-in.
+- Keyframes live in `web/components/motion/motion.css`. They animate `transform` and `opacity` only, sit under `prefers-reduced-motion: no-preference` (with reduced motion everything is instant), and stay under 5 KB in all. No JavaScript animation library.
+- Confetti is for a win, once, and nowhere else.
+- Shaders are for celebration and ambience only (a win, the welcome page): written by hand, loaded after the page, paused off-screen or in a hidden tab, with a still background without WebGL or with reduced motion.
+- Loading content shows a shimmer in its own shape, not a spinner.
+
 ## Speed
 
 The budgets, for a mid-range phone on 4G:
@@ -36,5 +44,6 @@ The budgets, for a mid-range phone on 4G:
 - Home's first visit downloads at most 320 KiB of JavaScript, gzipped. Any other route adds at most 120 KiB to the code every page shares.
 - A page's server data (its props) is at most 100 KiB.
 - Largest contentful paint 2.5 s at most, interaction delay 200 ms, layout shift 0.1. A warm request for `/` gets its first byte within 600 ms.
+- What a page shows comes with the page, so nothing moves when it hydrates. Something only the browser knows, such as a note a Member dismissed, is kept in a cookie the server reads, not local storage. Something placed by measuring, such as a More button, takes no room of its own.
 
 `pnpm check:client-budget`, after `pnpm build`, measures the JavaScript and fails a route over its ceiling. The ceilings in `scripts/check-client-budget.mjs` come down as the work lands, until they reach the budgets; lower one when a change makes room, and never raise one to make a change fit. Each stage's pull request records a Lighthouse run (mobile) of Home and a market page.

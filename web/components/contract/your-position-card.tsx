@@ -73,7 +73,13 @@ export function YourPositionCard(props: {
   const lines = getPositionLines(contract, metrics)
   const otherKindHeld = !hasPositionLines(contract) && !!summary?.hasShares
   const held = lines.length > 0 || otherKindHeld
-  if (!held && !myOrders.length) return null
+  const shown = held || myOrders.length > 0
+  // Seen empty since the page opened: the card slides in when it first
+  // shows, after a first bet, rather than with the page (decision Q34).
+  const [wasEmpty, setWasEmpty] = useState(false)
+  const loaded = metrics !== undefined && (unfilledBets !== undefined || !(isCpmm1 || isMulti))
+  if (loaded && !shown && !wasEmpty) setWasEmpty(true)
+  if (!shown) return null
 
   const bannedCreator = !!contract.creatorBannedFromBetting && user.id === contract.creatorId
   const canSell = !bannedCreator && tradingAllowed(contract)
@@ -83,7 +89,10 @@ export function YourPositionCard(props: {
   return (
     <section
       aria-labelledby={headingId}
-      className="border-ink-200 bg-canvas-0 flex flex-col gap-4 rounded-xl border p-4"
+      className={clsx(
+        'border-ink-200 bg-canvas-0 flex flex-col gap-4 rounded-xl border p-4',
+        wasEmpty && 'motion-arrive'
+      )}
     >
       <h2 id={headingId} className="text-ink-900 text-base font-semibold">
         Your position

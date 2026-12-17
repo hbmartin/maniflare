@@ -1,10 +1,14 @@
-import { CheckCircleIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
+import { uniq } from 'lodash'
 import Link from 'next/link'
+import { useEffect, useState } from 'react'
 
 import { QUEST_DETAILS } from 'common/quest'
 import { formatMoney } from 'common/util/format'
 import { SECTION_HEADING_CLASS } from 'web/components/layout/section-heading'
+import { DrawnCheck } from 'web/components/motion/drawn-check'
+import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
+import { useUser } from 'web/hooks/use-user'
 import type { Step, StepKey } from './get-started-steps'
 
 const STEPS: Record<StepKey, { title: string; hint: string; href?: string }> = {
@@ -27,6 +31,7 @@ const STEPS: Record<StepKey, { title: string; hint: string; href?: string }> = {
 export function GetStarted(props: { steps: Step[]; onDismiss: () => void }) {
   const { steps, onDismiss } = props
   const done = steps.filter((step) => step.done).length
+  const fresh = useFreshChecks(steps)
   return (
     <section
       aria-labelledby="get-started-title"
@@ -54,7 +59,7 @@ export function GetStarted(props: { steps: Step[]; onDismiss: () => void }) {
           return (
             <li key={key} className="flex items-start gap-2.5 py-1.5">
               {done ? (
-                <CheckCircleIcon aria-hidden className="text-primary-500 mt-0.5 h-5 w-5 shrink-0" />
+                <DrawnCheck fresh={fresh(key)} className="mt-0.5 h-5 w-5 shrink-0" />
               ) : (
                 <span
                   aria-hidden
@@ -90,4 +95,37 @@ export function GetStarted(props: { steps: Step[]; onDismiss: () => void }) {
       </ol>
     </section>
   )
+}
+
+const NO_STEPS: StepKey[] = []
+
+/**
+ * Which done steps are fresh: done since this browser last showed the
+ * list, so their checks draw themselves (decision Q34). Each shows fresh
+ * once.
+ */
+function useFreshChecks(steps: Step[]) {
+  const user = useUser()
+  const [checked, setChecked, ready] = usePersistentLocalState<StepKey[] | undefined>(
+    undefined,
+    'get-started-checked-' + user?.id
+  )
+  // The checks shown before, as the list first found them.
+  const [before, setBefore] = useState(ready ? (checked ?? NO_STEPS) : undefined)
+  if (ready && before === undefined) setBefore(checked ?? NO_STEPS)
+
+  const doneKeys = steps
+    .filter((step) => step.done)
+    .map((step) => step.key)
+    .join(',')
+  useEffect(() => {
+    if (!ready || !doneKeys) return
+    const done = doneKeys.split(',') as StepKey[]
+    setChecked((previous) => {
+      const all = uniq([...(previous ?? NO_STEPS), ...done])
+      return all.length === previous?.length ? previous : all
+    })
+  }, [ready, doneKeys, setChecked])
+
+  return (key: StepKey) => !!before && !before.includes(key)
 }

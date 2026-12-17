@@ -70,6 +70,7 @@ import {
 import type { MarketRowData, MarketRowDetails } from './market-row'
 import type { MarketPageDetails } from './market-page'
 import type { HomeSummary, NeedsYou } from '../home'
+import type { Welcome } from '../welcome'
 import {
   FullMarket,
   createMarketProps,
@@ -91,6 +92,7 @@ import type { GroupMember } from 'common/group-member'
 import { MarketProbsHistory, PROBS_HISTORY_MIN_STEP_MS } from 'common/market-probs-history'
 import { DAY_MS, YEAR_MS } from 'common/util/time'
 import {
+  type AdminMemberInvitation,
   ANALYTICS_PERIODS,
   type AnalyticsReport,
   type InstanceStats,
@@ -163,6 +165,7 @@ export const API = (_apiTypeCheck = {
       })
       .strict(),
     returns: {} as {
+      user: FullUser
       /** The email on the User's profile (private user data). */
       email?: string
       oldEmail?: string
@@ -171,6 +174,8 @@ export const API = (_apiTypeCheck = {
       role: UserRole | null
       /** When the User was Deactivated, if they are. */
       deactivatedTime: number | null
+      /** The Invitation they joined on; null for Users from before Invitations. */
+      invitation: AdminMemberInvitation | null
     },
   },
   'admin-search-users-by-email': {
@@ -891,6 +896,14 @@ export const API = (_apiTypeCheck = {
     returns: {} as HomeSummary,
     // The Member's timezone, whose day and week the figures cover.
     props: z.object({ timeZone: z.string().max(64) }).strict(),
+  },
+  // The welcome page's figures: the Member's starting Mana and the busiest
+  // open yes-or-no Market (decision Q29).
+  welcome: {
+    method: 'GET',
+    visibility: 'undocumented',
+    returns: {} as Welcome,
+    props: z.object({}).strict(),
   },
   // deprecated. use /market/:id?lite=true instead
   'market/:id/lite': {
@@ -1718,6 +1731,8 @@ export const API = (_apiTypeCheck = {
         after: z.coerce.number().optional(),
         toId: z.string().optional(),
         fromId: z.string().optional(),
+        // Either side: what the User paid or received.
+        userId: z.string().optional(),
         category: z.string().optional(),
         ignoreCategories: z.array(z.string()).optional(),
       })

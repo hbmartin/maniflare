@@ -12,7 +12,7 @@ import { FeedComment } from '../comments/comment'
 import { useIsAuthorized } from 'web/hooks/use-user'
 import { ContractMention } from '../contract/contract-mention'
 import { LoadMoreUntilNotVisible } from 'web/components/widgets/visibility-observer'
-import { LoadingIndicator } from '../widgets/loading-indicator'
+import { SkeletonRows } from 'web/components/widgets/skeleton'
 
 export function LeagueFeed(props: { season: number; cohort: string }) {
   const { season, cohort } = props
@@ -25,7 +25,7 @@ export function LeagueFeed(props: { season: number; cohort: string }) {
     .reverse()
     .slice(0, maxItems)
 
-  if (loading) return <LoadingIndicator />
+  if (loading) return <SkeletonRows rows={3} />
 
   return (
     <Col>

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { codesSentTo, nextCode } from './codes'
+import { hydrated } from './hydration'
 
 // Stage 4, design system: the accent, the Yes/No pair and the mana note.
 // Its Members sign in from 10.0.7.x so their sign-in limits are their own.
@@ -83,15 +84,6 @@ test('Yes and No bet buttons have equal weight, in teal and rose', async ({ page
   expect(yes.background).toBe('rgb(15, 118, 110)') // teal-700
   expect(no.background).toBe('rgb(190, 18, 60)') // rose-700
 })
-
-// React marks the elements it has hydrated; until then a note that only
-// shows after hydration can't have shown yet.
-const hydrated = (page: Page) =>
-  page.waitForFunction(() =>
-    Object.keys(document.getElementById('main-content') ?? {}).some((key) =>
-      key.startsWith('__reactFiber')
-    )
-  )
 
 test('the note that Ṁ is play money shows once', async ({ page }) => {
   // A Member of its own: each test starts with empty storage.

@@ -11,7 +11,6 @@ import { useEffect, useId, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 
 import { InfoTip } from 'web/components/widgets/info-tip'
-import { celebrate } from 'web/lib/celebrate'
 import { useContractBets, useUnfilledBetsAndBalanceByUserId } from 'client-common/hooks/use-bets'
 import { useEvent } from 'client-common/hooks/use-event'
 import { getLimitBetReturns, MultiBetProps } from 'client-common/lib/bet'
@@ -350,7 +349,6 @@ export const BuyPanelBody = (
     if (!Number.isFinite(bet.amount) || bet.amount <= 0 || recordedBetIds.current.has(bet.id))
       return
     recordedBetIds.current.add(bet.id)
-    if (betType === 'Market') celebrate('bet')
     if (isMarketPageBet && isNextMarketPromptLocation(location)) {
       setLastPageBet({
         contractId: contract.id,

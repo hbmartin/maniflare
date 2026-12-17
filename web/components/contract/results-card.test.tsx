@@ -59,7 +59,7 @@ test('the outcome, the first caller with the Chance then, the biggest winner and
   assert.match(html, /<figure>chart<\/figure>/)
 })
 
-test("the Member's own result, marked for the celebration to hook in", () => {
+test("the Member's own result: a win says so, a loss gets a kind line", () => {
   const won = render({
     answerId: null,
     totalAmountInvested: 20,
@@ -67,7 +67,18 @@ test("the Member's own result, marked for the celebration to hook in", () => {
     payout: 36,
   } as ContractMetric)
   assert.match(won, /data-result="won"/)
-  assert.match(won, /\+Ṁ16.*Paid Ṁ36/)
+  assert.match(won, /You won Ṁ16.*Paid Ṁ36/)
+  // The celebration's still tint is there from the server; its canvas only
+  // ever comes in the browser.
+  assert.doesNotMatch(won, /<canvas/)
+  const lost = render({
+    answerId: null,
+    totalAmountInvested: 20,
+    profit: -20,
+    payout: 0,
+  } as ContractMetric)
+  assert.match(lost, /data-result="lost".*−Ṁ20.*Paid Ṁ0.*Not this time/)
+  assert.doesNotMatch(lost, /You won/)
   assert.match(render(), /data-result="none".*You didn’t bet on this market/)
   // Signed out: no result at all.
   assert.doesNotMatch(render(undefined, null), /Your result/)

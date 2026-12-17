@@ -71,6 +71,7 @@ export const API_ROUTES = {
   'market-row-snapshots': { method: 'POST', public: false },
   'home-needs-you': { method: 'GET', public: false },
   'home-summary': { method: 'GET', public: false },
+  welcome: { method: 'GET', public: false },
   'market/:id/lite': { method: 'GET', public: true },
   'slug/:slug': { method: 'GET', public: true },
   market: { method: 'POST', public: true },

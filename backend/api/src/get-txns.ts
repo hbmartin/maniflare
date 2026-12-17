@@ -25,6 +25,7 @@ export const getTxnsMain = async (
     after?: number
     toId?: string
     fromId?: string
+    userId?: string
     category?: string
     ignoreCategories?: string[]
   },
@@ -37,6 +38,7 @@ export const getTxnsMain = async (
     after,
     toId,
     fromId,
+    userId,
     category,
     ignoreCategories,
   } = props
@@ -50,6 +52,7 @@ export const getTxnsMain = async (
     after && where('created_time > ${after}', { after: after }),
     toId && where('to_id = ${toId}', { toId }),
     fromId && where('from_id = ${fromId}', { fromId }),
+    userId && where('(from_id = ${userId} or to_id = ${userId})', { userId }),
     category && where('category = ${category}', { category }),
     ignoreCategories && where('category not in ($1:list)', [ignoreCategories]),
     !isAdmin(viewer) &&

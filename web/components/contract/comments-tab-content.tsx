@@ -21,7 +21,7 @@ import { Row } from 'web/components/layout/row'
 import { Button } from 'web/components/buttons/button'
 import generateFilterDropdownItems from 'web/components/search/search-dropdown-helpers'
 import DropdownMenu from 'web/components/widgets/dropdown-menu'
-import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
+import { SkeletonRows } from 'web/components/widgets/skeleton'
 import { Tooltip } from 'web/components/widgets/tooltip'
 import { VisibilityObserver } from 'web/components/widgets/visibility-observer'
 import { useCommentThreads } from 'web/hooks/use-comments'
@@ -343,9 +343,7 @@ export const CommentsTabContent = memo(function CommentsTabContent(props: {
       ))}
 
       {isLoadingHighlightedComment ? (
-        <Col className="h-32 items-center justify-center">
-          <LoadingIndicator />
-        </Col>
+        <SkeletonRows rows={3} />
       ) : (
         parentComments.map((parent) => (
           <FeedCommentThread
@@ -380,11 +378,7 @@ export const CommentsTabContent = memo(function CommentsTabContent(props: {
           className="pointer-events-none absolute bottom-0 h-[75vh]"
         />
       </div>
-      {loading && (
-        <Col className="h-32 items-center justify-center">
-          <LoadingIndicator />
-        </Col>
-      )}
+      {loading && <SkeletonRows rows={3} />}
     </Col>
   )
 })

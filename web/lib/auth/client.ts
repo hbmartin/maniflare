@@ -6,10 +6,12 @@ import {
 
 import { APIError, isOnboardingError } from 'common/api/utils'
 import {
+  afterWelcome,
   onboardingPath,
   safeNext,
   SIGN_IN_PATH,
   signInPath,
+  welcomePath,
 } from 'common/auth/auth-pages'
 import {
   AUTOMATIC_SIGN_IN_HEADER,
@@ -245,9 +247,17 @@ export function leaveSignIn(path: string) {
   go(path)
 }
 
-/** Once the invitee has a username: on to `next`. */
-export function finishOnboarding(next: unknown) {
-  go(safeNext(next))
+/**
+ * Once the invitee has a username: the welcome page, if the new Member hasn't
+ * seen it (decision Q29), on the way to `next`.
+ */
+export function finishOnboarding(next: unknown, showWelcome: boolean) {
+  go(showWelcome ? welcomePath(next) : safeNext(next))
+}
+
+/** From the welcome page, finished or skipped, on to `next`. */
+export function leaveWelcome(next: unknown) {
+  go(afterWelcome(next))
 }
 
 /** Ends the session, forgets the cached User, and goes to sign-in. */

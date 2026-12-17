@@ -88,7 +88,7 @@ export function UserSettingButton(props: { user: User }) {
                     <Button
                       color="gray-outline"
                       size="xs"
-                      onClick={() => router.push(`/admin/user-info?userId=${userId}`)}
+                      onClick={() => router.push(`/admin/members/${userId}`)}
                     >
                       <ModActionBadge admin className="mr-1" />
                       Member details

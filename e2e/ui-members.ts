@@ -59,6 +59,19 @@ const visitorAddresses = {
   'market-resolver': '10.0.10.3',
   'market-caller': '10.0.10.4',
   'market-latecomer': '10.0.10.5',
+  // Stage 5, How it works (e2e/ui-learn.spec.ts).
+  'learn-reader': '10.0.12.1',
+  'learn-bettor': '10.0.12.2',
+  'learn-simulator': '10.0.12.3',
+  // Stage 5, Create (ui-create.spec.ts).
+  'create-templates': '10.0.13.1',
+  'create-rules': '10.0.13.2',
+  'create-topics': '10.0.13.3',
+  // Stage 5, motion (ui-motion.spec.ts).
+  'motion-author': '10.0.15.1',
+  'motion-winner': '10.0.15.2',
+  'motion-loser': '10.0.15.3',
+  'motion-calm': '10.0.15.4',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {

@@ -45,15 +45,17 @@ test('onboards and edits profiles with only a username', async ({ page }) => {
   ).toHaveCount(0)
   await onboardingUsername.fill(username)
   await page.getByRole('button', { name: 'Join' }).click()
+  await expect(page).toHaveURL('/welcome')
+  await page.getByRole('link', { name: 'Skip', exact: true }).click()
   await expect(page).toHaveURL('/')
 
   await page.goto(`/${username}?tab=edit%20profile`)
   await expect(editUsername).toHaveValue(username)
   await expect(displayNameField).toHaveCount(0)
 
-  await page.goto('/admin/update-user')
-  await page.getByPlaceholder('Search by username...').fill(username)
-  await page.getByRole('button', { name: /@ui_username_only$/ }).click()
+  await page.goto('/admin/members')
+  await page.getByLabel('Find a member').fill(username)
+  await page.getByRole('link', { name: new RegExp(`^${username}\\b`) }).click()
   await expect(editUsername).toHaveValue(username)
   await expect(displayNameField).toHaveCount(0)
   const avatar = page.getByLabel('Custom avatar URL')
@@ -560,7 +562,7 @@ function withoutHas(fallback: boolean) {
   for (const sheet of Array.from(document.styleSheets)) rewrite(sheet.cssRules, sheet)
 }
 
-test('shows navigation in browsers without :has() after redirecting a non-admin', async ({
+test('shows navigation in browsers without :has() on the 404 a non-admin gets for Admin', async ({
   page: admin,
   browser,
   baseURL,
@@ -579,12 +581,11 @@ test('shows navigation in browsers without :has() after redirecting a non-admin'
     await signIn(page, 'no-has-member')
     await join(page, 'no-has-member')
     const response = await page.request.get('/admin', { maxRedirects: 0 })
-    expect(response.status()).toBe(307)
-    expect(new URL(response.headers().location, baseURL).pathname).toBe('/')
+    expect(response.status()).toBe(404)
 
     await page.setViewportSize({ width: 1364, height: 844 })
     await page.goto('/admin')
-    await expect(page).toHaveURL('/')
+    await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible()
     const sidebar = page.getByRole('navigation', { name: 'Sidebar' })
     await expect(sidebar).toBeVisible()
     await page.evaluate(withoutHas, false)
@@ -597,7 +598,7 @@ test('shows navigation in browsers without :has() after redirecting a non-admin'
 
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/admin')
-    await expect(page).toHaveURL('/')
+    await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible()
     const bar = page.getByRole('navigation', { name: 'Bottom navigation' })
     await expect(bar).toBeVisible()
     await page.evaluate(withoutHas, false)

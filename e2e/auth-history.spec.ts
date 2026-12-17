@@ -49,7 +49,6 @@ test(
       const pending = await context.newPage()
       const member = await context.newPage()
       // Headless Chromium draws all three tabs' backgrounds in software.
-      // Keep motion enabled for the sign-in and onboarding confetti checks.
       if (browserName === 'chromium')
         await Promise.all([requester, pending, member].map(withoutWebGL))
       await requester.goto('/onboarding?next=' + encodeURIComponent(DESTINATION))
@@ -109,10 +108,8 @@ test(
           await join.click()
           await expect(problem).toBeVisible()
           await expect(username).toHaveAttribute('aria-invalid', 'true')
+          await expect(member).toHaveURL(/\/onboarding/)
         }
-        await member.evaluate(() => new Promise((done) => requestAnimationFrame(done)))
-        await expect(member.getByTestId('sign-in-confetti')).toHaveCount(0)
-        await expect(member).toHaveURL(/\/onboarding/)
 
         let releaseJoin = () => {}
         const pendingJoin = new Promise<void>((resolve) => (releaseJoin = resolve))
@@ -128,12 +125,13 @@ test(
           await username.fill(paddedUsername)
           await username.press('Enter')
           await expect(join).toHaveAttribute('aria-busy', 'true')
-          await expect(member.getByTestId('sign-in-confetti')).toBeVisible()
         } finally {
           releaseJoin()
         }
+        // The welcome page, once, on the way (decision Q29).
+        await expect(member).toHaveURL('/welcome?next=' + encodeURIComponent(DESTINATION))
+        await member.getByRole('link', { name: 'Skip', exact: true }).click()
         await expect(member).toHaveURL(DESTINATION)
-        await expect(member.getByTestId('sign-in-confetti')).toHaveCount(0)
         await expect(member.getByTestId('auth-background')).toHaveCount(0)
 
         await returnToTab(requester)

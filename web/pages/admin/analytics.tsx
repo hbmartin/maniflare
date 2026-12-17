@@ -7,6 +7,8 @@ import {
   type AnalyticsPeriod,
   type AnalyticsReport,
 } from 'common/api/admin-types'
+import { adminOnly } from 'web/components/admin/admin-only'
+import { AdminPage } from 'web/components/admin/admin-page'
 import { ActivityChart } from 'web/components/admin/analytics/activity-chart'
 import { useAnalyticsReport } from 'web/components/admin/analytics/use-analytics-report'
 import { EmailsTable } from 'web/components/admin/analytics/emails-table'
@@ -15,29 +17,19 @@ import { JobsTable } from 'web/components/admin/analytics/jobs-table'
 import { RealtimeFigures } from 'web/components/admin/analytics/realtime-figures'
 import { RouteHealthTable } from 'web/components/admin/analytics/route-health-table'
 import { WebAnalyticsCard } from 'web/components/admin/analytics/web-analytics-card'
-import { Col } from 'web/components/layout/col'
-import { Page } from 'web/components/layout/page'
-import { PageHeader } from 'web/components/layout/page-header'
 import { SectionHeading } from 'web/components/layout/section-heading'
 import { Row } from 'web/components/layout/row'
-import { SEO } from 'web/components/SEO'
 import { ChoicesToggleGroup } from 'web/components/widgets/choices-toggle-group'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { Button } from 'web/components/buttons/button'
-import { useAdmin } from 'web/hooks/use-admin'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { useDisplayUserById } from 'web/hooks/use-users'
-import { withServerApi } from 'web/lib/api/server-api'
 
 // What Workers Analytics Engine recorded (ADR 0007): members' activity and
 // events, how the API, pages, scheduled jobs, emails and live updates ran.
 // `?user=<id>` narrows it to one User.
 
-export const getServerSideProps = withServerApi(async (_ctx, api) => {
-  const user = await api('me', {})
-  if (user.role !== 'admin') return { redirect: { destination: '/', permanent: false } }
-  return { props: { auth: user } }
-})
+export const getServerSideProps = adminOnly()
 
 const PERIOD_LABELS: Record<AnalyticsPeriod, string> = {
   day: 'Last day',
@@ -47,40 +39,34 @@ const PERIOD_LABELS: Record<AnalyticsPeriod, string> = {
 const PERIOD_CHOICES = Object.fromEntries(ANALYTICS_PERIODS.map((p) => [PERIOD_LABELS[p], p]))
 
 export default function AnalyticsPage() {
-  const isAdmin = useAdmin()
   const router = useRouter()
   const userId = typeof router.query.user === 'string' ? router.query.user : undefined
   const [period, setPeriod] = usePersistentInMemoryState<AnalyticsPeriod>(
     'day',
     'admin-analytics-period'
   )
-  if (!isAdmin) return null
 
   return (
-    <Page trackPageView="admin analytics page" width="wide">
-      <SEO
-        title="Analytics"
-        description="Events, API and page health, jobs, emails and live updates."
-        url="/admin/analytics"
-      />
-      <Col className="w-full gap-8 px-4 pb-8 lg:px-8">
-        <PageHeader title="Analytics" className="pb-0">
-          <ChoicesToggleGroup
-            currentChoice={period}
-            choicesMap={PERIOD_CHOICES}
-            setChoice={(choice) => setPeriod(choice as AnalyticsPeriod)}
-            ariaLabel="Period"
-          />
-        </PageHeader>
-        {userId && <MemberFilter userId={userId} />}
-        <ReportPanel
-          key={JSON.stringify([period, userId ?? null])}
-          period={period}
-          userId={userId}
+    <AdminPage
+      title="Analytics"
+      description="Events, API and page health, jobs, emails and live updates."
+      url="/admin/analytics"
+      trackPageView="admin analytics page"
+      width="wide"
+      className="gap-8"
+      actions={
+        <ChoicesToggleGroup
+          currentChoice={period}
+          choicesMap={PERIOD_CHOICES}
+          setChoice={(choice) => setPeriod(choice as AnalyticsPeriod)}
+          ariaLabel="Period"
         />
-        <WebAnalyticsCard />
-      </Col>
-    </Page>
+      }
+    >
+      {userId && <MemberFilter userId={userId} />}
+      <ReportPanel key={JSON.stringify([period, userId ?? null])} period={period} userId={userId} />
+      <WebAnalyticsCard />
+    </AdminPage>
   )
 }
 
