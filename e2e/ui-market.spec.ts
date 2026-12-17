@@ -101,8 +101,11 @@ test('the market page: your position, Follow, comments and the rules', async ({
       const card = page.getByRole('region', { name: 'Your position' })
       await expect(card).toBeVisible()
       await expect(card.getByText(/^You hold [\d.]+ YES shares\./)).toBeVisible()
+      // Each figure's term, which may hold an info button after its label.
       for (const figure of ['Value now', 'Payout if YES', 'Spent', 'Profit']) {
-        await expect(card.getByText(figure, { exact: true })).toBeVisible()
+        await expect(
+          card.getByRole('term').filter({ hasText: new RegExp(`^${figure}`) })
+        ).toBeVisible()
       }
       await expect(card).toContainText('Ṁ20')
       await expect(card.getByRole('button', { name: 'Sell' })).toBeVisible()

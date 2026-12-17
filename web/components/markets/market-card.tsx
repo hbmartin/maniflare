@@ -333,9 +333,11 @@ function MarketValue({
     const change = Math.round(100 * clampChange(probability, market.probChanges?.day ?? 0))
     return (
       <div className="flex w-[64px] shrink-0 flex-col items-center sm:w-[76px]">
-        <div className="market-chance text-primary-700 relative grid h-[62px] w-[62px] place-items-center text-[19px] font-bold tracking-tight tabular-nums sm:h-[68px] sm:w-[68px] sm:text-[21px]">
+        {/* Positioned, so it sits over the card's link: clicks go through
+            to the link. */}
+        <div className="market-chance text-primary-700 pointer-events-none relative grid h-[62px] w-[62px] place-items-center text-[19px] font-bold tracking-tight tabular-nums sm:h-[68px] sm:w-[68px] sm:text-[21px]">
           <svg
-            className="pointer-events-none absolute inset-0 h-full w-full -rotate-90"
+            className="absolute inset-0 h-full w-full -rotate-90"
             viewBox="0 0 64 64"
             aria-hidden
             fill="none"
