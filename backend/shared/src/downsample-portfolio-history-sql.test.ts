@@ -30,6 +30,8 @@ describeSqlite('portfolio history downsampling', () => {
       investment_value: 0,
       total_deposits: 100,
       loan_total: 0,
+      // Snapshots from before profit stopped being written still carry it.
+      profit: balance - 100,
     })
 
   beforeEach(() => {
@@ -52,15 +54,15 @@ describeSqlite('portfolio history downsampling', () => {
 
     await t.run(() => downsamplePortfolioHistory())
 
-    const busy = t.query<{ ts: number; balance: number }>(
-      `select ts, balance from user_portfolio_history
+    const busy = t.query<{ ts: number; balance: number; profit: number }>(
+      `select ts, balance, profit from user_portfolio_history
        where ts >= ${OLD_DAY} and ts < ${OLD_DAY + DAY_MS} order by ts`
     )
     expect(busy).toEqual([
-      { ts: OLD_DAY, balance: 102.5 },
-      { ts: OLD_DAY + 6 * HOUR_MS, balance: 108.5 },
-      { ts: OLD_DAY + 12 * HOUR_MS, balance: 114.5 },
-      { ts: OLD_DAY + 18 * HOUR_MS, balance: 120.5 },
+      { ts: OLD_DAY, balance: 102.5, profit: 2.5 },
+      { ts: OLD_DAY + 6 * HOUR_MS, balance: 108.5, profit: 8.5 },
+      { ts: OLD_DAY + 12 * HOUR_MS, balance: 114.5, profit: 14.5 },
+      { ts: OLD_DAY + 18 * HOUR_MS, balance: 120.5, profit: 20.5 },
     ])
     const count = (sql: string) => t.query<{ n: number }>(`select count(*) as n ${sql}`)[0].n
     expect(count(`from user_portfolio_history`)).toBe(4 + 3 + 10)

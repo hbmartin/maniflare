@@ -385,7 +385,7 @@ describe('users', () => {
     })
 
     it('shows portfolio history for a period, or all of it', async () => {
-      const weekly = await json<{ timestamp: number; balance: number }[]>(
+      const weekly = await json<{ timestamp: number; balance: number; profit: number }[]>(
         await apiCall(bob, 'get-user-portfolio-history', {
           userId: alice.id,
           period: 'weekly',
@@ -394,7 +394,9 @@ describe('users', () => {
       // The week's three points, after the one that stood when it began,
       // placed at its start.
       expect(weekly).toHaveLength(4)
-      expect(weekly[0]).toMatchObject({ balance: 900 })
+      // Each point carries its Betting profit, worked out from the snapshot.
+      expect(weekly[0]).toMatchObject({ balance: 900, profit: -100 })
+      expect(weekly.at(-1)).toMatchObject({ balance: 1000, profit: 0 })
       expect(weekly[0].timestamp).toBeGreaterThan(now - 8 * DAY_MS)
       expect(weekly[0].timestamp).toBeLessThan(now - 2 * DAY_MS)
       const allTime = await json<{ timestamp: number }[]>(
@@ -470,12 +472,14 @@ describe('users', () => {
       // A YES bet toward 52% on a market that resolved YES: (0.52 − 1)².
       expect(calibration.calibration.brierScore).toBeCloseTo(0.2304)
       // Betting profit now, and since the snapshot a year ago (none: all of it).
-      const { bettingProfit } = await json(
+      const { bettingProfit, balance, investmentValue, totalDeposits } = await json(
         await apiCall(bob, 'get-user-portfolio', { userId: alice.id })
       )
+      // The chart ends at the live figures the total comes from.
       expect(calibration.performanceStats).toEqual({
         totalProfit: bettingProfit,
         profit365: bettingProfit,
+        live: { timestamp: expect.any(Number), balance, investmentValue, totalDeposits },
       })
       await json(await apiCall(bob, 'get-user-calibration', { userId: 'nobody' }), 404)
     })

@@ -1913,6 +1913,13 @@ export const API = (_apiTypeCheck = {
         totalProfit: number
         /** Betting profit over the last 12 months, from the snapshot a year ago. */
         profit365: number
+        /** The live figures behind totalProfit: the chart ends at them. */
+        live: {
+          timestamp: number
+          balance: number
+          investmentValue: number
+          totalDeposits: number
+        } | null
       }
     },
     props: z
