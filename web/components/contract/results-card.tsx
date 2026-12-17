@@ -71,6 +71,7 @@ export function ResultsCard(props: {
             time={contract.resolutionTime}
             format="date"
             className="text-ink-600 self-start text-sm"
+            focusable
           />
         )}
         {outcome.answers && <p className="text-ink-700">{outcome.answers}</p>}
@@ -157,7 +158,7 @@ export function ResultsCard(props: {
             <Face face={firstCaller} />
             <p className="text-ink-700 text-sm">
               {firstCallerText(contract, firstCaller)} ·{' '}
-              <DateTime time={firstCaller.time} format="date" />
+              <DateTime time={firstCaller.time} format="date" focusable />
             </p>
           </Col>
         )}

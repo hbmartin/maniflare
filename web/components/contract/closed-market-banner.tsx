@@ -34,7 +34,7 @@ export function ClosedMarketBanner(props: {
   const isCreator = !!user && user.id === creatorId
   const closed = (
     <>
-      Closed <DateTime time={closeTime} format="date" />.
+      Closed <DateTime time={closeTime} format="date" focusable />.
     </>
   )
 

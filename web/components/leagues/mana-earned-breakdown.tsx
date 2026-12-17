@@ -110,7 +110,7 @@ export const ManaEarnedBreakdown = (props: {
 
         <p className="text-ink-500 text-xs">
           Only counts betting profit on bets placed on or after{' '}
-          <DateTime time={start.getTime()} format="date" />.
+          <DateTime time={start.getTime()} format="date" focusable />.
         </p>
 
         {contracts && contracts.length > 0 && (

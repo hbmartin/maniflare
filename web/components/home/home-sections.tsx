@@ -216,9 +216,9 @@ function useStillOpen(markets: NeedsYouMarket[]) {
   return open
 }
 
-const waiting = ({ traders }: NeedsYouMarket) =>
-  traders === 0
-    ? 'No one bet on it'
-    : traders === 1
+const waiting = ({ waiting }: NeedsYouMarket) =>
+  waiting === 0
+    ? 'No one is holding shares in it'
+    : waiting === 1
       ? '1 member is waiting'
-      : `${traders} members are waiting`
+      : `${waiting} members are waiting`

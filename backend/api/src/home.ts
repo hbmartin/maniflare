@@ -22,6 +22,7 @@ import { type BanType, getBanTypesForAction } from 'common/ban-utils'
 import { DAY_MS } from 'common/util/time'
 import { getMembersMoney } from 'shared/member-money'
 import { NOW_MS } from 'shared/db/sql'
+import { WAITING_HOLDER_CONDITION } from 'shared/supabase/contracts'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { contractColumnsToSelect, prefixedContractColumnsToSelect } from 'shared/utils'
 import type { APIHandler } from './helpers/endpoint'
@@ -49,15 +50,18 @@ export const getHomeNeedsYou: APIHandler<'home-needs-you'> = async (_, auth) => 
           then m.answer_id is not null and a.resolution_time is null
           else m.answer_id is null end
     )`
-  const [resolveRows, closingRows, answerRows, metricRows] =
-    await createSupabaseDirectClient().multi(
-      [
-        // What canBeResolved allows: not a poll, bounty or stock.
-        `select ${contractColumnsToSelect} from contracts
+  // What canBeResolved allows: not a poll, bounty or stock.
+  const toResolveIds = `select id from contracts
       where creator_id = $1 and resolution_time is null and deleted = 0
         and close_time <= $2 and mechanism != 'none' and outcome_type != 'STONK'
       order by close_time desc
-      limit ${NEEDS_YOU_LIMIT}`,
+      limit ${NEEDS_YOU_LIMIT}`
+  const [resolveRows, closingRows, answerRows, metricRows, waitingRows] =
+    await createSupabaseDirectClient().multi(
+      [
+        `select ${contractColumnsToSelect} from contracts
+      where id in (${toResolveIds})
+      order by close_time desc`,
         `select ${prefixedContractColumnsToSelect} from contracts c
       where ${closing}
       order by c.close_time
@@ -65,6 +69,14 @@ export const getHomeNeedsYou: APIHandler<'home-needs-you'> = async (_, auth) => 
         `select * from answers where contract_id in (select c.id from contracts c where ${closing})`,
         `select data, loan, margin_loan from user_contract_metrics
       where user_id = $1 and contract_id in (select c.id from contracts c where ${closing})`,
+        `select m.contract_id as id, count(distinct m.user_id) as count
+      from user_contract_metrics m
+      join contracts c on c.id = m.contract_id
+      left join answers a on a.id = m.answer_id
+      where (m.contract_id in (${toResolveIds})
+          or m.contract_id in (select c.id from contracts c where ${closing}))
+        and ${WAITING_HOLDER_CONDITION}
+      group by m.contract_id`,
       ].join(';\n'),
       [auth.uid, now, now + NEEDS_YOU_CLOSING_DAYS * DAY_MS]
     )
@@ -73,6 +85,17 @@ export const getHomeNeedsYou: APIHandler<'home-needs-you'> = async (_, auth) => 
     metricRows.map(convertContractMetric),
     (m: ContractMetric) => m.contractId
   )
+  const waiting = new Map(
+    (waitingRows as { id: string; count: number }[]).map((r) => [r.id, Number(r.count)])
+  )
+  const needsYouMarket = (c: Contract): NeedsYouMarket => ({
+    id: c.id,
+    slug: c.slug,
+    creatorUsername: c.creatorUsername,
+    question: c.question,
+    closeTime: c.closeTime ?? 0,
+    waiting: waiting.get(c.id) ?? 0,
+  })
   const toResolve = (resolveRows.map(convertContract) as Contract[]).map(needsYouMarket)
   const closingSoon = (closingRows.map(convertContract) as Contract[]).flatMap((contract) => {
     if (isMultiCpmm(contract)) (contract as CPMMMultiContract).answers = answers[contract.id] ?? []
@@ -81,15 +104,6 @@ export const getHomeNeedsYou: APIHandler<'home-needs-you'> = async (_, auth) => 
   })
   return { toResolve, closingSoon }
 }
-
-const needsYouMarket = (c: Contract): NeedsYouMarket => ({
-  id: c.id,
-  slug: c.slug,
-  creatorUsername: c.creatorUsername,
-  question: c.question,
-  closeTime: c.closeTime ?? 0,
-  traders: c.uniqueBettorCount ?? 0,
-})
 
 /**
  * Your line (Net worth, and Betting profit today and this week, in the

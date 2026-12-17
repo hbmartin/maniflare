@@ -39,17 +39,20 @@ export const getUniqueBettorIds = async (contractId: string, pg: SupabaseDirectC
 // The Members still waiting on a market's resolution: those holding shares
 // in an outcome that hasn't settled. That is the market's own Position on a
 // yes/no or numeric market, and each answer not yet resolved on a market of
-// answers, whose resolved answers have paid out.
+// answers, whose resolved answers have paid out. The condition reads the
+// metric as `m`, its market as `c` and its answer, left joined, as `a`.
+export const WAITING_HOLDER_CONDITION = `m.has_shares = 1
+    and (
+      (m.answer_id is null and c.mechanism not like 'cpmm-multi%')
+      or (m.answer_id is not null and a.resolution_time is null)
+    )`
+
 export const WAITING_HOLDERS_SQL = `
   select count(distinct m.user_id) as count
   from user_contract_metrics m
   join contracts c on c.id = m.contract_id
   left join answers a on a.id = m.answer_id
-  where m.contract_id = $1 and m.has_shares = 1
-    and (
-      (m.answer_id is null and c.mechanism not like 'cpmm-multi%')
-      or (m.answer_id is not null and a.resolution_time is null)
-    )`
+  where m.contract_id = $1 and ${WAITING_HOLDER_CONDITION}`
 
 export const getWaitingHolderCount = async (contractId: string, pg: SupabaseDirectClient) =>
   await pg.one(WAITING_HOLDERS_SQL, [contractId], (r: { count: number }) => Number(r.count))

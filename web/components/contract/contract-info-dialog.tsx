@@ -130,7 +130,7 @@ const Stats = (props: {
         <tr>
           <td>Market created</td>
           <td>
-            <DateTime time={createdTime} format="date-time" />
+            <DateTime time={createdTime} format="date-time" focusable />
           </td>
         </tr>
 
@@ -166,7 +166,7 @@ const Stats = (props: {
               ) ? (
                 'Never'
               ) : (
-                <DateTime time={closeTime} format="deadline" />
+                <DateTime time={closeTime} format="deadline" focusable />
               )}
             </td>
           </tr>
@@ -176,7 +176,7 @@ const Stats = (props: {
           <tr>
             <td>Market resolved</td>
             <td>
-              <DateTime time={resolutionTime} format="date-time" />
+              <DateTime time={resolutionTime} format="date-time" focusable />
             </td>
           </tr>
         )}

@@ -236,7 +236,7 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
           </p>
           {seasonInfo?.standingsPublishedAt != null && (
             <p className="text-ink-600 text-sm">
-              Standings updated <DateTime time={seasonInfo.standingsPublishedAt} />
+              Standings updated <DateTime time={seasonInfo.standingsPublishedAt} focusable />
             </p>
           )}
         </Col>
@@ -258,16 +258,22 @@ function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSe
               {closingPeriod ? (
                 <span className="text-ink-600 text-sm">
                   Finals — ends{' '}
-                  <DateTime time={latestEnd} format="deadline" className="font-medium" /> at the
-                  latest
+                  <DateTime time={latestEnd} format="deadline" className="font-medium" focusable />{' '}
+                  at the latest
                 </span>
               ) : seasonStatus === 'complete' ? (
                 <span className="text-ink-600 text-sm">
-                  Ended <DateTime time={seasonInfo?.endTime ?? latestEnd} format="date" />
+                  Ended <DateTime time={seasonInfo?.endTime ?? latestEnd} format="date" focusable />
                 </span>
               ) : (
                 <span className="text-ink-600 text-sm">
-                  Ends <DateTime time={countdownEnd} format="deadline" className="font-medium" />{' '}
+                  Ends{' '}
+                  <DateTime
+                    time={countdownEnd}
+                    format="deadline"
+                    className="font-medium"
+                    focusable
+                  />{' '}
                   <InfoTooltip
                     text="Then leaderboards freeze at a random time in the following 24h."
                     size="sm"
