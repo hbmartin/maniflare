@@ -17,6 +17,7 @@ import { getFeed } from '../get-feed'
 import { getLiquidityWithdrawalPreview } from '../get-liquidity-withdrawal-preview'
 import { getMarket } from '../get-market'
 import { getMarketLinksHandler } from '../get-market-links'
+import { getMarketPageDetails } from '../get-market-page-details'
 import { getMarketProb } from '../get-market-prob'
 import { getMarketProbs } from '../get-market-probs'
 import { getMarketProbsHistory } from '../get-market-probs-history'
@@ -105,6 +106,7 @@ export const marketsHandlers: Handlers = {
   'unlink-market': unlinkMarket,
   'get-market-links': getMarketLinksHandler,
   'market/:id/position-counts': getPositionCounts,
+  'market/:id/page-details': getMarketPageDetails,
   'market/:id/profit-rank': getProfitRank,
   'market/:id/versus-positions': getVersusPositions,
   'get-held-market-ids': getHeldMarketIds,
