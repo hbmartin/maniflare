@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import Link from 'next/link'
 
 import { formatMoney } from 'common/util/format'
+import { RollingNumber } from 'web/components/motion/rolling-number'
 import { useUser } from 'web/hooks/use-user'
 import { PlayMoneyNote } from 'web/components/widgets/play-money-note'
 import { AvatarMenu } from './avatar-menu'
@@ -29,7 +30,7 @@ export function MobileClubHeader() {
             >
               <span className="bg-primary-50 truncate rounded-full px-3 py-1.5">
                 <span className="sr-only">Balance </span>
-                {formatMoney(user.balance)}
+                <RollingNumber text={formatMoney(user.balance)} />
               </span>
             </Link>
             <AvatarMenu user={user} layout="header" />

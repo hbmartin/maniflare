@@ -2,22 +2,36 @@
    Every animation and transition sits under no-preference, so with reduced
    motion each change is instant. */
 
-/* A figure rolls to its new value: each digit is a column of 0 to 9. The
-   digit itself stays in the text, unseen, for copying and reading aloud. */
+/* A rolling figure: its text stays, unseen, for reading and copying; a
+   copy drawn from its data attributes rolls each digit's column over it. */
+.motion-number {
+  position: relative;
+  display: inline-block;
+  white-space: nowrap;
+  -webkit-text-fill-color: transparent;
+}
+.motion-roll {
+  position: absolute;
+  inset: 0;
+  -webkit-text-fill-color: currentColor;
+}
+.motion-roll > span::before {
+  content: attr(data-c);
+}
 .motion-digit {
   position: relative;
   display: inline-block;
   clip-path: inset(0);
-  -webkit-text-fill-color: transparent;
+}
+.motion-digit::before {
+  visibility: hidden;
 }
 .motion-digit::after {
   position: absolute;
   inset: 0 0 auto;
   content: '0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9';
-  content: '0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9' / '';
   white-space: pre;
   text-align: center;
-  -webkit-text-fill-color: currentColor;
   transform: translateY(calc(var(--d) * -10%));
 }
 

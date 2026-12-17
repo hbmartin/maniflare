@@ -4,6 +4,7 @@ import clsx from 'clsx'
 import type { User } from 'common/user'
 import { formatMoney } from 'common/util/format'
 import { MemberAvatar } from 'web/components/markets/member-avatar'
+import { RollingNumber } from 'web/components/motion/rolling-number'
 import iconStyles from './nav-icons.module.css'
 
 export type AvatarMenuLayout = 'sidebar' | 'header'
@@ -39,7 +40,7 @@ export function AvatarTrigger(props: { user: User; layout: AvatarMenuLayout }) {
         <span className="text-ink-900 block truncate font-semibold">{user.name}</span>
         <span className="text-primary-700 block truncate text-sm font-semibold tabular-nums">
           <span className="sr-only">Balance </span>
-          {formatMoney(user.balance)}
+          <RollingNumber text={formatMoney(user.balance)} />
         </span>
       </span>
       <ChevronUpDownIcon className="text-ink-500 h-5 w-5 shrink-0" aria-hidden />
