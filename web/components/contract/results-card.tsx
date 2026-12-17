@@ -81,9 +81,7 @@ export function ResultsCard(props: {
             {!result ? (
               <p className="text-ink-700">You didn’t bet on this market.</p>
             ) : result.kind === 'refunded' ? (
-              <p className="text-ink-900 text-lg font-semibold tabular-nums">
-                {result.paid} refunded
-              </p>
+              <p className="text-ink-900 text-lg font-semibold tabular-nums">{result.text}</p>
             ) : (
               <>
                 {result.kind === 'won' ? (

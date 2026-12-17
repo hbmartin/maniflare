@@ -34,7 +34,7 @@ export function marketOutcome(contract: Contract): MarketOutcome {
 
 type YourResult =
   | { kind: 'won' | 'lost' | 'even'; profit: string; paid: string }
-  | { kind: 'refunded'; paid: string }
+  | { kind: 'refunded'; text: string }
 
 /**
  * The Member's result on a resolved market, from their summary metric:
@@ -46,14 +46,26 @@ export function yourResult(
   metric: ContractMetric | undefined
 ): YourResult | undefined {
   if (!metric || !(metric.totalAmountInvested > 0)) return undefined
-  if (contract.resolution === 'CANCEL')
-    return { kind: 'refunded', paid: formatMoney(metric.totalAmountInvested) }
+  if (contract.resolution === 'CANCEL') return { kind: 'refunded', text: refundText(metric) }
   const shown = getMoneyNumber(metric.profit)
   return {
     kind: shown > 0 ? 'won' : shown < 0 ? 'lost' : 'even',
     profit: formatMoneyChange(metric.profit),
     paid: formatMoney(metric.payout),
   }
+}
+
+/**
+ * What a cancellation settled, as it works it out: what the Member put in,
+ * less what their sales already returned. That can be negative, when they
+ * sold for more than they paid: then the difference was taken back.
+ */
+function refundText(metric: ContractMetric) {
+  const net = metric.totalAmountInvested - (metric.totalAmountSold ?? 0)
+  const shown = getMoneyNumber(net)
+  if (shown > 0) return `${formatMoney(net)} refunded`
+  if (shown < 0) return `${formatMoney(-net)} taken back: your sales returned more than you paid`
+  return 'Nothing to refund: your sales returned what you paid'
 }
 
 /** "bet YES on Blue at 45%": what the first caller did, and the Chance then. */
