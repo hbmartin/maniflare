@@ -36,7 +36,7 @@ import {
 } from './answer-components'
 import { useAdmin } from 'web/hooks/use-admin'
 import { AmountInput } from '../widgets/amount-input'
-import { PercentInput } from '../widgets/percent-input'
+import { PercentInput, parsePercentText } from '../widgets/percent-input'
 import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 import { YesNoCancelSelector } from '../bet/yes-no-selector'
 import { resolution } from 'common/contract'
@@ -434,9 +434,10 @@ export const IndependentAnswersResolvePanel = (props: {
   // elsewhere, with what was recorded.
   const [results, setResults] = useState<{ [answerId: string]: AnswerResult }>({})
   const [processingId, setProcessingId] = useState<string | undefined>(undefined)
-  const [resolutionProbs, setResolutionProbs] = useState<{
-    [answerId: string]: number | undefined
-  }>({})
+  // Each partial resolution's percentage as typed, kept here by answer, so
+  // a row a search hides, or that unmounts, gets it back as it was.
+  const [percentTexts, setPercentTexts] = useState<{ [answerId: string]: string }>({})
+  const percentOf = (answerId: string) => parsePercentText(percentTexts[answerId] ?? '').percent
 
   // The answer as the market shows it now, not when Submit was pressed: a
   // batch takes a while, and another tab can resolve an answer meanwhile.
@@ -465,7 +466,7 @@ export const IndependentAnswersResolvePanel = (props: {
           resolution: answer.resolution,
           resolutionProbability: answer.resolutionProbability,
         }
-        if (!isSameOutcome(outcome, resolutionProbs[answerId], recorded))
+        if (!isSameOutcome(outcome, percentOf(answerId), recorded))
           unseenConflicts.current.set(answerId, conflictMessage(answerId, recorded))
       }
     }
@@ -511,14 +512,8 @@ export const IndependentAnswersResolvePanel = (props: {
       [answerId]: resolution,
     }))
 
-    // Reset probability if not MKT
-    if (resolution !== 'MKT') {
-      setResolutionProbs((prev) => {
-        const updated = { ...prev }
-        delete updated[answerId]
-        return updated
-      })
-    }
+    // Only a partial resolution has a percentage
+    if (resolution !== 'MKT') setPercentTexts((prev) => omit(prev, answerId))
   }
 
   const handleRemoveResolution = (answerId: string) => {
@@ -529,35 +524,30 @@ export const IndependentAnswersResolvePanel = (props: {
       return updated
     })
 
-    // Also remove probability if exists
-    setResolutionProbs((prev) => {
-      const updated = { ...prev }
-      delete updated[answerId]
-      return updated
-    })
+    setPercentTexts((prev) => omit(prev, answerId))
   }
 
-  const handleSetResolutionProb = (answerId: string, prob?: number) => {
+  const handleSetPercentText = (answerId: string, text: string) => {
     if (reached(answerId)) return
-    setResolutionProbs((prev) => ({ ...prev, [answerId]: prob }))
+    setPercentTexts((prev) => ({ ...prev, [answerId]: text }))
   }
 
   const selectedCount = Object.keys(selectedResolutions).length
   // A partial resolution with no percentage, or one typed that isn't one
   const missingPercent = Object.entries(selectedResolutions).some(
-    ([answerId, outcome]) => outcome === 'MKT' && resolutionProbs[answerId] == null
+    ([answerId, outcome]) => outcome === 'MKT' && percentOf(answerId) == null
   )
 
   // The recorded outcome, if it isn't what the Member picked.
   const conflictOf = (answerId: string, result: AnswerResult | undefined) =>
     result?.kind === 'elsewhere' &&
-    !isSameOutcome(selectedResolutions[answerId], resolutionProbs[answerId], result)
+    !isSameOutcome(selectedResolutions[answerId], percentOf(answerId), result)
       ? result
       : undefined
 
   // A conflict, as the toast lists it once the panel has closed.
   const conflictMessage = (answerId: string, recorded: RecordedResolution) => {
-    const pick = outcomeLabel(selectedResolutions[answerId], resolutionProbs[answerId])
+    const pick = outcomeLabel(selectedResolutions[answerId], percentOf(answerId))
     const text = latestAnswer(answerId)?.text ?? 'An answer'
     return `${text}: ${recordedText(recorded)}; you picked ${pick}.`
   }
@@ -589,7 +579,7 @@ export const IndependentAnswersResolvePanel = (props: {
           })
           continue
         }
-        if (outcome === 'MKT' && resolutionProbs[answerId] == null) {
+        if (outcome === 'MKT' && percentOf(answerId) == null) {
           setError(`Please set a chance for ${answer?.text}`)
           break
         }
@@ -599,7 +589,7 @@ export const IndependentAnswersResolvePanel = (props: {
             contractId: contract.id,
             outcome,
             answerId,
-            probabilityInt: outcome === 'MKT' ? resolutionProbs[answerId] : undefined,
+            probabilityInt: outcome === 'MKT' ? percentOf(answerId) : undefined,
           })
           record(answerId, { kind: 'sent' })
         } catch (e) {
@@ -632,7 +622,7 @@ export const IndependentAnswersResolvePanel = (props: {
     // Clear all resolution state
     setSelectedResolutions({})
     setResults({})
-    setResolutionProbs({})
+    setPercentTexts({})
     setIsShowingConfirmation(false)
 
     // Close the panel
@@ -693,7 +683,7 @@ export const IndependentAnswersResolvePanel = (props: {
                   <Row className="items-center gap-2">
                     <PickLabel
                       resolution={resolution}
-                      percent={resolutionProbs[answerId]}
+                      percent={percentOf(answerId)}
                       struck={!!conflict}
                     />
                     {result && <ResultTag result={result} conflict={conflict} />}
@@ -764,12 +754,13 @@ export const IndependentAnswersResolvePanel = (props: {
               color={getAnswerColor(answer)}
               isAdmin={isAdmin}
               selectedResolution={selectedResolutions[answer.id]}
-              resolutionProb={resolutionProbs[answer.id]}
+              percentText={percentTexts[answer.id]}
+              percent={percentOf(answer.id)}
               result={results[answer.id]}
               conflict={conflictOf(answer.id, results[answer.id])}
               onSelectResolution={handleSelectResolution}
               onRemoveResolution={handleRemoveResolution}
-              onSetResolutionProb={handleSetResolutionProb}
+              onSetPercentText={handleSetPercentText}
             />
           ))}
           {hiddenCount > 0 && (
@@ -1131,13 +1122,15 @@ function IndependentResolutionAnswerItem(props: {
   color: string
   isAdmin: boolean
   selectedResolution?: resolution
-  resolutionProb?: number
+  // The percentage as typed, and the one it reads as
+  percentText?: string
+  percent?: number
   // What became of the pick, once the batch has reached this answer
   result?: AnswerResult
   conflict?: RecordedResolution
   onSelectResolution: (answerId: string, resolution: resolution) => void
   onRemoveResolution: (answerId: string) => void
-  onSetResolutionProb: (answerId: string, prob?: number) => void
+  onSetPercentText: (answerId: string, text: string) => void
 }) {
   const {
     contract,
@@ -1145,12 +1138,13 @@ function IndependentResolutionAnswerItem(props: {
     color,
     isAdmin,
     selectedResolution,
-    resolutionProb,
+    percentText,
+    percent,
     result,
     conflict,
     onSelectResolution,
     onRemoveResolution,
-    onSetResolutionProb,
+    onSetPercentText,
   } = props
 
   const answerCreator = useDisplayUserByIdOrAnswer(answer)
@@ -1193,7 +1187,7 @@ function IndependentResolutionAnswerItem(props: {
               <Row className="items-center">
                 <PickLabel
                   resolution={selectedResolution}
-                  percent={resolutionProb}
+                  percent={percent}
                   struck={!!conflict}
                   className="text-sm"
                 />
@@ -1212,10 +1206,9 @@ function IndependentResolutionAnswerItem(props: {
     } else {
       onSelectResolution(answer.id, outcome)
 
-      // Set default probability if MKT selected
-      if (outcome === 'MKT' && resolutionProb == null) {
-        onSetResolutionProb(answer.id, Math.round(prob * 100))
-      }
+      // A partial resolution starts at the answer's chance
+      if (outcome === 'MKT' && !percentText)
+        onSetPercentText(answer.id, `${Math.round(prob * 100)}`)
     }
   }
 
@@ -1227,11 +1220,7 @@ function IndependentResolutionAnswerItem(props: {
         label={label}
         end={
           selectedResolution ? (
-            <PickLabel
-              resolution={selectedResolution}
-              percent={resolutionProb}
-              className="text-sm"
-            />
+            <PickLabel resolution={selectedResolution} percent={percent} className="text-sm" />
           ) : null
         }
       />
@@ -1248,9 +1237,9 @@ function IndependentResolutionAnswerItem(props: {
               <span className="text-ink-500 text-sm">Resolve to</span>
               <PercentInput
                 inputClassName="w-24 h-9"
-                percent={resolutionProb}
+                text={percentText ?? ''}
                 ariaLabel={`Resolution percentage for ${answer.text}`}
-                onChange={(percent) => onSetResolutionProb(answer.id, percent)}
+                onChange={(text) => onSetPercentText(answer.id, text)}
               />
             </Row>
           )}

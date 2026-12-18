@@ -360,6 +360,25 @@ test('holds the review while a percentage typed isn’t one', async () => {
   expect(requests.map((r) => [r.answerId, r.probabilityInt])).toEqual([['a1', 10]])
 })
 
+test('keeps a percentage typed through a search that hides its answer', () => {
+  const panel = open(market())
+  click(button(panel.host, 'PARTIAL %', 0))
+  const percentInput = () =>
+    panel.host.querySelector<HTMLInputElement>(
+      'input[aria-label="Resolution percentage for Answer a1"]'
+    )
+  type(percentInput()!, '')
+  for (const key of '101') type(percentInput()!, percentInput()!.value + key)
+
+  const search = panel.host.querySelector<HTMLInputElement>('input[placeholder="Search answers"]')!
+  type(search, 'a2')
+  expect(percentInput()).toBeNull()
+  type(search, '')
+  expect(percentInput()!.value).toBe('101')
+  expect(percentInput()!.getAttribute('aria-invalid')).toBe('true')
+  expect(button(panel.host, 'Review & submit').disabled).toBe(true)
+})
+
 test('sends nothing more once closed mid-batch, and toasts a conflict it can’t show', async () => {
   const panel = pickBoth()
   submit(panel.host)
