@@ -1,5 +1,6 @@
 import { sumBy, uniqBy } from 'lodash'
 import { Contract, MarketContract, MultiContract, isMultiCpmm } from 'common/contract'
+import { alreadyResolvedAnswerError } from 'common/api/answer-resolution'
 import { getContract, getUser, log } from 'shared/utils'
 import { APIError, type APIHandler, validate } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
@@ -39,17 +40,16 @@ const resolveMarketMain: APIHandler<'market/:contractId/resolve'> = async (props
   const creator = caller.id === creatorId ? caller : await getUser(creatorId)
   if (!creator) throw new APIError(500, "The market's creator was not found")
 
+  const requestedAnswer = 'answerId' in props ? props.answerId : undefined
+  if (requestedAnswer && isMultiCpmm(contract) && !contract.shouldAnswersSumToOne) {
+    const answer = contract.answers.find((a) => a.id === requestedAnswer)
+    if (answer && (answer.resolution || answer.resolutionTime || contract.resolution)) {
+      throw alreadyResolvedAnswerError(answer, !!contract.resolution)
+    }
+  }
   if (contract.resolution) throw new APIError(403, 'This market has already resolved')
 
   const resolutionParams = getResolutionParams(contract, props)
-
-  if ('answerId' in resolutionParams && 'answers' in contract) {
-    const { answerId } = resolutionParams
-    const answer = contract.answers.find((a) => a.id === answerId)
-    if (answer?.resolution) {
-      throw new APIError(403, `${answerId} answer is already resolved`)
-    }
-  }
 
   log('Resolving market ', {
     contractSlug: contract.slug,

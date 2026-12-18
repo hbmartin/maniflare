@@ -32,6 +32,11 @@ import { YesNoCancelSelector } from '../bet/yes-no-selector'
 import { resolution } from 'common/contract'
 import { GradientContainer } from '../widgets/gradient-container'
 import { ModActionTag } from '../moderation/mod-action'
+import {
+  compareAnswerResolution,
+  type ResolutionChoice,
+  useIndependentResolutionSession,
+} from './independent-resolution-session'
 
 function ResolutionSearchInput(props: { query: string; setQuery: (q: string) => void }) {
   const { query, setQuery } = props
@@ -411,268 +416,131 @@ export const IndependentAnswersResolvePanel = (props: {
   const sortedAnswers = getSortedIndependentAnswers(contract)
   const [query, setQuery] = useState('')
 
-  // Track resolutions for batch submission. Each opening starts afresh: the
-  // panel closes when the market resolves, which can be before the last
-  // answer's request returns, so a batch kept for later could be stale.
-  const [selectedResolutions, setSelectedResolutions] = useState<{
-    [answerId: string]: resolution
-  }>({})
-  const [isShowingConfirmation, setIsShowingConfirmation] = useState(false)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [error, setError] = useState<string | undefined>(undefined)
-  const [completedResolutions, setCompletedResolutions] = useState<string[]>([])
-  const [resolutionProbs, setResolutionProbs] = useState<{
-    [answerId: string]: number | undefined
-  }>({})
-
-  const handleSelectResolution = (answerId: string, resolution: resolution) => {
-    setSelectedResolutions((prev) => ({
-      ...prev,
-      [answerId]: resolution,
-    }))
-
-    // Reset probability if not MKT
-    if (resolution !== 'MKT') {
-      setResolutionProbs((prev) => {
-        const updated = { ...prev }
-        delete updated[answerId]
-        return updated
-      })
-    }
-  }
-
-  const handleRemoveResolution = (answerId: string) => {
-    setSelectedResolutions((prev) => {
-      const updated = { ...prev }
-      delete updated[answerId]
-      return updated
-    })
-
-    // Also remove probability if exists
-    setResolutionProbs((prev) => {
-      const updated = { ...prev }
-      delete updated[answerId]
-      return updated
-    })
-  }
-
-  const handleSetResolutionProb = (answerId: string, prob?: number) => {
-    setResolutionProbs((prev) => ({
-      ...prev,
-      [answerId]: prob, // Default to 50% if undefined
-    }))
-  }
-
-  const selectedCount = Object.keys(selectedResolutions).length
-
-  const submitBatchResolutions = async () => {
-    setIsSubmitting(true)
-    setError(undefined)
-
-    try {
-      // Process resolutions sequentially
-      for (const [answerId, outcome] of Object.entries(selectedResolutions)) {
-        // Skip answers this batch resolved, and any the market shows resolved
-        if (completedResolutions.includes(answerId)) {
-          continue
-        }
-        if (answers.find((a) => a.id === answerId)?.resolution) {
-          setCompletedResolutions((prev) => [...prev, answerId])
-          continue
-        }
-        if (outcome === 'MKT') {
-          if (!resolutionProbs[answerId]) {
-            setError(`Please set a chance for ${answers.find((a) => a.id === answerId)?.text}`)
-            break
-          }
-        }
-        try {
-          await api('market/:contractId/resolve', {
-            contractId: contract.id,
-            outcome,
-            answerId,
-            probabilityInt: outcome === 'MKT' ? resolutionProbs[answerId] : undefined,
-          })
-
-          // Mark this resolution as completed
-          setCompletedResolutions((prev) => [...prev, answerId])
-        } catch (e) {
-          if (e instanceof APIError) {
-            const message = e.message.toString()
-            // Check for serialization errors and display friendly message
-            if (
-              message.toLowerCase().includes('could not serialize access') ||
-              message.toLowerCase().includes('serialize access due to read/write dependencies')
-            ) {
-              setError('The server is busy. Please try resolving again in a moment.')
-            } else {
-              setError(`Error resolving answer: ${message}`)
-            }
-          } else {
-            // Also check non-APIError cases (raw database errors)
-            const errorMessage = String(e)
-            if (
-              errorMessage.toLowerCase().includes('could not serialize access') ||
-              errorMessage.toLowerCase().includes('serialize access due to read/write dependencies')
-            ) {
-              setError('The server is busy. Please try resolving again in a moment.')
-            } else {
-              setError('Error resolving answer: Unknown error')
-            }
-          }
-          break
-        }
-      }
-    } catch (e) {
-      if (e instanceof APIError) {
-        const message = e.message.toString()
-        // Check for serialization errors and display friendly message
-        if (
-          message.toLowerCase().includes('could not serialize access') ||
-          message.toLowerCase().includes('serialize access due to read/write dependencies')
-        ) {
-          setError('The server is busy. Please try resolving again in a moment.')
-        } else {
-          setError(message)
-        }
-      } else {
-        // Also check non-APIError cases (raw database errors)
-        const errorMessage = String(e)
-        if (
-          errorMessage.toLowerCase().includes('could not serialize access') ||
-          errorMessage.toLowerCase().includes('serialize access due to read/write dependencies')
-        ) {
-          setError('The server is busy. Please try resolving again in a moment.')
-        } else {
-          console.error(e)
-          setError('Error resolving answers')
-        }
-      }
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
-  const handleDone = () => {
-    // Clear all resolution state
-    setSelectedResolutions({})
-    setCompletedResolutions([])
-    setResolutionProbs({})
-    setIsShowingConfirmation(false)
-
-    // Close the panel
+  const session = useIndependentResolutionSession()
+  const { choices, results, review, setReview, processing, error } = session
+  const draft = Object.entries(choices)
+  const selectedCount = draft.length
+  const remaining = draft.filter(([id]) => !results[id]).length
+  const close = () => {
+    session.discard()
     onClose()
   }
 
-  if (isShowingConfirmation) {
-    const allResolutionIds = Object.keys(selectedResolutions)
-    const isProcessing = isSubmitting
-    const hasCompletedAll =
-      !isSubmitting &&
-      completedResolutions.length === allResolutionIds.length &&
-      allResolutionIds.length > 0
-
-    // Calculate remaining answers to resolve
-    const remainingAnswers = allResolutionIds.filter((id) => !completedResolutions.includes(id))
-    const hasPartiallyCompleted = completedResolutions.length > 0 && remainingAnswers.length > 0
-
+  if (review || contract.isResolved) {
+    const finished = !processing && (remaining === 0 || contract.isResolved)
+    const receipt = draft.length
+      ? draft.map(([id, choice]) => {
+          const answer = answers.find((a) => a.id === id)
+          return {
+            id,
+            choice,
+            answer,
+            result:
+              results[id] ??
+              (contract.isResolved ? compareAnswerResolution(choice, answer ?? {}) : undefined),
+          }
+        })
+      : answers.flatMap((answer) =>
+          answer.resolution
+            ? [
+                {
+                  id: answer.id,
+                  answer,
+                  choice: {
+                    outcome: answer.resolution,
+                    percent:
+                      answer.resolution === 'MKT' && answer.resolutionProbability != null
+                        ? answer.resolutionProbability * 100
+                        : undefined,
+                  },
+                  result: undefined,
+                },
+              ]
+            : []
+        )
+    const hasConflict = receipt.some(({ result }) => result?.status === 'conflict')
     return (
       <GradientContainer resolvePanel={!inModal}>
         <Col className="gap-3">
-          <div className="text-lg font-semibold">
-            {!isProcessing && !hasCompletedAll && !hasPartiallyCompleted
-              ? 'Confirm resolution'
-              : !isProcessing && hasPartiallyCompleted
-                ? 'Continue resolution'
-                : isProcessing
-                  ? 'Processing resolutions...'
-                  : 'Resolutions complete'}
-          </div>
-
-          <div>
-            {!isProcessing && !hasCompletedAll && !hasPartiallyCompleted
-              ? 'You are about to resolve the following answers:'
-              : !isProcessing && hasPartiallyCompleted
-                ? `${completedResolutions.length} answer(s) resolved. Continue with remaining ${remainingAnswers.length}`
-                : isProcessing
-                  ? 'Processing your selected resolutions:'
-                  : 'All resolutions have been processed successfully:'}
-          </div>
-
+          <Row className="items-center justify-between gap-2">
+            <h3 className="text-lg font-semibold">
+              {processing
+                ? 'Processing resolutions…'
+                : finished
+                  ? hasConflict
+                    ? 'Resolutions complete with differences'
+                    : 'Resolutions complete'
+                  : remaining < selectedCount
+                    ? 'Continue resolution'
+                    : 'Confirm resolution'}
+            </h3>
+            <Button color="gray-outline" size="sm" onClick={close}>
+              Close
+            </Button>
+          </Row>
           <div className="border-ink-200 max-h-60 overflow-y-auto rounded-sm border p-2">
-            {Object.entries(selectedResolutions).map(([answerId, resolution]) => {
-              const answer = answers.find((a) => a.id === answerId)
-              if (!answer) return null
-
-              const isCompleted = completedResolutions.includes(answerId)
-              const isCurrentlyProcessing =
-                isSubmitting &&
-                !isCompleted &&
-                completedResolutions.length === allResolutionIds.indexOf(answerId)
-
+            {receipt.map(({ id, choice, result, answer }) => {
+              const recorded = result && result.status !== 'submitted' ? result.recorded : undefined
               return (
                 <div
-                  key={answerId}
-                  className="border-ink-100 flex items-center justify-between border-b py-2 last:border-0"
+                  key={id}
+                  className="border-ink-100 flex items-center justify-between gap-2 border-b py-2 last:border-0"
                 >
-                  <div className="font-medium">{answer.text}</div>
-                  <Row className="items-center gap-2">
-                    <div
-                      className={clsx(
-                        'font-semibold',
-                        resolution === 'YES'
-                          ? 'text-teal-700'
-                          : resolution === 'NO'
-                            ? 'text-scarlet-700'
-                            : 'text-ink-700'
-                      )}
-                    >
-                      {resolution}
-                      {resolution === 'MKT' &&
-                        resolutionProbs[answerId] &&
-                        ` ${resolutionProbs[answerId]}%`}
-                    </div>
-
-                    {isCompleted && (
-                      <div className="text-ink-700 ml-2 inline-flex items-center gap-1 text-sm font-medium">
-                        <CheckIcon className="h-4 w-4" aria-hidden />
-                        Completed
-                      </div>
+                  <div className="font-medium">{answer?.text ?? id}</div>
+                  <Col className="items-end text-right">
+                    {result?.status === 'conflict' || result?.status === 'unavailable' ? (
+                      <>
+                        <span className="font-medium">
+                          {result.status === 'conflict'
+                            ? 'Resolved differently'
+                            : 'Already resolved'}
+                        </span>
+                        <span>
+                          Recorded:{' '}
+                          {recorded ? resolutionChoiceLabel(recorded) : 'Outcome unavailable'}
+                        </span>
+                        <span className="text-ink-600">
+                          Selected: {resolutionChoiceLabel(choice)}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-semibold">
+                          {resolutionChoiceLabel(recorded ?? choice)}
+                        </span>
+                        {result?.status === 'submitted' && <span>Completed</span>}
+                        {(result?.status === 'already-resolved' || !draft.length) && (
+                          <span>Already resolved</span>
+                        )}
+                        {processing === id && <span>Processing…</span>}
+                      </>
                     )}
-
-                    {isCurrentlyProcessing && (
-                      <div className="text-ink-500 ml-2 animate-pulse text-sm font-medium">
-                        Processing...
-                      </div>
-                    )}
-                  </Row>
+                  </Col>
                 </div>
               )
             })}
           </div>
-          {error && <div className="text-error p-3">{error}</div>}
+          {error && !finished && (
+            <div className="text-error" role="alert">
+              {error}
+            </div>
+          )}
           <Row className="justify-end gap-3">
-            {!isSubmitting && !hasCompletedAll && (
-              <Button color="gray-outline" onClick={() => setIsShowingConfirmation(false)}>
-                Back
-              </Button>
+            {!processing && !finished && (
+              <>
+                {!contract.isResolved && (
+                  <Button color="gray-outline" onClick={() => setReview(false)}>
+                    Back
+                  </Button>
+                )}
+                <Button color="indigo" onClick={session.submit}>
+                  {remaining < selectedCount ? 'Continue resolving' : 'Submit all resolutions'}
+                </Button>
+              </>
             )}
-
-            {!isSubmitting && !hasCompletedAll && (
-              <Button color="indigo" onClick={submitBatchResolutions}>
-                {hasPartiallyCompleted ? 'Continue resolving' : 'Submit all resolutions'}
-              </Button>
-            )}
-
-            {hasCompletedAll && (
-              <Button color="green" onClick={handleDone}>
+            {finished && (
+              <Button color="green" onClick={close}>
                 Done
-              </Button>
-            )}
-
-            {isProcessing && (
-              <Button color="indigo" disabled loading>
-                Processing...
               </Button>
             )}
           </Row>
@@ -692,7 +560,7 @@ export const IndependentAnswersResolvePanel = (props: {
         <ResolveHeader
           contract={contract}
           isCreator={user?.id === contract.creatorId}
-          onClose={onClose}
+          onClose={close}
         />
 
         <ResolutionSearchInput query={query} setQuery={setQuery} />
@@ -705,11 +573,11 @@ export const IndependentAnswersResolvePanel = (props: {
               answer={answer}
               color={getAnswerColor(answer)}
               isAdmin={isAdmin}
-              selectedResolution={selectedResolutions[answer.id]}
-              resolutionProb={resolutionProbs[answer.id]}
-              onSelectResolution={handleSelectResolution}
-              onRemoveResolution={handleRemoveResolution}
-              onSetResolutionProb={handleSetResolutionProb}
+              selectedResolution={choices[answer.id]?.outcome}
+              resolutionProb={choices[answer.id]?.percent}
+              onSelectResolution={session.select}
+              onRemoveResolution={session.remove}
+              onSetResolutionProb={session.setPercent}
             />
           ))}
           {hiddenCount > 0 && (
@@ -726,11 +594,7 @@ export const IndependentAnswersResolvePanel = (props: {
               <span className="font-medium">{selectedCount}</span> answer
               {selectedCount !== 1 ? 's' : ''} selected for resolution
             </div>
-            <Button
-              color="indigo"
-              disabled={selectedCount === 0}
-              onClick={() => setIsShowingConfirmation(true)}
-            >
+            <Button color="indigo" disabled={selectedCount === 0} onClick={() => setReview(true)}>
               Review & submit
             </Button>
           </Row>
@@ -739,6 +603,15 @@ export const IndependentAnswersResolvePanel = (props: {
     </GradientContainer>
   )
 }
+
+const resolutionChoiceLabel = ({ outcome, percent }: ResolutionChoice) =>
+  outcome === 'MKT'
+    ? percent == null
+      ? 'Partial percentage unavailable'
+      : `${Number(percent.toPrecision(15))}%`
+    : outcome === 'CANCEL'
+      ? 'Cancelled'
+      : outcome
 
 const getSortedIndependentAnswers = (contract: MultiContract) => {
   const { answers, addAnswersMode } = contract
@@ -1031,7 +904,7 @@ function IndependentResolutionAnswerItem(props: {
       onSelectResolution(answer.id, outcome)
 
       // Set default probability if MKT selected
-      if (outcome === 'MKT' && !resolutionProb) {
+      if (outcome === 'MKT' && resolutionProb == null) {
         onSetResolutionProb(answer.id, Math.round(prob * 100))
       }
     }
@@ -1072,7 +945,7 @@ function IndependentResolutionAnswerItem(props: {
               )}
             >
               {selectedResolution}
-              {selectedResolution === 'MKT' && resolutionProb && ` ${resolutionProb}%`}
+              {selectedResolution === 'MKT' && resolutionProb != null && ` ${resolutionProb}%`}
             </div>
           ) : null
         }
@@ -1091,10 +964,10 @@ function IndependentResolutionAnswerItem(props: {
               <AmountInput
                 inputClassName="w-20 h-9"
                 label="%"
-                amount={resolutionProb ? Math.round(resolutionProb) : undefined}
-                onChangeAmount={(value) =>
-                  onSetResolutionProb(answer.id, value ? value : undefined)
-                }
+                amount={resolutionProb}
+                allowFloat
+                ariaLabel={`Resolution percentage for ${answer.text}`}
+                onChangeAmount={(value) => onSetResolutionProb(answer.id, value)}
                 disableClearButton
               />
             </Row>

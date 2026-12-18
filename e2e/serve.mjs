@@ -122,6 +122,7 @@ const vars = {
     'ui-budget@e2e.test',
     // Review fixes: the resolve panel scrolls into view (e2e/ui-market.spec.ts).
     'ui-resolve-scroll@e2e.test',
+    'ui-resolve-deadline@e2e.test',
     // A comment's embeds, and Your position without script (e2e/ui-market.spec.ts).
     'ui-market-embeds@e2e.test',
     'ui-market-no-script@e2e.test',

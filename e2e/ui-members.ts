@@ -77,6 +77,7 @@ const visitorAddresses = {
   budget: '10.0.16.1',
   // Review fixes: the resolve panel scrolls into view (ui-market.spec.ts).
   'resolve-scroll': '10.0.17.1',
+  'resolve-deadline': '10.0.17.2',
   // A comment's embeds, and Your position without script (ui-market.spec.ts).
   'market-embeds': '10.0.18.1',
   'market-no-script': '10.0.18.2',

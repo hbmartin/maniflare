@@ -16,6 +16,7 @@ import { maxBy, uniqBy } from 'lodash'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { IndependentResolutionSession } from 'web/components/answers/independent-resolution-session'
 import { ScrollToTopButton } from 'web/components/buttons/scroll-to-top-button'
 import { SignInButton, SignInCallout } from 'web/components/buttons/sign-in-button'
 import { BackButton } from 'web/components/contract/back-button'
@@ -426,36 +427,38 @@ export function ContractPageContent(
             />
             <Col className="min-w-0 gap-3">
               <AnswerBetTrackingLocationContext.Provider value="contract page answer">
-                <ContractOverview
-                  contract={liveContract}
-                  key={isClosed ? 'closed' : 'live'}
-                  totalBets={totalBets}
-                  betPoints={betPoints}
-                  serverLastBetTime={props.pointsLatestBetTime}
-                  serverPointAnswerIds={serverPointAnswerIds}
-                  latestPageBetTime={latestNewBetTime}
-                  hasLiveContract={hasLoaded}
-                  showResolver={showResolver}
-                  showUnresolver={showUnresolver}
-                  resolutionRating={
-                    userHasReviewed ? (
-                      <Row className="text-ink-500 items-center gap-0.5 text-sm italic">
-                        You rated this resolution {justNowReview ?? userReview?.rating}{' '}
-                        <StarIcon className="h-4 w-4" />
-                      </Row>
-                    ) : null
-                  }
-                  setShowResolver={setShowResolver}
-                  setShowUnresolver={setShowUnresolver}
-                  onAnswerCommentClick={setReplyTo}
-                  chartAnnotations={chartAnnotations}
-                  userHasBet={!!myContractMetrics}
-                  graphUser={graphUser}
-                  setGraphUser={setGraphUser}
-                  positionCard={positionCard}
-                  renderResults={resultsShown ? renderResults : undefined}
-                  rules={rules}
-                />
+                <IndependentResolutionSession contract={showResolver ? liveContract : undefined}>
+                  <ContractOverview
+                    contract={liveContract}
+                    key={isClosed ? 'closed' : 'live'}
+                    totalBets={totalBets}
+                    betPoints={betPoints}
+                    serverLastBetTime={props.pointsLatestBetTime}
+                    serverPointAnswerIds={serverPointAnswerIds}
+                    latestPageBetTime={latestNewBetTime}
+                    hasLiveContract={hasLoaded}
+                    showResolver={showResolver}
+                    showUnresolver={showUnresolver}
+                    resolutionRating={
+                      userHasReviewed ? (
+                        <Row className="text-ink-500 items-center gap-0.5 text-sm italic">
+                          You rated this resolution {justNowReview ?? userReview?.rating}{' '}
+                          <StarIcon className="h-4 w-4" />
+                        </Row>
+                      ) : null
+                    }
+                    setShowResolver={setShowResolver}
+                    setShowUnresolver={setShowUnresolver}
+                    onAnswerCommentClick={setReplyTo}
+                    chartAnnotations={chartAnnotations}
+                    userHasBet={!!myContractMetrics}
+                    graphUser={graphUser}
+                    setGraphUser={setGraphUser}
+                    positionCard={positionCard}
+                    renderResults={resultsShown ? renderResults : undefined}
+                    rules={rules}
+                  />
+                </IndependentResolutionSession>
                 <NextMarketPrompt contract={liveContract} placement="page" className="mb-2" />
               </AnswerBetTrackingLocationContext.Provider>
             </Col>

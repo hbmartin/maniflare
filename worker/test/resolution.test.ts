@@ -210,6 +210,11 @@ describe('resolution', () => {
         })
       )
       await json(await resolve(market.id, { answerId: rain, outcome: 'YES' }))
+      expect(
+        await json(await resolve(market.id, { answerId: rain, outcome: 'NO' }), 403)
+      ).toMatchObject({
+        details: { reason: 'answer-already-resolved', answerId: rain, resolution: 'YES' },
+      })
       const resolvedRain = await one<{ resolution: string }>(
         `select resolution from answers where id = ?`,
         rain
@@ -229,7 +234,17 @@ describe('resolution', () => {
       ).toEqual({ resolution: null, resolution_time: null })
 
       await json(await resolve(market.id, { answerId: rain, outcome: 'NO' }))
-      await json(await resolve(market.id, { answerId: wind, outcome: 'NO' }))
+      await json(await resolve(market.id, { answerId: wind, outcome: 'MKT', probabilityInt: 23.5 }))
+      expect(
+        await json(await resolve(market.id, { answerId: wind, outcome: 'NO' }), 403)
+      ).toMatchObject({
+        details: {
+          reason: 'answer-already-resolved',
+          answerId: wind,
+          resolution: 'MKT',
+          resolutionProbability: 0.235,
+        },
+      })
       expect(await contractOf(market.id)).toMatchObject({
         isResolved: true,
         resolution: 'MKT',

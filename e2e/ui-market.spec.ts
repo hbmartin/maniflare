@@ -319,6 +319,61 @@ test('on a phone, a bar keeps the bet in reach, and two answers are rows', async
   }
 })
 
+test('an open independent resolver survives the market deadline', async ({ page }) => {
+  await signIn(page, 'resolve-deadline')
+  const { username } = await join(page, 'resolve-deadline')
+  await page.clock.install()
+  for (const submitting of [false, true]) {
+    await test.step(submitting ? 'while a request is in flight' : 'with a draft', async () => {
+      const closeTime = (await page.evaluate(() => Date.now())) + 60_000
+      const { id, slug } = await post(page, '/api/v0/market', {
+        question: `Which answer keeps its resolution ${submitting ? 'in flight' : 'in draft'}?`,
+        closeTime,
+        liquidityTier: 100,
+        outcomeType: 'MULTIPLE_CHOICE',
+        answers: ['One', 'Two'],
+        shouldAnswersSumToOne: false,
+        addAnswersMode: 'DISABLED',
+      })
+      await page.goto(`/${username}/${slug}`)
+      await page.getByRole('button', { name: 'Manage', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Resolve early' }).click()
+      const panel = page.locator('[data-resolve-panel]')
+      await panel.getByRole('button', { name: 'PARTIAL %', exact: true }).first().click()
+      const percentage = panel.getByRole('spinbutton', { name: /Resolution percentage for/ })
+      await percentage.fill('23.5')
+      if (!submitting) {
+        await page.clock.fastForward(61_000)
+        await expect(percentage).toHaveValue('23.5')
+        return
+      }
+
+      const pattern = `**/api/v0/market/${id}/resolve`
+      let release!: () => void
+      const held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      try {
+        await page.route(pattern, async (route) => {
+          await held
+          await route.continue()
+        })
+        await panel.getByRole('button', { name: 'Review & submit' }).click()
+        const request = page.waitForRequest(pattern)
+        await panel.getByRole('button', { name: 'Submit all resolutions' }).click()
+        expect((await request).postDataJSON().probabilityInt).toBe(23.5)
+        await page.clock.fastForward(61_000)
+        await expect(panel.getByText('Processing resolutions…')).toBeVisible()
+        release()
+        await expect(panel.getByText('Completed', { exact: true })).toBeVisible()
+      } finally {
+        release()
+        await page.unroute(pattern)
+      }
+    })
+  }
+})
+
 // Each market type puts its resolve panel somewhere else: below the chart, in
 // place of the answers, or after a numeric or date chart. Opening it brings
 // it into view on a phone, wherever it is.

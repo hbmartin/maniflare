@@ -105,11 +105,10 @@ export function DangerZone(props: {
     }
   }, [canReview, userHasBet, contract.resolutionTime])
 
-  // Close the resolve panel once the market resolves. Resolve itself is on
-  // the Manage menu and, once the market closes, the banner above it.
+  // The independent resolver keeps its per-answer receipt open.
   useEffect(() => {
-    if (isResolved) setShowResolver(false)
-  }, [isResolved])
+    if (isResolved && !isIndependentMulti) setShowResolver(false)
+  }, [isResolved, isIndependentMulti])
 
   if (!user) return null
   if (

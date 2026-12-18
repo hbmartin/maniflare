@@ -13,18 +13,23 @@ import {
   AnswersResolvePanel,
   IndependentAnswersResolvePanel,
 } from '../answers/answer-resolve-panel'
+import { IndependentResolutionSession } from '../answers/independent-resolution-session'
+import { useLiveContract } from 'web/hooks/use-contract'
 import { useUser } from 'web/hooks/use-user'
 import { track } from 'web/lib/service/analytics'
 import { PollPanel } from '../poll/poll-panel'
 import { BinaryOutcomes } from '../bet/bet-panel'
 
-export function Action(props: { contract: Contract }) {
-  const { contract } = props
+export function Action(props: {
+  contract: Contract
+  openIndependentResolver: (contract: CPMMMultiContract) => void
+}) {
+  const { contract, openIndependentResolver } = props
   return (
     <Row className="h-min flex-wrap gap-2 align-top">
       <VoteButton contract={contract} />
       <BetButton contract={contract} />
-      <ResolveButton contract={contract} />
+      <ResolveButton contract={contract} openIndependentResolver={openIndependentResolver} />
     </Row>
   )
 }
@@ -131,8 +136,8 @@ function BetButton(props: {
   return <></>
 }
 
-function ResolveButton(props: { contract: Contract }) {
-  const { contract } = props
+function ResolveButton(props: Parameters<typeof Action>[0]) {
+  const { contract, openIndependentResolver } = props
   const user = useUser()
   const [open, setOpen] = useState(false)
   const isClosed = contract.closeTime && contract.closeTime < Date.now()
@@ -154,7 +159,13 @@ function ResolveButton(props: { contract: Contract }) {
           className="min-h-11 lg:min-h-0"
           aria-label={`Resolve ${contract.question}`}
           aria-haspopup="dialog"
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            if (isMultiCpmm(contract) && !contract.shouldAnswersSumToOne) {
+              openIndependentResolver(contract)
+            } else {
+              setOpen(true)
+            }
+          }}
         >
           Resolve
         </Button>
@@ -176,12 +187,6 @@ function SmallResolutionPanel(props: { contract: Contract; setOpen: (open: boole
     <NumericResolutionPanel contract={contract} onClose={() => setOpen(false)} inModal />
   ) : outcomeType === 'BINARY' ? (
     <ResolutionPanel contract={contract} onClose={() => setOpen(false)} inModal />
-  ) : outcomeType === 'MULTIPLE_CHOICE' && !contract.shouldAnswersSumToOne ? (
-    <IndependentAnswersResolvePanel
-      contract={contract as CPMMMultiContract}
-      onClose={() => setOpen(false)}
-      inModal
-    />
   ) : outcomeType === 'MULTIPLE_CHOICE' ? (
     <AnswersResolvePanel
       contract={contract as CPMMMultiContract}
@@ -190,5 +195,27 @@ function SmallResolutionPanel(props: { contract: Contract; setOpen: (open: boole
     />
   ) : (
     <></>
+  )
+}
+
+export function TableIndependentResolver(props: {
+  contract: CPMMMultiContract
+  onClose: () => void
+}) {
+  const { onClose } = props
+  const contract = useLiveContract(props.contract)
+  return (
+    <Modal
+      open
+      setOpen={(open) => {
+        if (!open) onClose()
+      }}
+      className={MODAL_CLASS}
+      size="md"
+    >
+      <IndependentResolutionSession contract={contract}>
+        <IndependentAnswersResolvePanel contract={contract} onClose={onClose} inModal />
+      </IndependentResolutionSession>
+    </Modal>
   )
 }

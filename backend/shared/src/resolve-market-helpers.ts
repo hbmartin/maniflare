@@ -1,4 +1,5 @@
 import { convertTxn } from 'common/db/convert'
+import { alreadyResolvedAnswerError } from 'common/api/answer-resolution'
 import { APIError } from 'common/api/utils'
 import { Answer } from 'common/answer'
 import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
@@ -85,17 +86,15 @@ export const resolveMarketHelper = async (
     const isIndieMC = isMultiCpmm(c) && !c.shouldAnswersSumToOne
 
     unresolvedContract = c as MarketContract
-    if (unresolvedContract.isResolved) {
-      throw new APIError(403, 'This market has already resolved')
-    }
-    // Re-check the answer against this transaction's read of the contract:
-    // the caller validated it against a snapshot taken outside the transaction.
+    // Reconcile against the answer in this transaction's authoritative read.
     if (answerId && isIndieMC) {
       const answer = c.answers.find((a) => a.id === answerId)
-      if (!answer) throw new APIError(403, `${answerId} is not a valid answer ID`)
-      if (answer.resolution || answer.resolutionTime)
-        throw new APIError(403, `${answerId} answer is already resolved`)
+      if (answer && (answer.resolution || answer.resolutionTime || c.isResolved)) {
+        throw alreadyResolvedAnswerError(answer, c.isResolved)
+      }
+      if (!answer && !c.isResolved) throw new APIError(403, `${answerId} is not a valid answer ID`)
     }
+    if (c.isResolved) throw new APIError(403, 'This market has already resolved')
     await assertResolvable?.(unresolvedContract, tx)
 
     const resolutionTime = Date.now()
