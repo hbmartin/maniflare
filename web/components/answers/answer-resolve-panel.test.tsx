@@ -10,13 +10,15 @@ import { APIError } from 'common/api/utils'
 import type { MultiContract } from 'common/contract'
 import { IndependentAnswersResolvePanel } from './answer-resolve-panel'
 
-// Each resolve request, and the reply or refusal the test lets through.
+// Each resolve request, and the reply or refusal the test lets through. A
+// reply says the resolution was recorded at time 1, as the answer factory
+// below has it, unless the test gives another.
 const requests = vi.hoisted(
   () =>
     [] as {
       answerId: string
       probabilityInt?: number
-      reply: () => void
+      reply: (resolutionTime?: number) => void
       fail: (e: unknown) => void
     }[]
 )
@@ -39,11 +41,11 @@ vi.mock('web/hooks/use-admin', () => ({ useAdmin: () => false, useAdminOrMod: ()
 vi.mock('web/lib/api/api', async () => ({
   APIError: (await import('common/api/utils')).APIError,
   api: (_path: string, props: { answerId: string; probabilityInt?: number }) =>
-    new Promise<void>((resolve, reject) =>
+    new Promise((resolve, reject) =>
       requests.push({
         answerId: props.answerId,
         probabilityInt: props.probabilityInt,
-        reply: resolve,
+        reply: (resolutionTime = 1) => resolve({ message: 'success', resolutionTime }),
         fail: reject,
       })
     ),
@@ -244,8 +246,8 @@ test('sends an answer again once another tab reopens it', async () => {
   expect(panel.host.textContent).not.toContain('Resolved NO elsewhere')
   click(button(panel.host, 'Submit all resolutions'))
   expect(requests.map((r) => r.answerId)).toEqual(['a1', 'a2', 'a1'])
-  await act(async () => requests[2].reply())
-  await act(async () => requests[3].reply())
+  await act(async () => requests[2].reply(2))
+  await act(async () => requests[3].reply(3))
   expect(requests.map((r) => r.answerId)).toEqual(['a1', 'a2', 'a1', 'a2'])
   expect(panel.host.textContent).toContain('processed successfully')
 
@@ -293,9 +295,79 @@ test('leaves it to reach again when a refusal arrives after it reopened', async 
   expect(panel.host.textContent).not.toContain('Resolved NO elsewhere')
   click(button(panel.host, 'Continue resolving'))
   expect(requests.map((r) => r.answerId)).toEqual(['a1', 'a2', 'a1'])
-  await act(async () => requests[2].reply())
+  await act(async () => requests[2].reply(2))
+  expect(panel.host.textContent).toContain('processed successfully')
   panel.close()
   expect(toasts).toEqual([])
+})
+
+// What the Member confirmed with Continue was to send what was open then.
+test('sends on Continue only the answers open as it was pressed', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  await act(async () => requests[0].reply())
+  await act(async () => requests[1].reply())
+  panel.render(market(['a1', 'a2']))
+  // Another tab reopens a1, and the Member sends it again.
+  panel.render(market(['a2']))
+  click(button(panel.host, 'Continue resolving'))
+  expect(requests.map((r) => r.answerId)).toEqual(['a1', 'a2', 'a1'])
+
+  // While that request is out, another tab reopens a2, reversing its payout.
+  panel.render(market())
+  await act(async () => requests[2].reply(5))
+  expect(requests.map((r) => r.answerId)).toEqual(['a1', 'a2', 'a1'])
+  expect(panel.host.textContent).toContain('Continue resolving')
+})
+
+// A YES since undone and replaced with NO reaches the panel late, while the
+// request it refuses is out.
+test('takes a refusal over an older resolution the market shows', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  panel.render(market({ a1: { resolution: 'YES', resolutionTime: 3 } }))
+  const recorded = answer('a1', 0, { resolution: 'NO', resolutionTime: 4 })
+  await act(async () => requests[0].fail(alreadyResolvedAnswerError(recorded)))
+  await act(async () => requests[1].reply(5))
+
+  const text = panel.host.textContent
+  expect(text).toContain('Resolved NO elsewhere')
+  expect(text).not.toContain('Already resolved')
+  expect(text).toContain('1 answer(s) had already been resolved differently elsewhere')
+  panel.close()
+  expect(toasts).toEqual(['Answer a1: Resolved NO elsewhere; you picked YES.'])
+})
+
+test('takes its own resolution over an older one the market shows late', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  await act(async () => requests[0].reply(5))
+  await act(async () => requests[1].reply(6))
+  // A NO from elsewhere, undone before this request resolved a1, shown late
+  panel.render(market({ a1: { resolution: 'NO', resolutionTime: 3 } }))
+
+  expect(panel.host.textContent).not.toContain('Resolved NO elsewhere')
+  expect(panel.host.textContent).toContain('processed successfully')
+  panel.close()
+  expect(toasts).toEqual([])
+})
+
+// a1 resolves by this request, reopens and resolves NO elsewhere, all shown
+// before the reply to the request arrives.
+test('shows what stands for an answer whose reply is out of date', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  panel.render(market(['a1']))
+  panel.render(market())
+  panel.render(market({ a1: { resolution: 'NO', resolutionTime: 2 } }))
+  await act(async () => requests[0].reply())
+  await act(async () => requests[1].reply(3))
+
+  const text = panel.host.textContent
+  expect(text).toContain('Resolutions complete')
+  expect(text).toContain('Resolved NO elsewhere')
+  expect(text).not.toContain('Continue resolving')
+  expect(button(panel.host, 'Done')).toBeTruthy()
 })
 
 test('reports on closing against the picks submitted, not a later edit', async () => {
@@ -433,11 +505,21 @@ test('lets the rest go once an answer with no percentage is resolved elsewhere',
   expect(button(panel.host, 'Review & submit').disabled).toBe(true)
 
   // Another tab resolves a1: its row can no longer be edited.
-  panel.render(market({ a1: { resolution: 'NO' } }))
+  panel.render(market({ a1: { resolution: 'MKT', resolutionProbability: 0.5 } }))
   expect(button(panel.host, 'Review & submit').disabled).toBe(false)
   submit(panel.host)
   await act(async () => {})
   expect(requests.map((r) => r.answerId)).toEqual(['a2'])
+
+  // a1 had no percentage to compare: what it was resolved to shows, and no
+  // conflict, here or on closing.
+  await act(async () => requests[0].reply())
+  const text = panel.host.textContent
+  expect(text).toContain('Resolved 50% elsewhere')
+  expect(text).toContain('processed successfully')
+  expect(text).not.toContain('differently elsewhere')
+  panel.close()
+  expect(toasts).toEqual([])
 })
 
 test('keeps a percentage typed through a search that hides its answer', () => {
