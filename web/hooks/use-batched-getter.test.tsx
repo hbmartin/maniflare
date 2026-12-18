@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { act, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 
+import type { Contract } from 'common/contract'
 import {
   pendingCallbacks,
   useBatchedGetter,
@@ -95,6 +96,47 @@ test('a previous account response cannot write into the new account cache at com
     act(() => root.render(<HasMetric key="remount" userId="switch-new" />))
     assert.ok(seen.length >= 2)
     assert.ok(seen.every(({ held, loaded }) => !held && !loaded))
+  } finally {
+    act(() => root.unmount())
+  }
+})
+
+test('reads again on refresh, reconciled with what it holds, and not with a read overtaken', async () => {
+  type Market = Contract & { count: number; heard?: string }
+  const replies: ((markets: Market[]) => void)[] = []
+  const handlers = { markets: () => new Promise<Contract[]>((resolve) => replies.push(resolve)) }
+  // What the hook heard live is kept through a read.
+  const reconcile = (held: Market, read: Market) => ({ ...read, heard: held.heard })
+  const id = 'refreshed-market'
+  let hook: ReturnType<typeof useBatchedGetter<Market>> | undefined
+  function Reads() {
+    hook = useBatchedGetter<Market>(
+      handlers,
+      'markets',
+      id,
+      { id, count: 0 } as Market,
+      true,
+      undefined,
+      reconcile
+    )
+    return null
+  }
+  const batch = () => act(() => new Promise((resolve) => setTimeout(resolve, 30)))
+
+  const root = createRoot(document.createElement('div'))
+  try {
+    act(() => root.render(<Reads />))
+    await batch()
+    act(() => hook![1]((held) => ({ ...held, heard: 'live' })))
+    act(() => hook![3]())
+    await batch()
+    assert.equal(replies.length, 2)
+
+    await act(async () => replies[1]([{ id, count: 2 } as Market]))
+    assert.deepEqual(hook![0], { id, count: 2, heard: 'live' })
+    // The first read, overtaken, lands last.
+    await act(async () => replies[0]([{ id, count: 1 } as Market]))
+    assert.deepEqual(hook![0], { id, count: 2, heard: 'live' })
   } finally {
     act(() => root.unmount())
   }
