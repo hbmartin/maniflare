@@ -956,8 +956,8 @@ export const API = (_apiTypeCheck = {
     coordinated: true,
     method: 'POST',
     visibility: 'public',
-    // The time recorded for the resolution
-    returns: {} as { message: string; resolutionTime: number },
+    // When one answer was resolved: its resolution revision once resolved
+    returns: {} as { message: string; resolutionRevision?: number },
     props: resolveMarketProps,
   },
   'market/:contractId/add-liquidity': {

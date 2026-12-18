@@ -70,7 +70,6 @@ export const resolveMarketHelper = async (
   // In the write coordinator: every read, then the writes in one batch.
   const {
     resolvedContract,
-    resolutionTime,
     updatedContractMetrics,
     notifiedPayouts,
     updatedContractAttrs,
@@ -194,6 +193,9 @@ export const resolveMarketHelper = async (
         resolutionProbability: probBeforeResolution,
         prob: newProb,
         resolverId: resolver.id,
+        resolutionRevision: nextResolutionRevision(
+          unresolvedContract.answers.find((a) => a.id === answerId)
+        ),
       }) as Partial<Answer>
       // We have to update the denormalized answer data on the contract for the updateContractMetrics call
       updatedContractAttrs = {
@@ -220,6 +222,7 @@ export const resolveMarketHelper = async (
           ...updateAnswerAttrs,
           prob: resolutions ? (resolutions[a.id] ?? 0) / 100 : a.prob,
           resolutionProbability: a.prob,
+          resolutionRevision: nextResolutionRevision(a),
         })),
       } as Partial<CPMMMultiContract> & { id: string }
     }
@@ -255,6 +258,7 @@ export const resolveMarketHelper = async (
                 ...updateAnswerAttrs,
                 prob: a.prob,
                 resolutionProbability: a.resolutionProbability,
+                resolutionRevision: a.resolutionRevision,
                 subsidyPool: 0,
               })
             )
@@ -339,7 +343,6 @@ export const resolveMarketHelper = async (
 
     return {
       resolvedContract,
-      resolutionTime,
       notifiedPayouts,
       updatedContractAttrs,
       userUpdates,
@@ -386,10 +389,15 @@ export const resolveMarketHelper = async (
     )
   })
 
-  // The time recorded for this resolution: a resolver racing another tells
-  // by it which of what it hears is newer.
-  return { contract: resolvedContract, resolutionTime, userUpdates }
+  // The resolved answer's revision, when one answer was resolved: a resolver
+  // racing another tells by it which of what it hears of the answer is newer.
+  const resolutionRevision = answerUpdates.find((a) => a.id === answerId)?.resolutionRevision
+  return { contract: resolvedContract, resolutionRevision, userUpdates }
 }
+
+/** An answer's resolution revision once it is resolved or unresolved again. */
+export const nextResolutionRevision = (answer: Pick<Answer, 'resolutionRevision'> | undefined) =>
+  (answer?.resolutionRevision ?? 0) + 1
 
 const getPayoutInfo = (
   outcome: string | undefined,

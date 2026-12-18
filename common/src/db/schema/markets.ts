@@ -137,6 +137,10 @@ export const answers = sqliteTable(
     resolutionProbability: real('resolution_probability'),
     resolutionTime: integer('resolution_time'),
     resolverId: text('resolver_id'),
+    // Advances each time the answer is resolved or unresolved, so a page can
+    // tell which of two reads of the answer is newer, even when both were
+    // recorded in the same millisecond or one shows it open.
+    resolutionRevision: integer('resolution_revision').notNull().default(0),
   },
   (t) => [index('answer_contract_id').on(t.contractId)]
 )

@@ -1,4 +1,4 @@
-import { maxBy, omit, sortBy, sum } from 'lodash'
+import { omit, sortBy, sum } from 'lodash'
 import { useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import toast from 'react-hot-toast'
@@ -439,67 +439,43 @@ export const IndependentAnswersResolvePanel = (props: {
   const [percentTexts, setPercentTexts] = useState<{ [answerId: string]: string }>({})
   const percentOf = (answerId: string) => parsePercentText(percentTexts[answerId] ?? '').percent
 
-  // What the panel knows of each answer's resolutions beyond the market
-  // shown: what the server last reported, and which resolutions it has seen
-  // undone. Kept in a ref as well, which the close report reads, since a
+  // The newest state the panel has seen each answer in, by its resolution
+  // revision: in the market as shown before, or in the server's replies. A
+  // refresh of the market can land after a newer update and show an answer
+  // as it was, and replies come in any order; the revision says which is
+  // newer. Kept in a ref as well, which the close report reads, since a
   // reply can land after the panel has closed.
-  const [known, setKnown] = useState<{ [answerId: string]: Known }>({})
+  const [known, setKnown] = useState<{ [answerId: string]: AnswerState }>({})
   const knownRef = useRef(known)
-  const updateKnown = (
-    update: (prev: { [answerId: string]: Known }) => { [answerId: string]: Known }
-  ) => {
-    knownRef.current = update(knownRef.current)
+  // Keeps each state that is newer than what the panel knew of its answer
+  const learn = (states: [answerId: string, state: AnswerState][]) => {
+    const newer = states.filter(([answerId, state]) => isNewer(state, knownRef.current[answerId]))
+    if (!newer.length) return
+    knownRef.current = { ...knownRef.current, ...Object.fromEntries(newer) }
     setKnown(knownRef.current)
   }
-  // A resolution the server reported for an answer, unless the panel
-  // already knows of one as new
-  const report = (answerId: string, reported: Reported) =>
-    updateKnown((prev) =>
-      (prev[answerId]?.reported?.resolutionTime ?? -Infinity) >= reported.resolutionTime
-        ? prev
-        : { ...prev, [answerId]: { ...prev[answerId], reported } }
-    )
 
-  // What stands for an answer, in the market as the panel shows it now
+  // What stands for an answer: its resolution, if it is resolved now
   const standingOf = (answerId: string) =>
-    standing(
-      answers.find((a) => a.id === answerId),
-      known[answerId]
+    resolutionIn(
+      latestState(
+        answers.find((a) => a.id === answerId),
+        known[answerId]
+      )
     )
   // The answer and what stands for it as of now, not when Submit was
   // pressed: a batch takes a while, and another tab can resolve or reopen an
   // answer meanwhile.
   const latestAnswer = useEvent((answerId: string) => answers.find((a) => a.id === answerId))
   const latestStanding = (answerId: string) =>
-    standing(latestAnswer(answerId), knownRef.current[answerId])
+    resolutionIn(latestState(latestAnswer(answerId), knownRef.current[answerId]))
 
-  // When the market shows an answer's resolution go, reopened or replaced by
-  // a newer one, that resolution is undone, and so is any older one: what
-  // the server reported of them no longer stands. The live market shows an
-  // answer's resolutions in the order they happened; replies can come in
-  // any order. A layout effect, so no reply lands between the market shown
-  // and this.
-  const shownTimesKey = JSON.stringify(answers.map((a) => [a.id, shownResolutionTime(a) ?? null]))
-  const shownTimes = useRef<{ [answerId: string]: number | null } | undefined>(undefined)
+  // Each state the market shows an answer in, so a read that lands later
+  // showing it as it was before can't take that back.
+  const shownStatesKey = JSON.stringify(answers.map((a) => [a.id, shownState(a)]))
   useSafeLayoutEffect(() => {
-    const now = Object.fromEntries(JSON.parse(shownTimesKey) as [string, number | null][])
-    const before = shownTimes.current
-    shownTimes.current = now
-    if (!before) return
-    const undone = Object.entries(before).flatMap(([answerId, time]) =>
-      time != null && now[answerId] !== time ? [[answerId, time] as const] : []
-    )
-    if (!undone.length) return
-    updateKnown((prev) => {
-      const next = { ...prev }
-      for (const [answerId, time] of undone)
-        next[answerId] = {
-          ...next[answerId],
-          undoneThrough: Math.max(next[answerId]?.undoneThrough ?? -Infinity, time),
-        }
-      return next
-    })
-  }, [shownTimesKey])
+    learn(JSON.parse(shownStatesKey))
+  }, [shownStatesKey])
 
   // The panel closes when the market resolves, or when the Member closes it.
   // A batch still being sent then sends nothing more. Conflicts not yet
@@ -615,24 +591,32 @@ export const IndependentAnswersResolvePanel = (props: {
         }
         setProcessingId(answerId)
         try {
-          const { resolutionTime } = await api('market/:contractId/resolve', {
+          const { resolutionRevision } = await api('market/:contractId/resolve', {
             contractId: contract.id,
             outcome,
             answerId,
             probabilityInt: outcome === 'MKT' ? percent : undefined,
           })
-          report(answerId, {
-            resolution: outcome,
-            resolutionProbability: outcome === 'MKT' && percent != null ? percent / 100 : undefined,
-            resolutionTime,
-            sent: true,
-          })
+          // Sent with every answer resolved on its own, as here
+          if (resolutionRevision != null)
+            learn([
+              [
+                answerId,
+                {
+                  resolution: outcome,
+                  resolutionProbability:
+                    outcome === 'MKT' && percent != null ? percent / 100 : undefined,
+                  resolutionRevision,
+                  sent: true,
+                },
+              ],
+            ])
         } catch (e) {
           // Resolved elsewhere since the check above: say what was recorded,
           // and go on with the rest.
           const recorded = readAlreadyResolvedAnswer(e, answerId)
           if (recorded) {
-            report(answerId, recorded)
+            learn([[answerId, recorded]])
             continue
           }
           setError(resolveErrorMessage(e))
@@ -834,45 +818,54 @@ export const IndependentAnswersResolvePanel = (props: {
   )
 }
 
-// A resolution the server reported for an answer: in reply to this panel's
-// own request (sent), or in refusing one because the answer was resolved.
+// A resolution of an answer, at the revision that recorded it: as the
+// market shows it, as the server reported it in reply to this panel's own
+// request (sent), or in refusing one because the answer was resolved.
 type Reported = RecordedResolution & { sent?: true }
 
-// What the panel knows of an answer beyond the market it shows: the newest
-// resolution the server reported, and the newest resolution it has seen the
-// market undo, by when it was recorded.
-type Known = { reported?: Reported; undoneThrough?: number }
+// An answer as of one of its resolution revisions: resolved, or open.
+type AnswerState =
+  | Reported
+  | {
+      resolutionRevision: number
+      resolution?: undefined
+      resolutionProbability?: undefined
+      sent?: undefined
+    }
 
 // An answer's pick, as a batch sends it
 type Pick = { outcome: resolution; percent: number | undefined }
 
-// When the resolution the market shows for an answer was recorded
-const shownResolutionTime = (answer: Answer) =>
-  answer.resolution ? answer.resolutionTime : undefined
-
-// What stands for an answer: the newest resolution the panel knows of,
-// shown in the market or reported by the server, unless the panel has seen
-// it or a newer one undone. The market can show a resolution a moment after
-// the reply that reports it, or a moment before; either way, the newer is
-// what stands.
-const standing = (answer: Answer | undefined, known: Known | undefined): Reported | undefined => {
-  const shownTime = answer && shownResolutionTime(answer)
-  const shown: Reported | undefined =
-    answer?.resolution && shownTime != null
-      ? {
-          resolution: answer.resolution,
-          resolutionProbability: answer.resolutionProbability,
-          resolutionTime: shownTime,
-        }
-      : undefined
-  const undoneThrough = known?.undoneThrough ?? -Infinity
-  // The same resolution, shown and reported, says whether it was this panel's
-  const newest = maxBy(
-    [known?.reported, shown].filter((r): r is Reported => !!r),
-    (r) => r.resolutionTime
-  )
-  return newest && newest.resolutionTime > undoneThrough ? newest : undefined
+// An answer's state in the market shown
+const shownState = (answer: Answer): AnswerState => {
+  const resolutionRevision = answer.resolutionRevision ?? 0
+  return answer.resolution
+    ? {
+        resolution: answer.resolution,
+        resolutionProbability: answer.resolutionProbability,
+        resolutionRevision,
+      }
+    : { resolutionRevision }
 }
+
+// Whether a state of an answer is newer than another: at a later revision,
+// or at the same one and known to be this panel's own, which the market
+// can't say.
+const isNewer = (state: AnswerState, than: AnswerState | undefined) =>
+  !than ||
+  state.resolutionRevision > than.resolutionRevision ||
+  (state.resolutionRevision === than.resolutionRevision && !!state.sent && !than.sent)
+
+// An answer's state now: the newer of the market shown and what the panel
+// knew of it
+const latestState = (answer: Answer | undefined, known: AnswerState | undefined) => {
+  const shown = answer && shownState(answer)
+  return shown && isNewer(shown, known) ? shown : known
+}
+
+// The resolution in an answer's state, if it is resolved
+const resolutionIn = (state: AnswerState | undefined): Reported | undefined =>
+  state?.resolution ? state : undefined
 
 // How what stands for an answer compares with the Member's pick: sent from
 // here, the same from elsewhere, different from elsewhere, or recorded for a

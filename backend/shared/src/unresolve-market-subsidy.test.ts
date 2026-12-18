@@ -768,7 +768,11 @@ describeSqlite('unresolving a market', () => {
       expect(await poolNow()).toBe(500)
 
       expect(await resolveAt('A', 'YES', time)).toBe(ANTE + 250 + 250)
+      // Recorded at the same time as the first, and told apart from it by the
+      // answer's revision: one each for the resolutions and the unresolve.
+      expect(await answerNow('A')).toMatchObject({ resolutionTime: time, resolutionRevision: 3 })
       expect(await unresolve('A')).toBe(-(ANTE + 250 + 250))
+      expect((await answerNow('A')).resolutionRevision).toBe(4)
       // Was 750: 500 from the first resolution's edit.
       expect(await poolNow()).toBe(500)
 

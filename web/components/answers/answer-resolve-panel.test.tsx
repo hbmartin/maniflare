@@ -11,14 +11,14 @@ import type { MultiContract } from 'common/contract'
 import { IndependentAnswersResolvePanel } from './answer-resolve-panel'
 
 // Each resolve request, and the reply or refusal the test lets through. A
-// reply says the resolution was recorded at time 1, as the answer factory
-// below has it, unless the test gives another.
+// reply says the answer's resolution revision is 1, its first resolution, as
+// the answer factory below has it, unless the test gives another.
 const requests = vi.hoisted(
   () =>
     [] as {
       answerId: string
       probabilityInt?: number
-      reply: (resolutionTime?: number) => void
+      reply: (resolutionRevision?: number) => void
       fail: (e: unknown) => void
     }[]
 )
@@ -45,13 +45,14 @@ vi.mock('web/lib/api/api', async () => ({
       requests.push({
         answerId: props.answerId,
         probabilityInt: props.probabilityInt,
-        reply: (resolutionTime = 1) => resolve({ message: 'success', resolutionTime }),
+        reply: (resolutionRevision = 1) => resolve({ message: 'success', resolutionRevision }),
         fail: reject,
       })
     ),
 }))
 
-// An answer, resolved to YES or as given when `resolved` says so.
+// An answer, resolved to YES at revision 1 or as given when `resolved` says
+// so, and open at revision 0 otherwise.
 const answer = (id: string, index: number, resolved?: Partial<Answer>) =>
   ({
     id,
@@ -64,8 +65,14 @@ const answer = (id: string, index: number, resolved?: Partial<Answer>) =>
     poolYes: 100,
     poolNo: 100,
     subsidyPool: 0,
-    ...(resolved && { resolution: 'YES', resolutionTime: 1, ...resolved }),
+    ...(resolved && { resolution: 'YES', resolutionRevision: 1, ...resolved }),
   }) as Answer
+
+// An answer open again at a revision, unresolved after it was resolved
+const reopened = (resolutionRevision: number): Partial<Answer> => ({
+  resolution: undefined,
+  resolutionRevision,
+})
 
 const market = (resolved: string[] | Record<string, Partial<Answer>> = []) =>
   ({
@@ -242,12 +249,12 @@ test('sends an answer again once another tab reopens it', async () => {
   expect(panel.host.textContent).toContain('Resolved NO elsewhere')
 
   // Another tab unresolves a1: what the batch found there no longer stands.
-  panel.render(market())
+  panel.render(market({ a1: reopened(2) }))
   expect(panel.host.textContent).not.toContain('Resolved NO elsewhere')
   click(button(panel.host, 'Submit all resolutions'))
   expect(requests.map((r) => r.answerId)).toEqual(['a1', 'a2', 'a1'])
-  await act(async () => requests[2].reply(2))
-  await act(async () => requests[3].reply(3))
+  await act(async () => requests[2].reply(3))
+  await act(async () => requests[3].reply())
   expect(requests.map((r) => r.answerId)).toEqual(['a1', 'a2', 'a1', 'a2'])
   expect(panel.host.textContent).toContain('processed successfully')
 
@@ -263,7 +270,7 @@ test('unlocks the pick of an answer reopened elsewhere', async () => {
   await act(async () => requests[1].fail(new APIError(500, 'boom')))
   panel.render(market(['a1']))
   // Another tab unresolves a1, which this batch had resolved.
-  panel.render(market())
+  panel.render(market({ a1: reopened(2) }))
   click(button(panel.host, 'Back'))
   expect(yesButtons(panel.host)).toHaveLength(2)
 })
@@ -274,7 +281,7 @@ test('leaves an answer to reach again when it reopens while its request is out',
   const panel = pickBoth()
   submit(panel.host)
   panel.render(market(['a1']))
-  panel.render(market())
+  panel.render(market({ a1: reopened(2) }))
   await act(async () => requests[0].reply())
   await act(async () => requests[1].reply())
 
@@ -287,7 +294,7 @@ test('leaves it to reach again when a refusal arrives after it reopened', async 
   const panel = pickBoth()
   submit(panel.host)
   panel.render(market({ a1: { resolution: 'NO' } }))
-  panel.render(market())
+  panel.render(market({ a1: reopened(2) }))
   const recorded = answer('a1', 0, { resolution: 'NO' })
   await act(async () => requests[0].fail(alreadyResolvedAnswerError(recorded)))
   await act(async () => requests[1].reply())
@@ -295,7 +302,7 @@ test('leaves it to reach again when a refusal arrives after it reopened', async 
   expect(panel.host.textContent).not.toContain('Resolved NO elsewhere')
   click(button(panel.host, 'Continue resolving'))
   expect(requests.map((r) => r.answerId)).toEqual(['a1', 'a2', 'a1'])
-  await act(async () => requests[2].reply(2))
+  await act(async () => requests[2].reply(3))
   expect(panel.host.textContent).toContain('processed successfully')
   panel.close()
   expect(toasts).toEqual([])
@@ -309,13 +316,13 @@ test('sends on Continue only the answers open as it was pressed', async () => {
   await act(async () => requests[1].reply())
   panel.render(market(['a1', 'a2']))
   // Another tab reopens a1, and the Member sends it again.
-  panel.render(market(['a2']))
+  panel.render(market({ a1: reopened(2), a2: {} }))
   click(button(panel.host, 'Continue resolving'))
   expect(requests.map((r) => r.answerId)).toEqual(['a1', 'a2', 'a1'])
 
   // While that request is out, another tab reopens a2, reversing its payout.
-  panel.render(market())
-  await act(async () => requests[2].reply(5))
+  panel.render(market({ a1: reopened(2), a2: reopened(2) }))
+  await act(async () => requests[2].reply(3))
   expect(requests.map((r) => r.answerId)).toEqual(['a1', 'a2', 'a1'])
   expect(panel.host.textContent).toContain('Continue resolving')
 })
@@ -325,10 +332,10 @@ test('sends on Continue only the answers open as it was pressed', async () => {
 test('takes a refusal over an older resolution the market shows', async () => {
   const panel = pickBoth()
   submit(panel.host)
-  panel.render(market({ a1: { resolution: 'YES', resolutionTime: 3 } }))
-  const recorded = answer('a1', 0, { resolution: 'NO', resolutionTime: 4 })
+  panel.render(market({ a1: { resolution: 'YES' } }))
+  const recorded = answer('a1', 0, { resolution: 'NO', resolutionRevision: 3 })
   await act(async () => requests[0].fail(alreadyResolvedAnswerError(recorded)))
-  await act(async () => requests[1].reply(5))
+  await act(async () => requests[1].reply())
 
   const text = panel.host.textContent
   expect(text).toContain('Resolved NO elsewhere')
@@ -341,10 +348,10 @@ test('takes a refusal over an older resolution the market shows', async () => {
 test('takes its own resolution over an older one the market shows late', async () => {
   const panel = pickBoth()
   submit(panel.host)
-  await act(async () => requests[0].reply(5))
-  await act(async () => requests[1].reply(6))
+  await act(async () => requests[0].reply(3))
+  await act(async () => requests[1].reply())
   // A NO from elsewhere, undone before this request resolved a1, shown late
-  panel.render(market({ a1: { resolution: 'NO', resolutionTime: 3 } }))
+  panel.render(market({ a1: { resolution: 'NO' } }))
 
   expect(panel.host.textContent).not.toContain('Resolved NO elsewhere')
   expect(panel.host.textContent).toContain('processed successfully')
@@ -358,16 +365,89 @@ test('shows what stands for an answer whose reply is out of date', async () => {
   const panel = pickBoth()
   submit(panel.host)
   panel.render(market(['a1']))
-  panel.render(market())
-  panel.render(market({ a1: { resolution: 'NO', resolutionTime: 2 } }))
+  panel.render(market({ a1: reopened(2) }))
+  panel.render(market({ a1: { resolution: 'NO', resolutionRevision: 3 } }))
   await act(async () => requests[0].reply())
-  await act(async () => requests[1].reply(3))
+  await act(async () => requests[1].reply())
 
   const text = panel.host.textContent
   expect(text).toContain('Resolutions complete')
   expect(text).toContain('Resolved NO elsewhere')
   expect(text).not.toContain('Continue resolving')
   expect(button(panel.host, 'Done')).toBeTruthy()
+})
+
+// The market is read again, and the read lands after the update showing a1
+// resolved elsewhere since: it shows a1 as it was before.
+test('keeps a resolution through a read of the market from before it', async () => {
+  const panel = pickBoth()
+  panel.render(market({ a1: { resolution: 'NO' } }))
+  panel.render(market())
+  submit(panel.host)
+  await act(async () => {})
+  expect(requests.map((r) => r.answerId)).toEqual(['a2'])
+
+  await act(async () => requests[0].reply())
+  const text = panel.host.textContent
+  expect(text).toContain('Resolutions complete')
+  expect(text).toContain('Resolved NO elsewhere')
+  panel.render(market({ a1: { resolution: 'NO' } }))
+  expect(panel.host.textContent).toContain('Resolutions complete')
+})
+
+// As above, with a1's request out: its refusal says what the newer update did.
+test('takes a refusal over a read of the market from before it', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  panel.render(market({ a1: { resolution: 'NO' } }))
+  panel.render(market())
+  const recorded = answer('a1', 0, { resolution: 'NO' })
+  await act(async () => requests[0].fail(alreadyResolvedAnswerError(recorded)))
+  await act(async () => requests[1].reply())
+
+  const text = panel.host.textContent
+  expect(text).toContain('Resolutions complete')
+  expect(text).toContain('Resolved NO elsewhere')
+  expect(text).not.toContain('Continue resolving')
+  // A fresh read, showing a1 resolved again, changes nothing.
+  panel.render(market({ a1: { resolution: 'NO' } }))
+  expect(panel.host.textContent).toContain('Resolutions complete')
+  expect(requests.map((r) => r.answerId)).toEqual(['a1', 'a2'])
+})
+
+// The market shows a1 YES. The refusal reports NO, since YES was undone, and
+// the next the market shows is a1 open, NO undone too.
+test('reopens an answer once the market shows a newer resolution undone', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  panel.render(market({ a1: { resolution: 'YES' } }))
+  const recorded = answer('a1', 0, { resolution: 'NO', resolutionRevision: 3 })
+  await act(async () => requests[0].fail(alreadyResolvedAnswerError(recorded)))
+  await act(async () => requests[1].reply())
+  expect(panel.host.textContent).toContain('Resolved NO elsewhere')
+
+  panel.render(market({ a1: reopened(4), a2: {} }))
+  const text = panel.host.textContent
+  expect(text).not.toContain('Resolutions complete')
+  expect(text).not.toContain('Resolved NO elsewhere')
+  click(button(panel.host, 'Continue resolving'))
+  expect(requests.map((r) => r.answerId)).toEqual(['a1', 'a2', 'a1'])
+})
+
+// Resolved YES elsewhere, undone, and resolved NO by this panel, all in the
+// same millisecond: their revisions tell them apart.
+test('tells apart resolutions recorded in the same millisecond', async () => {
+  const panel = open(market())
+  click(button(panel.host, 'NO', 0))
+  panel.render(market({ a1: { resolution: 'YES', resolutionTime: 5 } }))
+  panel.render(market({ a1: reopened(2) }))
+  submit(panel.host)
+  await act(async () => requests[0].reply(3))
+  expect(panel.host.textContent).toContain('processed successfully')
+
+  panel.render(market({ a1: { resolution: 'NO', resolutionTime: 5, resolutionRevision: 3 } }))
+  expect(panel.host.textContent).toContain('processed successfully')
+  expect(requests.map((r) => r.answerId)).toEqual(['a1'])
 })
 
 test('reports on closing against the picks submitted, not a later edit', async () => {
@@ -391,7 +471,7 @@ test('drops a conflict once the market shows the answer resolved as picked', asy
   await act(async () => requests[0].fail(alreadyResolvedAnswerError(recorded)))
   panel.render(market({ a1: { resolution: 'NO' } }))
   // Unresolved and resolved YES elsewhere, shown in one update.
-  panel.render(market({ a1: { resolution: 'YES', resolutionTime: 2 } }))
+  panel.render(market({ a1: { resolution: 'YES', resolutionRevision: 3 } }))
   await act(async () => requests[1].reply())
 
   expect(panel.host.textContent).not.toContain('Resolved NO elsewhere')
