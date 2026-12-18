@@ -455,14 +455,15 @@ export const IndependentAnswersResolvePanel = (props: {
     setKnown(knownRef.current)
   }
 
-  // What stands for an answer: its resolution, if it is resolved now
-  const standingOf = (answerId: string) =>
-    resolutionIn(
-      latestState(
-        answers.find((a) => a.id === answerId),
-        known[answerId]
-      )
+  // An answer's state now: the newer of the market shown and what the panel
+  // knew of it
+  const stateOf = (answerId: string) =>
+    latestState(
+      answers.find((a) => a.id === answerId),
+      known[answerId]
     )
+  // What stands for an answer: its resolution, if it is resolved now
+  const standingOf = (answerId: string) => resolutionIn(stateOf(answerId))
   // The answer and what stands for it as of now, not when Submit was
   // pressed: a batch takes a while, and another tab can resolve or reopen an
   // answer meanwhile.
@@ -476,6 +477,20 @@ export const IndependentAnswersResolvePanel = (props: {
   useSafeLayoutEffect(() => {
     learn(JSON.parse(shownStatesKey))
   }, [shownStatesKey])
+
+  // An answer as its row shows it: with its state now, so the row's badge
+  // says what its status does, also while the market shows an older state.
+  const asShown = (answer: Answer): Answer => {
+    const state = stateOf(answer.id)
+    return !state || state.resolutionRevision === shownState(answer).resolutionRevision
+      ? answer
+      : {
+          ...answer,
+          resolution: state.resolution,
+          resolutionProbability: state.resolutionProbability,
+          resolutionRevision: state.resolutionRevision,
+        }
+  }
 
   // The panel closes when the market resolves, or when the Member closes it.
   // A batch still being sent then sends nothing more. Conflicts not yet
@@ -770,7 +785,7 @@ export const IndependentAnswersResolvePanel = (props: {
             <IndependentResolutionAnswerItem
               key={answer.id}
               contract={contract}
-              answer={answer}
+              answer={asShown(answer)}
               color={getAnswerColor(answer)}
               isAdmin={isAdmin}
               selectedResolution={selectedResolutions[answer.id]}

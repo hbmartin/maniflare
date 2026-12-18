@@ -450,6 +450,22 @@ test('tells apart resolutions recorded in the same millisecond', async () => {
   expect(requests.map((r) => r.answerId)).toEqual(['a1'])
 })
 
+// The market still shows a1 YES when the refusal reports it resolved NO
+// since, and a2's request fails.
+test('shows one resolution for an answer back among the picks', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  panel.render(market({ a1: { resolution: 'YES' } }))
+  const recorded = answer('a1', 0, { resolution: 'NO', resolutionRevision: 3 })
+  await act(async () => requests[0].fail(alreadyResolvedAnswerError(recorded)))
+  await act(async () => requests[1].fail(new APIError(500, 'boom')))
+
+  click(button(panel.host, 'Back'))
+  const text = panel.host.textContent
+  expect(text).toContain('ResolvedNOAnswer a1YESResolved NO elsewhere')
+  expect(text).not.toContain('ResolvedYES')
+})
+
 test('reports on closing against the picks submitted, not a later edit', async () => {
   const panel = pickBoth()
   submit(panel.host)
