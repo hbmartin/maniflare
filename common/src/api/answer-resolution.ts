@@ -59,38 +59,59 @@ export function withWholeResolution<T extends Partial<Answer>>(update: T): T {
   }
 }
 
-// An answer's resolution, with the revision that orders it
-const RESOLUTION_STATE = [...RESOLUTION_FIELDS, 'resolutionRevision'] as const
+// What a resolve or unresolve writes on an answer: its resolution, with the
+// revision that orders it, its price and its pending subsidy
+// (resolveMarketHelper, unresolve).
+const RESOLUTION_WRITES = [
+  ...RESOLUTION_FIELDS,
+  'resolutionRevision',
+  'prob',
+  'subsidyPool',
+] as const
 
-// Whether an update of an answer was read before a newer resolve or unresolve
-// of the answer than the one it holds. A copy with no revision orders nothing.
-const isOlderResolution = (update: Partial<Answer>, answer: Partial<Answer>) =>
+/**
+ * The revision of a copy of an answer stored before answers had one, as a
+ * market's own list of its answers can be: older than any read with one.
+ */
+export const UNREVISED = -1
+
+// Whether an update sent with a revision was read before a newer resolve or
+// unresolve of the answer than the one held. A patch without one, as a bet
+// sends, orders nothing.
+const isOlderUpdate = (update: Partial<Answer>, held: Answer) =>
   update.resolutionRevision != null &&
-  answer.resolutionRevision != null &&
-  update.resolutionRevision < answer.resolutionRevision
+  held.resolutionRevision != null &&
+  update.resolutionRevision < held.resolutionRevision
+
+// Whether an answer read whole was read before a newer resolve or unresolve
+// of it than the one held. A copy without a revision is older than one with.
+const isOlderRead = (read: Answer, held: Answer) =>
+  held.resolutionRevision != null &&
+  (read.resolutionRevision ?? UNREVISED) < held.resolutionRevision
 
 /**
  * A broadcast update applied to an answer a page holds. One read before a
  * newer resolve or unresolve of the answer, as an edit can be, has its other
- * fields applied, and the answer keeps its resolution and revision. A
- * resolution field sent as null is cleared.
+ * fields applied, text or color, and the answer keeps what that resolve or
+ * unresolve wrote. A resolution field sent as null is cleared.
  */
 export function mergeAnswerUpdate(answer: Answer, update: Partial<Answer>): Answer {
   const merged: Answer = {
     ...answer,
-    ...(isOlderResolution(update, answer) ? omit(update, RESOLUTION_STATE) : update),
+    ...(isOlderUpdate(update, answer) ? omit(update, RESOLUTION_WRITES) : update),
   }
   for (const field of RESOLUTION_FIELDS) if (merged[field] === null) merged[field] = undefined
   return merged
 }
 
 /**
- * An answer read whole again, with the resolution and revision of the one a
- * page holds instead when that one is newer.
+ * An answer read whole again, keeping what a newer resolve or unresolve of
+ * the one a page holds wrote: its resolution and revision, price and pending
+ * subsidy.
  */
 export function withNewerResolution(answer: Answer, held: Answer | undefined): Answer {
-  return held && isOlderResolution(answer, held)
-    ? ({ ...omit(answer, RESOLUTION_STATE), ...pick(held, RESOLUTION_STATE) } as Answer)
+  return held && isOlderRead(answer, held)
+    ? ({ ...omit(answer, RESOLUTION_WRITES), ...pick(held, RESOLUTION_WRITES) } as Answer)
     : answer
 }
 
