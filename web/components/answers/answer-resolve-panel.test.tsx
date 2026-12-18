@@ -249,6 +249,17 @@ test('compares a partial resolution’s percentage too', async () => {
   expect(text).toContain('Already resolved')
 })
 
+test('says how a recorded percentage differs, however finely', async () => {
+  const panel = open(market())
+  click(button(panel.host, 'PARTIAL %', 0))
+  panel.render(market({ a1: { resolution: 'MKT', resolutionProbability: 0.5004 } }))
+  click(button(panel.host, 'Review & submit'))
+  click(button(panel.host, 'Submit all resolutions'))
+  await act(async () => {})
+  expect(requests).toHaveLength(0)
+  expect(panel.host.textContent).toContain('Resolved 50.04% elsewhere')
+})
+
 test('sends a partial resolution at 0%, or to a tenth of a percent', async () => {
   const panel = open(market())
   click(button(panel.host, 'PARTIAL %', 0))

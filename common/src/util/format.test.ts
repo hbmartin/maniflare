@@ -121,6 +121,18 @@ describe('formatResolutionPercent', () => {
     expect(formatResolutionPercent(0.999)).toBe('99.9%')
     expect(formatResolutionPercent(1)).toBe('100%')
   })
+
+  it('keeps the digits of a value recorded more finely than a tenth', () => {
+    expect(formatResolutionPercent(0.0004)).toBe('0.04%')
+    expect(formatResolutionPercent(0.9996)).toBe('99.96%')
+    expect(formatResolutionPercent(0.5004)).toBe('50.04%')
+    expect(formatResolutionPercent(0.07)).toBe('7%')
+  })
+
+  it('never reads as an end the value didn’t reach', () => {
+    expect(formatResolutionPercent(1e-12)).toBe('<0.000001%')
+    expect(formatResolutionPercent(1 - 1e-12)).toBe('>99.999999%')
+  })
 })
 
 describe('formatMoneyAtMost', () => {
