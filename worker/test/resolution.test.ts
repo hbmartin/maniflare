@@ -184,7 +184,7 @@ describe('resolution', () => {
   })
 
   describe('an independent multi-choice Market', () => {
-    it('resolves one answer at a time, and unresolves one', async () => {
+    const createMarket = async () => {
       const market = await json(
         await apiCall(creator, 'market', {
           question: 'Which of these will happen?',
@@ -201,6 +201,11 @@ describe('resolution', () => {
         market.id
       )
       const [rain, wind] = answers.map((a) => a.id)
+      return { market, rain, wind }
+    }
+
+    it('resolves one answer at a time, and unresolves one', async () => {
+      const { market, rain, wind } = await createMarket()
       await json(
         await apiCall(yes, 'bet', {
           contractId: market.id,
@@ -234,6 +239,29 @@ describe('resolution', () => {
         isResolved: true,
         resolution: 'MKT',
       })
+    })
+
+    // So a resolver racing another one can show what stands.
+    it('refuses an answer already resolved, saying what it was resolved to', async () => {
+      const { market, rain, wind } = await createMarket()
+      await json(await resolve(market.id, { answerId: rain, outcome: 'MKT', probabilityInt: 30 }))
+
+      const again = await json(await resolve(market.id, { answerId: rain, outcome: 'YES' }), 403)
+      expect(again).toMatchObject({
+        message: `${rain} answer is already resolved`,
+        details: {
+          reason: 'answer-already-resolved',
+          answerId: rain,
+          resolution: 'MKT',
+          resolutionProbability: 0.3,
+        },
+      })
+
+      // Even once the whole market has resolved.
+      await json(await resolve(market.id, { answerId: wind, outcome: 'NO' }))
+      expect((await contractOf(market.id)).isResolved).toBe(true)
+      const late = await json(await resolve(market.id, { answerId: wind, outcome: 'YES' }), 403)
+      expect(late.details).toMatchObject({ answerId: wind, resolution: 'NO' })
     })
   })
 
