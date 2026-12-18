@@ -1,6 +1,6 @@
 import { Contract, BinaryContract, CPMMMultiContract, isMultiCpmm } from 'common/contract'
 import { User } from 'common/user'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { goToSignIn } from 'web/lib/auth/client'
 import { BetDialog, MultiBetDialog } from '../bet/bet-dialog'
 import { Button } from '../buttons/button'
@@ -136,7 +136,7 @@ function ResolveButton(props: { contract: Contract }) {
   const user = useUser()
   const [open, setOpen] = useState(false)
   const isClosed = contract.closeTime && contract.closeTime < Date.now()
-  if (
+  const canResolve =
     user &&
     isClosed &&
     !contract.isResolved &&
@@ -145,9 +145,17 @@ function ResolveButton(props: { contract: Contract }) {
       contract.outcomeType === 'BINARY' ||
       contract.outcomeType === 'QUADRATIC_FUNDING' ||
       contract.outcomeType === 'MULTIPLE_CHOICE')
-  ) {
-    return (
-      <>
+
+  // The panel closes once the market resolves, after showing the final
+  // market once: what a batch reports on closing is read from it.
+  useEffect(() => {
+    if (contract.isResolved) setOpen(false)
+  }, [contract.isResolved])
+
+  if (!canResolve && !open) return <></>
+  return (
+    <>
+      {canResolve && (
         <Button
           size="sm"
           color="indigo"
@@ -158,15 +166,14 @@ function ResolveButton(props: { contract: Contract }) {
         >
           Resolve
         </Button>
-        {open && (
-          <Modal open={open} setOpen={setOpen} className={MODAL_CLASS} size="md">
-            <SmallResolutionPanel contract={contract} setOpen={setOpen} />
-          </Modal>
-        )}
-      </>
-    )
-  }
-  return <></>
+      )}
+      {open && (
+        <Modal open={open} setOpen={setOpen} className={MODAL_CLASS} size="md">
+          <SmallResolutionPanel contract={contract} setOpen={setOpen} />
+        </Modal>
+      )}
+    </>
+  )
 }
 
 function SmallResolutionPanel(props: { contract: Contract; setOpen: (open: boolean) => void }) {

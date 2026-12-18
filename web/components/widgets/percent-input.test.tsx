@@ -3,11 +3,11 @@ import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, test } from 'vitest'
 
-import { PercentInput } from './percent-input'
+import { PercentInput, parsePercentText } from './percent-input'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-// The values the input reported, in order.
+// The percentages each edit read as, in order.
 let reported: (number | undefined)[] = []
 let roots: Root[] = []
 afterEach(() => {
@@ -17,15 +17,16 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
+// Keeps the text, as the resolver does for each answer.
 function Harness(props: { initial?: number }) {
-  const [percent, setPercent] = useState(props.initial)
+  const [text, setText] = useState(props.initial === undefined ? '' : `${props.initial}`)
   return (
     <PercentInput
-      percent={percent}
+      text={text}
       ariaLabel="Resolution percentage"
-      onChange={(p) => {
-        reported.push(p)
-        setPercent(p)
+      onChange={(next) => {
+        reported.push(parsePercentText(next).percent)
+        setText(next)
       }}
     />
   )

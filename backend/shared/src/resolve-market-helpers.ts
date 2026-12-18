@@ -4,6 +4,7 @@ import { alreadyResolvedAnswerError } from 'common/api/answer-resolution'
 import { Answer } from 'common/answer'
 import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import { calculateUpdatedMetricsForContracts } from 'common/calculate-metrics'
+import { getProbability } from 'common/calculate'
 import { Contract, CPMMMultiContract, isMultiCpmm, MarketContract } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
 import { LiquidityProvision } from 'common/liquidity-provision'
@@ -402,7 +403,15 @@ const getPayoutInfo = (
     last_loan_update_time: number
   }[]
 ) => {
-  const resolutionProbability = probabilityInt !== undefined ? probabilityInt / 100 : undefined
+  // A partial resolution with no percentage pays out at the chance shown,
+  // as getPayouts does; it is recorded too, so what the market shows is what
+  // it paid out with.
+  const resolutionProbability =
+    probabilityInt !== undefined
+      ? probabilityInt / 100
+      : outcome === 'MKT'
+        ? currentChance(unresolvedContract, answerId)
+        : undefined
 
   const resolutionProbs = resolutions
     ? (() => {
@@ -631,4 +640,12 @@ export const checkForNegativeBalancesAndPayouts = (
       'Resolving this way would leave some members with large negative balances. Ask a Mod for help resolving this market.'
     )
   }
+}
+
+// The chance a market, or an independent answer of one, shows now.
+const currentChance = (contract: Contract, answerId: string | undefined) => {
+  if (contract.mechanism === 'cpmm-1') return getProbability(contract)
+  if (isMultiCpmm(contract) && !contract.shouldAnswersSumToOne && answerId)
+    return contract.answers.find((a) => a.id === answerId)?.prob
+  return undefined
 }

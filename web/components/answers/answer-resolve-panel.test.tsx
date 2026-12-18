@@ -266,6 +266,68 @@ test('unlocks the pick of an answer reopened elsewhere', async () => {
   expect(yesButtons(panel.host)).toHaveLength(2)
 })
 
+// The market shows a1 resolved by its request, then another tab reopens it,
+// all before the response arrives.
+test('leaves an answer to reach again when it reopens while its request is out', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  panel.render(market(['a1']))
+  panel.render(market())
+  await act(async () => requests[0].reply())
+  await act(async () => requests[1].reply())
+
+  expect(panel.host.textContent).not.toContain('processed successfully')
+  click(button(panel.host, 'Continue resolving'))
+  expect(requests.map((r) => r.answerId)).toEqual(['a1', 'a2', 'a1'])
+})
+
+test('leaves it to reach again when a refusal arrives after it reopened', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  panel.render(market({ a1: { resolution: 'NO' } }))
+  panel.render(market())
+  const recorded = answer('a1', 0, { resolution: 'NO' })
+  await act(async () => requests[0].fail(alreadyResolvedAnswerError(recorded)))
+  await act(async () => requests[1].reply())
+
+  expect(panel.host.textContent).not.toContain('Resolved NO elsewhere')
+  click(button(panel.host, 'Continue resolving'))
+  expect(requests.map((r) => r.answerId)).toEqual(['a1', 'a2', 'a1'])
+  await act(async () => requests[2].reply())
+  panel.close()
+  expect(toasts).toEqual([])
+})
+
+test('reports on closing against the picks submitted, not a later edit', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  await act(async () => requests[0].reply())
+  await act(async () => requests[1].fail(new APIError(500, 'boom')))
+  // Back, and a2 changed to NO, never sent.
+  click(button(panel.host, 'Back'))
+  click(button(panel.host, 'NO'))
+  // Another tab resolves a2 YES, as submitted, which resolves the market.
+  panel.render(market({ a1: {}, a2: { resolution: 'YES' } }))
+  panel.close()
+  expect(toasts).toEqual([])
+})
+
+test('drops a conflict once the market shows the answer resolved as picked', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  const recorded = answer('a1', 0, { resolution: 'NO' })
+  await act(async () => requests[0].fail(alreadyResolvedAnswerError(recorded)))
+  panel.render(market({ a1: { resolution: 'NO' } }))
+  // Unresolved and resolved YES elsewhere, shown in one update.
+  panel.render(market({ a1: { resolution: 'YES', resolutionTime: 2 } }))
+  await act(async () => requests[1].reply())
+
+  expect(panel.host.textContent).not.toContain('Resolved NO elsewhere')
+  expect(panel.host.textContent).toContain('Already resolved')
+  panel.close()
+  expect(toasts).toEqual([])
+})
+
 test('compares a partial resolution’s percentage too', async () => {
   const panel = open(market())
   // PARTIAL % starts at the answer's chance, 50%.
@@ -295,6 +357,25 @@ test('says how a recorded percentage differs, however finely', async () => {
   await act(async () => {})
   expect(requests).toHaveLength(0)
   expect(panel.host.textContent).toContain('Resolved 50.04% elsewhere')
+})
+
+// A legacy value finer than the display reads as the pick, and is one.
+test('takes a recorded percentage that reads as the pick as the pick', async () => {
+  const panel = open(market())
+  click(button(panel.host, 'PARTIAL %', 0))
+  click(button(panel.host, 'PARTIAL %', 1))
+  panel.render(
+    market({
+      a1: { resolution: 'MKT', resolutionProbability: 0.500000004 },
+      // Reads as 50.000001%, though within a millionth of a percent of 50
+      a2: { resolution: 'MKT', resolutionProbability: 0.500000006 },
+    })
+  )
+  submit(panel.host)
+  await act(async () => {})
+  const text = panel.host.textContent
+  expect(text).toContain('Already resolved')
+  expect(text).toContain('Resolved 50.000001% elsewhere')
 })
 
 test('sends a partial resolution at 0%, or to a tenth of a percent', async () => {
@@ -339,6 +420,43 @@ test('holds the review while a percentage typed isn’t one', async () => {
   submit(panel.host)
   await act(async () => requests[0].reply())
   expect(requests.map((r) => [r.answerId, r.probabilityInt])).toEqual([['a1', 10]])
+})
+
+test('lets the rest go once an answer with no percentage is resolved elsewhere', async () => {
+  const panel = open(market())
+  click(button(panel.host, 'PARTIAL %', 0))
+  const percentInput = panel.host.querySelector<HTMLInputElement>(
+    'input[aria-label="Resolution percentage for Answer a1"]'
+  )!
+  type(percentInput, '101')
+  click(button(panel.host, 'YES', 1))
+  expect(button(panel.host, 'Review & submit').disabled).toBe(true)
+
+  // Another tab resolves a1: its row can no longer be edited.
+  panel.render(market({ a1: { resolution: 'NO' } }))
+  expect(button(panel.host, 'Review & submit').disabled).toBe(false)
+  submit(panel.host)
+  await act(async () => {})
+  expect(requests.map((r) => r.answerId)).toEqual(['a2'])
+})
+
+test('keeps a percentage typed through a search that hides its answer', () => {
+  const panel = open(market())
+  click(button(panel.host, 'PARTIAL %', 0))
+  const percentInput = () =>
+    panel.host.querySelector<HTMLInputElement>(
+      'input[aria-label="Resolution percentage for Answer a1"]'
+    )
+  type(percentInput()!, '')
+  for (const key of '101') type(percentInput()!, percentInput()!.value + key)
+
+  const search = panel.host.querySelector<HTMLInputElement>('input[placeholder="Search answers"]')!
+  type(search, 'a2')
+  expect(percentInput()).toBeNull()
+  type(search, '')
+  expect(percentInput()!.value).toBe('101')
+  expect(percentInput()!.getAttribute('aria-invalid')).toBe('true')
+  expect(button(panel.host, 'Review & submit').disabled).toBe(true)
 })
 
 test('sends nothing more once closed mid-batch, and toasts a conflict it can’t show', async () => {

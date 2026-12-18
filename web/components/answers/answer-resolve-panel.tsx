@@ -9,6 +9,7 @@ import {
   XCircleIcon,
 } from '@heroicons/react/20/solid'
 import { useEvent } from 'client-common/hooks/use-event'
+import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
 import { readAlreadyResolvedAnswer, type RecordedResolution } from 'common/api/answer-resolution'
 import { MultiContract } from 'common/contract'
 import { Col } from '../layout/col'
@@ -36,7 +37,7 @@ import {
 } from './answer-components'
 import { useAdmin } from 'web/hooks/use-admin'
 import { AmountInput } from '../widgets/amount-input'
-import { PercentInput } from '../widgets/percent-input'
+import { PercentInput, parsePercentText } from '../widgets/percent-input'
 import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 import { YesNoCancelSelector } from '../bet/yes-no-selector'
 import { resolution } from 'common/contract'
@@ -434,44 +435,49 @@ export const IndependentAnswersResolvePanel = (props: {
   // elsewhere, with what was recorded.
   const [results, setResults] = useState<{ [answerId: string]: AnswerResult }>({})
   const [processingId, setProcessingId] = useState<string | undefined>(undefined)
-  const [resolutionProbs, setResolutionProbs] = useState<{
-    [answerId: string]: number | undefined
-  }>({})
+  // Each partial resolution's percentage as typed, kept here by answer, so
+  // a row a search hides, or that unmounts, gets it back as it was.
+  const [percentTexts, setPercentTexts] = useState<{ [answerId: string]: string }>({})
+  const percentOf = (answerId: string) => parsePercentText(percentTexts[answerId] ?? '').percent
 
   // The answer as the market shows it now, not when Submit was pressed: a
   // batch takes a while, and another tab can resolve an answer meanwhile.
   const latestAnswer = useEvent((answerId: string) => answers.find((a) => a.id === answerId))
 
+  // What became of each answer, also kept here: the close report reads it,
+  // and a response can land after the panel has closed.
+  const resultsRef = useRef(results)
+  const updateResults = (
+    update: (prev: { [answerId: string]: AnswerResult }) => { [answerId: string]: AnswerResult }
+  ) => {
+    resultsRef.current = update(resultsRef.current)
+    setResults(resultsRef.current)
+  }
+
   // The panel closes when the market resolves, or when the Member closes it.
   // A batch still being sent then sends nothing more. Conflicts not yet
   // dismissed with Done go to a toast, since the panel can't show them now.
   const closed = useRef(false)
-  // A batch was submitted, and isn't done with
-  const started = useRef(false)
+  // The picks of the batch last submitted, until Done. The close reports
+  // what stands against these, not against an edit made since.
+  const submitted = useRef<{ [answerId: string]: Pick } | undefined>(undefined)
   // The batch is waiting on a request
   const inFlight = useRef(false)
-  // Each answer's conflict, by answer, so none is listed twice
-  const unseenConflicts = useRef(new Map<string, string>())
 
-  // On closing: the conflicts the batch found, and those the market as last
-  // shown here has for answers the batch didn't reach. The market resolving
-  // closes the panel, so that is the final market.
+  // On closing: each submitted pick against what stands for its answer, in
+  // the market as last shown here, which is the final market when its
+  // resolving closed the panel.
   const reportOnClose = useEvent(() => {
-    if (started.current) {
-      for (const [answerId, outcome] of Object.entries(selectedResolutions)) {
-        const answer = latestAnswer(answerId)
-        if (!answer?.resolution) continue
-        const recorded: RecordedResolution = {
-          resolution: answer.resolution,
-          resolutionProbability: answer.resolutionProbability,
-        }
-        if (!isSameOutcome(outcome, resolutionProbs[answerId], recorded))
-          unseenConflicts.current.set(answerId, conflictMessage(answerId, recorded))
-      }
-    }
-    const conflicts = [...unseenConflicts.current.values()]
+    const picks = submitted.current
+    if (!picks) return
+    const conflicts = Object.entries(picks).flatMap(([answerId, pick]) => {
+      const answer = latestAnswer(answerId)
+      const recorded = recordedOutcome(answer, resultsRef.current[answerId])
+      return recorded && !isSameOutcome(pick.outcome, pick.percent, recorded)
+        ? [conflictMessage(answer?.text, pick, recorded)]
+        : []
+    })
     if (conflicts.length) toast.error(conflicts.join('\n'))
-    unseenConflicts.current.clear()
   })
   useEffect(() => {
     closed.current = false
@@ -483,21 +489,26 @@ export const IndependentAnswersResolvePanel = (props: {
   }, [reportOnClose])
 
   // An answer the market shows reopened, resolved here before and open now,
-  // is one the batch has to reach again: what it found there is out of date.
-  // Only a change shown here counts, since the market can show a resolution
-  // a moment after the request that made it returns.
+  // is one the batch has to reach again: what it found there is out of date,
+  // and so is any response still to come to a request sent before. Only a
+  // change shown here counts, since the market can show a resolution a
+  // moment after the request that made it returns. A layout effect, so no
+  // response lands between the market shown and this.
   const resolvedIds = answers
     .filter((a) => a.resolution)
     .map((a) => a.id)
     .join(',')
   const shownResolved = useRef<Set<string> | undefined>(undefined)
-  useEffect(() => {
+  // How many times each answer has been shown reopened
+  const reopens = useRef<{ [answerId: string]: number }>({})
+  useSafeLayoutEffect(() => {
     const resolvedNow = new Set(resolvedIds ? resolvedIds.split(',') : [])
     const reopened = [...(shownResolved.current ?? [])].filter((id) => !resolvedNow.has(id))
     shownResolved.current = resolvedNow
     if (!reopened.length) return
-    reopened.forEach((id) => unseenConflicts.current.delete(id))
-    setResults((prev) => (reopened.some((id) => id in prev) ? omit(prev, reopened) : prev))
+    for (const id of reopened) reopens.current[id] = (reopens.current[id] ?? 0) + 1
+    if (reopened.some((id) => id in resultsRef.current))
+      updateResults((prev) => omit(prev, reopened))
   }, [resolvedIds])
 
   // An answer the batch has reached keeps the pick it was sent with: the
@@ -511,14 +522,8 @@ export const IndependentAnswersResolvePanel = (props: {
       [answerId]: resolution,
     }))
 
-    // Reset probability if not MKT
-    if (resolution !== 'MKT') {
-      setResolutionProbs((prev) => {
-        const updated = { ...prev }
-        delete updated[answerId]
-        return updated
-      })
-    }
+    // Only a partial resolution has a percentage
+    if (resolution !== 'MKT') setPercentTexts((prev) => omit(prev, answerId))
   }
 
   const handleRemoveResolution = (answerId: string) => {
@@ -529,57 +534,58 @@ export const IndependentAnswersResolvePanel = (props: {
       return updated
     })
 
-    // Also remove probability if exists
-    setResolutionProbs((prev) => {
-      const updated = { ...prev }
-      delete updated[answerId]
-      return updated
-    })
+    setPercentTexts((prev) => omit(prev, answerId))
   }
 
-  const handleSetResolutionProb = (answerId: string, prob?: number) => {
+  const handleSetPercentText = (answerId: string, text: string) => {
     if (reached(answerId)) return
-    setResolutionProbs((prev) => ({ ...prev, [answerId]: prob }))
+    setPercentTexts((prev) => ({ ...prev, [answerId]: text }))
   }
 
   const selectedCount = Object.keys(selectedResolutions).length
-  // A partial resolution with no percentage, or one typed that isn't one
+  // A partial resolution still to send with no percentage, or one typed
+  // that isn't one. An answer resolved meanwhile, here or elsewhere, isn't
+  // sent, and its row can't be edited, so it holds nothing up.
   const missingPercent = Object.entries(selectedResolutions).some(
-    ([answerId, outcome]) => outcome === 'MKT' && resolutionProbs[answerId] == null
+    ([answerId, outcome]) =>
+      outcome === 'MKT' &&
+      percentOf(answerId) == null &&
+      !reached(answerId) &&
+      !answers.find((a) => a.id === answerId)?.resolution
   )
 
-  // The recorded outcome, if it isn't what the Member picked.
-  const conflictOf = (answerId: string, result: AnswerResult | undefined) =>
-    result?.kind === 'elsewhere' &&
-    !isSameOutcome(selectedResolutions[answerId], resolutionProbs[answerId], result)
-      ? result
+  // For an answer the batch reached, what stands, if it isn't what the
+  // Member picked.
+  const conflictOf = (answerId: string, result: AnswerResult | undefined) => {
+    if (!result) return undefined
+    const answer = answers.find((a) => a.id === answerId)
+    const recorded = recordedOutcome(answer, result)
+    return recorded && !isSameOutcome(selectedResolutions[answerId], percentOf(answerId), recorded)
+      ? recorded
       : undefined
-
-  // A conflict, as the toast lists it once the panel has closed.
-  const conflictMessage = (answerId: string, recorded: RecordedResolution) => {
-    const pick = outcomeLabel(selectedResolutions[answerId], resolutionProbs[answerId])
-    const text = latestAnswer(answerId)?.text ?? 'An answer'
-    return `${text}: ${recordedText(recorded)}; you picked ${pick}.`
   }
 
   const submitBatchResolutions = async () => {
     setIsSubmitting(true)
     setError(undefined)
-    started.current = true
+    const picks = Object.fromEntries(
+      Object.entries(selectedResolutions).map(([answerId, outcome]) => [
+        answerId,
+        { outcome, percent: outcome === 'MKT' ? percentOf(answerId) : undefined },
+      ])
+    )
+    submitted.current = picks
     inFlight.current = true
 
-    const record = (answerId: string, result: AnswerResult) => {
-      setResults((prev) => ({ ...prev, [answerId]: result }))
-      const conflict = conflictOf(answerId, result)
-      if (conflict) unseenConflicts.current.set(answerId, conflictMessage(answerId, conflict))
-    }
+    const record = (answerId: string, result: AnswerResult) =>
+      updateResults((prev) => ({ ...prev, [answerId]: result }))
 
     try {
       // Process resolutions sequentially
-      for (const [answerId, outcome] of Object.entries(selectedResolutions)) {
+      for (const [answerId, { outcome, percent }] of Object.entries(picks)) {
         if (closed.current) break
         // Skip answers this batch already reached
-        if (results[answerId]) continue
+        if (resultsRef.current[answerId]) continue
         const answer = latestAnswer(answerId)
         if (answer?.resolution) {
           record(answerId, {
@@ -589,25 +595,29 @@ export const IndependentAnswersResolvePanel = (props: {
           })
           continue
         }
-        if (outcome === 'MKT' && resolutionProbs[answerId] == null) {
+        if (outcome === 'MKT' && percent == null) {
           setError(`Please set a chance for ${answer?.text}`)
           break
         }
         setProcessingId(answerId)
+        // A response to a request sent before the market last showed the
+        // answer reopened is out of date: the answer is left to reach again.
+        const sentAt = reopens.current[answerId] ?? 0
+        const stillCurrent = () => (reopens.current[answerId] ?? 0) === sentAt
         try {
           await api('market/:contractId/resolve', {
             contractId: contract.id,
             outcome,
             answerId,
-            probabilityInt: outcome === 'MKT' ? resolutionProbs[answerId] : undefined,
+            probabilityInt: outcome === 'MKT' ? percent : undefined,
           })
-          record(answerId, { kind: 'sent' })
+          if (stillCurrent()) record(answerId, { kind: 'sent' })
         } catch (e) {
           // Resolved elsewhere since the check above: say what was recorded,
           // and go on with the rest.
           const recorded = readAlreadyResolvedAnswer(e, answerId)
           if (recorded) {
-            record(answerId, { kind: 'elsewhere', ...recorded })
+            if (stillCurrent()) record(answerId, { kind: 'elsewhere', ...recorded })
             continue
           }
           setError(resolveErrorMessage(e))
@@ -627,12 +637,11 @@ export const IndependentAnswersResolvePanel = (props: {
 
   const handleDone = () => {
     // The Member has seen the conflicts listed here
-    started.current = false
-    unseenConflicts.current.clear()
+    submitted.current = undefined
     // Clear all resolution state
     setSelectedResolutions({})
-    setResults({})
-    setResolutionProbs({})
+    updateResults(() => ({}))
+    setPercentTexts({})
     setIsShowingConfirmation(false)
 
     // Close the panel
@@ -693,7 +702,7 @@ export const IndependentAnswersResolvePanel = (props: {
                   <Row className="items-center gap-2">
                     <PickLabel
                       resolution={resolution}
-                      percent={resolutionProbs[answerId]}
+                      percent={percentOf(answerId)}
                       struck={!!conflict}
                     />
                     {result && <ResultTag result={result} conflict={conflict} />}
@@ -764,12 +773,13 @@ export const IndependentAnswersResolvePanel = (props: {
               color={getAnswerColor(answer)}
               isAdmin={isAdmin}
               selectedResolution={selectedResolutions[answer.id]}
-              resolutionProb={resolutionProbs[answer.id]}
+              percentText={percentTexts[answer.id]}
+              percent={percentOf(answer.id)}
               result={results[answer.id]}
               conflict={conflictOf(answer.id, results[answer.id])}
               onSelectResolution={handleSelectResolution}
               onRemoveResolution={handleRemoveResolution}
-              onSetResolutionProb={handleSetResolutionProb}
+              onSetPercentText={handleSetPercentText}
             />
           ))}
           {hiddenCount > 0 && (
@@ -811,8 +821,30 @@ export const IndependentAnswersResolvePanel = (props: {
 // been resolved elsewhere, to what was recorded.
 type AnswerResult = { kind: 'sent' } | ({ kind: 'elsewhere' } & RecordedResolution)
 
+// An answer's pick, as a batch sends it
+type Pick = { outcome: resolution; percent: number | undefined }
+
+// What stands for an answer: its resolution in the market shown, the latest
+// there is, or else what a refusal said was recorded, before the market
+// caught up. A request sent and not yet shown leaves nothing to compare.
+const recordedOutcome = (
+  answer: Answer | undefined,
+  result: AnswerResult | undefined
+): RecordedResolution | undefined =>
+  answer?.resolution
+    ? { resolution: answer.resolution, resolutionProbability: answer.resolutionProbability }
+    : result?.kind === 'elsewhere'
+      ? result
+      : undefined
+
+// A conflict, as the toast lists it once the panel has closed.
+const conflictMessage = (text: string | undefined, pick: Pick, recorded: RecordedResolution) =>
+  `${text ?? 'An answer'}: ${recordedText(recorded)}; you picked ${outcomeLabel(pick.outcome, pick.percent)}.`
+
 // Whether what was recorded is what the Member picked: the same outcome, and
-// for a partial resolution, the same percentage.
+// for a partial resolution, the same percentage. Two percentages are the
+// same exactly when they read the same, so a conflict never shows one
+// percentage twice, and a difference shown is always a conflict.
 const isSameOutcome = (
   picked: resolution | undefined,
   pickedPercent: number | undefined,
@@ -822,7 +854,8 @@ const isSameOutcome = (
   (picked !== 'MKT' ||
     (pickedPercent != null &&
       recorded.resolutionProbability != null &&
-      Math.abs(recorded.resolutionProbability * 100 - pickedPercent) < 1e-6))
+      formatResolutionPercent(recorded.resolutionProbability) ===
+        formatResolutionPercent(pickedPercent / 100)))
 
 const outcomeLabel = (outcome: resolution | undefined, percent: number | undefined) =>
   outcome === 'MKT'
@@ -1128,13 +1161,15 @@ function IndependentResolutionAnswerItem(props: {
   color: string
   isAdmin: boolean
   selectedResolution?: resolution
-  resolutionProb?: number
+  // The percentage as typed, and the one it reads as
+  percentText?: string
+  percent?: number
   // What became of the pick, once the batch has reached this answer
   result?: AnswerResult
   conflict?: RecordedResolution
   onSelectResolution: (answerId: string, resolution: resolution) => void
   onRemoveResolution: (answerId: string) => void
-  onSetResolutionProb: (answerId: string, prob?: number) => void
+  onSetPercentText: (answerId: string, text: string) => void
 }) {
   const {
     contract,
@@ -1142,12 +1177,13 @@ function IndependentResolutionAnswerItem(props: {
     color,
     isAdmin,
     selectedResolution,
-    resolutionProb,
+    percentText,
+    percent,
     result,
     conflict,
     onSelectResolution,
     onRemoveResolution,
-    onSetResolutionProb,
+    onSetPercentText,
   } = props
 
   const answerCreator = useDisplayUserByIdOrAnswer(answer)
@@ -1190,7 +1226,7 @@ function IndependentResolutionAnswerItem(props: {
               <Row className="items-center">
                 <PickLabel
                   resolution={selectedResolution}
-                  percent={resolutionProb}
+                  percent={percent}
                   struck={!!conflict}
                   className="text-sm"
                 />
@@ -1209,10 +1245,9 @@ function IndependentResolutionAnswerItem(props: {
     } else {
       onSelectResolution(answer.id, outcome)
 
-      // Set default probability if MKT selected
-      if (outcome === 'MKT' && resolutionProb == null) {
-        onSetResolutionProb(answer.id, Math.round(prob * 100))
-      }
+      // A partial resolution starts at the answer's chance
+      if (outcome === 'MKT' && !percentText)
+        onSetPercentText(answer.id, `${Math.round(prob * 100)}`)
     }
   }
 
@@ -1224,11 +1259,7 @@ function IndependentResolutionAnswerItem(props: {
         label={label}
         end={
           selectedResolution ? (
-            <PickLabel
-              resolution={selectedResolution}
-              percent={resolutionProb}
-              className="text-sm"
-            />
+            <PickLabel resolution={selectedResolution} percent={percent} className="text-sm" />
           ) : null
         }
       />
@@ -1245,9 +1276,9 @@ function IndependentResolutionAnswerItem(props: {
               <span className="text-ink-500 text-sm">Resolve to</span>
               <PercentInput
                 inputClassName="w-24 h-9"
-                percent={resolutionProb}
+                text={percentText ?? ''}
                 ariaLabel={`Resolution percentage for ${answer.text}`}
-                onChange={(percent) => onSetResolutionProb(answer.id, percent)}
+                onChange={(text) => onSetPercentText(answer.id, text)}
               />
             </Row>
           )}

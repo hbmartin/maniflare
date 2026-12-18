@@ -143,6 +143,19 @@ describe('resolution', () => {
       expect(paidTo(second, yes)).toBe(0)
     })
 
+    // As the market shows it: the chance it paid out at, not "A chance".
+    it('records the chance a partial resolution with no percentage paid at', async () => {
+      const partial = await create({ question: 'Will the lighthouse be lit?' })
+      await bet(yes, partial, 'YES')
+      const { prob } = await contractOf(partial)
+      expect(prob).not.toBe(0.5)
+      await json(await resolve(partial, { outcome: 'MKT' }))
+      expect(await contractOf(partial)).toMatchObject({
+        resolution: 'MKT',
+        resolutionProbability: prob,
+      })
+    })
+
     it('refuses a resolution by someone else', async () => {
       const other = await create({ question: 'Will the ferry run?' })
       await json(
@@ -283,7 +296,10 @@ describe('resolution', () => {
     })
 
     it('resolves an answer partly to a tenth of a percent at most', async () => {
-      const { market, rain } = await createMarket()
+      const { market, rain, wind } = await createMarket()
+      // A percentage it doesn't give isn't read as the answer's chance.
+      const none = await json(await resolve(market.id, { answerId: rain, outcome: 'MKT' }), 400)
+      expect(none.message).toBe('Give probabilityInt to resolve an answer partly')
       const finer = await json(
         await resolve(market.id, { answerId: rain, outcome: 'MKT', probabilityInt: 12.55 }),
         400
@@ -297,6 +313,14 @@ describe('resolution', () => {
       expect(
         await one(`select resolution, resolution_probability from answers where id = ?`, rain)
       ).toEqual({ resolution: 'MKT', resolution_probability: 0.125 })
+
+      // Within the tolerance of the grid, it is put on it.
+      await json(
+        await resolve(market.id, { answerId: wind, outcome: 'MKT', probabilityInt: 1e-11 })
+      )
+      expect(await one(`select resolution_probability from answers where id = ?`, wind)).toEqual({
+        resolution_probability: 0,
+      })
     })
   })
 
