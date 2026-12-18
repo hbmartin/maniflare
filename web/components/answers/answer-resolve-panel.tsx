@@ -446,18 +446,41 @@ export const IndependentAnswersResolvePanel = (props: {
   // A batch still being sent then sends nothing more. Conflicts not yet
   // dismissed with Done go to a toast, since the panel can't show them now.
   const closed = useRef(false)
-  const unseenConflicts = useRef<string[]>([])
-  const reportUnseenConflicts = () => {
-    if (unseenConflicts.current.length) toast.error(unseenConflicts.current.join('\n'))
-    unseenConflicts.current = []
-  }
+  // A batch was submitted, and isn't done with
+  const started = useRef(false)
+  // The batch is waiting on a request
+  const inFlight = useRef(false)
+  // Each answer's conflict, by answer, so none is listed twice
+  const unseenConflicts = useRef(new Map<string, string>())
+
+  // On closing: the conflicts the batch found, and those the market as last
+  // shown here has for answers the batch didn't reach. The market resolving
+  // closes the panel, so that is the final market.
+  const reportOnClose = useEvent(() => {
+    if (started.current) {
+      for (const [answerId, outcome] of Object.entries(selectedResolutions)) {
+        const answer = latestAnswer(answerId)
+        if (!answer?.resolution) continue
+        const recorded: RecordedResolution = {
+          resolution: answer.resolution,
+          resolutionProbability: answer.resolutionProbability,
+        }
+        if (!isSameOutcome(outcome, resolutionProbs[answerId], recorded))
+          unseenConflicts.current.set(answerId, conflictMessage(answerId, recorded))
+      }
+    }
+    const conflicts = [...unseenConflicts.current.values()]
+    if (conflicts.length) toast.error(conflicts.join('\n'))
+    unseenConflicts.current.clear()
+  })
   useEffect(() => {
     closed.current = false
     return () => {
       closed.current = true
-      reportUnseenConflicts()
+      // A batch waiting on a request reports once it settles
+      if (!inFlight.current) reportOnClose()
     }
-  }, [])
+  }, [reportOnClose])
 
   // An answer the batch has reached keeps the pick it was sent with: the
   // confirmation reports what became of that pick, not of a later edit.
@@ -514,19 +537,23 @@ export const IndependentAnswersResolvePanel = (props: {
       ? result
       : undefined
 
+  // A conflict, as the toast lists it once the panel has closed.
+  const conflictMessage = (answerId: string, recorded: RecordedResolution) => {
+    const pick = outcomeLabel(selectedResolutions[answerId], resolutionProbs[answerId])
+    const text = latestAnswer(answerId)?.text ?? 'An answer'
+    return `${text}: ${recordedText(recorded)}; you picked ${pick}.`
+  }
+
   const submitBatchResolutions = async () => {
     setIsSubmitting(true)
     setError(undefined)
+    started.current = true
+    inFlight.current = true
 
     const record = (answerId: string, result: AnswerResult) => {
       setResults((prev) => ({ ...prev, [answerId]: result }))
       const conflict = conflictOf(answerId, result)
-      if (conflict) {
-        const pick = outcomeLabel(selectedResolutions[answerId], resolutionProbs[answerId])
-        unseenConflicts.current.push(
-          `${latestAnswer(answerId)?.text ?? 'An answer'}: ${recordedText(conflict)}; you picked ${pick}.`
-        )
-      }
+      if (conflict) unseenConflicts.current.set(answerId, conflictMessage(answerId, conflict))
     }
 
     try {
@@ -573,15 +600,17 @@ export const IndependentAnswersResolvePanel = (props: {
       console.error(e)
       setError(resolveErrorMessage(e))
     } finally {
+      inFlight.current = false
       setProcessingId(undefined)
       setIsSubmitting(false)
-      if (closed.current) reportUnseenConflicts()
+      if (closed.current) reportOnClose()
     }
   }
 
   const handleDone = () => {
     // The Member has seen the conflicts listed here
-    unseenConflicts.current = []
+    started.current = false
+    unseenConflicts.current.clear()
     // Clear all resolution state
     setSelectedResolutions({})
     setResults({})

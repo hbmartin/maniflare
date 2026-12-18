@@ -319,6 +319,41 @@ test('sends nothing more once closed mid-batch, and toasts a conflict it can’t
   expect(toasts).toEqual(['Answer a1: Resolved NO elsewhere; you picked YES.'])
 })
 
+// The market resolving closes the panel, which can be before the request
+// that resolved it returns; the batch never reaches the answers after it.
+test('toasts a queued pick the final market contradicts, without sending it', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  expect(requests.map((r) => r.answerId)).toEqual(['a1'])
+  // Another tab resolved a2 NO, and a1's request resolves the market.
+  panel.render(market({ a1: {}, a2: { resolution: 'NO' } }))
+  panel.close()
+  await act(async () => requests[0].reply())
+
+  expect(requests).toHaveLength(1)
+  expect(toasts).toEqual(['Answer a2: Resolved NO elsewhere; you picked YES.'])
+})
+
+test('toasts a queued pick the final market contradicts after the batch stopped', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  await act(async () => requests[0].reply())
+  await act(async () => requests[1].fail(new APIError(500, 'boom')))
+  // a2 is resolved NO elsewhere, which resolves the market.
+  panel.render(market({ a1: {}, a2: { resolution: 'NO' } }))
+  panel.close()
+
+  expect(requests).toHaveLength(2)
+  expect(toasts).toEqual(['Answer a2: Resolved NO elsewhere; you picked YES.'])
+})
+
+test('toasts nothing on closing before a batch was submitted', () => {
+  const panel = pickBoth()
+  panel.render(market({ a1: { resolution: 'NO' }, a2: { resolution: 'NO' } }))
+  panel.close()
+  expect(toasts).toEqual([])
+})
+
 test('sends no queued answer after the panel closes', async () => {
   const panel = pickBoth()
   submit(panel.host)
