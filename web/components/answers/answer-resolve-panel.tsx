@@ -447,9 +447,14 @@ export const IndependentAnswersResolvePanel = (props: {
   // reply can land after the panel has closed.
   const [known, setKnown] = useState<{ [answerId: string]: AnswerState }>({})
   const knownRef = useRef(known)
-  // Keeps each state that is newer than what the panel knew of its answer
+  // Keeps each state that is newer than what the panel knew of its answer.
+  // A copy from before revisions isn't kept: it can't be ordered against
+  // another such copy, so it goes only while the market shows it.
   const learn = (states: [answerId: string, state: AnswerState][]) => {
-    const newer = states.filter(([answerId, state]) => isNewer(state, knownRef.current[answerId]))
+    const newer = states.filter(
+      ([answerId, state]) =>
+        state.resolutionRevision !== UNREVISED && isNewer(state, knownRef.current[answerId])
+    )
     if (!newer.length) return
     knownRef.current = { ...knownRef.current, ...Object.fromEntries(newer) }
     setKnown(knownRef.current)
@@ -478,11 +483,12 @@ export const IndependentAnswersResolvePanel = (props: {
     learn(JSON.parse(shownStatesKey))
   }, [shownStatesKey])
 
-  // An answer as its row shows it: with its state now, so the row's badge
-  // says what its status does, also while the market shows an older state.
+  // An answer as its row shows it: with the state the panel goes by, the
+  // one its controls and status read, so its badge says the same, also
+  // while the market shows an older state.
   const asShown = (answer: Answer): Answer => {
     const state = stateOf(answer.id)
-    return !state || state.resolutionRevision === shownState(answer).resolutionRevision
+    return !state || state !== known[answer.id]
       ? answer
       : {
           ...answer,
@@ -851,9 +857,13 @@ type AnswerState =
 // An answer's pick, as a batch sends it
 type Pick = { outcome: resolution; percent: number | undefined }
 
+// The revision of a copy of an answer stored before answers had one, as a
+// market's own list of its answers can be: older than any read with one.
+const UNREVISED = -1
+
 // An answer's state in the market shown
 const shownState = (answer: Answer): AnswerState => {
-  const resolutionRevision = answer.resolutionRevision ?? 0
+  const resolutionRevision = answer.resolutionRevision ?? UNREVISED
   return answer.resolution
     ? {
         resolution: answer.resolution,

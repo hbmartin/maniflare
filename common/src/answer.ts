@@ -33,7 +33,9 @@ export type Answer = {
   resolverId?: string
   // Advances each time the answer is resolved or unresolved: of two reads of
   // the answer, the one with the higher revision is newer. Absent on a copy
-  // of the answer stored before it had one, which counts as 0.
+  // of the answer stored before answers had one, as a market's own list of
+  // its answers can be: any read that has one, 0 included, is newer. The
+  // answers table always has one.
   resolutionRevision?: number
 
   probChanges: {

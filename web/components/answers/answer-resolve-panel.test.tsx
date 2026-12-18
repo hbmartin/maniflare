@@ -4,8 +4,9 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, test, vi } from 'vitest'
 
+import { applyContractBroadcast } from 'client-common/hooks/use-contract-updates'
 import type { Answer } from 'common/answer'
-import { alreadyResolvedAnswerError } from 'common/api/answer-resolution'
+import { alreadyResolvedAnswerError, withWholeResolution } from 'common/api/answer-resolution'
 import { APIError } from 'common/api/utils'
 import type { MultiContract } from 'common/contract'
 import { IndependentAnswersResolvePanel } from './answer-resolve-panel'
@@ -52,7 +53,7 @@ vi.mock('web/lib/api/api', async () => ({
 }))
 
 // An answer, resolved to YES at revision 1 or as given when `resolved` says
-// so, and open at revision 0 otherwise.
+// so, and open at revision 0 otherwise, as the answers table has it.
 const answer = (id: string, index: number, resolved?: Partial<Answer>) =>
   ({
     id,
@@ -65,6 +66,7 @@ const answer = (id: string, index: number, resolved?: Partial<Answer>) =>
     poolYes: 100,
     poolNo: 100,
     subsidyPool: 0,
+    resolutionRevision: 0,
     ...(resolved && { resolution: 'YES', resolutionRevision: 1, ...resolved }),
   }) as Answer
 
@@ -91,6 +93,15 @@ const market = (resolved: string[] | Record<string, Partial<Answer>> = []) =>
       )
     ),
   }) as unknown as MultiContract
+
+// A market with its answers updated as the server broadcasts the update and
+// a page merges it into the market it holds
+const broadcastAnswers = (contract: MultiContract, updates: (Partial<Answer> & { id: string })[]) =>
+  applyContractBroadcast(contract, {
+    type: 'broadcast',
+    topic: `contract/${contract.id}/updated-answers`,
+    data: { answers: updates.map(withWholeResolution) },
+  })
 
 let roots: Root[] = []
 afterEach(() => {
@@ -464,6 +475,46 @@ test('shows one resolution for an answer back among the picks', async () => {
   const text = panel.host.textContent
   expect(text).toContain('ResolvedNOAnswer a1YESResolved NO elsewhere')
   expect(text).not.toContain('ResolvedYES')
+})
+
+// Another tab unresolves a1, then edits its text. The edit read a1 back
+// whole, open at the unresolve's revision, and its broadcast arrives first.
+test('reopens an answer on an edit broadcast before its unresolve', () => {
+  const panel = open(market(['a1']))
+  expect(yesButtons(panel.host)).toHaveLength(1)
+
+  const edited = { ...answer('a1', 0), text: 'Answer a1, edited', resolutionRevision: 2 }
+  let shown = broadcastAnswers(market(['a1']), [edited])
+  panel.render(shown)
+  expect(yesButtons(panel.host)).toHaveLength(2)
+
+  // The unresolve's own broadcast, and a read of the market, agree.
+  shown = broadcastAnswers(shown, [{ id: 'a1', resolutionRevision: 2 }])
+  panel.render(shown)
+  panel.render(market({ a1: reopened(2) }))
+  expect(yesButtons(panel.host)).toHaveLength(2)
+  expect(panel.host.textContent).not.toContain('Resolved')
+})
+
+// Search can show a market's own list of its answers, which may have been
+// stored before answers had a revision, until the card reads the market.
+test('takes a read of the market over a copy of an answer from before revisions', () => {
+  const panel = open(market({ a1: { resolutionRevision: undefined } }))
+  expect(yesButtons(panel.host)).toHaveLength(1)
+
+  panel.render(market())
+  expect(yesButtons(panel.host)).toHaveLength(2)
+  expect(panel.host.textContent).not.toContain('Resolved')
+})
+
+test('locks an answer a read of the market shows resolved over an open old copy', () => {
+  const panel = open(market({ a1: { resolution: undefined, resolutionRevision: undefined } }))
+  expect(yesButtons(panel.host)).toHaveLength(2)
+
+  // Resolved before answers had a revision
+  panel.render(market({ a1: { resolutionRevision: 0 } }))
+  expect(yesButtons(panel.host)).toHaveLength(1)
+  expect(panel.host.textContent).toContain('ResolvedYES')
 })
 
 test('reports on closing against the picks submitted, not a later edit', async () => {

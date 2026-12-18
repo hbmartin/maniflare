@@ -1,4 +1,5 @@
 import { Answer } from 'common/answer'
+import { withWholeResolution } from 'common/api/answer-resolution'
 import { Bet, LimitBet } from 'common/bet'
 import { ContractComment } from 'common/comment'
 import { Contract, Visibility } from 'common/contract'
@@ -124,11 +125,14 @@ export function broadcastUpdatedAnswers(
 ) {
   if (answers.length === 0) return
 
+  // An answer read whole, as after an edit, carries its revision and leaves
+  // out a resolution since cleared: say it's cleared.
+  const updates = answers.map(withWholeResolution)
   broadcast(`contract/${contractId}/updated-answers`, {
-    answers,
+    answers: updates,
     broadcastTime: Date.now(),
   })
-  for (const a of answers) {
+  for (const a of updates) {
     broadcast(`answer/${a.id}/update`, { answer: a })
   }
 }
