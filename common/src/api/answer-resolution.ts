@@ -33,6 +33,30 @@ export function alreadyResolvedAnswerError(answer: Answer) {
   return new APIError(403, `${answer.id} answer is already resolved`, details)
 }
 
+// What an answer's resolution is made of, besides its revision
+const RESOLUTION_FIELDS = [
+  'resolution',
+  'resolutionTime',
+  'resolutionProbability',
+  'resolverId',
+] as const
+
+/**
+ * An answer update as it is broadcast. One that carries the answer's
+ * resolution revision says what its resolution is at that revision, so each
+ * resolution field it leaves out goes as null. A page merges an update into
+ * the answer it holds, and would otherwise keep a resolution since undone
+ * under the newer revision. An update without the revision is a patch of
+ * other fields, and goes as it is.
+ */
+export function withWholeResolution<T extends Partial<Answer>>(update: T): T {
+  if (update.resolutionRevision == null) return update
+  return {
+    ...update,
+    ...Object.fromEntries(RESOLUTION_FIELDS.map((field) => [field, update[field] ?? null])),
+  }
+}
+
 /** The outcome recorded for `answerId`, if the error is the refusal above. */
 export function readAlreadyResolvedAnswer(
   error: unknown,
