@@ -104,18 +104,18 @@ describe('the unseen notification count', () => {
   })
 
   it('recovers the same legacy creator for the Inbox, badge and lightweight list', async () => {
-    for (const [id, creator] of [
-      ['market-a', 'ann'],
-      ['market-b', 'bob'],
-    ]) {
-      t.insert('contracts', { id, data: { id, creatorId: creator } })
+    const creators = { 'market-a': 'ann', 'market-b': 'bob', 'market-c': 'cat' }
+    for (const [id, creatorId] of Object.entries(creators)) {
+      t.insert('contracts', { id, data: { id, creatorId } })
     }
-    notify(3, (i) => ({
+    // Older notices only stored the market; the third names its creator.
+    const markets = ['market-a', 'market-b', 'market-a', 'market-c']
+    notify(markets.length, (i) => ({
       createdTime: start + i + 1,
       sourceType: 'contract',
       sourceUpdateType: 'created',
       reason: 'contract_from_followed_user',
-      sourceContractId: i === 1 ? 'market-b' : 'market-a',
+      sourceContractId: markets[i],
       ...(i === 2 && { sourceUserId: 'ann' }),
     }))
 
@@ -127,11 +127,13 @@ describe('the unseen notification count', () => {
       )
     )
     const inbox = Array.isArray(result) ? result : result.result
-    expect(inbox.map((row) => row.sourceUserId)).toEqual(['ann', 'bob', 'ann'])
+    expect(inbox.map((row) => row.sourceUserId)).toEqual(['cat', 'ann', 'bob', 'ann'])
+    const lightweight = (await unseen({ seenAfter: 0, timeZone: 'UTC' })) as UnseenNotification[]
+    expect(lightweight.map((row) => row.sourceUserId)).toEqual(['cat', 'ann', 'bob', 'ann'])
     const groups = new Set(
       inbox.map((row) => unseenNotificationGroupKey(row, calendarDay(row.createdTime, 'UTC')))
     )
-    expect(groups.size).toBe(2)
+    expect(groups.size).toBe(3)
     expect((await badge()).count).toBe(groups.size)
     expect(await clientCount('UTC')).toBe(groups.size)
   })
