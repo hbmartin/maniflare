@@ -48,19 +48,66 @@ function type(input: HTMLInputElement, value: string) {
   })
 }
 
+// Types the text one key at a time onto what the field shows, as a Member
+// does: each keystroke is an edit of its own.
+function typeKeys(input: HTMLInputElement, keys: string) {
+  for (const key of keys) type(input, input.value + key)
+}
+
+const errorOf = (input: HTMLInputElement) => {
+  const id = input.getAttribute('aria-describedby')
+  return id ? document.getElementById(id)?.textContent : undefined
+}
+
 test('takes 0 to 100, to one decimal place', () => {
   const input = render(50)
   expect(input.value).toBe('50')
   for (const text of ['12.', '12.5', '0', '100', '']) type(input, text)
   expect(reported).toEqual([12, 12.5, 0, 100, undefined])
   expect(input.value).toBe('')
+  expect(input.getAttribute('aria-invalid')).toBeNull()
 })
 
-test('refuses anything else, rather than reading another number from it', () => {
-  const input = render(12.5)
-  for (const text of ['1e-2', '-1', '101', '100.5', '12.55', '12a', '1,5', '1000']) {
-    type(input, text)
-    expect(input.value).toBe('12.5')
+// Typed key by key, each of these once read as another percentage: "101" as
+// 10, "-1" as 1, "1e-2" as 12.
+test('keeps anything else as typed, with an error, and reports no percentage', () => {
+  for (const keys of ['101', '-1', '1e-2', '100.5', '12.55', '12a', '1000']) {
+    const input = render()
+    typeKeys(input, keys)
+    expect(input.value).toBe(keys)
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+    expect(errorOf(input)).toBe('From 0 to 100, to one decimal place')
+    expect(reported.at(-1)).toBeUndefined()
+    act(() => roots.pop()!.unmount())
+    reported = []
   }
-  expect(reported).toEqual([])
+})
+
+test('clears the error once the text reads as a percentage again', () => {
+  const input = render()
+  typeKeys(input, '101')
+  type(input, '10')
+  expect(input.getAttribute('aria-invalid')).toBeNull()
+  expect(errorOf(input)).toBeUndefined()
+  expect(reported.at(-1)).toBe(10)
+})
+
+test('takes a comma before the decimal, as some keyboards type it', () => {
+  const input = render()
+  typeKeys(input, '1,5')
+  expect(input.value).toBe('1,5')
+  expect(reported.at(-1)).toBe(1.5)
+  type(input, '')
+  typeKeys(input, '12,5')
+  expect(reported.at(-1)).toBe(12.5)
+  expect(input.getAttribute('aria-invalid')).toBeNull()
+})
+
+test('a lone point on the way to ".5" is no percentage yet, and no error', () => {
+  const input = render()
+  typeKeys(input, '.')
+  expect(input.getAttribute('aria-invalid')).toBeNull()
+  expect(reported).toEqual([undefined])
+  typeKeys(input, '5')
+  expect(reported.at(-1)).toBe(0.5)
 })

@@ -105,6 +105,16 @@ test('a partial resolution reads as recorded, to a tenth of a percent', () => {
     ],
   } as unknown as Contract
   assert.equal(marketOutcome(independent).answers, 'Red 12.5% · Grey 0%')
+
+  // Recorded more finely through the API: never read as an end it didn't reach.
+  const fine = {
+    ...independent,
+    answers: [
+      { id: 'red', text: 'Red', resolution: 'MKT', resolutionProbability: 0.0004 },
+      { id: 'grey', text: 'Grey', resolution: 'MKT', resolutionProbability: 0.9996 },
+    ],
+  } as unknown as Contract
+  assert.equal(marketOutcome(fine).answers, 'Red 0.04% · Grey 99.96%')
 })
 
 test("the Member's result: won, lost or even, by the profit shown", () => {

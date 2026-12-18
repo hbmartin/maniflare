@@ -160,12 +160,18 @@ export function formatChance(zeroToOne: number) {
 }
 
 /**
- * The percentage an answer was resolved at, to the tenth of a percent a
- * partial resolution can be set to: 0%, 12.5%, 100%. Unlike a Chance, the
- * ends aren't hedged, since this is what was recorded.
+ * The percentage an answer was resolved at, as recorded: 0%, 12.5%, 100%.
+ * The resolver sets a tenth of a percent, but a value recorded more finely,
+ * like 0.04%, keeps its digits, so it never reads as an end it didn't reach
+ * or as a pick it differs from. Unlike a Chance, the ends aren't hedged.
  */
 export function formatResolutionPercent(zeroToOne: number) {
-  return `${Number((zeroToOne * 100).toFixed(1))}%`
+  const percent = zeroToOne * 100
+  // Six places drop floating-point noise (0.07 * 100 is 7.000000000000001)
+  const shown = Number(percent.toFixed(6))
+  if (shown === 0 && percent > 0) return '<0.000001%'
+  if (shown === 100 && percent < 100) return '>99.999999%'
+  return `${shown}%`
 }
 
 export function formatPercentShort(zeroToOne: number) {

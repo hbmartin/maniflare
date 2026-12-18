@@ -193,6 +193,12 @@ test('less than a mana settled reads to the cent, not as nothing', () => {
     { totalShares: { YES: 1 }, invested: 0.5 }
   )
   assert.equal(settledSentence(none), 'Red resolved at 0% · paid nothing')
+  // Recorded more finely through the API: not 0%, which it didn't reach.
+  const fine = settledLine(
+    { resolution: 'MKT', resolutionProbability: 0.0004 },
+    { totalShares: { YES: 1 }, invested: 0.5 }
+  )
+  assert.match(settledSentence(fine), /^Red resolved at 0\.04% · /)
   // Shares on the side that lost still pay nothing.
   const lost = settledLine({ resolution: 'NO' }, { totalShares: { YES: 0.3 }, invested: 0.2 })
   assert.equal(settledSentence(lost), 'Red resolved NO · paid nothing')

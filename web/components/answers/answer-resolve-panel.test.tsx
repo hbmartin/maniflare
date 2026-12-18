@@ -229,6 +229,43 @@ test('keeps the pick an answer was sent with when the batch stops short', async 
   expect(requests.map((r) => r.answerId)).toEqual(['a1', 'a2', 'a2'])
 })
 
+test('sends an answer again once another tab reopens it', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  // a1 turns out resolved NO elsewhere, and a2's request fails.
+  const recorded = answer('a1', 0, { resolution: 'NO' })
+  await act(async () => requests[0].fail(alreadyResolvedAnswerError(recorded)))
+  await act(async () => requests[1].fail(new APIError(500, 'boom')))
+  panel.render(market({ a1: { resolution: 'NO' } }))
+  expect(panel.host.textContent).toContain('Resolved NO elsewhere')
+
+  // Another tab unresolves a1: what the batch found there no longer stands.
+  panel.render(market())
+  expect(panel.host.textContent).not.toContain('Resolved NO elsewhere')
+  click(button(panel.host, 'Submit all resolutions'))
+  expect(requests.map((r) => r.answerId)).toEqual(['a1', 'a2', 'a1'])
+  await act(async () => requests[2].reply())
+  await act(async () => requests[3].reply())
+  expect(requests.map((r) => r.answerId)).toEqual(['a1', 'a2', 'a1', 'a2'])
+  expect(panel.host.textContent).toContain('processed successfully')
+
+  // Nor is the conflict it found toasted on closing.
+  panel.close()
+  expect(toasts).toEqual([])
+})
+
+test('unlocks the pick of an answer reopened elsewhere', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  await act(async () => requests[0].reply())
+  await act(async () => requests[1].fail(new APIError(500, 'boom')))
+  panel.render(market(['a1']))
+  // Another tab unresolves a1, which this batch had resolved.
+  panel.render(market())
+  click(button(panel.host, 'Back'))
+  expect(yesButtons(panel.host)).toHaveLength(2)
+})
+
 test('compares a partial resolution’s percentage too', async () => {
   const panel = open(market())
   // PARTIAL % starts at the answer's chance, 50%.
@@ -247,6 +284,17 @@ test('compares a partial resolution’s percentage too', async () => {
   const text = panel.host.textContent
   expect(text).toContain('Resolved 70% elsewhere')
   expect(text).toContain('Already resolved')
+})
+
+test('says how a recorded percentage differs, however finely', async () => {
+  const panel = open(market())
+  click(button(panel.host, 'PARTIAL %', 0))
+  panel.render(market({ a1: { resolution: 'MKT', resolutionProbability: 0.5004 } }))
+  click(button(panel.host, 'Review & submit'))
+  click(button(panel.host, 'Submit all resolutions'))
+  await act(async () => {})
+  expect(requests).toHaveLength(0)
+  expect(panel.host.textContent).toContain('Resolved 50.04% elsewhere')
 })
 
 test('sends a partial resolution at 0%, or to a tenth of a percent', async () => {
@@ -273,6 +321,26 @@ test('sends a partial resolution at 0%, or to a tenth of a percent', async () =>
   expect(panel.host.textContent).toContain('processed successfully')
 })
 
+// Typed key by key, "101" once went out as 10%.
+test('holds the review while a percentage typed isn’t one', async () => {
+  const panel = open(market())
+  click(button(panel.host, 'PARTIAL %', 0))
+  const input = panel.host.querySelector<HTMLInputElement>(
+    'input[aria-label^="Resolution percentage"]'
+  )!
+  type(input, '')
+  for (const key of '101') type(input, input.value + key)
+  expect(input.value).toBe('101')
+  expect(button(panel.host, 'Review & submit').disabled).toBe(true)
+  expect(panel.host.textContent).toContain('Set a percentage for each partial resolution')
+
+  type(input, '10')
+  expect(button(panel.host, 'Review & submit').disabled).toBe(false)
+  submit(panel.host)
+  await act(async () => requests[0].reply())
+  expect(requests.map((r) => [r.answerId, r.probabilityInt])).toEqual([['a1', 10]])
+})
+
 test('sends nothing more once closed mid-batch, and toasts a conflict it can’t show', async () => {
   const panel = pickBoth()
   submit(panel.host)
@@ -286,6 +354,41 @@ test('sends nothing more once closed mid-batch, and toasts a conflict it can’t
 
   expect(requests).toHaveLength(2)
   expect(toasts).toEqual(['Answer a1: Resolved NO elsewhere; you picked YES.'])
+})
+
+// The market resolving closes the panel, which can be before the request
+// that resolved it returns; the batch never reaches the answers after it.
+test('toasts a queued pick the final market contradicts, without sending it', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  expect(requests.map((r) => r.answerId)).toEqual(['a1'])
+  // Another tab resolved a2 NO, and a1's request resolves the market.
+  panel.render(market({ a1: {}, a2: { resolution: 'NO' } }))
+  panel.close()
+  await act(async () => requests[0].reply())
+
+  expect(requests).toHaveLength(1)
+  expect(toasts).toEqual(['Answer a2: Resolved NO elsewhere; you picked YES.'])
+})
+
+test('toasts a queued pick the final market contradicts after the batch stopped', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  await act(async () => requests[0].reply())
+  await act(async () => requests[1].fail(new APIError(500, 'boom')))
+  // a2 is resolved NO elsewhere, which resolves the market.
+  panel.render(market({ a1: {}, a2: { resolution: 'NO' } }))
+  panel.close()
+
+  expect(requests).toHaveLength(2)
+  expect(toasts).toEqual(['Answer a2: Resolved NO elsewhere; you picked YES.'])
+})
+
+test('toasts nothing on closing before a batch was submitted', () => {
+  const panel = pickBoth()
+  panel.render(market({ a1: { resolution: 'NO' }, a2: { resolution: 'NO' } }))
+  panel.close()
+  expect(toasts).toEqual([])
 })
 
 test('sends no queued answer after the panel closes', async () => {

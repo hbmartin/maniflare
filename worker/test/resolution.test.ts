@@ -263,6 +263,41 @@ describe('resolution', () => {
       const late = await json(await resolve(market.id, { answerId: wind, outcome: 'YES' }), 403)
       expect(late.details).toMatchObject({ answerId: wind, resolution: 'NO' })
     })
+
+    // What was recorded is only for a request this market could take.
+    it('refuses a request it can’t take before saying what was recorded', async () => {
+      const { market, rain, wind } = await createMarket()
+      await json(await resolve(market.id, { answerId: rain, outcome: 'NO' }))
+
+      // CHOOSE_ONE is for answers that sum to one.
+      const chooseOne = { answerId: rain, outcome: 'CHOOSE_ONE' }
+      const refusedOutcome = [expect.objectContaining({ field: 'outcome' })]
+      const open = await json(await resolve(market.id, chooseOne), 400)
+      expect(open.details).toEqual(refusedOutcome)
+
+      // Even once the whole market has resolved.
+      await json(await resolve(market.id, { answerId: wind, outcome: 'YES' }))
+      expect((await contractOf(market.id)).isResolved).toBe(true)
+      const late = await json(await resolve(market.id, chooseOne), 400)
+      expect(late.details).toEqual(refusedOutcome)
+    })
+
+    it('resolves an answer partly to a tenth of a percent at most', async () => {
+      const { market, rain } = await createMarket()
+      const finer = await json(
+        await resolve(market.id, { answerId: rain, outcome: 'MKT', probabilityInt: 12.55 }),
+        400
+      )
+      expect(finer.message).toBe('Resolve an answer partly to a tenth of a percent at most')
+      expect(await one(`select resolution from answers where id = ?`, rain)).toEqual({
+        resolution: null,
+      })
+
+      await json(await resolve(market.id, { answerId: rain, outcome: 'MKT', probabilityInt: 12.5 }))
+      expect(
+        await one(`select resolution, resolution_probability from answers where id = ?`, rain)
+      ).toEqual({ resolution: 'MKT', resolution_probability: 0.125 })
+    })
   })
 
   it('resolves a Market whose answers sum to one, all at once', async () => {
