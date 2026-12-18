@@ -51,16 +51,17 @@ it('keeps the newer resolution of an answer an update lists', () => {
 
 // A page lost its connection while an answer reopened and another was added,
 // and reads the market again once it follows it. Meanwhile it heard of a
-// Topic change and a resolution the read came too early for.
-it('takes a market read again, but for what the page heard at a newer revision', () => {
+// Topic change, a resolution and an answer the read came too early for.
+it('takes a market read again, but for what the page heard while it was out', () => {
   const held = {
     id: 'market',
     groupSlugs: ['cats', 'dogs'],
     groupSlugsRevision: 2,
     volume: 50,
     answers: [
-      { id: 'a1', text: 'Rain', prob: 1, resolution: 'YES', resolutionRevision: 1 },
-      { id: 'a2', text: 'Wind', prob: 0, resolution: 'NO', resolutionRevision: 3 },
+      { id: 'a1', index: 0, text: 'Rain', prob: 1, resolution: 'YES', resolutionRevision: 1 },
+      { id: 'a2', index: 1, text: 'Wind', prob: 0, resolution: 'NO', resolutionRevision: 3 },
+      { id: 'a4', index: 3, text: 'Hail', prob: 0.5, resolutionRevision: 0 },
     ] as Answer[],
   }
   const read = {
@@ -69,9 +70,9 @@ it('takes a market read again, but for what the page heard at a newer revision',
     groupSlugsRevision: 1,
     volume: 90,
     answers: [
-      { id: 'a1', text: 'Rain', prob: 0.42, resolutionRevision: 2 },
-      { id: 'a2', text: 'Wind', prob: 0.3, resolutionRevision: 2 },
-      { id: 'a3', text: 'Snow', prob: 0.5, resolutionRevision: 0 },
+      { id: 'a1', index: 0, text: 'Rain', prob: 0.42, resolutionRevision: 2 },
+      { id: 'a2', index: 1, text: 'Wind', prob: 0.3, resolutionRevision: 2 },
+      { id: 'a3', index: 2, text: 'Snow', prob: 0.5, resolutionRevision: 0 },
     ] as Answer[],
   }
   expect(reconcileContractRead(held, read)).toEqual({
@@ -79,6 +80,6 @@ it('takes a market read again, but for what the page heard at a newer revision',
     groupSlugs: ['cats', 'dogs'],
     groupSlugsRevision: 2,
     volume: 90,
-    answers: [read.answers[0], held.answers[1], read.answers[2]],
+    answers: [read.answers[0], held.answers[1], read.answers[2], held.answers[2]],
   })
 })

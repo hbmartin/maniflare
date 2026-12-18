@@ -1,17 +1,27 @@
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { useRequestGeneration } from 'client-common/hooks/use-request-generation'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useEvent } from 'client-common/hooks/use-event'
 import { Contract } from 'common/contract'
 import { Reaction } from 'common/reaction'
 import { DisplayUser } from 'common/api/user-types'
 import { debounce } from 'lodash'
 
-const pendingRequests: {
+type Callback = (data: any) => void
+
+// Reads of one query type for one User, sent together, with what each
+// request does with its answer, by key. A request is answered by its own
+// batch, never by one sent before it.
+type Batch = {
   queryType: string
   ids: Set<string>
   userId?: string
-}[] = []
+  callbacks: Map<string, Callback[]>
+}
+
+const pendingRequests: Batch[] = []
+// Batches sent and not yet answered
+const inFlight = new Set<Batch>()
 
 // A query that depends on the User (contract-metrics) is batched, answered
 // and cached per User, so one User's answer is never handed to another's
@@ -19,16 +29,20 @@ const pendingRequests: {
 const batchKey = (queryType: string, userId: string | undefined, id: string) =>
   `${queryType}-${userId ?? ''}-${id}`
 
-export const pendingCallbacks: Map<string, ((data: any) => void)[]> = new Map()
+/** Every request still waiting for its batch's answer, by key. */
+export const pendingCallbacks = () =>
+  [...pendingRequests, ...inFlight].flatMap((batch) => [...batch.callbacks.entries()])
 
 type FilterCallback<T> = (data: T[], id: string) => T | undefined
 
 const executeBatchQuery = debounce(async (handlers: QueryHandlers) => {
   const requestsToProcess = pendingRequests.splice(0, pendingRequests.length)
 
-  const batchPromises = requestsToProcess.map(async ({ queryType, ids, userId }) => {
+  const batchPromises = requestsToProcess.map(async (batch) => {
+    const { queryType, ids, userId, callbacks } = batch
     if (!ids.size) return
 
+    inFlight.add(batch)
     try {
       const handler = handlers[queryType as keyof QueryHandlers]
       if (!handler) {
@@ -39,14 +53,14 @@ const executeBatchQuery = debounce(async (handlers: QueryHandlers) => {
       const data = await handler({ ids, userId })
 
       ids.forEach((id) => {
-        const key = batchKey(queryType, userId, id)
-        const callbacks = pendingCallbacks.get(key) || []
-        pendingCallbacks.delete(key)
         const filteredData = filtersByQueryType[queryType](data, id)
-        callbacks.forEach((callback) => callback(filteredData))
+        for (const callback of callbacks.get(batchKey(queryType, userId, id)) ?? [])
+          callback(filteredData)
       })
     } catch (error) {
       console.error(`Error fetching batch data for ${queryType}:`, error)
+    } finally {
+      inFlight.delete(batch)
     }
   })
 
@@ -97,13 +111,16 @@ export const useBatchedGetter = <T>(
   const generation = useRequestGeneration(JSON.stringify([key, enabled]))
   const [state, setState] = usePersistentInMemoryState<T>(initialValue, key)
   const [loadedKey, setLoadedKey] = useState<string>()
+  // The last read asked for: only it applies. One asked for before it is
+  // dropped, whether it lands first or last.
+  const latestRead = useRef(0)
 
   const MAX_BATCH_SIZE = 38
 
   // Asks for `id` in the next batch, and returns what withdraws the request.
-  // The first batch to answer for `id` answers every request then waiting.
   const read = useEvent(() => {
     const requestGeneration = generation.current
+    const thisRead = ++latestRead.current
 
     // Find the latest batch for this query type and User
     let currentBatch = pendingRequests.findLast(
@@ -116,37 +133,28 @@ export const useBatchedGetter = <T>(
         queryType,
         ids: new Set(),
         userId,
+        callbacks: new Map(),
       }
       pendingRequests.push(currentBatch)
     }
 
     currentBatch.ids.add(id)
-
-    if (!pendingCallbacks.has(key)) {
-      pendingCallbacks.set(key, [])
-    }
+    const { callbacks } = currentBatch
     // Live updates can change state before the batch query finishes. Keep
     // successful loading separate from those updates and from cached state.
     const onLoad = (data: T) => {
-      if (generation.current !== requestGeneration) return
+      if (generation.current !== requestGeneration || latestRead.current !== thisRead) return
       setState((held) => (reconcile && held != null && data != null ? reconcile(held, data) : data))
       setLoadedKey(data == null ? undefined : key)
     }
-    pendingCallbacks.get(key)!.push(onLoad)
+    callbacks.set(key, [...(callbacks.get(key) ?? []), onLoad])
 
     executeBatchQuery(handlers)
 
     return () => {
-      const callbacks = pendingCallbacks.get(key)
-      if (callbacks) {
-        const index = callbacks.indexOf(onLoad)
-        if (index > -1) {
-          callbacks.splice(index, 1)
-        }
-        if (callbacks.length === 0) {
-          pendingCallbacks.delete(key)
-        }
-      }
+      const remaining = (callbacks.get(key) ?? []).filter((callback) => callback !== onLoad)
+      if (remaining.length) callbacks.set(key, remaining)
+      else callbacks.delete(key)
     }
   })
 
