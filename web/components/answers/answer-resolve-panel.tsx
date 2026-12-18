@@ -10,7 +10,11 @@ import {
 } from '@heroicons/react/20/solid'
 import { useEvent } from 'client-common/hooks/use-event'
 import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
-import { readAlreadyResolvedAnswer, type RecordedResolution } from 'common/api/answer-resolution'
+import {
+  readAlreadyResolvedAnswer,
+  UNREVISED,
+  type RecordedResolution,
+} from 'common/api/answer-resolution'
 import { MultiContract } from 'common/contract'
 import { Col } from '../layout/col'
 import { APIError, api } from 'web/lib/api/api'
@@ -856,10 +860,6 @@ type AnswerState =
 
 // An answer's pick, as a batch sends it
 type Pick = { outcome: resolution; percent: number | undefined }
-
-// The revision of a copy of an answer stored before answers had one, as a
-// market's own list of its answers can be: older than any read with one.
-const UNREVISED = -1
 
 // An answer's state in the market shown
 const shownState = (answer: Answer): AnswerState => {

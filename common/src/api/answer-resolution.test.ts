@@ -41,6 +41,7 @@ const held = {
   id: 'a1',
   text: 'Rain',
   prob: 1,
+  subsidyPool: 0,
   resolution: 'YES',
   resolutionTime: 5,
   resolutionProbability: 0.6,
@@ -48,11 +49,34 @@ const held = {
   resolutionRevision: 1,
 } as Answer
 
+// The same answer unresolved at revision 2: its price, and the pending
+// subsidy the resolution took, back.
+const reopened = {
+  id: 'a1',
+  text: 'Rain',
+  prob: 0.42,
+  subsidyPool: 30,
+  resolutionRevision: 2,
+} as Answer
+
 describe('mergeAnswerUpdate', () => {
   // An edit read the answer open, before it resolved, and arrives last.
   it('takes the other fields of an update from before a newer resolution', () => {
-    const edit = withWholeResolution({ id: 'a1', text: 'Rain, edited', resolutionRevision: 0 })
+    const edit = withWholeResolution({
+      id: 'a1',
+      text: 'Rain, edited',
+      prob: 0.42,
+      subsidyPool: 30,
+      resolutionRevision: 0,
+    })
     expect(mergeAnswerUpdate(held, edit)).toEqual({ ...held, text: 'Rain, edited' })
+  })
+
+  // An edit read the answer resolved, before it was unresolved.
+  it('keeps the price and pending subsidy a newer unresolve put back', () => {
+    const { resolutionRevision: _, ...resolved } = held
+    const edit = withWholeResolution({ ...resolved, text: 'Rain, edited', resolutionRevision: 1 })
+    expect(mergeAnswerUpdate(reopened, edit)).toEqual({ ...reopened, text: 'Rain, edited' })
   })
 
   it('clears the resolution an update at a newer revision clears', () => {
@@ -77,14 +101,28 @@ describe('mergeAnswerUpdate', () => {
 
 describe('withNewerResolution', () => {
   it('keeps the newer resolution of the answer held', () => {
-    const read = { ...held, text: 'Rain, edited', resolutionRevision: 0 } as Answer
-    delete read.resolution
+    const read = { ...reopened, text: 'Rain, edited', resolutionRevision: 0 } as Answer
     expect(withNewerResolution(read, held)).toEqual({ ...held, text: 'Rain, edited' })
+  })
+
+  // A copy of the answer from before it was unresolved, as a market's stored
+  // list can hold, at a numbered revision or from before revisions.
+  it('keeps the newer unresolve, its price and pending subsidy', () => {
+    expect(withNewerResolution(held, reopened)).toEqual(reopened)
+    const { resolutionRevision: _, ...unrevised } = held
+    expect(withNewerResolution(unrevised, reopened)).toEqual(reopened)
+    expect(withNewerResolution(unrevised, { ...reopened, resolutionRevision: 0 })).toEqual({
+      ...reopened,
+      resolutionRevision: 0,
+    })
   })
 
   it('takes the answer read when it is as new or newer', () => {
     const read = { id: 'a1', text: 'Rain', resolutionRevision: 2 } as Answer
     expect(withNewerResolution(read, held)).toBe(read)
     expect(withNewerResolution(held, undefined)).toBe(held)
+    // Neither ordered: as before revisions.
+    const { resolutionRevision: _, ...unrevised } = reopened
+    expect(withNewerResolution(held, unrevised)).toBe(held)
   })
 })

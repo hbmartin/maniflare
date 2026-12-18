@@ -22,19 +22,29 @@ it('keeps the committed Topic list when broadcasts arrive out of order', () => {
 })
 
 // A market's update can list its answers as read before an answer's newer
-// resolution or unresolve, which the page has already shown.
+// resolution or unresolve, which the page has already shown, or from before
+// answers had revisions.
 it('keeps the newer resolution of an answer an update lists', () => {
-  const resolved = { id: 'a1', text: 'Rain', resolution: 'YES', resolutionRevision: 1 } as Answer
-  const open = { id: 'a2', text: 'Wind', resolutionRevision: 0 } as Answer
-  const current = { id: 'market', answers: [resolved, open] }
+  const resolved = {
+    id: 'a1',
+    text: 'Rain',
+    prob: 1,
+    resolution: 'YES',
+    resolutionRevision: 1,
+  } as Answer
+  const open = { id: 'a2', text: 'Wind', prob: 0.3, resolutionRevision: 0 } as Answer
+  const reopened = { id: 'a3', text: 'Snow', prob: 0.42, resolutionRevision: 2 } as Answer
+  const current = { id: 'market', answers: [resolved, open, reopened] }
   const update = {
     answers: [
-      { id: 'a1', text: 'Rain, edited', resolutionRevision: 0 },
-      { id: 'a2', text: 'Wind', resolution: 'NO', resolutionRevision: 1 },
+      { id: 'a1', text: 'Rain, edited', prob: 0.5, resolutionRevision: 0 },
+      { id: 'a2', text: 'Wind', prob: 0, resolution: 'NO', resolutionRevision: 1 },
+      { id: 'a3', text: 'Snow', prob: 1, resolution: 'YES' },
     ] as Answer[],
   }
   expect(mergeContractUpdate(current, update).answers).toEqual([
-    { id: 'a1', text: 'Rain, edited', resolution: 'YES', resolutionRevision: 1 },
-    { id: 'a2', text: 'Wind', resolution: 'NO', resolutionRevision: 1 },
+    { id: 'a1', text: 'Rain, edited', prob: 1, resolution: 'YES', resolutionRevision: 1 },
+    { id: 'a2', text: 'Wind', prob: 0, resolution: 'NO', resolutionRevision: 1 },
+    reopened,
   ])
 })
