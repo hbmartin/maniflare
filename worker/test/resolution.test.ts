@@ -185,6 +185,9 @@ describe('resolution', () => {
 
   describe('an independent multi-choice Market', () => {
     it('resolves one answer at a time, and unresolves one', async () => {
+      await env.DB.prepare(
+        "update balance_history_state set cutover_at = unixepoch('subsec') * 1000 where id = 1"
+      ).run()
       const market = await json(
         await apiCall(creator, 'market', {
           question: 'Which of these will happen?',
@@ -210,6 +213,12 @@ describe('resolution', () => {
         })
       )
       await json(await resolve(market.id, { answerId: rain, outcome: 'YES' }))
+      expect(
+        await one(
+          'select balance from member_balance_history where user_id = ? order by id desc limit 1',
+          yes.id
+        )
+      ).toEqual({ balance: await balanceOf(yes) })
       expect(
         await json(await resolve(market.id, { answerId: rain, outcome: 'NO' }), 403)
       ).toMatchObject({

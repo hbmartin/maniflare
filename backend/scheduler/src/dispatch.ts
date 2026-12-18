@@ -1,4 +1,6 @@
 import { instanceTimezone } from 'common/instance-timezone'
+import { needsBalanceHistoryBackfill } from 'shared/balance-history'
+import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { JobDeferredError } from 'shared/jobs/budget'
 import { JOBS, type JobName } from 'shared/jobs/catalog'
 import { dueJobs } from 'shared/jobs/due'
@@ -17,6 +19,11 @@ export async function dispatchScheduled(scheduledTime: number, invocationDeadlin
   await Promise.all(
     due.map(async (job) => {
       try {
+        if (
+          job === 'backfill-balance-history' &&
+          !(await needsBalanceHistoryBackfill(createSupabaseDirectClient()))
+        )
+          return
         if (!(await claimSlot(job, scheduledTime))) return
         if (JOBS[job].mode === 'workflow' && env.JOBS) {
           await startJobWorkflow(env.JOBS, job, scheduledTime)

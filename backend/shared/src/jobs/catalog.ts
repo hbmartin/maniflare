@@ -36,6 +36,11 @@ export const JOBS = {
     mode: 'inline',
     description: 'Retries revoking sessions and websockets of Deactivated users.',
   },
+  'backfill-balance-history': {
+    schedule: '0 */5 * * * *',
+    mode: 'workflow',
+    description: 'Reconstructs pre-cutover Balance history for the Club Leaderboard.',
+  },
   'update-user-portfolio-histories': {
     schedule: '30 * * * * *',
     mode: 'inline',

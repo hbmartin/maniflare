@@ -1,6 +1,7 @@
 // The D1 schema. Table and column names match the old Postgres schema so the
 // ported raw SQL keeps working. Views and triggers live in custom migrations.
 export * from './auth'
+export * from './balance-history'
 export * from './bets'
 export * from './comments'
 export * from './gamification'

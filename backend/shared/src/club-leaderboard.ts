@@ -8,6 +8,7 @@ import {
 } from 'common/club-leaderboard'
 import { displayUserColumns, toDisplayUser, type DisplayUserRow } from 'common/db/display-user'
 import { WEEK_MS } from 'common/util/time'
+import { firstNonzeroFillTimeSql } from './balance-history'
 import type { SupabaseDirectClient } from 'shared/supabase/init'
 import {
   membersMoneyStatements,
@@ -28,7 +29,9 @@ type Standing = {
   balance: number | null
   investment_value: number | null
   total_deposits: number | null
-  net_worth: number | null
+  historical_balance: number | null
+  balance_observed: number | null
+  preexisting: number
 }
 
 /**
@@ -55,29 +58,22 @@ export async function rankClubMembers(
   const weekAgo = now - WEEK_MS
   // A month that began within the week has no ranking a week ago.
   const rankedWeekAgo = since === null || since <= weekAgo
-  // Whether a Bet of the Member `u` had moved Mana by a time. `amount` is what
-  // has filled so far, so a Limit order counts from its first fill, not from
-  // when it was placed; a fill of a sale moves Mana too. A Bet stored before
-  // fills were recorded counts from when it was placed. None placed after the
-  // time can count, so the (user_id, created_time) index limits the scan.
   const betBy = (time: number) => `exists (
       select 1 from contract_bets b
       where b.user_id = u.id and b.created_time <= ${time} and b.amount <> 0
-        and coalesce(
-          (select min(f.value ->> '$.timestamp') from json_each(b.data, '$.fills') f
-            where f.value ->> '$.amount' <> 0),
-          b.created_time
-        ) <= ${time}
+        and ${firstNonzeroFillTimeSql} <= ${time}
+        ${kind === 'total-gain' ? 'and not exists (select 1 from balance_history_fence f where f.source = 3 and f.source_id = b.bet_id)' : ''}
+    )${
+      kind === 'total-gain'
+        ? ` or exists (
+      select 1 from balance_history_fence f where f.source = 3 and f.user_id = u.id and f.effective_time <= ${time}
     )`
-  // Each ranked Member's Standing at a time: their last snapshot then, one
-  // seek on the (user_id, ts) index per Member. Until a Bet of theirs moved
-  // Mana, Total gain instead replays their whole ledger to the time, with no
-  // snapshot: a snapshot is stamped after it reads the Balance, so a txn
-  // stamped before it can commit after the read, and splitting the two by
-  // created_time would miss it or count it twice. A paid answer's ante, added
-  // after its market was created, moves Mana outside the ledger. Initial
-  // antes and ordinary liquidity adds have ledger entries. Materialized, so
-  // the `case` doesn't run betBy a second time.
+        : ''
+    }`
+  const historyReadyAt = (time: number) =>
+    `cutover_at is not null and (backfill_ready = 1 or cutover_at <= ${time})`
+  // One observation per cutoff for a Member without a fill. Portfolio
+  // snapshots still value the positions of those who had already bet.
   const standingAt = (time: number | null) =>
     time === null
       ? 'select null where false'
@@ -88,40 +84,46 @@ export async function rankClubMembers(
         left join user_portfolio_history h on h.id = (
           select p.id from user_portfolio_history p
           where p.user_id = u.id and p.ts <= ${time}
-          order by p.ts desc, p.id desc
-          limit 1
+          order by p.ts desc, p.id desc limit 1
         )
         where ${rankedMembersSql('u')}
+          ${kind === 'total-gain' ? `and exists (select 1 from balance_history_state where id = 1 and ${historyReadyAt(time)})` : ''}
       )
-      select s.*, ${
+      select s.*, ${kind === 'total-gain' ? 'b.balance' : 'null'} as historical_balance,
+        ${kind === 'total-gain' ? 'b.id' : 'null'} as balance_observed,
+        ${kind === 'total-gain' ? 'exists (select 1 from member_balance_history seed where seed.seed = 1 and seed.user_id = s.user_id)' : '0'} as preexisting
+      from standing s
+      ${
         kind === 'total-gain'
-          ? `case when s.bet = 0 then
-            coalesce((select sum(t.amount) from txns t
-              where t.to_type = 'USER' and t.to_id = s.user_id and t.created_time <= ${time}), 0)
-            - coalesce((select sum(t.amount) from txns t
-              where t.from_type = 'USER' and t.from_id = s.user_id and t.created_time <= ${time}), 0)
-            - coalesce((select sum(l.data ->> 'amount') from contract_liquidity l
-              join contracts c on c.id = l.contract_id
-              where l.user_id = s.user_id and l.created_time <= ${time}
-                and l.created_time > c.created_time
-                and l.data ->> 'isAnte' = 1 and l.data ->> 'answerId' is not null
-                and l.data ->> 'amount' > 0), 0)
-          end`
-          : 'null'
-      } as net_worth
-      from standing s`
+          ? `left join member_balance_history b on s.bet = 0 and b.id = (
+        select obs.id from member_balance_history obs
+        where obs.user_id = s.user_id and obs.effective_time <= ${time}
+        order by obs.effective_time desc, obs.id desc limit 1
+      )`
+          : ''
+      }`
   const pastTime = rankedWeekAgo ? weekAgo : null
   const moneyStatements = membersMoneyStatements(rankedMembersSet())
-  const [members, weekStandings, sinceStandings, ...moneyRows] = (await pg.multi(
+  const [members, weekStandings, sinceStandings, historyState, ...moneyRows] = (await pg.multi(
     [
       `select ${displayUserColumns('u')}, u.created_time as "createdTime",
         exists (select 1 from contract_bets b where b.user_id = u.id) as "hasBets"
       from users u where ${rankedMembersSql('u')}`,
       standingAt(pastTime),
       standingAt(since),
+      kind === 'total-gain'
+        ? 'select cutover_at, backfill_ready from balance_history_state where id = 1'
+        : 'select null where false',
       ...moneyStatements,
     ].join(';\n')
-  )) as [MemberRow[], Standing[], Standing[], ...unknown[][]]
+  )) as [
+    MemberRow[],
+    Standing[],
+    Standing[],
+    { cutover_at: number | null; backfill_ready: number }[],
+    ...unknown[][],
+  ]
+  const history = historyState[0]
   const money = readMembersMoney(moneyRows)
   const atSince = keyBy(sinceStandings, 'user_id')
   const atWeekAgo = keyBy(weekStandings, 'user_id')
@@ -132,10 +134,27 @@ export async function rankClubMembers(
     time: number,
     at: typeof atSince
   ): number | typeof JOINED_LATER | typeof NO_HISTORY => {
-    if (member.createdTime > time) return JOINED_LATER
-    const { startingMana } = money[member.id] ?? NO_MONEY
     const standing = at[member.id]
-    if (!standing?.bet) return kind === 'profit' ? 0 : (standing?.net_worth ?? 0) - startingMana
+    if (kind === 'total-gain') {
+      if (history?.cutover_at == null || (!history.backfill_ready && time < history.cutover_at)) {
+        return NO_HISTORY
+      }
+      if (time < history.cutover_at && (member.createdTime > time || !standing?.preexisting))
+        return JOINED_LATER
+      if (time >= history.cutover_at && !standing?.bet && standing?.balance_observed == null) {
+        return JOINED_LATER
+      }
+    } else if (member.createdTime > time) {
+      return JOINED_LATER
+    }
+
+    const { startingMana } = money[member.id] ?? NO_MONEY
+    if (!standing?.bet) {
+      if (kind === 'profit') return 0
+      return standing?.historical_balance == null
+        ? NO_HISTORY
+        : standing.historical_balance - startingMana
+    }
     if (standing.ts === null) return NO_HISTORY
     const netWorth = (standing.balance ?? 0) + (standing.investment_value ?? 0)
     return kind === 'profit' ? netWorth - (standing.total_deposits ?? 0) : netWorth - startingMana

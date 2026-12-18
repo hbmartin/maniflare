@@ -16,8 +16,8 @@ export type ClubLeaderboardEntry = {
   username: string
   avatarUrl?: string
   /**
-   * Betting profit or Total gain over the period, in Mana. Null when the
-   * Member had bet before the period began but no figure from then exists:
+   * Betting profit or Total gain over the period, in Mana. Null when no reliable
+   * figure is available from the start of the period:
    * they are listed after everyone ranked.
    */
   score: number | null

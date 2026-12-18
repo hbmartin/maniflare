@@ -28,6 +28,7 @@ export type TxMode = 'strict' | 'flushOnResult'
 export type DbOptions = {
   decode?: (row: D1Row) => D1Row
   txMode?: TxMode
+  captureBalances?: boolean
   onFlush?: (statement: string) => void
 }
 
@@ -163,13 +164,13 @@ export abstract class Queryable {
   abstract txIf<T>(...args: TxArgs<T, Tx>): Promise<T>
 
   protected execute(statements: string[]) {
-    return execute(this.d1, statements, this.opts.decode)
+    return execute(this.d1, statements, this.opts)
   }
 }
 
 export type TxArgs<T, Q> =
   | [cb: (tx: Q) => Promise<T>]
-  | [opts: { mode?: TxMode }, cb: (tx: Q) => Promise<T>]
+  | [opts: { mode?: TxMode; captureBalances?: boolean }, cb: (tx: Q) => Promise<T>]
 
 export class Db extends Queryable {
   constructor(d1: D1Like, opts: DbOptions = {}) {
@@ -185,6 +186,7 @@ export class Db extends Queryable {
     const tx = new Tx(this.d1, {
       ...this.opts,
       txMode: opts.mode ?? this.opts.txMode,
+      captureBalances: opts.captureBalances ?? this.opts.captureBalances,
     })
     const result = await cb(tx)
     await tx.commit()
@@ -276,14 +278,27 @@ const preview = (statements: string[]) => statements[0].slice(0, 80)
 async function execute(
   d1: D1Like,
   statements: string[],
-  decode?: (row: D1Row) => D1Row
+  { decode, captureBalances }: DbOptions
 ): Promise<Result[]> {
   if (!statements.length) return []
   try {
-    const results =
-      statements.length === 1
-        ? [await d1.prepare(statements[0]).all()]
-        : await d1.batch(statements.map((s) => d1.prepare(s)))
+    // Framing is inside the very same atomic D1 batch as the write, even
+    // when a coordinated command issues a single write outside pg.tx.
+    const capture = captureBalances && statements.some(isWrite)
+    const prepared = statements.map((s) => d1.prepare(s))
+    const results = capture
+      ? (
+          await d1.batch([
+            d1.prepare(
+              `update balance_history_state set framed = 1 where id = 1 and cutover_at is not null`
+            ),
+            ...prepared,
+            d1.prepare(`update balance_history_state set framed = 0 where id = 1 and framed = 1`),
+          ])
+        ).slice(1, -1)
+      : prepared.length === 1
+        ? [await prepared[0].all()]
+        : await d1.batch(prepared)
     return results.map((r) => {
       const rows = (r.results ?? []) as D1Row[]
       return {

@@ -1,4 +1,5 @@
 import type { JobName } from 'shared/jobs/catalog'
+import { runBalanceHistoryBackfill } from 'shared/balance-history'
 import type { JobFn } from 'shared/jobs/run-job'
 import { downsamplePortfolioHistory } from 'shared/downsample-portfolio-history'
 import { recoverPendingMovementDigests } from 'shared/email/movement-digests'
@@ -34,6 +35,7 @@ export const JOB_FUNCTIONS: Record<JobName, JobFn> = {
   'poll-poll-resolutions': pollPollResolutions,
   'denormalize-answers': denormalizeAnswers,
   'finish-deactivations': finishDeactivations,
+  'backfill-balance-history': runBalanceHistoryBackfill,
   'update-user-portfolio-histories': () => updateUserPortfolioHistoriesCore(),
   'score-contracts': scoreContracts,
   'drizzle-liquidity': drizzleLiquidity,

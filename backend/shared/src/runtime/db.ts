@@ -13,6 +13,7 @@ export const getDb = () => {
   const { env, command } = getContext()
   return createDb(env.DB, {
     txMode: command ? 'strict' : 'flushOnResult',
+    captureBalances: !!command,
     onFlush: (statement) =>
       log.warn('transaction flushed before commit', {
         statement: statement.slice(0, 200),

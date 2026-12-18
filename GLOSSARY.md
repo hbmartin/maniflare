@@ -47,7 +47,7 @@ _Avoid_: deactivation, block
 ## Markets
 
 **Market**:
-A question **Members** trade on, which resolves to an outcome.
+A question **Members** trade on. Closing ends betting. Resolution records the outcome and determines the **Payout**.
 _Avoid_: contract, question
 
 **Chance**:

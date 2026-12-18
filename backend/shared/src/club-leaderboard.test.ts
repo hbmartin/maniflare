@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { backfillBalanceHistorySlice } from 'shared/balance-history'
 import { rankClubMembers } from 'shared/club-leaderboard'
 import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 
@@ -105,8 +106,15 @@ describeSqlite('the Leaderboard over a period', () => {
     return { ...t, member, transfer, bet, snapshot }
   }
 
-  const board = (t: TestDatabase, kind: 'profit' | 'total-gain') =>
-    rankClubMembers(t.db, { kind, since, now })
+  const board = async (t: TestDatabase, kind: 'profit' | 'total-gain') => {
+    if (kind === 'total-gain') {
+      t.sqlite.exec(`update balance_history_state set cutover_at = ${now + DAY} where id = 1`)
+      while (!(await backfillBalanceHistorySlice(t.db))) {
+        /* resume from the committed cursor */
+      }
+    }
+    return rankClubMembers(t.db, { kind, since, now })
+  }
 
   it('measures Betting profit from the figure that stood when the month began', async () => {
     const { entries } = await board(setUp(), 'profit')
@@ -155,7 +163,7 @@ describeSqlite('the Leaderboard over a period', () => {
     t.member('gus', october, { balance: 1100, deposits: 1100 })
     t.transfer('gus', 100, snapshotTime - 1)
     t.snapshot('gus', snapshotTime, 1000, 1000)
-    // Hal's was stamped after his snapshot, on a clock running behind the
+    // Hal's was stamped after his snapshot, on a clock running ahead of the
     // job's, and the snapshot already has it.
     t.member('hal', october, { balance: 1100, deposits: 1100 })
     t.transfer('hal', 100, snapshotTime + 1)
@@ -294,11 +302,13 @@ describeSqlite('the Leaderboard for a large Club', () => {
     )
     t.insert(
       'contract_bets',
-      ids.map((id) => ({
-        contract_id: 'c1',
-        created_time: Date.parse('2026-11-01T00:00:00Z'),
-        data: JSON.stringify({ userId: id, contractId: 'c1', amount: 10 }),
-      }))
+      ids
+        .filter((_, i) => i % 2 === 0)
+        .map((id) => ({
+          contract_id: 'c1',
+          created_time: Date.parse('2026-11-01T00:00:00Z'),
+          data: JSON.stringify({ userId: id, contractId: 'c1', amount: 10 }),
+        }))
     )
     t.insert(
       'user_portfolio_history',
@@ -309,6 +319,22 @@ describeSqlite('the Leaderboard for a large Club', () => {
         investment_value: 0,
         total_deposits: 1000,
       }))
+    )
+
+    // Half the Members use Balance observations and half use snapshots.
+    // Give each pre-fill Member a long history behind the two indexed seeks.
+    t.sqlite.exec(`update balance_history_state set cutover_at = ${since - 20 * DAY} where id = 1`)
+    t.insert(
+      'member_balance_history',
+      ids.flatMap((id, i) =>
+        i % 2 === 0
+          ? []
+          : Array.from({ length: 24 }, (_, j) => ({
+              user_id: id,
+              effective_time: since - DAY + j,
+              balance: 1000 + i + j,
+            }))
+      )
     )
 
     const start = performance.now()

@@ -1,0 +1,7 @@
+# Use D1 Balance observations for historical Total gain
+
+Before a Member's first filled **Bet**, their historical **Total gain** depends on their **Balance**. Record the final Balance in the same D1 batch as each change and use the database time at the end of the batch. The observed time and insertion order give the Leaderboard one indexed lookup per cutoff. A portfolio snapshot can miss a movement that was already timestamped when the snapshot read the Balance. Replaying the full ledger on every request fixes that gap at a cost that grows with the ledger.
+
+The migration leaves capture dormant until the new Worker's backfill job starts. Activation observes every existing Balance in one write. The Leaderboard uses those observations immediately and withholds older Total gain figures until the resumable backfill finishes. Pre-activation history uses recorded times from the ledger and includes paid-answer debits. A reversal with no reliable timestamp or a replay that fails to reconcile to the observed Balance leaves the affected history unavailable. The monthly figure and weekly rank change already have an unavailable representation.
+
+An older Worker or a direct Balance change can still write after cutover. Such a write records a gap. A subsequent observed Balance ends the gap from its own time. After a rollback, an Admin can run `backfill-balance-history` from **Jobs** to observe the current Balances of Members whose latest observation marks a gap. Earlier gaps remain unavailable. The portfolio history downsampler is separate from this history.

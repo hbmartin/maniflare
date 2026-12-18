@@ -211,6 +211,20 @@
       "when": 1797526698397,
       "tag": "0029_plain_text_content",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1797601340197,
+      "tag": "0030_member_balance_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1797601340628,
+      "tag": "0031_capture_member_balance_history",
+      "breakpoints": true
     }
   ]
 }

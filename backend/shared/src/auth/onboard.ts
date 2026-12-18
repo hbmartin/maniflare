@@ -24,7 +24,7 @@ export async function onboardUser(db: Db, userId: string, props: { username: str
   if (isReservedUsername(username)) throw new APIError(400, 'That username is reserved')
 
   try {
-    return await db.tx(async (tx) => {
+    return await db.tx({ mode: 'strict', captureBalances: true }, async (tx) => {
       const account = await tx.oneOrNone<{ email: string }>(
         `select email from auth_user where id = $1`,
         [userId]
