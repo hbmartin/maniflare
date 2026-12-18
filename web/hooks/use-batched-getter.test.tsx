@@ -10,6 +10,7 @@ import {
   pendingCallbacks,
   useBatchedGetter,
   type BatchQueryParams,
+  type ReadWindow,
 } from 'client-common/hooks/use-batched-getter'
 
 test('batches, answers and caches a User-dependent query per User', async () => {
@@ -103,12 +104,28 @@ test('a previous account response cannot write into the new account cache at com
 
 type Market = Contract & { count: number; heard?: string }
 
-// A hook reading a market, whose reads the test answers in the order it says
+// A hook reading a market, whose reads the test answers or fails in the
+// order it says. What the test has the hook hear while a read is out is
+// replayed over the read, as the market page does.
 function readsOfMarket(id: string) {
-  const replies: ((markets: Market[]) => void)[] = []
-  const handlers = { markets: () => new Promise<Contract[]>((resolve) => replies.push(resolve)) }
-  // What the hook heard live is kept through a read.
-  const reconcile = (held: Market, read: Market) => ({ ...read, heard: held.heard })
+  const replies: { resolve: (markets: Market[]) => void; reject: (error: Error) => void }[] = []
+  const handlers = {
+    markets: () => new Promise<Contract[]>((resolve, reject) => replies.push({ resolve, reject })),
+  }
+  type Update = Record<string, unknown>
+  const windows = new Set<Update[]>()
+  const startRead = (): ReadWindow<Market> => {
+    const heard: Update[] = []
+    windows.add(heard)
+    return {
+      settle: (read) =>
+        heard.reduce<Market>((market, update) => ({ ...market, ...update }) as Market, read),
+      end: () => {
+        windows.delete(heard)
+      },
+    }
+  }
+  const options = { startRead }
   const hook: { current?: ReturnType<typeof useBatchedGetter<Market>> } = {}
   function Reads() {
     hook.current = useBatchedGetter<Market>(
@@ -118,13 +135,18 @@ function readsOfMarket(id: string) {
       { id, count: 0 } as Market,
       true,
       undefined,
-      reconcile
+      options
     )
     return null
   }
-  return { replies, hook, Reads }
+  const hear = (update: Update) => {
+    act(() => hook.current![1]((held) => ({ ...held, ...update }) as Market))
+    for (const heard of windows) heard.push(update)
+  }
+  return { replies, hook, Reads, hear, windows }
 }
 const batch = () => act(() => new Promise((resolve) => setTimeout(resolve, 30)))
+const market = (id: string, count: number) => [{ id, count } as Market]
 
 // The socket reconnects while the hook's read from before is still out.
 test('answers a refresh with its own read, not one sent before it', async () => {
@@ -139,48 +161,33 @@ test('answers a refresh with its own read, not one sent before it', async () => 
     assert.equal(replies.length, 2)
 
     // The read from before lands first, and is not taken for the refresh.
-    await act(async () => replies[0]([{ id, count: 1 } as Market]))
+    await act(async () => replies[0].resolve(market(id, 1)))
     assert.deepEqual(hook.current![0], { id, count: 0 })
-    await act(async () => replies[1]([{ id, count: 2 } as Market]))
-    assert.deepEqual(hook.current![0], { id, count: 2, heard: undefined })
+    await act(async () => replies[1].resolve(market(id, 2)))
+    assert.deepEqual(hook.current![0], { id, count: 2 })
   } finally {
     act(() => root.unmount())
   }
 })
 
-test('reads again on refresh, reconciled with what it holds, and not with a read overtaken', async () => {
-  const replies: ((markets: Market[]) => void)[] = []
-  const handlers = { markets: () => new Promise<Contract[]>((resolve) => replies.push(resolve)) }
-  // What the hook heard live is kept through a read.
-  const reconcile = (held: Market, read: Market) => ({ ...read, heard: held.heard })
+test('replays what it heard while a read was out over the read, and drops a read overtaken', async () => {
   const id = 'refreshed-market'
-  let hook: ReturnType<typeof useBatchedGetter<Market>> | undefined
-  function Reads() {
-    hook = useBatchedGetter<Market>(
-      handlers,
-      'markets',
-      id,
-      { id, count: 0 } as Market,
-      true,
-      undefined,
-      reconcile
-    )
-    return null
-  }
+  const { replies, hook, Reads, hear, windows } = readsOfMarket(id)
   const root = createRoot(document.createElement('div'))
   try {
     act(() => root.render(<Reads />))
     await batch()
-    act(() => hook![1]((held) => ({ ...held, heard: 'live' })))
-    act(() => hook![3]())
+    act(() => hook.current![3]())
     await batch()
-    assert.equal(replies.length, 2)
+    hear({ heard: 'live' })
 
-    await act(async () => replies[1]([{ id, count: 2 } as Market]))
-    assert.deepEqual(hook![0], { id, count: 2, heard: 'live' })
+    await act(async () => replies[1].resolve(market(id, 2)))
+    assert.deepEqual(hook.current![0], { id, count: 2, heard: 'live' })
     // The first read, overtaken, lands last.
-    await act(async () => replies[0]([{ id, count: 1 } as Market]))
-    assert.deepEqual(hook![0], { id, count: 2, heard: 'live' })
+    await act(async () => replies[0].resolve(market(id, 1)))
+    assert.deepEqual(hook.current![0], { id, count: 2, heard: 'live' })
+    // Neither read listens any longer.
+    assert.equal(windows.size, 0)
   } finally {
     act(() => root.unmount())
   }
