@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { act, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -107,7 +107,7 @@ type Market = Contract & { count: number; heard?: string }
 // A hook reading a market, whose reads the test answers or fails in the
 // order it says. What the test has the hook hear while a read is out is
 // replayed over the read, as the market page does.
-function readsOfMarket(id: string) {
+function readsOfMarket(id: string, retries?: number) {
   const replies: { resolve: (markets: Market[]) => void; reject: (error: Error) => void }[] = []
   const handlers = {
     markets: () => new Promise<Contract[]>((resolve, reject) => replies.push({ resolve, reject })),
@@ -125,7 +125,7 @@ function readsOfMarket(id: string) {
       },
     }
   }
-  const options = { startRead }
+  const options = { startRead, retries }
   const hook: { current?: ReturnType<typeof useBatchedGetter<Market>> } = {}
   function Reads() {
     hook.current = useBatchedGetter<Market>(
@@ -190,5 +190,77 @@ test('replays what it heard while a read was out over the read, and drops a read
     assert.equal(windows.size, 0)
   } finally {
     act(() => root.unmount())
+  }
+})
+
+test('tries a failed read again after 1s, 2s and 4s, then waits', async () => {
+  vi.useFakeTimers()
+  const id = 'failing-market'
+  const { replies, hook, Reads, windows } = readsOfMarket(id, 3)
+  const root = createRoot(document.createElement('div'))
+  // Advances the clock by `ms`, then lets the batch go out.
+  const after = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms + 20))
+  try {
+    act(() => root.render(<Reads />))
+    await after(0)
+    for (const wait of [1000, 2000, 4000]) {
+      const sent = replies.length
+      await act(async () => replies.at(-1)!.reject(new Error('down')))
+      await after(wait - 30)
+      assert.equal(replies.length, sent, `no retry before ${wait}ms`)
+      await after(30)
+      assert.equal(replies.length, sent + 1, `a retry after ${wait}ms`)
+    }
+    await act(async () => replies.at(-1)!.reject(new Error('down')))
+    await after(60_000)
+    assert.equal(replies.length, 4)
+    assert.deepEqual(hook.current![0], { id, count: 0 })
+    assert.equal(windows.size, 0)
+  } finally {
+    act(() => root.unmount())
+    vi.useRealTimers()
+  }
+})
+
+test('drops a pending retry for a newer read, or when unmounted', async () => {
+  vi.useFakeTimers()
+  const id = 'retried-market'
+  const { replies, hook, Reads } = readsOfMarket(id, 3)
+  const root = createRoot(document.createElement('div'))
+  const after = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms + 20))
+  try {
+    act(() => root.render(<Reads />))
+    await after(0)
+    await act(async () => replies[0].reject(new Error('down')))
+    // A reconnection reads again before the retry is due.
+    act(() => hook.current![3]())
+    await after(0)
+    assert.equal(replies.length, 2)
+    await after(5000)
+    assert.equal(replies.length, 2)
+
+    await act(async () => replies[1].reject(new Error('down')))
+    act(() => root.unmount())
+    await after(5000)
+    assert.equal(replies.length, 2)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test("doesn't try a read again unless asked to", async () => {
+  vi.useFakeTimers()
+  const id = 'unretried-market'
+  const { replies, Reads } = readsOfMarket(id)
+  const root = createRoot(document.createElement('div'))
+  try {
+    act(() => root.render(<Reads />))
+    await act(async () => vi.advanceTimersByTimeAsync(20))
+    await act(async () => replies[0].reject(new Error('down')))
+    await act(async () => vi.advanceTimersByTimeAsync(10_000))
+    assert.equal(replies.length, 1)
+  } finally {
+    act(() => root.unmount())
+    vi.useRealTimers()
   }
 })

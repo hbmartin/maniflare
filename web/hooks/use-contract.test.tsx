@@ -12,10 +12,12 @@ import { useLiveContractWithStatus } from 'web/hooks/use-contract'
 
 // Each read of the market, answered when the test says
 const reads: ((markets: Contract[]) => void)[] = []
+const failures: ((error: Error) => void)[] = []
 vi.mock('web/lib/api/api', () => ({
   api: () =>
-    new Promise((resolve) => {
+    new Promise((resolve, reject) => {
       reads.push(resolve)
+      failures.push(reject)
     }),
 }))
 vi.mock('web/hooks/use-page-visible', () => ({ useIsPageVisible: () => true }))
@@ -39,6 +41,7 @@ beforeEach(() => {
 afterEach(() => {
   subscriptions = []
   reads.length = 0
+  failures.length = 0
 })
 
 const answerOf = (id: string, props: Partial<Answer> = {}) =>
@@ -197,5 +200,19 @@ test("replays what's heard while the read on loading is out", async () => {
   hear('/updated-answers', { answers: [trade] })
   await act(async () => reads[0]([market]))
   expect(shown!.answers[0]).toMatchObject(trade)
+  act(() => root.unmount())
+})
+
+test('reads the market again a second after a read fails', async () => {
+  const market = marketOf([answerOf('a1')])
+  const root = createRoot(document.createElement('div'))
+  act(() => root.render(<Shows market={market} />))
+  await batch()
+  await act(async () => failures[0](new Error('down')))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 1100)))
+  expect(reads).toHaveLength(2)
+  const traded = marketOf([answerOf('a1', { prob: 0.7 })])
+  await act(async () => reads[1]([traded]))
+  expect(shown!.answers[0].prob).toBe(0.7)
   act(() => root.unmount())
 })

@@ -80,7 +80,7 @@ export function useLiveContractWithStatus<C extends Contract = Contract>(initial
     initial,
     isPageVisible,
     undefined,
-    { startRead }
+    { startRead, retries: 3 }
   )
 
   // Read again once the market's topics are followed, and after a lost

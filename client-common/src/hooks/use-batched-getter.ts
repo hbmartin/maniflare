@@ -97,7 +97,11 @@ export type ReadWindow<T> = { settle: (read: T) => T; end: () => void }
 export type BatchedGetterOptions<T> = {
   /** Called as each read is asked for. By default a read replaces what the hook holds. */
   startRead?: () => ReadWindow<T>
+  /** How many times a failed read is tried again: after 1s, then 2s, 4s… */
+  retries?: number
 }
+
+const RETRY_MS = 1000
 
 export type BatchQueryParams = { ids: Set<string>; userId?: string }
 export type QueryHandler<T> = (params: BatchQueryParams) => Promise<T>
@@ -127,11 +131,14 @@ export const useBatchedGetter = <T>(
   // The last read asked for: only it applies. One asked for before it is
   // dropped, whether it lands first or last.
   const latestRead = useRef(0)
+  const retry = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const MAX_BATCH_SIZE = 38
 
   // Asks for `id` in the next batch, and returns what withdraws the request.
-  const read = useEvent(() => {
+  const read = useEvent((attempt = 0) => {
+    clearTimeout(retry.current)
+    retry.current = undefined
     const requestGeneration = generation.current
     const thisRead = ++latestRead.current
     const isLatest = () =>
@@ -165,7 +172,11 @@ export const useBatchedGetter = <T>(
       }
       window?.end()
     }
-    const onFail = () => window?.end()
+    const onFail = () => {
+      window?.end()
+      if (!isLatest() || attempt >= (options?.retries ?? 0)) return
+      retry.current = setTimeout(() => read(attempt + 1), RETRY_MS * 2 ** attempt)
+    }
     const request = { onLoad, onFail }
     requests.set(key, [...(requests.get(key) ?? []), request])
 
@@ -182,7 +193,11 @@ export const useBatchedGetter = <T>(
   useEffect(() => {
     if (!enabled) return undefined
     const withdraw = read()
-    return withdraw
+    return () => {
+      withdraw()
+      clearTimeout(retry.current)
+      retry.current = undefined
+    }
   }, [queryType, id, enabled, userId, read])
 
   // Reads again, as when a live connection has caught up on what it missed.
