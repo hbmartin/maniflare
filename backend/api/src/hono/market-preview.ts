@@ -16,8 +16,12 @@ type MarketPreview = {
 
 const listedMarketWithBanner =
   "visibility = 'public' and deleted = 0 and data ->> 'coverImageUrl' <> ''"
+// The Worker answers here before Next runs, so these responses get none of the
+// page headers in web/next.config.js. The preview can be a newcomer's first
+// page from the club: it carries the same HSTS.
 const previewHeaders = {
   'Cache-Control': 'private, no-store',
+  'Strict-Transport-Security': 'max-age=31536000',
   'X-Content-Type-Options': 'nosniff',
   'X-Robots-Tag': 'noindex, nofollow',
 }
@@ -48,6 +52,10 @@ export async function marketLinkPreview(request: Request, env: Env, marketUrl: M
   const canonical = escape(new URL(contractPath({ creatorUsername, slug }), origin).href)
   const image = escape(banner.url)
   const signIn = escape(signInPathForPage(new URL(request.url)))
+  // A banner on another site goes only in the social card, which preview
+  // services fetch. A visitor's browser loads banners from this site alone, so
+  // that site doesn't learn who opened the link.
+  const shownBanner = banner.upload ? `\n    <img src="${image}" alt="">` : ''
   const html = `<!doctype html>
 <html lang="en" prefix="og: https://ogp.me/ns#">
 <head>
@@ -72,8 +80,7 @@ export async function marketLinkPreview(request: Request, env: Env, marketUrl: M
 </head>
 <body>
   <main>
-    <h1>${title}</h1>
-    <img src="${image}" alt="">
+    <h1>${title}</h1>${shownBanner}
     <a href="${signIn}">Sign in to view this market</a>
   </main>
 </body>
@@ -83,7 +90,7 @@ export async function marketLinkPreview(request: Request, env: Env, marketUrl: M
       ...previewHeaders,
       'Content-Type': 'text/html; charset=utf-8',
       'Content-Security-Policy':
-        "default-src 'none'; img-src 'self' https:; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+        "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
       'Referrer-Policy': 'no-referrer',
       Vary: 'Cookie',
     },
