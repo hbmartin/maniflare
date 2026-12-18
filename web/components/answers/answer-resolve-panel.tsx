@@ -30,7 +30,6 @@ import { AmountInput } from '../widgets/amount-input'
 import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 import { YesNoCancelSelector } from '../bet/yes-no-selector'
 import { resolution } from 'common/contract'
-import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { GradientContainer } from '../widgets/gradient-container'
 import { ModActionTag } from '../moderation/mod-action'
 
@@ -412,20 +411,19 @@ export const IndependentAnswersResolvePanel = (props: {
   const sortedAnswers = getSortedIndependentAnswers(contract)
   const [query, setQuery] = useState('')
 
-  // Track resolutions for batch submission
-  const [selectedResolutions, setSelectedResolutions] = usePersistentInMemoryState<{
+  // Track resolutions for batch submission. Each opening starts afresh: the
+  // panel closes when the market resolves, which can be before the last
+  // answer's request returns, so a batch kept for later could be stale.
+  const [selectedResolutions, setSelectedResolutions] = useState<{
     [answerId: string]: resolution
-  }>({}, 'selectedResolutions')
+  }>({})
   const [isShowingConfirmation, setIsShowingConfirmation] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | undefined>(undefined)
-  const [completedResolutions, setCompletedResolutions] = usePersistentInMemoryState<string[]>(
-    [],
-    'completedResolutions'
-  )
-  const [resolutionProbs, setResolutionProbs] = usePersistentInMemoryState<{
+  const [completedResolutions, setCompletedResolutions] = useState<string[]>([])
+  const [resolutionProbs, setResolutionProbs] = useState<{
     [answerId: string]: number | undefined
-  }>({}, 'resolutionProbs')
+  }>({})
 
   const handleSelectResolution = (answerId: string, resolution: resolution) => {
     setSelectedResolutions((prev) => ({
@@ -474,8 +472,12 @@ export const IndependentAnswersResolvePanel = (props: {
     try {
       // Process resolutions sequentially
       for (const [answerId, outcome] of Object.entries(selectedResolutions)) {
-        // Skip already resolved answers
+        // Skip answers this batch resolved, and any the market shows resolved
         if (completedResolutions.includes(answerId)) {
+          continue
+        }
+        if (answers.find((a) => a.id === answerId)?.resolution) {
+          setCompletedResolutions((prev) => [...prev, answerId])
           continue
         }
         if (outcome === 'MKT') {
