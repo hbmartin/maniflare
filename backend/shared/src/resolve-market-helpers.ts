@@ -257,6 +257,9 @@ export const resolveMarketHelper = async (
                 id: a.id,
                 ...updateAnswerAttrs,
                 prob: a.prob,
+                // What an answer resolved before keeps: with its new
+                // revision, an update says its whole resolution.
+                resolution: a.resolution,
                 resolutionProbability: a.resolutionProbability,
                 resolutionRevision: a.resolutionRevision,
                 subsidyPool: 0,
