@@ -98,12 +98,12 @@ describe('resolution', () => {
     it('pays the winners and the liquidity, once', async () => {
       const yesBefore = await balanceOf(yes)
       const noBefore = await balanceOf(no)
-      expect(await json(await resolve(marketId, { outcome: 'YES' }))).toEqual({
-        message: 'success',
-      })
+      const { message, resolutionTime } = await json(await resolve(marketId, { outcome: 'YES' }))
+      expect(message).toBe('success')
       expect(await contractOf(marketId)).toMatchObject({
         isResolved: true,
         resolution: 'YES',
+        resolutionTime,
       })
       const payouts = await payoutsFrom(marketId)
       expect(paidTo(payouts, yes)).toBeGreaterThan(100)
@@ -257,7 +257,14 @@ describe('resolution', () => {
     // So a resolver racing another one can show what stands.
     it('refuses an answer already resolved, saying what it was resolved to', async () => {
       const { market, rain, wind } = await createMarket()
-      await json(await resolve(market.id, { answerId: rain, outcome: 'MKT', probabilityInt: 30 }))
+      const { resolutionTime } = await json(
+        await resolve(market.id, { answerId: rain, outcome: 'MKT', probabilityInt: 30 })
+      )
+      // The time recorded, which the reply says, so a resolver can tell
+      // which of what it hears is newer.
+      expect(await one(`select resolution_time from answers where id = ?`, rain)).toEqual({
+        resolution_time: resolutionTime,
+      })
 
       const again = await json(await resolve(market.id, { answerId: rain, outcome: 'YES' }), 403)
       expect(again).toMatchObject({
@@ -267,6 +274,7 @@ describe('resolution', () => {
           answerId: rain,
           resolution: 'MKT',
           resolutionProbability: 0.3,
+          resolutionTime,
         },
       })
 

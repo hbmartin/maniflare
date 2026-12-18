@@ -136,7 +136,7 @@ function ResolveButton(props: { contract: Contract }) {
   const user = useUser()
   const [open, setOpen] = useState(false)
   const isClosed = contract.closeTime && contract.closeTime < Date.now()
-  const canResolve =
+  const canResolve = !!(
     user &&
     isClosed &&
     !contract.isResolved &&
@@ -145,12 +145,15 @@ function ResolveButton(props: { contract: Contract }) {
       contract.outcomeType === 'BINARY' ||
       contract.outcomeType === 'QUADRATIC_FUNDING' ||
       contract.outcomeType === 'MULTIPLE_CHOICE')
+  )
 
-  // The panel closes once the market resolves, after showing the final
-  // market once: what a batch reports on closing is read from it.
+  // The panel closes once the market can no longer be resolved from here:
+  // resolved, or open to trading again with a later close time. It shows the
+  // market that closed it once first, which is what a batch reports on
+  // closing reads.
   useEffect(() => {
-    if (contract.isResolved) setOpen(false)
-  }, [contract.isResolved])
+    if (!canResolve) setOpen(false)
+  }, [canResolve])
 
   if (!canResolve && !open) return <></>
   return (

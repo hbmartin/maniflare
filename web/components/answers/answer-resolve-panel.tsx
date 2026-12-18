@@ -1,4 +1,4 @@
-import { omit, sortBy, sum } from 'lodash'
+import { maxBy, omit, sortBy, sum } from 'lodash'
 import { useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import toast from 'react-hot-toast'
@@ -430,29 +430,76 @@ export const IndependentAnswersResolvePanel = (props: {
   }>({})
   const [isShowingConfirmation, setIsShowingConfirmation] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  // The Member has submitted the batch since opening the panel, or since Done
+  const [hasSubmitted, setHasSubmitted] = useState(false)
   const [error, setError] = useState<string | undefined>(undefined)
-  // What became of each answer the batch reached: sent, or found resolved
-  // elsewhere, with what was recorded.
-  const [results, setResults] = useState<{ [answerId: string]: AnswerResult }>({})
   const [processingId, setProcessingId] = useState<string | undefined>(undefined)
   // Each partial resolution's percentage as typed, kept here by answer, so
   // a row a search hides, or that unmounts, gets it back as it was.
   const [percentTexts, setPercentTexts] = useState<{ [answerId: string]: string }>({})
   const percentOf = (answerId: string) => parsePercentText(percentTexts[answerId] ?? '').percent
 
-  // The answer as the market shows it now, not when Submit was pressed: a
-  // batch takes a while, and another tab can resolve an answer meanwhile.
-  const latestAnswer = useEvent((answerId: string) => answers.find((a) => a.id === answerId))
-
-  // What became of each answer, also kept here: the close report reads it,
-  // and a response can land after the panel has closed.
-  const resultsRef = useRef(results)
-  const updateResults = (
-    update: (prev: { [answerId: string]: AnswerResult }) => { [answerId: string]: AnswerResult }
+  // What the panel knows of each answer's resolutions beyond the market
+  // shown: what the server last reported, and which resolutions it has seen
+  // undone. Kept in a ref as well, which the close report reads, since a
+  // reply can land after the panel has closed.
+  const [known, setKnown] = useState<{ [answerId: string]: Known }>({})
+  const knownRef = useRef(known)
+  const updateKnown = (
+    update: (prev: { [answerId: string]: Known }) => { [answerId: string]: Known }
   ) => {
-    resultsRef.current = update(resultsRef.current)
-    setResults(resultsRef.current)
+    knownRef.current = update(knownRef.current)
+    setKnown(knownRef.current)
   }
+  // A resolution the server reported for an answer, unless the panel
+  // already knows of one as new
+  const report = (answerId: string, reported: Reported) =>
+    updateKnown((prev) =>
+      (prev[answerId]?.reported?.resolutionTime ?? -Infinity) >= reported.resolutionTime
+        ? prev
+        : { ...prev, [answerId]: { ...prev[answerId], reported } }
+    )
+
+  // What stands for an answer, in the market as the panel shows it now
+  const standingOf = (answerId: string) =>
+    standing(
+      answers.find((a) => a.id === answerId),
+      known[answerId]
+    )
+  // The answer and what stands for it as of now, not when Submit was
+  // pressed: a batch takes a while, and another tab can resolve or reopen an
+  // answer meanwhile.
+  const latestAnswer = useEvent((answerId: string) => answers.find((a) => a.id === answerId))
+  const latestStanding = (answerId: string) =>
+    standing(latestAnswer(answerId), knownRef.current[answerId])
+
+  // When the market shows an answer's resolution go, reopened or replaced by
+  // a newer one, that resolution is undone, and so is any older one: what
+  // the server reported of them no longer stands. The live market shows an
+  // answer's resolutions in the order they happened; replies can come in
+  // any order. A layout effect, so no reply lands between the market shown
+  // and this.
+  const shownTimesKey = JSON.stringify(answers.map((a) => [a.id, shownResolutionTime(a) ?? null]))
+  const shownTimes = useRef<{ [answerId: string]: number | null } | undefined>(undefined)
+  useSafeLayoutEffect(() => {
+    const now = Object.fromEntries(JSON.parse(shownTimesKey) as [string, number | null][])
+    const before = shownTimes.current
+    shownTimes.current = now
+    if (!before) return
+    const undone = Object.entries(before).flatMap(([answerId, time]) =>
+      time != null && now[answerId] !== time ? [[answerId, time] as const] : []
+    )
+    if (!undone.length) return
+    updateKnown((prev) => {
+      const next = { ...prev }
+      for (const [answerId, time] of undone)
+        next[answerId] = {
+          ...next[answerId],
+          undoneThrough: Math.max(next[answerId]?.undoneThrough ?? -Infinity, time),
+        }
+      return next
+    })
+  }, [shownTimesKey])
 
   // The panel closes when the market resolves, or when the Member closes it.
   // A batch still being sent then sends nothing more. Conflicts not yet
@@ -466,15 +513,16 @@ export const IndependentAnswersResolvePanel = (props: {
 
   // On closing: each submitted pick against what stands for its answer, in
   // the market as last shown here, which is the final market when its
-  // resolving closed the panel.
+  // resolving closed the panel. A partial resolution with no percentage
+  // wasn't a pick that could be sent, so there is nothing to compare.
   const reportOnClose = useEvent(() => {
     const picks = submitted.current
     if (!picks) return
     const conflicts = Object.entries(picks).flatMap(([answerId, pick]) => {
-      const answer = latestAnswer(answerId)
-      const recorded = recordedOutcome(answer, resultsRef.current[answerId])
-      return recorded && !isSameOutcome(pick.outcome, pick.percent, recorded)
-        ? [conflictMessage(answer?.text, pick, recorded)]
+      if (pick.outcome === 'MKT' && pick.percent == null) return []
+      const stands = latestStanding(answerId)
+      return stands && !isSameOutcome(pick.outcome, pick.percent, stands)
+        ? [conflictMessage(latestAnswer(answerId)?.text, pick, stands)]
         : []
     })
     if (conflicts.length) toast.error(conflicts.join('\n'))
@@ -488,35 +536,14 @@ export const IndependentAnswersResolvePanel = (props: {
     }
   }, [reportOnClose])
 
-  // An answer the market shows reopened, resolved here before and open now,
-  // is one the batch has to reach again: what it found there is out of date,
-  // and so is any response still to come to a request sent before. Only a
-  // change shown here counts, since the market can show a resolution a
-  // moment after the request that made it returns. A layout effect, so no
-  // response lands between the market shown and this.
-  const resolvedIds = answers
-    .filter((a) => a.resolution)
-    .map((a) => a.id)
-    .join(',')
-  const shownResolved = useRef<Set<string> | undefined>(undefined)
-  // How many times each answer has been shown reopened
-  const reopens = useRef<{ [answerId: string]: number }>({})
-  useSafeLayoutEffect(() => {
-    const resolvedNow = new Set(resolvedIds ? resolvedIds.split(',') : [])
-    const reopened = [...(shownResolved.current ?? [])].filter((id) => !resolvedNow.has(id))
-    shownResolved.current = resolvedNow
-    if (!reopened.length) return
-    for (const id of reopened) reopens.current[id] = (reopens.current[id] ?? 0) + 1
-    if (reopened.some((id) => id in resultsRef.current))
-      updateResults((prev) => omit(prev, reopened))
-  }, [resolvedIds])
-
-  // An answer the batch has reached keeps the pick it was sent with: the
-  // confirmation reports what became of that pick, not of a later edit.
-  const reached = (answerId: string) => results[answerId] !== undefined
+  // An answer with a resolution that stands is settled: its row can't be
+  // edited, so its pick is the one it was sent with, and the confirmation
+  // reports what became of that pick. Undone, it's open again, for the
+  // batch to reach again.
+  const isSettled = (answerId: string) => !!standingOf(answerId)
 
   const handleSelectResolution = (answerId: string, resolution: resolution) => {
-    if (reached(answerId)) return
+    if (isSettled(answerId)) return
     setSelectedResolutions((prev) => ({
       ...prev,
       [answerId]: resolution,
@@ -527,7 +554,7 @@ export const IndependentAnswersResolvePanel = (props: {
   }
 
   const handleRemoveResolution = (answerId: string) => {
-    if (reached(answerId)) return
+    if (isSettled(answerId)) return
     setSelectedResolutions((prev) => {
       const updated = { ...prev }
       delete updated[answerId]
@@ -538,35 +565,30 @@ export const IndependentAnswersResolvePanel = (props: {
   }
 
   const handleSetPercentText = (answerId: string, text: string) => {
-    if (reached(answerId)) return
+    if (isSettled(answerId)) return
     setPercentTexts((prev) => ({ ...prev, [answerId]: text }))
   }
 
   const selectedCount = Object.keys(selectedResolutions).length
   // A partial resolution still to send with no percentage, or one typed
-  // that isn't one. An answer resolved meanwhile, here or elsewhere, isn't
-  // sent, and its row can't be edited, so it holds nothing up.
+  // that isn't one. A settled answer isn't sent, and its row can't be
+  // edited, so it holds nothing up.
   const missingPercent = Object.entries(selectedResolutions).some(
     ([answerId, outcome]) =>
-      outcome === 'MKT' &&
-      percentOf(answerId) == null &&
-      !reached(answerId) &&
-      !answers.find((a) => a.id === answerId)?.resolution
+      outcome === 'MKT' && percentOf(answerId) == null && !isSettled(answerId)
   )
 
-  // For an answer the batch reached, what stands, if it isn't what the
-  // Member picked.
-  const conflictOf = (answerId: string, result: AnswerResult | undefined) => {
-    if (!result) return undefined
-    const answer = answers.find((a) => a.id === answerId)
-    const recorded = recordedOutcome(answer, result)
-    return recorded && !isSameOutcome(selectedResolutions[answerId], percentOf(answerId), recorded)
-      ? recorded
-      : undefined
+  // For a picked answer that is settled, what stands and how it compares
+  // with the pick
+  const statusOf = (answerId: string) => {
+    const pick = selectedResolutions[answerId]
+    const stands = standingOf(answerId)
+    return pick && stands ? pickStatus(pick, percentOf(answerId), stands) : undefined
   }
 
   const submitBatchResolutions = async () => {
     setIsSubmitting(true)
+    setHasSubmitted(true)
     setError(undefined)
     const picks = Object.fromEntries(
       Object.entries(selectedResolutions).map(([answerId, outcome]) => [
@@ -575,49 +597,42 @@ export const IndependentAnswersResolvePanel = (props: {
       ])
     )
     submitted.current = picks
+    // Only the answers open as the Member clicked: one settled then and
+    // reopened while this batch is out waits for the next press, since what
+    // the Member confirmed for it was what had become of it.
+    const toSend = Object.entries(picks).filter(([answerId]) => !isSettled(answerId))
     inFlight.current = true
-
-    const record = (answerId: string, result: AnswerResult) =>
-      updateResults((prev) => ({ ...prev, [answerId]: result }))
 
     try {
       // Process resolutions sequentially
-      for (const [answerId, { outcome, percent }] of Object.entries(picks)) {
+      for (const [answerId, { outcome, percent }] of toSend) {
         if (closed.current) break
-        // Skip answers this batch already reached
-        if (resultsRef.current[answerId]) continue
-        const answer = latestAnswer(answerId)
-        if (answer?.resolution) {
-          record(answerId, {
-            kind: 'elsewhere',
-            resolution: answer.resolution,
-            resolutionProbability: answer.resolutionProbability,
-          })
-          continue
-        }
+        // Resolved meanwhile, here or elsewhere
+        if (latestStanding(answerId)) continue
         if (outcome === 'MKT' && percent == null) {
-          setError(`Please set a chance for ${answer?.text}`)
+          setError(`Please set a chance for ${latestAnswer(answerId)?.text}`)
           break
         }
         setProcessingId(answerId)
-        // A response to a request sent before the market last showed the
-        // answer reopened is out of date: the answer is left to reach again.
-        const sentAt = reopens.current[answerId] ?? 0
-        const stillCurrent = () => (reopens.current[answerId] ?? 0) === sentAt
         try {
-          await api('market/:contractId/resolve', {
+          const { resolutionTime } = await api('market/:contractId/resolve', {
             contractId: contract.id,
             outcome,
             answerId,
             probabilityInt: outcome === 'MKT' ? percent : undefined,
           })
-          if (stillCurrent()) record(answerId, { kind: 'sent' })
+          report(answerId, {
+            resolution: outcome,
+            resolutionProbability: outcome === 'MKT' && percent != null ? percent / 100 : undefined,
+            resolutionTime,
+            sent: true,
+          })
         } catch (e) {
           // Resolved elsewhere since the check above: say what was recorded,
           // and go on with the rest.
           const recorded = readAlreadyResolvedAnswer(e, answerId)
           if (recorded) {
-            if (stillCurrent()) record(answerId, { kind: 'elsewhere', ...recorded })
+            report(answerId, recorded)
             continue
           }
           setError(resolveErrorMessage(e))
@@ -640,8 +655,8 @@ export const IndependentAnswersResolvePanel = (props: {
     submitted.current = undefined
     // Clear all resolution state
     setSelectedResolutions({})
-    updateResults(() => ({}))
     setPercentTexts({})
+    setHasSubmitted(false)
     setIsShowingConfirmation(false)
 
     // Close the panel
@@ -651,14 +666,17 @@ export const IndependentAnswersResolvePanel = (props: {
   if (isShowingConfirmation) {
     const allResolutionIds = Object.keys(selectedResolutions)
     const isProcessing = isSubmitting
-    const reachedCount = allResolutionIds.filter((id) => results[id]).length
-    const conflictCount = allResolutionIds.filter((id) => conflictOf(id, results[id])).length
+    const settledCount = allResolutionIds.filter(isSettled).length
+    const conflictCount = allResolutionIds.filter((id) => statusOf(id)?.kind === 'conflict').length
     const hasCompletedAll =
-      !isSubmitting && reachedCount === allResolutionIds.length && allResolutionIds.length > 0
+      hasSubmitted &&
+      !isSubmitting &&
+      settledCount === allResolutionIds.length &&
+      allResolutionIds.length > 0
 
     // Calculate remaining answers to resolve
-    const remainingCount = allResolutionIds.length - reachedCount
-    const hasPartiallyCompleted = reachedCount > 0 && remainingCount > 0
+    const remainingCount = allResolutionIds.length - settledCount
+    const hasPartiallyCompleted = hasSubmitted && settledCount > 0 && remainingCount > 0
 
     return (
       <GradientContainer resolvePanel={!inModal}>
@@ -677,7 +695,7 @@ export const IndependentAnswersResolvePanel = (props: {
             {!isProcessing && !hasCompletedAll && !hasPartiallyCompleted
               ? 'You are about to resolve the following answers:'
               : !isProcessing && hasPartiallyCompleted
-                ? `${reachedCount} answer(s) resolved. Continue with remaining ${remainingCount}`
+                ? `${settledCount} answer(s) resolved. Continue with remaining ${remainingCount}`
                 : isProcessing
                   ? 'Processing your selected resolutions:'
                   : conflictCount > 0
@@ -690,8 +708,7 @@ export const IndependentAnswersResolvePanel = (props: {
               const answer = answers.find((a) => a.id === answerId)
               if (!answer) return null
 
-              const result = results[answerId]
-              const conflict = conflictOf(answerId, result)
+              const status = statusOf(answerId)
 
               return (
                 <div
@@ -703,9 +720,9 @@ export const IndependentAnswersResolvePanel = (props: {
                     <PickLabel
                       resolution={resolution}
                       percent={percentOf(answerId)}
-                      struck={!!conflict}
+                      struck={status?.kind === 'conflict'}
                     />
-                    {result && <ResultTag result={result} conflict={conflict} />}
+                    {status && <StatusTag status={status} />}
 
                     {processingId === answerId && (
                       <div className="text-ink-500 ml-2 animate-pulse text-sm font-medium">
@@ -775,8 +792,8 @@ export const IndependentAnswersResolvePanel = (props: {
               selectedResolution={selectedResolutions[answer.id]}
               percentText={percentTexts[answer.id]}
               percent={percentOf(answer.id)}
-              result={results[answer.id]}
-              conflict={conflictOf(answer.id, results[answer.id])}
+              settled={isSettled(answer.id)}
+              status={statusOf(answer.id)}
               onSelectResolution={handleSelectResolution}
               onRemoveResolution={handleRemoveResolution}
               onSetPercentText={handleSetPercentText}
@@ -817,25 +834,66 @@ export const IndependentAnswersResolvePanel = (props: {
   )
 }
 
-// What became of an answer a batch reached: its request was sent, or it had
-// been resolved elsewhere, to what was recorded.
-type AnswerResult = { kind: 'sent' } | ({ kind: 'elsewhere' } & RecordedResolution)
+// A resolution the server reported for an answer: in reply to this panel's
+// own request (sent), or in refusing one because the answer was resolved.
+type Reported = RecordedResolution & { sent?: true }
+
+// What the panel knows of an answer beyond the market it shows: the newest
+// resolution the server reported, and the newest resolution it has seen the
+// market undo, by when it was recorded.
+type Known = { reported?: Reported; undoneThrough?: number }
 
 // An answer's pick, as a batch sends it
 type Pick = { outcome: resolution; percent: number | undefined }
 
-// What stands for an answer: its resolution in the market shown, the latest
-// there is, or else what a refusal said was recorded, before the market
-// caught up. A request sent and not yet shown leaves nothing to compare.
-const recordedOutcome = (
-  answer: Answer | undefined,
-  result: AnswerResult | undefined
-): RecordedResolution | undefined =>
-  answer?.resolution
-    ? { resolution: answer.resolution, resolutionProbability: answer.resolutionProbability }
-    : result?.kind === 'elsewhere'
-      ? result
+// When the resolution the market shows for an answer was recorded
+const shownResolutionTime = (answer: Answer) =>
+  answer.resolution ? answer.resolutionTime : undefined
+
+// What stands for an answer: the newest resolution the panel knows of,
+// shown in the market or reported by the server, unless the panel has seen
+// it or a newer one undone. The market can show a resolution a moment after
+// the reply that reports it, or a moment before; either way, the newer is
+// what stands.
+const standing = (answer: Answer | undefined, known: Known | undefined): Reported | undefined => {
+  const shownTime = answer && shownResolutionTime(answer)
+  const shown: Reported | undefined =
+    answer?.resolution && shownTime != null
+      ? {
+          resolution: answer.resolution,
+          resolutionProbability: answer.resolutionProbability,
+          resolutionTime: shownTime,
+        }
       : undefined
+  const undoneThrough = known?.undoneThrough ?? -Infinity
+  // The same resolution, shown and reported, says whether it was this panel's
+  const newest = maxBy(
+    [known?.reported, shown].filter((r): r is Reported => !!r),
+    (r) => r.resolutionTime
+  )
+  return newest && newest.resolutionTime > undoneThrough ? newest : undefined
+}
+
+// How what stands for an answer compares with the Member's pick: sent from
+// here, the same from elsewhere, different from elsewhere, or recorded for a
+// partial resolution that had no percentage to compare.
+type PickStatus = { kind: 'sent' | 'same' | 'conflict' | 'recorded'; stands: Reported }
+
+const pickStatus = (
+  pick: resolution,
+  percent: number | undefined,
+  stands: Reported
+): PickStatus => ({
+  kind:
+    pick === 'MKT' && percent == null
+      ? 'recorded'
+      : !isSameOutcome(pick, percent, stands)
+        ? 'conflict'
+        : stands.sent
+          ? 'sent'
+          : 'same',
+  stands,
+})
 
 // A conflict, as the toast lists it once the panel has closed.
 const conflictMessage = (text: string | undefined, pick: Pick, recorded: RecordedResolution) =>
@@ -914,20 +972,22 @@ function PickLabel(props: {
   )
 }
 
-// What became of an answer the batch reached.
-function ResultTag(props: { result: AnswerResult; conflict: RecordedResolution | undefined }) {
-  const { result, conflict } = props
-  if (conflict)
+// What became of a picked answer that is settled.
+function StatusTag(props: { status: PickStatus }) {
+  const { kind, stands } = props.status
+  if (kind === 'conflict')
     return (
       <div className="ml-2 inline-flex items-center gap-1 text-sm font-medium text-yellow-700 dark:text-yellow-400">
         <ExclamationTriangleIcon className="h-4 w-4" aria-hidden />
-        {recordedText(conflict)}
+        {recordedText(stands)}
       </div>
     )
+  if (kind === 'recorded')
+    return <div className="text-ink-700 ml-2 text-sm font-medium">{recordedText(stands)}</div>
   return (
     <div className="text-ink-700 ml-2 inline-flex items-center gap-1 text-sm font-medium">
       <CheckIcon className="h-4 w-4" aria-hidden />
-      {result.kind === 'sent' ? 'Completed' : 'Already resolved'}
+      {kind === 'sent' ? 'Completed' : 'Already resolved'}
     </div>
   )
 }
@@ -1164,9 +1224,9 @@ function IndependentResolutionAnswerItem(props: {
   // The percentage as typed, and the one it reads as
   percentText?: string
   percent?: number
-  // What became of the pick, once the batch has reached this answer
-  result?: AnswerResult
-  conflict?: RecordedResolution
+  // A resolution stands for this answer, and how it compares with the pick
+  settled: boolean
+  status?: PickStatus
   onSelectResolution: (answerId: string, resolution: resolution) => void
   onRemoveResolution: (answerId: string) => void
   onSetPercentText: (answerId: string, text: string) => void
@@ -1179,8 +1239,8 @@ function IndependentResolutionAnswerItem(props: {
     selectedResolution,
     percentText,
     percent,
-    result,
-    conflict,
+    settled,
+    status,
     onSelectResolution,
     onRemoveResolution,
     onSetPercentText,
@@ -1212,9 +1272,9 @@ function IndependentResolutionAnswerItem(props: {
     </Row>
   )
 
-  // Read-only once resolved, or once the batch has reached it: the live
-  // market can show the resolution a moment after the request returns.
-  if (answer.resolution || result) {
+  // Read-only while a resolution stands: the live market can show the
+  // resolution a moment after the request that made it returns.
+  if (settled) {
     return (
       <Col>
         <AnswerBar
@@ -1222,15 +1282,15 @@ function IndependentResolutionAnswerItem(props: {
           prob={prob}
           label={label}
           end={
-            result && selectedResolution ? (
+            status && selectedResolution ? (
               <Row className="items-center">
                 <PickLabel
                   resolution={selectedResolution}
                   percent={percent}
-                  struck={!!conflict}
+                  struck={status.kind === 'conflict'}
                   className="text-sm"
                 />
-                <ResultTag result={result} conflict={conflict} />
+                <StatusTag status={status} />
               </Row>
             ) : null
           }
