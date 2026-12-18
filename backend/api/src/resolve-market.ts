@@ -87,16 +87,22 @@ function getResolutionParams(
       throw new APIError(400, 'answerId field is required for multiple choice markets')
     }
     if (binaryParams.answerId && isMultiChoice) validateAnswerCpmm(contract, binaryParams.answerId)
-    // An answer resolves partly to a tenth of a percent at most, as the
-    // resolver sets it and the market shows it.
-    const { probabilityInt } = binaryParams
-    if (
-      isMultiChoice &&
-      binaryParams.outcome === 'MKT' &&
-      probabilityInt != null &&
-      Math.abs(probabilityInt * 10 - Math.round(probabilityInt * 10)) > 1e-9
-    ) {
-      throw new APIError(400, 'Resolve an answer partly to a tenth of a percent at most')
+    // An answer resolves partly to a percentage given, to a tenth of a
+    // percent at most, as the resolver sets it and the market shows it. It
+    // is put exactly on that grid, so what is recorded is what was meant.
+    if (isMultiChoice && binaryParams.outcome === 'MKT') {
+      const { probabilityInt } = binaryParams
+      if (probabilityInt == null)
+        throw new APIError(400, 'Give probabilityInt to resolve an answer partly')
+      const tenths = Math.round(probabilityInt * 10)
+      if (Math.abs(probabilityInt * 10 - tenths) > 1e-9)
+        throw new APIError(400, 'Resolve an answer partly to a tenth of a percent at most')
+      return {
+        ...binaryParams,
+        probabilityInt: tenths / 10,
+        value: undefined,
+        resolutions: undefined,
+      }
     }
     return {
       ...binaryParams,
