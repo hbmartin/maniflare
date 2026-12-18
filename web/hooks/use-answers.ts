@@ -5,9 +5,13 @@ import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 import { prepopulateCache } from 'client-common/hooks/use-api-getter'
 
 export function useAnswer(answerId: string | undefined) {
+  // Kept per answer, so one never starts from another's data while its own
+  // read is out.
   const { data: answer, setData: setAnswer } = useAPIGetter(
     'answer/:answerId',
-    answerId ? { answerId } : undefined
+    answerId ? { answerId } : undefined,
+    undefined,
+    answerId ? `answer/${answerId}` : undefined
   )
 
   return { answer: answerId ? answer : undefined, setAnswer }
@@ -20,7 +24,8 @@ export function useLiveAnswer(answerId: string | undefined) {
     enabled: answerId != undefined,
     topics: [`answer/${answerId}/update`],
     onBroadcast: ({ data }) => {
-      setAnswer((a) => (a ? mergeAnswerUpdate(a, data.answer as Answer) : (data.answer as Answer)))
+      // Into nothing yet held too, so a resolution sent as null is cleared.
+      setAnswer((a) => mergeAnswerUpdate(a ?? ({} as Answer), data.answer as Answer))
     },
   })
 
