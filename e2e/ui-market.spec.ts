@@ -580,6 +580,32 @@ test('a Rules draft survives the market closing while it is open', async ({ page
   )
 })
 
+// The overview remounts when the market closes, but not while a resolver in
+// it is open: the picks would go with it (the review of #188).
+test('a resolver open as the market closes keeps its picks', async ({ page }) => {
+  await signIn(page, 'resolve-deadline')
+  const { username } = await join(page, 'resolve-deadline')
+  const { slug } = await post(page, '/api/v0/market', {
+    question: 'Which stall will open first at the harbour market?',
+    outcomeType: 'MULTIPLE_CHOICE',
+    answers: ['The oyster bar', 'The smokehouse'],
+    shouldAnswersSumToOne: false,
+    addAnswersMode: 'DISABLED',
+    closeTime: Date.now() + 20_000,
+    liquidityTier: 100,
+  })
+  await page.goto(`/${username}/${slug}`)
+  await page.getByRole('button', { name: 'Manage', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Resolve early' }).click()
+  const panel = page.locator('[data-resolve-panel]')
+  await panel.getByRole('button', { name: 'YES', exact: true }).first().click()
+  await expect(panel).toContainText('1 answer selected for resolution')
+
+  // The market closes while the resolver is open.
+  await expect(page.getByText('Resolve it to pay out')).toBeVisible({ timeout: 30_000 })
+  await expect(panel).toContainText('1 answer selected for resolution')
+})
+
 test('those who run a market reach its Liquidity once it has closed', async ({ page }) => {
   await signIn(page, 'liquidity-closed')
   await join(page, 'liquidity-closed')
