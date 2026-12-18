@@ -53,7 +53,7 @@ vi.mock('web/lib/api/api', async () => ({
 }))
 
 // An answer, resolved to YES at revision 1 or as given when `resolved` says
-// so, and open at revision 0 otherwise.
+// so, and open at revision 0 otherwise, as the answers table has it.
 const answer = (id: string, index: number, resolved?: Partial<Answer>) =>
   ({
     id,
@@ -66,6 +66,7 @@ const answer = (id: string, index: number, resolved?: Partial<Answer>) =>
     poolYes: 100,
     poolNo: 100,
     subsidyPool: 0,
+    resolutionRevision: 0,
     ...(resolved && { resolution: 'YES', resolutionRevision: 1, ...resolved }),
   }) as Answer
 
@@ -493,6 +494,27 @@ test('reopens an answer on an edit broadcast before its unresolve', () => {
   panel.render(market({ a1: reopened(2) }))
   expect(yesButtons(panel.host)).toHaveLength(2)
   expect(panel.host.textContent).not.toContain('Resolved')
+})
+
+// Search can show a market's own list of its answers, which may have been
+// stored before answers had a revision, until the card reads the market.
+test('takes a read of the market over a copy of an answer from before revisions', () => {
+  const panel = open(market({ a1: { resolutionRevision: undefined } }))
+  expect(yesButtons(panel.host)).toHaveLength(1)
+
+  panel.render(market())
+  expect(yesButtons(panel.host)).toHaveLength(2)
+  expect(panel.host.textContent).not.toContain('Resolved')
+})
+
+test('locks an answer a read of the market shows resolved over an open old copy', () => {
+  const panel = open(market({ a1: { resolution: undefined, resolutionRevision: undefined } }))
+  expect(yesButtons(panel.host)).toHaveLength(2)
+
+  // Resolved before answers had a revision
+  panel.render(market({ a1: { resolutionRevision: 0 } }))
+  expect(yesButtons(panel.host)).toHaveLength(1)
+  expect(panel.host.textContent).toContain('ResolvedYES')
 })
 
 test('reports on closing against the picks submitted, not a later edit', async () => {
