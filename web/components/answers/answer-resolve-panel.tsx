@@ -1,4 +1,4 @@
-import { sortBy, sum } from 'lodash'
+import { omit, sortBy, sum } from 'lodash'
 import { useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import toast from 'react-hot-toast'
@@ -481,6 +481,24 @@ export const IndependentAnswersResolvePanel = (props: {
       if (!inFlight.current) reportOnClose()
     }
   }, [reportOnClose])
+
+  // An answer the market shows reopened, resolved here before and open now,
+  // is one the batch has to reach again: what it found there is out of date.
+  // Only a change shown here counts, since the market can show a resolution
+  // a moment after the request that made it returns.
+  const resolvedIds = answers
+    .filter((a) => a.resolution)
+    .map((a) => a.id)
+    .join(',')
+  const shownResolved = useRef<Set<string> | undefined>(undefined)
+  useEffect(() => {
+    const resolvedNow = new Set(resolvedIds ? resolvedIds.split(',') : [])
+    const reopened = [...(shownResolved.current ?? [])].filter((id) => !resolvedNow.has(id))
+    shownResolved.current = resolvedNow
+    if (!reopened.length) return
+    reopened.forEach((id) => unseenConflicts.current.delete(id))
+    setResults((prev) => (reopened.some((id) => id in prev) ? omit(prev, reopened) : prev))
+  }, [resolvedIds])
 
   // An answer the batch has reached keeps the pick it was sent with: the
   // confirmation reports what became of that pick, not of a later edit.
