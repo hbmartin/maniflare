@@ -57,7 +57,11 @@ test('market links preview their banner and open through sign-in', async ({
     const imageUrl = new URL('/media/market-banners/' + market.id + '/' + filename, baseURL).href
 
     const preview = await page.request.get(market.path, {
-      headers: { 'user-agent': 'Slackbot-LinkExpanding/1.0', range: 'bytes=0-32768' },
+      headers: {
+        'user-agent': 'facebookexternalhit/1.1',
+        'sec-fetch-dest': 'document',
+        'sec-fetch-mode': 'navigate',
+      },
       maxRedirects: 0,
     })
     expect(preview.status()).toBe(200)

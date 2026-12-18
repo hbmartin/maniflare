@@ -18,6 +18,9 @@ const isApiPath = (pathname: string) =>
   pathname === '/ws' ||
   pathname.startsWith('/media/')
 
+const LINK_PREVIEW_USER_AGENT =
+  /\b(?:facebookexternalhit|facebot|twitterbot|discordbot|slackbot-linkexpanding)\b/i
+
 // The API (better-auth, zod schemas, Hono) and the web app are each loaded on
 // the first request that needs them, which keeps Worker startup short and
 // spares page-only isolates the API's setup, and the other way round.
@@ -79,11 +82,12 @@ export function createFetchHandler(
         })
       const signIn = signInRedirect(request)
       if (signIn) {
-        // Browser navigations go straight to sign-in. Link fetchers can read
-        // the limited public card before the member page would render.
+        // Some link preview clients send browser navigation headers. They can
+        // read the public card, while browser visits go straight to sign-in.
         if (
           (request.method === 'GET' || request.method === 'HEAD') &&
-          request.headers.get('sec-fetch-mode') !== 'navigate'
+          (request.headers.get('sec-fetch-mode') !== 'navigate' ||
+            LINK_PREVIEW_USER_AGENT.test(request.headers.get('user-agent') ?? ''))
         ) {
           try {
             const { marketLinkPreview } = await import('api/hono/market-preview')

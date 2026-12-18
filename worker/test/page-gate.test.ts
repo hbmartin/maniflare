@@ -101,6 +101,23 @@ describe('public Market link previews', () => {
     expect(html).toContain('name="twitter:image" content="' + ORIGIN + imagePath + '"')
     expect(html).not.toContain('Private resolution rules.')
     expect(html).not.toContain(coverImageUrl)
+
+    // The preview fetch observed in production sent browser navigation headers.
+    const browserLikePreview = await fetchPage(path, {
+      headers: {
+        'sec-fetch-dest': 'document',
+        'sec-fetch-mode': 'navigate',
+        'sec-fetch-site': 'none',
+        'user-agent':
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 ' +
+          '(KHTML, like Gecko) Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0',
+      },
+    })
+    expect(browserLikePreview.status).toBe(200)
+    expect(await browserLikePreview.text()).toContain(
+      'property="og:image" content="' + ORIGIN + imagePath + '"'
+    )
+
     expect(await (await fetchPage(path, { method: 'HEAD' })).text()).toBe('')
     const image = await fetchPage(imagePath)
     expect(image.status).toBe(200)

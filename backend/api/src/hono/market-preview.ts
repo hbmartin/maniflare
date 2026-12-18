@@ -70,7 +70,7 @@ export async function marketLinkPreview(request: Request, env: Env) {
       ...previewHeaders,
       'Content-Type': 'text/html; charset=utf-8',
       'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
-      Vary: 'Cookie, Sec-Fetch-Mode',
+      Vary: 'Cookie, Sec-Fetch-Mode, User-Agent',
     },
   })
 }
