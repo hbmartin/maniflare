@@ -80,6 +80,7 @@ export const convertAnswer = (row: Row<'answers'>): Answer =>
     resolutionTime: row.resolution_time ?? undefined,
     resolutionProbability: row.resolution_probability!,
     resolverId: row.resolver_id!,
+    resolutionRevision: row.resolution_revision,
 
     probChanges: {
       day: row.prob_change_day ?? 0,

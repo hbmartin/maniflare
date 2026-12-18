@@ -60,13 +60,13 @@ const resolveMarketMain: APIHandler<'market/:contractId/resolve'> = async (props
     resolutionParams,
   })
 
-  const { resolutionTime } = await resolveMarketHelper(
+  const { resolutionRevision } = await resolveMarketHelper(
     contract as MarketContract,
     caller,
     creator,
     resolutionParams
   )
-  return { message: 'success', resolutionTime }
+  return { message: 'success', resolutionRevision }
 }
 
 function getResolutionParams(

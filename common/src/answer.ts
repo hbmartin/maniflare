@@ -31,6 +31,10 @@ export type Answer = {
   resolutionTime?: number
   resolutionProbability?: number
   resolverId?: string
+  // Advances each time the answer is resolved or unresolved: of two reads of
+  // the answer, the one with the higher revision is newer. Absent on a copy
+  // of the answer stored before it had one, which counts as 0.
+  resolutionRevision?: number
 
   probChanges: {
     day: number

@@ -163,6 +163,9 @@ export const answerToRow = (answer: Omit<Answer, 'id'> & { id?: string }) => {
     resolution_time: answer.resolutionTime || undefined,
     resolution_probability: answer.resolutionProbability,
     resolver_id: answer.resolverId,
+    // A new answer starts at revision 0: a bulk insert writes null for a
+    // value left out, and the column takes no null.
+    resolution_revision: answer.resolutionRevision ?? 0,
     prob_change_day: answer.probChanges?.day,
     prob_change_week: answer.probChanges?.week,
     prob_change_month: answer.probChanges?.month,
@@ -175,7 +178,11 @@ export const answerToRow = (answer: Omit<Answer, 'id'> & { id?: string }) => {
 
 // does not convert isOther, loverUserId
 export const partialAnswerToRow = (answer: Partial<Answer>) => {
-  const partial: any = removeUndefinedProps(answerToRow(answer as any))
+  const partial: any = removeUndefinedProps({
+    ...answerToRow(answer as any),
+    // Only when given: an update that leaves it out keeps the revision.
+    resolution_revision: answer.resolutionRevision,
+  })
   delete partial.data
   return partial as Partial<Row<'answers'>>
 }

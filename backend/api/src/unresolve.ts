@@ -15,7 +15,10 @@ import {
 } from 'shared/helpers/user-contract-metrics'
 import { recordContractEdit } from 'shared/record-contract-edit'
 import { getResolutionEditKey, getUndoneResolutionEditKey } from 'shared/resolution-edit-key'
-import { checkForNegativeBalancesAndPayouts } from 'shared/resolve-market-helpers'
+import {
+  checkForNegativeBalancesAndPayouts,
+  nextResolutionRevision,
+} from 'shared/resolve-market-helpers'
 import { createSupabaseDirectClient, pgp, SupabaseTransaction } from 'shared/supabase/init'
 import {
   broadcastUserUpdates,
@@ -405,6 +408,7 @@ const undoResolution = async (
       resolutionTime: null as any,
       resolutionProbability: null as any,
       resolverId: null as any,
+      resolutionRevision: nextResolutionRevision(a),
     }))
   }
 
@@ -436,6 +440,7 @@ const undoResolution = async (
             resolution_time = null,
             resolver_id = null,
             resolution_probability = null,
+            resolution_revision = $(resolutionRevision),
             prob = $(prob),
             subsidy_pool = $(subsidyPool)
           where id = $(id) and contract_id = $(contractId)`,

@@ -2,11 +2,14 @@ import type { Answer } from 'common/answer'
 import type { resolution } from 'common/contract'
 import { APIError } from 'common/api/utils'
 
-/** What an independent answer was resolved to, and when, by the server's clock. */
+/**
+ * What an independent answer was resolved to, and at which of its resolution
+ * revisions (Answer.resolutionRevision).
+ */
 export type RecordedResolution = {
   resolution: resolution
   resolutionProbability?: number
-  resolutionTime: number
+  resolutionRevision: number
 }
 
 type AlreadyResolvedDetails = RecordedResolution & {
@@ -25,7 +28,7 @@ export function alreadyResolvedAnswerError(answer: Answer) {
     answerId: answer.id,
     resolution: answer.resolution,
     resolutionProbability: answer.resolutionProbability,
-    resolutionTime: answer.resolutionTime,
+    resolutionRevision: answer.resolutionRevision ?? 0,
   }
   return new APIError(403, `${answer.id} answer is already resolved`, details)
 }
@@ -39,10 +42,10 @@ export function readAlreadyResolvedAnswer(
   const details = error.details as Partial<AlreadyResolvedDetails> | undefined
   if (details?.reason !== 'answer-already-resolved' || details.answerId !== answerId)
     return undefined
-  if (!details.resolution || details.resolutionTime == null) return undefined
+  if (!details.resolution || details.resolutionRevision == null) return undefined
   return {
     resolution: details.resolution,
     resolutionProbability: details.resolutionProbability,
-    resolutionTime: details.resolutionTime,
+    resolutionRevision: details.resolutionRevision,
   }
 }

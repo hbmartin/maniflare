@@ -33,7 +33,7 @@ vi.mock('web/lib/api/api', async () => ({
     new Promise((resolve) =>
       requests.push({
         answerId: props.answerId,
-        reply: () => resolve({ message: 'success', resolutionTime: 1 }),
+        reply: () => resolve({ message: 'success', resolutionRevision: 1 }),
       })
     ),
 }))
@@ -64,7 +64,7 @@ const answer = (id: string, index: number, resolved?: Partial<Answer>) =>
     poolYes: 100,
     poolNo: 100,
     subsidyPool: 0,
-    ...(resolved && { resolution: 'YES', resolutionTime: 1, ...resolved }),
+    ...(resolved && { resolution: 'YES', resolutionRevision: 1, ...resolved }),
   }) as Answer
 
 // A closed independent market of mine, resolved as given.

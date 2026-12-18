@@ -69,7 +69,7 @@
       "oxfmt"
     ],
     "*.{json,md,css,scss,yml,yaml}": [
-      "oxfmt"
+      "oxfmt --no-error-on-unmatched-pattern"
     ]
   },
   "dependencies": {},
