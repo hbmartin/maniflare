@@ -69,15 +69,20 @@ export async function rankClubMembers(
           b.created_time
         ) <= ${time}
     )`
-  // Seek the last snapshot once per Member. Before their first fill, Total
-  // gain can replay wallet activity after that snapshot, or from signup.
-  // A paid answer creates an ante after market creation, outside the ledger.
-  // Initial antes and ordinary liquidity adds already have ledger entries.
+  // Each ranked Member's Standing at a time: their last snapshot then, one
+  // seek on the (user_id, ts) index per Member. Until a Bet of theirs moved
+  // Mana, Total gain instead replays their whole ledger to the time, with no
+  // snapshot: a snapshot is stamped after it reads the Balance, so a txn
+  // stamped before it can commit after the read, and splitting the two by
+  // created_time would miss it or count it twice. A paid answer's ante, added
+  // after its market was created, moves Mana outside the ledger. Initial
+  // antes and ordinary liquidity adds have ledger entries. Materialized, so
+  // the `case` doesn't run betBy a second time.
   const standingAt = (time: number | null) =>
     time === null
       ? 'select null where false'
       : `with standing as materialized (
-        select u.id as user_id, u.created_time, ${betBy(time)} as bet,
+        select u.id as user_id, ${betBy(time)} as bet,
           h.ts, h.balance, h.investment_value, h.total_deposits
         from users u
         left join user_portfolio_history h on h.id = (
@@ -91,17 +96,13 @@ export async function rankClubMembers(
       select s.*, ${
         kind === 'total-gain'
           ? `case when s.bet = 0 then
-            coalesce(s.balance + s.investment_value, 0)
-            + coalesce((select sum(t.amount) from txns t
-              where t.to_type = 'USER' and t.to_id = s.user_id
-                and t.created_time between coalesce(s.ts + 1, s.created_time) and ${time}), 0)
+            coalesce((select sum(t.amount) from txns t
+              where t.to_type = 'USER' and t.to_id = s.user_id and t.created_time <= ${time}), 0)
             - coalesce((select sum(t.amount) from txns t
-              where t.from_type = 'USER' and t.from_id = s.user_id
-                and t.created_time between coalesce(s.ts + 1, s.created_time) and ${time}), 0)
+              where t.from_type = 'USER' and t.from_id = s.user_id and t.created_time <= ${time}), 0)
             - coalesce((select sum(l.data ->> 'amount') from contract_liquidity l
               join contracts c on c.id = l.contract_id
-              where l.user_id = s.user_id
-                and l.created_time between coalesce(s.ts + 1, s.created_time) and ${time}
+              where l.user_id = s.user_id and l.created_time <= ${time}
                 and l.created_time > c.created_time
                 and l.data ->> 'isAnte' = 1 and l.data ->> 'answerId' is not null
                 and l.data ->> 'amount' > 0), 0)

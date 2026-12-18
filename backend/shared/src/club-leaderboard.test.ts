@@ -146,6 +146,27 @@ describeSqlite('the Leaderboard over a period', () => {
     expect(entries.find((e) => e.username === 'fay')?.score).toBe(0)
   })
 
+  it('replays the ledger, not a snapshot, for a Member who hadn’t bet', async () => {
+    const t = setUp()
+    const snapshotTime = Date.parse('2026-11-20T00:00:00Z')
+    // A snapshot is stamped after it reads the Balance. Gus's Ṁ100 Transfer
+    // was stamped before his snapshot but committed after its read, so the
+    // snapshot misses it.
+    t.member('gus', october, { balance: 1100, deposits: 1100 })
+    t.transfer('gus', 100, snapshotTime - 1)
+    t.snapshot('gus', snapshotTime, 1000, 1000)
+    // Hal's was stamped after his snapshot, on a clock running behind the
+    // job's, and the snapshot already has it.
+    t.member('hal', october, { balance: 1100, deposits: 1100 })
+    t.transfer('hal', 100, snapshotTime + 1)
+    t.snapshot('hal', snapshotTime, 1100, 1100)
+
+    const { entries } = await board(t, 'total-gain')
+    // Both had Ṁ1,100 on Dec 1 and have it now.
+    expect(entries.find((e) => e.username === 'gus')?.score).toBe(0)
+    expect(entries.find((e) => e.username === 'hal')?.score).toBe(0)
+  })
+
   it('charges a paid answer to the month it was added, with or without a recent snapshot', async () => {
     const t = setUp()
     const marketTime = since - 10 * DAY
