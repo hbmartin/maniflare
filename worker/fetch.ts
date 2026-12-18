@@ -1,6 +1,7 @@
 import { setInProcessApi } from 'common/api/in-process'
 import { signInPathForPage } from 'common/auth/auth-pages'
 import { cookieHeaderHasSession, PUBLIC_PAGE_PATHS } from 'common/auth/session-cookie'
+import { matchMarketUrl } from 'common/util/market-url'
 import { log } from 'shared/monitoring/log'
 import { createOutbox } from 'shared/realtime/outbox'
 import { runWithContext, tryGetContext, type RuntimeContext } from 'shared/runtime/context'
@@ -17,9 +18,6 @@ const isApiPath = (pathname: string) =>
   pathname.startsWith('/api/') ||
   pathname === '/ws' ||
   pathname.startsWith('/media/')
-
-const LINK_PREVIEW_USER_AGENT =
-  /\b(?:facebookexternalhit|facebot|twitterbot|discordbot|slackbot-linkexpanding)\b/i
 
 // The API (better-auth, zod schemas, Hono) and the web app are each loaded on
 // the first request that needs them, which keeps Worker startup short and
@@ -82,16 +80,12 @@ export function createFetchHandler(
         })
       const signIn = signInRedirect(request)
       if (signIn) {
-        // Some link preview clients send browser navigation headers. They can
-        // read the public card, while browser visits go straight to sign-in.
-        if (
-          (request.method === 'GET' || request.method === 'HEAD') &&
-          (request.headers.get('sec-fetch-mode') !== 'navigate' ||
-            LINK_PREVIEW_USER_AGENT.test(request.headers.get('user-agent') ?? ''))
-        ) {
+        const marketUrl =
+          request.method === 'GET' || request.method === 'HEAD' ? matchMarketUrl(request.url) : null
+        if (marketUrl) {
           try {
             const { marketLinkPreview } = await import('api/hono/market-preview')
-            const preview = await marketLinkPreview(request, env)
+            const preview = await marketLinkPreview(request, env, marketUrl)
             if (preview) return preview
           } catch (error) {
             log.error(error)

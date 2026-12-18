@@ -1,13 +1,9 @@
-# Link preview services can fetch the preview of a listed Market they receive.
-User-agent: facebookexternalhit
-User-agent: Twitterbot
-User-agent: Discordbot
+# The Worker decides which Market links and banners have a public preview.
+User-agent: *
 Allow: /*/*
 Allow: /media/market-banners/
 Disallow: /api/
 Disallow: /_next/
+Disallow: /link/
 Disallow: /media/
-Disallow: /
-
-User-agent: *
 Disallow: /

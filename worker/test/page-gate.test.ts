@@ -88,12 +88,15 @@ describe('public Market link previews', () => {
       data: { coverImageUrl },
     })
     const path = '/' + creator.username + '/pond'
+    const marketLink = path + '?tab=bets'
     const imagePath = '/media/market-banners/pond/pond.png'
-    const preview = await fetchPage(path + '?tab=bets', {
+    const preview = await fetchPage(marketLink, {
       headers: { range: 'bytes=0-32768', 'user-agent': 'Slackbot-LinkExpanding/1.0' },
     })
     expect(preview.status).toBe(200)
     expect(preview.headers.get('cache-control')).toContain('no-store')
+    expect(preview.headers.get('x-robots-tag')).toContain('noindex')
+    expect(preview.headers.get('vary')).toBe('Cookie')
     const html = await preview.text()
     expect(html).toContain('content="A pond with &quot;fish&quot; &amp; frogs?"')
     expect(html).toContain('property="og:url" content="' + ORIGIN + path + '"')
@@ -101,31 +104,29 @@ describe('public Market link previews', () => {
     expect(html).toContain('name="twitter:image" content="' + ORIGIN + imagePath + '"')
     expect(html).not.toContain('Private resolution rules.')
     expect(html).not.toContain(coverImageUrl)
+    expect(html).toContain('href="/sign-in?next=' + encodeURIComponent(marketLink) + '"')
 
-    // The preview fetch observed in production sent browser navigation headers.
-    const browserLikePreview = await fetchPage(path, {
+    const browserLikePreview = await fetchPage(marketLink, {
       headers: {
         'sec-fetch-dest': 'document',
         'sec-fetch-mode': 'navigate',
         'sec-fetch-site': 'none',
-        'user-agent':
-          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 ' +
-          '(KHTML, like Gecko) Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0',
+        'user-agent': 'ExamplePreviewFetcher/1.0',
       },
     })
     expect(browserLikePreview.status).toBe(200)
-    expect(await browserLikePreview.text()).toContain(
-      'property="og:image" content="' + ORIGIN + imagePath + '"'
-    )
+    expect(await browserLikePreview.text()).toBe(html)
 
-    expect(await (await fetchPage(path, { method: 'HEAD' })).text()).toBe('')
+    const head = await fetchPage(path, { method: 'HEAD' })
+    expect(head.status).toBe(200)
+    expect(await head.text()).toBe('')
     const image = await fetchPage(imagePath)
     expect(image.status).toBe(200)
     expect(image.headers.get('content-type')).toBe('image/png')
     expect(new Uint8Array(await image.arrayBuffer())).toEqual(new Uint8Array([9, 8, 7]))
     expect((await fetchPage(coverImageUrl)).status).toBe(401)
     expect((await fetchPage('/someone-else/pond')).status).toBe(302)
-    expect((await fetchPage(path, { headers: { 'sec-fetch-mode': 'navigate' } })).status).toBe(302)
+    expect((await fetchPage(path, { method: 'POST' })).status).toBe(302)
     expect(await (await fetchPage(path, { headers: { cookie: member.cookie } })).text()).toBe(
       'Member page'
     )
