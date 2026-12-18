@@ -40,17 +40,19 @@ const resolveMarketMain: APIHandler<'market/:contractId/resolve'> = async (props
   const creator = caller.id === creatorId ? caller : await getUser(creatorId)
   if (!creator) throw new APIError(500, "The market's creator was not found")
 
+  // A request this market can't take is refused as such first, before
+  // anything about what was already resolved.
+  const resolutionParams = getResolutionParams(contract, props)
+
   // An independent answer already resolved says what it was resolved to,
   // even once the whole market has, so a resolver racing another can show
   // what stands. resolveMarketHelper checks again in its transaction.
-  const answerId = 'answerId' in props ? props.answerId : undefined
+  const answerId = 'answerId' in resolutionParams ? resolutionParams.answerId : undefined
   if (answerId && isMultiCpmm(contract) && !contract.shouldAnswersSumToOne) {
     const answer = contract.answers.find((a) => a.id === answerId)
     if (answer?.resolution) throw alreadyResolvedAnswerError(answer)
   }
   if (contract.resolution) throw new APIError(403, 'This market has already resolved')
-
-  const resolutionParams = getResolutionParams(contract, props)
 
   log('Resolving market ', {
     contractSlug: contract.slug,
@@ -85,6 +87,17 @@ function getResolutionParams(
       throw new APIError(400, 'answerId field is required for multiple choice markets')
     }
     if (binaryParams.answerId && isMultiChoice) validateAnswerCpmm(contract, binaryParams.answerId)
+    // An answer resolves partly to a tenth of a percent at most, as the
+    // resolver sets it and the market shows it.
+    const { probabilityInt } = binaryParams
+    if (
+      isMultiChoice &&
+      binaryParams.outcome === 'MKT' &&
+      probabilityInt != null &&
+      Math.abs(probabilityInt * 10 - Math.round(probabilityInt * 10)) > 1e-9
+    ) {
+      throw new APIError(400, 'Resolve an answer partly to a tenth of a percent at most')
+    }
     return {
       ...binaryParams,
       value: undefined,
