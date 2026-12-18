@@ -1,4 +1,5 @@
 import { type Answer } from 'common/answer'
+import { mergeAnswerUpdate } from 'common/api/answer-resolution'
 import { useAPIGetter } from './use-api-getter'
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 import { prepopulateCache } from 'client-common/hooks/use-api-getter'
@@ -19,7 +20,7 @@ export function useLiveAnswer(answerId: string | undefined) {
     enabled: answerId != undefined,
     topics: [`answer/${answerId}/update`],
     onBroadcast: ({ data }) => {
-      setAnswer((a) => (a ? { ...a, ...(data.answer as Answer) } : (data.answer as Answer)))
+      setAnswer((a) => (a ? mergeAnswerUpdate(a, data.answer as Answer) : (data.answer as Answer)))
     },
   })
 

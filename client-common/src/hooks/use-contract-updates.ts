@@ -2,6 +2,7 @@ import { uniqBy } from 'lodash'
 import type { SetStateAction } from 'react'
 
 import type { Answer } from 'common/answer'
+import { mergeAnswerUpdate } from 'common/api/answer-resolution'
 import type { ServerMessage } from 'common/api/websockets'
 import { type Contract, isMultiCpmmMechanism } from 'common/contract'
 import { mergeContractUpdate } from 'common/util/contract-update'
@@ -36,19 +37,7 @@ export function applyContractBroadcast<C extends Pick<Contract, 'id'>>(
     ...contract,
     answers: (contract.answers as Answer[]).map((answer) => {
       const update = updates.find((candidate) => candidate.id === answer.id)
-      if (!update) return answer
-      return {
-        ...answer,
-        ...update,
-        ...('resolution' in update ? { resolution: update.resolution ?? undefined } : {}),
-        ...('resolutionTime' in update
-          ? { resolutionTime: update.resolutionTime ?? undefined }
-          : {}),
-        ...('resolutionProbability' in update
-          ? { resolutionProbability: update.resolutionProbability ?? undefined }
-          : {}),
-        ...('resolverId' in update ? { resolverId: update.resolverId ?? undefined } : {}),
-      }
+      return update ? mergeAnswerUpdate(answer, update) : answer
     }),
   }
 }

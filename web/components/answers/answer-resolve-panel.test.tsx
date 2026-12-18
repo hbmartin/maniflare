@@ -496,6 +496,17 @@ test('reopens an answer on an edit broadcast before its unresolve', () => {
   expect(panel.host.textContent).not.toContain('Resolved')
 })
 
+// Another tab edits a1 while it's open, and resolves it; the edit, read
+// before the resolution, arrives last. A resolver opened after it still
+// finds a1 resolved.
+test('keeps a resolution through an edit broadcast from before it', () => {
+  const edited = { ...answer('a1', 0), text: 'Answer a1, edited' }
+  const shown = broadcastAnswers(market(['a1']), [edited])
+  const panel = open(shown)
+  expect(yesButtons(panel.host)).toHaveLength(1)
+  expect(panel.host.textContent).toContain('ResolvedYESAnswer a1, edited')
+})
+
 // Search can show a market's own list of its answers, which may have been
 // stored before answers had a revision, until the card reads the market.
 test('takes a read of the market over a copy of an answer from before revisions', () => {
