@@ -297,6 +297,25 @@ test('says how a recorded percentage differs, however finely', async () => {
   expect(panel.host.textContent).toContain('Resolved 50.04% elsewhere')
 })
 
+// A legacy value finer than the display reads as the pick, and is one.
+test('takes a recorded percentage that reads as the pick as the pick', async () => {
+  const panel = open(market())
+  click(button(panel.host, 'PARTIAL %', 0))
+  click(button(panel.host, 'PARTIAL %', 1))
+  panel.render(
+    market({
+      a1: { resolution: 'MKT', resolutionProbability: 0.500000004 },
+      // Reads as 50.000001%, though within a millionth of a percent of 50
+      a2: { resolution: 'MKT', resolutionProbability: 0.500000006 },
+    })
+  )
+  submit(panel.host)
+  await act(async () => {})
+  const text = panel.host.textContent
+  expect(text).toContain('Already resolved')
+  expect(text).toContain('Resolved 50.000001% elsewhere')
+})
+
 test('sends a partial resolution at 0%, or to a tenth of a percent', async () => {
   const panel = open(market())
   click(button(panel.host, 'PARTIAL %', 0))

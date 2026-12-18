@@ -812,7 +812,9 @@ export const IndependentAnswersResolvePanel = (props: {
 type AnswerResult = { kind: 'sent' } | ({ kind: 'elsewhere' } & RecordedResolution)
 
 // Whether what was recorded is what the Member picked: the same outcome, and
-// for a partial resolution, the same percentage.
+// for a partial resolution, the same percentage. Two percentages are the
+// same exactly when they read the same, so a conflict never shows one
+// percentage twice, and a difference shown is always a conflict.
 const isSameOutcome = (
   picked: resolution | undefined,
   pickedPercent: number | undefined,
@@ -822,7 +824,8 @@ const isSameOutcome = (
   (picked !== 'MKT' ||
     (pickedPercent != null &&
       recorded.resolutionProbability != null &&
-      Math.abs(recorded.resolutionProbability * 100 - pickedPercent) < 1e-6))
+      formatResolutionPercent(recorded.resolutionProbability) ===
+        formatResolutionPercent(pickedPercent / 100)))
 
 const outcomeLabel = (outcome: resolution | undefined, percent: number | undefined) =>
   outcome === 'MKT'
