@@ -57,6 +57,7 @@ vi.mock('shared/helpers/user-contract-metrics', async (importOriginal) => {
 vi.mock('shared/websockets/helpers', async (importOriginal) => ({
   ...(await importOriginal<typeof import('shared/websockets/helpers')>()),
   broadcastUpdatedContract: vi.fn(),
+  broadcastUpdatedAnswers: vi.fn(),
 }))
 
 import { unresolveMain } from 'api/unresolve'
@@ -71,7 +72,8 @@ import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { insertLiquidity } from 'shared/supabase/liquidity'
 import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 import { getContract } from 'shared/utils'
-import { broadcastUpdatedContract } from 'shared/websockets/helpers'
+import { withWholeResolution } from 'common/api/answer-resolution'
+import { broadcastUpdatedAnswers, broadcastUpdatedContract } from 'shared/websockets/helpers'
 
 const describeSqlite = sqliteAvailable ? describe : describe.skip
 
@@ -800,6 +802,30 @@ describeSqlite('unresolving a market', () => {
       expect((await answerNow('A')).resolution).toBeUndefined()
       // A moment later it goes through.
       expect(await resolve('A', 'YES')).toBe(ANTE)
+    })
+  })
+
+  // A Mod's ban cancels the open markets of the Member it bans, as a whole,
+  // even one partly settled (super-ban).
+  describe('cancelling a partly settled market as a whole', () => {
+    it('broadcasts each answer with its resolution as recorded, at its new revision', async () => {
+      await resolve('A', 'YES')
+      vi.mocked(broadcastUpdatedAnswers).mockClear()
+      await tick()
+      await resolveWith({ outcome: 'CANCEL' })
+
+      const [[, updates]] = vi.mocked(broadcastUpdatedAnswers).mock.calls
+      for (const id of ['A', 'B']) {
+        const recorded = await answerNow(id)
+        // As it goes out: an update with a revision says its whole resolution.
+        const sent = withWholeResolution(updates.find((u) => u.id === id)!)
+        expect(sent).toMatchObject({
+          resolution: recorded.resolution ?? null,
+          resolutionRevision: recorded.resolutionRevision,
+        })
+      }
+      // Was null: the outcome left out, and cleared as it went out.
+      expect(await answerNow('A')).toMatchObject({ resolution: 'YES', resolutionRevision: 2 })
     })
   })
 

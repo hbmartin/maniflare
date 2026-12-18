@@ -1,3 +1,5 @@
+import { omit, pick } from 'lodash'
+
 import type { Answer } from 'common/answer'
 import type { resolution } from 'common/contract'
 import { APIError } from 'common/api/utils'
@@ -55,6 +57,41 @@ export function withWholeResolution<T extends Partial<Answer>>(update: T): T {
     ...update,
     ...Object.fromEntries(RESOLUTION_FIELDS.map((field) => [field, update[field] ?? null])),
   }
+}
+
+// An answer's resolution, with the revision that orders it
+const RESOLUTION_STATE = [...RESOLUTION_FIELDS, 'resolutionRevision'] as const
+
+// Whether an update of an answer was read before a newer resolve or unresolve
+// of the answer than the one it holds. A copy with no revision orders nothing.
+const isOlderResolution = (update: Partial<Answer>, answer: Partial<Answer>) =>
+  update.resolutionRevision != null &&
+  answer.resolutionRevision != null &&
+  update.resolutionRevision < answer.resolutionRevision
+
+/**
+ * A broadcast update applied to an answer a page holds. One read before a
+ * newer resolve or unresolve of the answer, as an edit can be, has its other
+ * fields applied, and the answer keeps its resolution and revision. A
+ * resolution field sent as null is cleared.
+ */
+export function mergeAnswerUpdate(answer: Answer, update: Partial<Answer>): Answer {
+  const merged: Answer = {
+    ...answer,
+    ...(isOlderResolution(update, answer) ? omit(update, RESOLUTION_STATE) : update),
+  }
+  for (const field of RESOLUTION_FIELDS) if (merged[field] === null) merged[field] = undefined
+  return merged
+}
+
+/**
+ * An answer read whole again, with the resolution and revision of the one a
+ * page holds instead when that one is newer.
+ */
+export function withNewerResolution(answer: Answer, held: Answer | undefined): Answer {
+  return held && isOlderResolution(answer, held)
+    ? ({ ...omit(answer, RESOLUTION_STATE), ...pick(held, RESOLUTION_STATE) } as Answer)
+    : answer
 }
 
 /** The outcome recorded for `answerId`, if the error is the refusal above. */
