@@ -5,11 +5,18 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import type { Answer } from 'common/answer'
+import { alreadyResolvedAnswerError } from 'common/api/answer-resolution'
 import type { MultiContract } from 'common/contract'
 import { IndependentAnswersResolvePanel } from './answer-resolve-panel'
 
-// Each resolve request, and the reply the test lets through.
-const requests = vi.hoisted(() => [] as { answerId: string; reply: () => void }[])
+// Each resolve request, and the reply or refusal the test lets through.
+const requests = vi.hoisted(
+  () => [] as { answerId: string; reply: () => void; fail: (e: unknown) => void }[]
+)
+const toasts = vi.hoisted(() => [] as string[])
+vi.mock('react-hot-toast', () => ({
+  default: { error: (message: string) => toasts.push(message), success: () => {} },
+}))
 
 const me = { id: 'me', username: 'me', name: 'Me', avatarUrl: '' }
 vi.mock('web/hooks/use-user', () => ({
@@ -22,13 +29,16 @@ vi.mock('web/hooks/use-users', () => ({
   useDisplayUserByIdOrAnswer: () => me,
 }))
 vi.mock('web/hooks/use-admin', () => ({ useAdmin: () => false, useAdminOrMod: () => false }))
-vi.mock('web/lib/api/api', () => ({
-  APIError: class extends Error {},
+vi.mock('web/lib/api/api', async () => ({
+  APIError: (await import('common/api/utils')).APIError,
   api: (_path: string, props: { answerId: string }) =>
-    new Promise<void>((resolve) => requests.push({ answerId: props.answerId, reply: resolve })),
+    new Promise<void>((resolve, reject) =>
+      requests.push({ answerId: props.answerId, reply: resolve, fail: reject })
+    ),
 }))
 
-const answer = (id: string, index: number, resolved = false) =>
+// An answer, resolved to YES or as given when `resolved` says so.
+const answer = (id: string, index: number, resolved?: Partial<Answer>) =>
   ({
     id,
     index,
@@ -37,11 +47,13 @@ const answer = (id: string, index: number, resolved = false) =>
     text: `Answer ${id}`,
     createdTime: 0,
     prob: 0.5,
+    poolYes: 100,
+    poolNo: 100,
     subsidyPool: 0,
-    ...(resolved && { resolution: 'YES', resolutionTime: 1 }),
+    ...(resolved && { resolution: 'YES', resolutionTime: 1, ...resolved }),
   }) as Answer
 
-const market = (resolved: string[] = []) =>
+const market = (resolved: string[] | Record<string, Partial<Answer>> = []) =>
   ({
     id: 'm1',
     slug: 'which',
@@ -50,7 +62,13 @@ const market = (resolved: string[] = []) =>
     mechanism: 'cpmm-multi-1',
     shouldAnswersSumToOne: false,
     addAnswersMode: 'DISABLED',
-    answers: ['a1', 'a2'].map((id, i) => answer(id, i, resolved.includes(id))),
+    answers: ['a1', 'a2'].map((id, i) =>
+      answer(
+        id,
+        i,
+        Array.isArray(resolved) ? (resolved.includes(id) ? {} : undefined) : resolved[id]
+      )
+    ),
   }) as unknown as MultiContract
 
 let roots: Root[] = []
@@ -59,6 +77,7 @@ afterEach(() => {
   roots = []
   document.body.replaceChildren()
   requests.length = 0
+  toasts.length = 0
 })
 
 function open(contract: MultiContract) {
@@ -115,4 +134,98 @@ test('skips an answer the market shows resolved since it was picked', async () =
 
   await act(async () => requests[0].reply())
   expect(panel.host.textContent).toContain('Resolutions complete')
+  // Resolved as picked: neither sent by this batch nor a conflict.
+  expect(panel.host.textContent).toContain('Already resolved')
+  expect(panel.host.textContent).toContain('processed successfully')
+})
+
+// Picks YES on both answers and opens the review.
+function pickBoth() {
+  const panel = open(market())
+  click(button(panel.host, 'YES', 0))
+  click(button(panel.host, 'YES', 1))
+  return panel
+}
+const submit = (host: HTMLElement) => {
+  click(button(host, 'Review & submit'))
+  click(button(host, 'Submit all resolutions'))
+}
+
+test('shows the outcome another tab recorded when it differs from the pick', async () => {
+  const panel = pickBoth()
+  panel.render(market({ a1: { resolution: 'NO' } }))
+  submit(panel.host)
+  await act(async () => {})
+  expect(requests.map((r) => r.answerId)).toEqual(['a2'])
+
+  await act(async () => requests[0].reply())
+  const text = panel.host.textContent
+  expect(text).toContain('Resolutions complete')
+  expect(text).toContain('Resolved NO elsewhere')
+  expect(text).toContain('1 answer(s) had already been resolved differently elsewhere')
+  expect(text).not.toContain('processed successfully')
+  expect(text).not.toContain('Already resolved')
+  // The panel was open to show it: no toast.
+  expect(toasts).toEqual([])
+})
+
+test('goes on with the rest when the server finds an answer already resolved', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  expect(requests.map((r) => r.answerId)).toEqual(['a1'])
+
+  // Another tab resolved it between the panel's check and the request.
+  const recorded = answer('a1', 0, { resolution: 'NO' })
+  await act(async () => requests[0].fail(alreadyResolvedAnswerError(recorded)))
+  expect(requests.map((r) => r.answerId)).toEqual(['a1', 'a2'])
+
+  await act(async () => requests[1].reply())
+  const text = panel.host.textContent
+  expect(text).toContain('Resolved NO elsewhere')
+  expect(text).toContain('Completed')
+  expect(text).not.toContain('Error')
+})
+
+test('compares a partial resolution’s percentage too', async () => {
+  const panel = open(market())
+  // PARTIAL % starts at the answer's chance, 50%.
+  click(button(panel.host, 'PARTIAL %', 0))
+  click(button(panel.host, 'PARTIAL %', 1))
+  panel.render(
+    market({
+      a1: { resolution: 'MKT', resolutionProbability: 0.7 },
+      a2: { resolution: 'MKT', resolutionProbability: 0.5 },
+    })
+  )
+  submit(panel.host)
+  await act(async () => {})
+
+  expect(requests).toHaveLength(0)
+  const text = panel.host.textContent
+  expect(text).toContain('Resolved 70% elsewhere')
+  expect(text).toContain('Already resolved')
+})
+
+test('sends nothing more once closed mid-batch, and toasts a conflict it can’t show', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  // a1 turns out resolved NO elsewhere, and the panel closes while a2's
+  // request is out, as when the market resolves.
+  const recorded = answer('a1', 0, { resolution: 'NO' })
+  await act(async () => requests[0].fail(alreadyResolvedAnswerError(recorded)))
+  expect(requests.map((r) => r.answerId)).toEqual(['a1', 'a2'])
+  panel.close()
+  await act(async () => requests[1].reply())
+
+  expect(requests).toHaveLength(2)
+  expect(toasts).toEqual(['Answer a1: Resolved NO elsewhere; you picked YES.'])
+})
+
+test('sends no queued answer after the panel closes', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  panel.close()
+  await act(async () => requests[0].reply())
+  expect(requests.map((r) => r.answerId)).toEqual(['a1'])
+  expect(toasts).toEqual([])
 })

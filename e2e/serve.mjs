@@ -138,6 +138,8 @@ const vars = {
     'ui-prompt-author@e2e.test',
     'ui-cancel-author@e2e.test',
     'ui-cancel-holder@e2e.test',
+    // Review fixes for #188 (e2e/ui-market.spec.ts).
+    'ui-resolve-deadline@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
   ANALYTICS_SQL_DISABLED: 'true',

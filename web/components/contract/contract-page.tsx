@@ -44,6 +44,7 @@ import { precacheAnswers } from 'web/hooks/use-answers'
 import { useLiveContractWithStatus } from 'web/hooks/use-contract'
 import { useGraphUserFromUrl } from 'web/hooks/use-graph-user'
 import { useHeaderIsStuck } from 'web/hooks/use-header-is-stuck'
+import { useHeldWhile } from 'web/hooks/use-held-while'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { useRelatedMarkets } from 'web/hooks/use-related-contracts'
 import { useNowAtDeadlines } from 'web/hooks/use-now-at-deadlines'
@@ -292,6 +293,11 @@ export function ContractPageContent(
     if (isCreator && !isResolved && window.location.hash === '#resolve') openResolver()
   }, [isCreator, isResolved, openResolver])
   const [showUnresolver, setShowUnresolver] = useState(false)
+  // The overview below remounts when the market closes (its key), but not
+  // while a resolver or unresolver in it is open: that would drop the
+  // Member's picks and strand a batch being sent. It catches up once the
+  // panel closes.
+  const overviewClosed = useHeldWhile(isClosed, showResolver || showUnresolver)
   const [imageError, setImageError] = useState(false)
   const [showReview, setShowReview] = useState(false)
 
@@ -428,7 +434,7 @@ export function ContractPageContent(
               <AnswerBetTrackingLocationContext.Provider value="contract page answer">
                 <ContractOverview
                   contract={liveContract}
-                  key={isClosed ? 'closed' : 'live'}
+                  key={overviewClosed ? 'closed' : 'live'}
                   totalBets={totalBets}
                   betPoints={betPoints}
                   serverLastBetTime={props.pointsLatestBetTime}

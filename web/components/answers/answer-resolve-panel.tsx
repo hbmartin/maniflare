@@ -1,7 +1,15 @@
 import { sortBy, sum } from 'lodash'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
-import { CheckIcon, MagnifyingGlassIcon, XCircleIcon } from '@heroicons/react/20/solid'
+import toast from 'react-hot-toast'
+import {
+  CheckIcon,
+  ExclamationTriangleIcon,
+  MagnifyingGlassIcon,
+  XCircleIcon,
+} from '@heroicons/react/20/solid'
+import { useEvent } from 'client-common/hooks/use-event'
+import { readAlreadyResolvedAnswer, type RecordedResolution } from 'common/api/answer-resolution'
 import { MultiContract } from 'common/contract'
 import { Col } from '../layout/col'
 import { APIError, api } from 'web/lib/api/api'
@@ -420,10 +428,34 @@ export const IndependentAnswersResolvePanel = (props: {
   const [isShowingConfirmation, setIsShowingConfirmation] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | undefined>(undefined)
-  const [completedResolutions, setCompletedResolutions] = useState<string[]>([])
+  // What became of each answer the batch reached: sent, or found resolved
+  // elsewhere, with what was recorded.
+  const [results, setResults] = useState<{ [answerId: string]: AnswerResult }>({})
+  const [processingId, setProcessingId] = useState<string | undefined>(undefined)
   const [resolutionProbs, setResolutionProbs] = useState<{
     [answerId: string]: number | undefined
   }>({})
+
+  // The answer as the market shows it now, not when Submit was pressed: a
+  // batch takes a while, and another tab can resolve an answer meanwhile.
+  const latestAnswer = useEvent((answerId: string) => answers.find((a) => a.id === answerId))
+
+  // The panel closes when the market resolves, or when the Member closes it.
+  // A batch still being sent then sends nothing more. Conflicts not yet
+  // dismissed with Done go to a toast, since the panel can't show them now.
+  const closed = useRef(false)
+  const unseenConflicts = useRef<string[]>([])
+  const reportUnseenConflicts = () => {
+    if (unseenConflicts.current.length) toast.error(unseenConflicts.current.join('\n'))
+    unseenConflicts.current = []
+  }
+  useEffect(() => {
+    closed.current = false
+    return () => {
+      closed.current = true
+      reportUnseenConflicts()
+    }
+  }, [])
 
   const handleSelectResolution = (answerId: string, resolution: resolution) => {
     setSelectedResolutions((prev) => ({
@@ -465,27 +497,48 @@ export const IndependentAnswersResolvePanel = (props: {
 
   const selectedCount = Object.keys(selectedResolutions).length
 
+  // The recorded outcome, if it isn't what the Member picked.
+  const conflictOf = (answerId: string, result: AnswerResult | undefined) =>
+    result?.kind === 'elsewhere' &&
+    !isSameOutcome(selectedResolutions[answerId], resolutionProbs[answerId], result)
+      ? result
+      : undefined
+
   const submitBatchResolutions = async () => {
     setIsSubmitting(true)
     setError(undefined)
 
+    const record = (answerId: string, result: AnswerResult) => {
+      setResults((prev) => ({ ...prev, [answerId]: result }))
+      const conflict = conflictOf(answerId, result)
+      if (conflict) {
+        const pick = outcomeLabel(selectedResolutions[answerId], resolutionProbs[answerId])
+        unseenConflicts.current.push(
+          `${latestAnswer(answerId)?.text ?? 'An answer'}: ${recordedText(conflict)}; you picked ${pick}.`
+        )
+      }
+    }
+
     try {
       // Process resolutions sequentially
       for (const [answerId, outcome] of Object.entries(selectedResolutions)) {
-        // Skip answers this batch resolved, and any the market shows resolved
-        if (completedResolutions.includes(answerId)) {
+        if (closed.current) break
+        // Skip answers this batch already reached
+        if (results[answerId]) continue
+        const answer = latestAnswer(answerId)
+        if (answer?.resolution) {
+          record(answerId, {
+            kind: 'elsewhere',
+            resolution: answer.resolution,
+            resolutionProbability: answer.resolutionProbability,
+          })
           continue
         }
-        if (answers.find((a) => a.id === answerId)?.resolution) {
-          setCompletedResolutions((prev) => [...prev, answerId])
-          continue
+        if (outcome === 'MKT' && !resolutionProbs[answerId]) {
+          setError(`Please set a chance for ${answer?.text}`)
+          break
         }
-        if (outcome === 'MKT') {
-          if (!resolutionProbs[answerId]) {
-            setError(`Please set a chance for ${answers.find((a) => a.id === answerId)?.text}`)
-            break
-          }
-        }
+        setProcessingId(answerId)
         try {
           await api('market/:contractId/resolve', {
             contractId: contract.id,
@@ -493,70 +546,35 @@ export const IndependentAnswersResolvePanel = (props: {
             answerId,
             probabilityInt: outcome === 'MKT' ? resolutionProbs[answerId] : undefined,
           })
-
-          // Mark this resolution as completed
-          setCompletedResolutions((prev) => [...prev, answerId])
+          record(answerId, { kind: 'sent' })
         } catch (e) {
-          if (e instanceof APIError) {
-            const message = e.message.toString()
-            // Check for serialization errors and display friendly message
-            if (
-              message.toLowerCase().includes('could not serialize access') ||
-              message.toLowerCase().includes('serialize access due to read/write dependencies')
-            ) {
-              setError('The server is busy. Please try resolving again in a moment.')
-            } else {
-              setError(`Error resolving answer: ${message}`)
-            }
-          } else {
-            // Also check non-APIError cases (raw database errors)
-            const errorMessage = String(e)
-            if (
-              errorMessage.toLowerCase().includes('could not serialize access') ||
-              errorMessage.toLowerCase().includes('serialize access due to read/write dependencies')
-            ) {
-              setError('The server is busy. Please try resolving again in a moment.')
-            } else {
-              setError('Error resolving answer: Unknown error')
-            }
+          // Resolved elsewhere since the check above: say what was recorded,
+          // and go on with the rest.
+          const recorded = readAlreadyResolvedAnswer(e, answerId)
+          if (recorded) {
+            record(answerId, { kind: 'elsewhere', ...recorded })
+            continue
           }
+          setError(resolveErrorMessage(e))
           break
         }
       }
     } catch (e) {
-      if (e instanceof APIError) {
-        const message = e.message.toString()
-        // Check for serialization errors and display friendly message
-        if (
-          message.toLowerCase().includes('could not serialize access') ||
-          message.toLowerCase().includes('serialize access due to read/write dependencies')
-        ) {
-          setError('The server is busy. Please try resolving again in a moment.')
-        } else {
-          setError(message)
-        }
-      } else {
-        // Also check non-APIError cases (raw database errors)
-        const errorMessage = String(e)
-        if (
-          errorMessage.toLowerCase().includes('could not serialize access') ||
-          errorMessage.toLowerCase().includes('serialize access due to read/write dependencies')
-        ) {
-          setError('The server is busy. Please try resolving again in a moment.')
-        } else {
-          console.error(e)
-          setError('Error resolving answers')
-        }
-      }
+      console.error(e)
+      setError(resolveErrorMessage(e))
     } finally {
+      setProcessingId(undefined)
       setIsSubmitting(false)
+      if (closed.current) reportUnseenConflicts()
     }
   }
 
   const handleDone = () => {
+    // The Member has seen the conflicts listed here
+    unseenConflicts.current = []
     // Clear all resolution state
     setSelectedResolutions({})
-    setCompletedResolutions([])
+    setResults({})
     setResolutionProbs({})
     setIsShowingConfirmation(false)
 
@@ -567,14 +585,14 @@ export const IndependentAnswersResolvePanel = (props: {
   if (isShowingConfirmation) {
     const allResolutionIds = Object.keys(selectedResolutions)
     const isProcessing = isSubmitting
+    const reachedCount = allResolutionIds.filter((id) => results[id]).length
+    const conflictCount = allResolutionIds.filter((id) => conflictOf(id, results[id])).length
     const hasCompletedAll =
-      !isSubmitting &&
-      completedResolutions.length === allResolutionIds.length &&
-      allResolutionIds.length > 0
+      !isSubmitting && reachedCount === allResolutionIds.length && allResolutionIds.length > 0
 
     // Calculate remaining answers to resolve
-    const remainingAnswers = allResolutionIds.filter((id) => !completedResolutions.includes(id))
-    const hasPartiallyCompleted = completedResolutions.length > 0 && remainingAnswers.length > 0
+    const remainingCount = allResolutionIds.length - reachedCount
+    const hasPartiallyCompleted = reachedCount > 0 && remainingCount > 0
 
     return (
       <GradientContainer resolvePanel={!inModal}>
@@ -593,10 +611,12 @@ export const IndependentAnswersResolvePanel = (props: {
             {!isProcessing && !hasCompletedAll && !hasPartiallyCompleted
               ? 'You are about to resolve the following answers:'
               : !isProcessing && hasPartiallyCompleted
-                ? `${completedResolutions.length} answer(s) resolved. Continue with remaining ${remainingAnswers.length}`
+                ? `${reachedCount} answer(s) resolved. Continue with remaining ${remainingCount}`
                 : isProcessing
                   ? 'Processing your selected resolutions:'
-                  : 'All resolutions have been processed successfully:'}
+                  : conflictCount > 0
+                    ? `${conflictCount} answer(s) had already been resolved differently elsewhere:`
+                    : 'All resolutions have been processed successfully:'}
           </div>
 
           <div className="border-ink-200 max-h-60 overflow-y-auto rounded-sm border p-2">
@@ -604,11 +624,8 @@ export const IndependentAnswersResolvePanel = (props: {
               const answer = answers.find((a) => a.id === answerId)
               if (!answer) return null
 
-              const isCompleted = completedResolutions.includes(answerId)
-              const isCurrentlyProcessing =
-                isSubmitting &&
-                !isCompleted &&
-                completedResolutions.length === allResolutionIds.indexOf(answerId)
+              const result = results[answerId]
+              const conflict = conflictOf(answerId, result)
 
               return (
                 <div
@@ -624,7 +641,8 @@ export const IndependentAnswersResolvePanel = (props: {
                           ? 'text-teal-700'
                           : resolution === 'NO'
                             ? 'text-scarlet-700'
-                            : 'text-ink-700'
+                            : 'text-ink-700',
+                        conflict && 'line-through'
                       )}
                     >
                       {resolution}
@@ -633,14 +651,18 @@ export const IndependentAnswersResolvePanel = (props: {
                         ` ${resolutionProbs[answerId]}%`}
                     </div>
 
-                    {isCompleted && (
-                      <div className="text-ink-700 ml-2 inline-flex items-center gap-1 text-sm font-medium">
-                        <CheckIcon className="h-4 w-4" aria-hidden />
-                        Completed
+                    {result?.kind === 'sent' && <ResolvedTag label="Completed" />}
+                    {result?.kind === 'elsewhere' && !conflict && (
+                      <ResolvedTag label="Already resolved" />
+                    )}
+                    {conflict && (
+                      <div className="ml-2 inline-flex items-center gap-1 text-sm font-medium text-yellow-700 dark:text-yellow-400">
+                        <ExclamationTriangleIcon className="h-4 w-4" aria-hidden />
+                        {recordedText(conflict)}
                       </div>
                     )}
 
-                    {isCurrentlyProcessing && (
+                    {processingId === answerId && (
                       <div className="text-ink-500 ml-2 animate-pulse text-sm font-medium">
                         Processing...
                       </div>
@@ -737,6 +759,61 @@ export const IndependentAnswersResolvePanel = (props: {
         </div>
       </Col>
     </GradientContainer>
+  )
+}
+
+// What became of an answer a batch reached: its request was sent, or it had
+// been resolved elsewhere, to what was recorded.
+type AnswerResult = { kind: 'sent' } | ({ kind: 'elsewhere' } & RecordedResolution)
+
+// Whether what was recorded is what the Member picked: the same outcome, and
+// for a partial resolution, the same percentage.
+const isSameOutcome = (
+  picked: resolution | undefined,
+  pickedPercent: number | undefined,
+  recorded: RecordedResolution
+) =>
+  recorded.resolution === picked &&
+  (picked !== 'MKT' ||
+    (pickedPercent != null &&
+      recorded.resolutionProbability != null &&
+      Math.abs(recorded.resolutionProbability * 100 - pickedPercent) < 1e-6))
+
+const outcomeLabel = (outcome: resolution | undefined, percent: number | undefined) =>
+  outcome === 'MKT'
+    ? percent == null
+      ? 'a percentage'
+      : `${Number(percent.toFixed(1))}%`
+    : outcome === 'CANCEL'
+      ? 'Cancellation'
+      : (outcome ?? 'nothing')
+
+const recordedText = (recorded: RecordedResolution) =>
+  recorded.resolution === 'CANCEL'
+    ? 'Cancelled elsewhere'
+    : `Resolved ${outcomeLabel(
+        recorded.resolution,
+        recorded.resolutionProbability == null ? undefined : recorded.resolutionProbability * 100
+      )} elsewhere`
+
+const SERIALIZATION_FAILURE =
+  /could not serialize access|serialize access due to read\/write dependencies/i
+
+const resolveErrorMessage = (e: unknown) => {
+  const message = e instanceof Error ? e.message : String(e)
+  if (SERIALIZATION_FAILURE.test(message))
+    return 'The server is busy. Please try resolving again in a moment.'
+  return e instanceof APIError
+    ? `Error resolving answer: ${message}`
+    : 'Error resolving answer: Unknown error'
+}
+
+function ResolvedTag(props: { label: string }) {
+  return (
+    <div className="text-ink-700 ml-2 inline-flex items-center gap-1 text-sm font-medium">
+      <CheckIcon className="h-4 w-4" aria-hidden />
+      {props.label}
+    </div>
   )
 }
 

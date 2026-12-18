@@ -97,6 +97,8 @@ const visitorAddresses = {
   'prompt-member': '10.0.20.9',
   'cancel-author': '10.0.20.10',
   'cancel-holder': '10.0.20.11',
+  // Review fixes for #188: a resolver open across the deadline (ui-market.spec.ts).
+  'resolve-deadline': '10.0.21.1',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {

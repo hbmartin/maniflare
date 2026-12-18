@@ -1,5 +1,6 @@
 import { convertTxn } from 'common/db/convert'
 import { APIError } from 'common/api/utils'
+import { alreadyResolvedAnswerError } from 'common/api/answer-resolution'
 import { Answer } from 'common/answer'
 import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import { calculateUpdatedMetricsForContracts } from 'common/calculate-metrics'
@@ -85,16 +86,18 @@ export const resolveMarketHelper = async (
     const isIndieMC = isMultiCpmm(c) && !c.shouldAnswersSumToOne
 
     unresolvedContract = c as MarketContract
+    // Re-check the answer against this transaction's read of the contract:
+    // the caller validated it against a snapshot taken outside the transaction.
+    // An answer already resolved says what it was resolved to, even once the
+    // whole market has, so a resolver racing another can show what stands.
+    const answer = answerId && isIndieMC ? c.answers.find((a) => a.id === answerId) : undefined
+    if (answer?.resolution) throw alreadyResolvedAnswerError(answer)
     if (unresolvedContract.isResolved) {
       throw new APIError(403, 'This market has already resolved')
     }
-    // Re-check the answer against this transaction's read of the contract:
-    // the caller validated it against a snapshot taken outside the transaction.
     if (answerId && isIndieMC) {
-      const answer = c.answers.find((a) => a.id === answerId)
       if (!answer) throw new APIError(403, `${answerId} is not a valid answer ID`)
-      if (answer.resolution || answer.resolutionTime)
-        throw new APIError(403, `${answerId} answer is already resolved`)
+      if (answer.resolutionTime) throw new APIError(403, `${answerId} answer is already resolved`)
     }
     await assertResolvable?.(unresolvedContract, tx)
 

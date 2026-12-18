@@ -76,8 +76,11 @@ export async function rankClubMembers(
   // stamped before it can commit after the read, and splitting the two by
   // created_time would miss it or count it twice. A paid answer's ante, added
   // after its market was created, moves Mana outside the ledger. Initial
-  // antes and ordinary liquidity adds have ledger entries. Materialized, so
-  // the `case` doesn't run betBy a second time.
+  // antes and ordinary liquidity adds have ledger entries, and so does
+  // unresolving, which takes a payout back with its own entry: upstream
+  // Manifold's `reverted` flag, which marked a payout taken back in place
+  // with no entry, is never written here. Materialized, so the `case`
+  // doesn't run betBy a second time.
   const standingAt = (time: number | null) =>
     time === null
       ? 'select null where false'
