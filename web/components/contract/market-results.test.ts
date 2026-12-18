@@ -95,6 +95,18 @@ test('an independent market lists the answers that resolved YES, and partly', ()
   assert.equal(marketOutcome(allNo).answers, 'No answer resolved YES')
 })
 
+test('a partial resolution reads as recorded, to a tenth of a percent', () => {
+  const independent = {
+    ...multi('MKT'),
+    shouldAnswersSumToOne: false,
+    answers: [
+      { id: 'red', text: 'Red', resolution: 'MKT', resolutionProbability: 0.125 },
+      { id: 'grey', text: 'Grey', resolution: 'MKT', resolutionProbability: 0 },
+    ],
+  } as unknown as Contract
+  assert.equal(marketOutcome(independent).answers, 'Red 12.5% · Grey 0%')
+})
+
 test("the Member's result: won, lost or even, by the profit shown", () => {
   assert.deepEqual(yourResult(binary(), metric({ profit: 16, payout: 36 })), {
     kind: 'won',

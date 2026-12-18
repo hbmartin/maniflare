@@ -12,7 +12,13 @@ import { IndependentAnswersResolvePanel } from './answer-resolve-panel'
 
 // Each resolve request, and the reply or refusal the test lets through.
 const requests = vi.hoisted(
-  () => [] as { answerId: string; reply: () => void; fail: (e: unknown) => void }[]
+  () =>
+    [] as {
+      answerId: string
+      probabilityInt?: number
+      reply: () => void
+      fail: (e: unknown) => void
+    }[]
 )
 const toasts = vi.hoisted(() => [] as string[])
 vi.mock('react-hot-toast', () => ({
@@ -32,9 +38,14 @@ vi.mock('web/hooks/use-users', () => ({
 vi.mock('web/hooks/use-admin', () => ({ useAdmin: () => false, useAdminOrMod: () => false }))
 vi.mock('web/lib/api/api', async () => ({
   APIError: (await import('common/api/utils')).APIError,
-  api: (_path: string, props: { answerId: string }) =>
+  api: (_path: string, props: { answerId: string; probabilityInt?: number }) =>
     new Promise<void>((resolve, reject) =>
-      requests.push({ answerId: props.answerId, reply: resolve, fail: reject })
+      requests.push({
+        answerId: props.answerId,
+        probabilityInt: props.probabilityInt,
+        reply: resolve,
+        fail: reject,
+      })
     ),
 }))
 
@@ -103,6 +114,13 @@ const button = (host: HTMLElement, label: string, nth = 0) => {
   return found[nth]
 }
 const click = (element: HTMLElement) => act(() => element.click())
+function type(input: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+  act(() => {
+    setter.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
 
 test('starts empty after closing mid-batch, and sends no answer twice', async () => {
   const first = open(market())
@@ -229,6 +247,30 @@ test('compares a partial resolution’s percentage too', async () => {
   const text = panel.host.textContent
   expect(text).toContain('Resolved 70% elsewhere')
   expect(text).toContain('Already resolved')
+})
+
+test('sends a partial resolution at 0%, or to a tenth of a percent', async () => {
+  const panel = open(market())
+  click(button(panel.host, 'PARTIAL %', 0))
+  click(button(panel.host, 'PARTIAL %', 1))
+  const [first, second] = panel.host.querySelectorAll<HTMLInputElement>(
+    'input[aria-label^="Resolution percentage"]'
+  )
+  type(first, '0')
+  type(second, '12.5')
+
+  click(button(panel.host, 'Review & submit'))
+  expect(panel.host.textContent).toContain('Answer a1MKT 0%')
+  expect(panel.host.textContent).toContain('Answer a2MKT 12.5%')
+  click(button(panel.host, 'Submit all resolutions'))
+  await act(async () => requests[0].reply())
+  await act(async () => requests[1].reply())
+  expect(requests.map((r) => [r.answerId, r.probabilityInt])).toEqual([
+    ['a1', 0],
+    ['a2', 12.5],
+  ])
+  expect(panel.host.textContent).not.toContain('Please set a chance')
+  expect(panel.host.textContent).toContain('processed successfully')
 })
 
 test('sends nothing more once closed mid-batch, and toasts a conflict it can’t show', async () => {

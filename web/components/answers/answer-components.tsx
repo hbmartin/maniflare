@@ -8,7 +8,7 @@ import { getVersusAnswers } from 'common/versus'
 
 import { User } from 'common/user'
 import { formatFullDateTime } from 'common/util/dates'
-import { formatPercent } from 'common/util/format'
+import { formatPercent, formatResolutionPercent } from 'common/util/format'
 import { HOUR_MS } from 'common/util/time'
 
 import { ReactNode, useEffect, useState } from 'react'
@@ -25,13 +25,7 @@ import { NO_OUTLINE, YES_OUTLINE } from '../bet/outcome-outline'
 import { Col } from '../layout/col'
 
 import { Row } from '../layout/row'
-import {
-  BinaryOutcomeLabel,
-  NoLabel,
-  OutcomeLabel,
-  ProbPercentLabel,
-  YesLabel,
-} from '../outcome-label'
+import { BinaryOutcomeLabel, NoLabel, OutcomeLabel, YesLabel } from '../outcome-label'
 import { UserHovercard } from '../user/user-hovercard'
 import { Avatar, EmptyAvatar } from '../widgets/avatar'
 import { Linkify } from '../widgets/linkify'
@@ -470,8 +464,10 @@ export const AnswerStatus = (props: {
     return (
       <Row className={clsx('items-center gap-1.5 font-semibold', className)}>
         <div className={'text-ink-800 text-base'}>Resolved</div>
-        {answerResolution === 'MKT' && answer.resolutionProbability ? (
-          <ProbPercentLabel prob={answer.resolutionProbability ?? answer.prob} />
+        {answerResolution === 'MKT' && answer.resolutionProbability != null ? (
+          <span className="text-sky-600">
+            {formatResolutionPercent(answer.resolutionProbability)}
+          </span>
         ) : (
           <BinaryOutcomeLabel outcome={answerResolution as resolution} />
         )}

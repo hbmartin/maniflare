@@ -6,6 +6,7 @@ import { Contract, isMultiCpmm } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
 import {
   formatChance,
+  formatResolutionPercent,
   formatMoney,
   formatMoneyChange,
   formatMoneyWithDecimals,
@@ -77,7 +78,7 @@ function severalAnswersParts(contract: Contract): string[] | undefined {
   const yes = contract.answers.filter((a) => a.resolution === 'YES').map(answerName)
   const partly = contract.answers
     .filter((a) => a.resolution === 'MKT' && a.resolutionProbability != null)
-    .map((a) => `${answerName(a)} ${formatChance(a.resolutionProbability ?? 0)}`)
+    .map((a) => `${answerName(a)} ${formatResolutionPercent(a.resolutionProbability ?? 0)}`)
   const parts = [...(yes.length ? [`${yes.join(', ')} YES`] : []), ...partly]
   if (parts.length) return parts
   return contract.answers.some((a) => a.resolution) ? ['No answer resolved YES'] : undefined

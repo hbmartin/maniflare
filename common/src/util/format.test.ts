@@ -4,6 +4,7 @@ import { ENV_CONFIG } from '../envs/constants'
 import {
   MINUS,
   formatChance,
+  formatResolutionPercent,
   formatMoney,
   formatMoneyChange,
   formatMoneyNoMoniker,
@@ -108,6 +109,17 @@ describe('formatChance', () => {
     expect(formatChance(0.995)).toBe('>99%')
     expect(formatChance(0.997)).toBe('>99%')
     expect(formatChance(1)).toBe('100%')
+  })
+})
+
+describe('formatResolutionPercent', () => {
+  it('shows a tenth of a percent, and the ends as they are', () => {
+    expect(formatResolutionPercent(0)).toBe('0%')
+    expect(formatResolutionPercent(0.004)).toBe('0.4%')
+    expect(formatResolutionPercent(0.125)).toBe('12.5%')
+    expect(formatResolutionPercent(0.7)).toBe('70%')
+    expect(formatResolutionPercent(0.999)).toBe('99.9%')
+    expect(formatResolutionPercent(1)).toBe('100%')
   })
 })
 

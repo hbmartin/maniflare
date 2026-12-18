@@ -7,6 +7,7 @@ import { ContractMetric, isSummary } from 'common/contract-metric'
 import { canTakeLoans, isMarketEligibleForLoan } from 'common/loans'
 import {
   formatChance,
+  formatResolutionPercent,
   formatMoney,
   formatMoneyChange,
   formatPercentOfShown,
@@ -128,8 +129,11 @@ export function settledSentence(line: Pick<PositionLine, 'answer' | 'settled'>) 
   const { resolution, paid } = settled
   if (resolution === 'CANCEL') return `${name} was cancelled · ${refundText(paid)}`
   const paidText = paid > SETTLEMENT_DUST ? `paid you ${settledAmount(paid)}` : 'paid nothing'
-  if (resolution === 'MKT')
-    return `${name} resolved at ${formatChance(answer.resolutionProbability ?? answer.prob)} · ${paidText}`
+  if (resolution === 'MKT') {
+    const { resolutionProbability: recorded } = answer
+    const at = recorded != null ? formatResolutionPercent(recorded) : formatChance(answer.prob)
+    return `${name} resolved at ${at} · ${paidText}`
+  }
   return `${name} resolved ${resolution} · ${paidText}`
 }
 

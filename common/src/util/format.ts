@@ -159,6 +159,15 @@ export function formatChance(zeroToOne: number) {
   return `${Math.round(zeroToOne * 100)}%`
 }
 
+/**
+ * The percentage an answer was resolved at, to the tenth of a percent a
+ * partial resolution can be set to: 0%, 12.5%, 100%. Unlike a Chance, the
+ * ends aren't hedged, since this is what was recorded.
+ */
+export function formatResolutionPercent(zeroToOne: number) {
+  return `${Number((zeroToOne * 100).toFixed(1))}%`
+}
+
 export function formatPercentShort(zeroToOne: number) {
   return getPercent(zeroToOne).toFixed(0) + '%'
 }

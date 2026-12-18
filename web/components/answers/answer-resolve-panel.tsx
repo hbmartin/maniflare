@@ -18,6 +18,7 @@ import { ChooseCancelSelector } from '../bet/yes-no-selector'
 import { ResolveConfirmationButton } from '../buttons/confirmation-button'
 import { removeUndefinedProps } from 'common/util/object'
 import { searchInAny } from 'common/util/search-text'
+import { formatResolutionPercent } from 'common/util/format'
 import { Button } from '../buttons/button'
 import { useUser } from 'web/hooks/use-user'
 import { Answer, OTHER_TOOLTIP_TEXT } from 'common/answer'
@@ -35,6 +36,7 @@ import {
 } from './answer-components'
 import { useAdmin } from 'web/hooks/use-admin'
 import { AmountInput } from '../widgets/amount-input'
+import { PercentInput } from '../widgets/percent-input'
 import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 import { YesNoCancelSelector } from '../bet/yes-no-selector'
 import { resolution } from 'common/contract'
@@ -538,7 +540,7 @@ export const IndependentAnswersResolvePanel = (props: {
           })
           continue
         }
-        if (outcome === 'MKT' && !resolutionProbs[answerId]) {
+        if (outcome === 'MKT' && resolutionProbs[answerId] == null) {
           setError(`Please set a chance for ${answer?.text}`)
           break
         }
@@ -768,7 +770,7 @@ const outcomeLabel = (outcome: resolution | undefined, percent: number | undefin
   outcome === 'MKT'
     ? percent == null
       ? 'a percentage'
-      : `${Number(percent.toFixed(1))}%`
+      : formatResolutionPercent(percent / 100)
     : outcome === 'CANCEL'
       ? 'Cancellation'
       : (outcome ?? 'nothing')
@@ -816,7 +818,7 @@ function PickLabel(props: {
       )}
     >
       {resolution}
-      {resolution === 'MKT' && percent && ` ${percent}%`}
+      {resolution === 'MKT' && percent != null && ` ${percent}%`}
     </div>
   )
 }
@@ -1150,7 +1152,7 @@ function IndependentResolutionAnswerItem(props: {
       onSelectResolution(answer.id, outcome)
 
       // Set default probability if MKT selected
-      if (outcome === 'MKT' && !resolutionProb) {
+      if (outcome === 'MKT' && resolutionProb == null) {
         onSetResolutionProb(answer.id, Math.round(prob * 100))
       }
     }
@@ -1183,14 +1185,11 @@ function IndependentResolutionAnswerItem(props: {
           {selectedResolution === 'MKT' && (
             <Row className="items-center gap-2">
               <span className="text-ink-500 text-sm">Resolve to</span>
-              <AmountInput
-                inputClassName="w-20 h-9"
-                label="%"
-                amount={resolutionProb ? Math.round(resolutionProb) : undefined}
-                onChangeAmount={(value) =>
-                  onSetResolutionProb(answer.id, value ? value : undefined)
-                }
-                disableClearButton
+              <PercentInput
+                inputClassName="w-24 h-9"
+                percent={resolutionProb}
+                ariaLabel={`Resolution percentage for ${answer.text}`}
+                onChange={(percent) => onSetResolutionProb(answer.id, percent)}
               />
             </Row>
           )}
