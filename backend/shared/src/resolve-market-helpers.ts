@@ -1,6 +1,6 @@
 import { convertTxn } from 'common/db/convert'
 import { APIError } from 'common/api/utils'
-import { alreadyResolvedAnswerError } from 'common/api/answer-resolution'
+import { alreadyResolvedAnswerError, priceInputs } from 'common/api/answer-resolution'
 import { Answer } from 'common/answer'
 import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import { calculateUpdatedMetricsForContracts } from 'common/calculate-metrics'
@@ -242,12 +242,17 @@ export const resolveMarketHelper = async (
 
     log('negative payouts', { negativePayouts })
 
+    const resolvedAnswer =
+      answerId && isMultiCpmm(resolvedContract)
+        ? resolvedContract.answers.find((a) => a.id === answerId)
+        : undefined
     const answerUpdates: (Partial<Answer> & { id: string })[] =
       updateAnswerAttrs && answerId
         ? [
             removeUndefinedProps({
               id: answerId,
               ...updateAnswerAttrs,
+              ...(resolvedAnswer && priceInputs(resolvedAnswer)),
               subsidyPool: 0,
             }),
           ]
@@ -257,6 +262,7 @@ export const resolveMarketHelper = async (
                 id: a.id,
                 ...updateAnswerAttrs,
                 prob: a.prob,
+                ...priceInputs(a),
                 // What an answer resolved before keeps: with its new
                 // revision, an update says its whole resolution.
                 resolution: a.resolution,

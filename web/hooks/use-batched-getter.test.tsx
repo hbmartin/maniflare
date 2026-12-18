@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { act, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -10,6 +10,7 @@ import {
   pendingCallbacks,
   useBatchedGetter,
   type BatchQueryParams,
+  type ReadWindow,
 } from 'client-common/hooks/use-batched-getter'
 
 test('batches, answers and caches a User-dependent query per User', async () => {
@@ -103,12 +104,28 @@ test('a previous account response cannot write into the new account cache at com
 
 type Market = Contract & { count: number; heard?: string }
 
-// A hook reading a market, whose reads the test answers in the order it says
-function readsOfMarket(id: string) {
-  const replies: ((markets: Market[]) => void)[] = []
-  const handlers = { markets: () => new Promise<Contract[]>((resolve) => replies.push(resolve)) }
-  // What the hook heard live is kept through a read.
-  const reconcile = (held: Market, read: Market) => ({ ...read, heard: held.heard })
+// A hook reading a market, whose reads the test answers or fails in the
+// order it says. What the test has the hook hear while a read is out is
+// replayed over the read, as the market page does.
+function readsOfMarket(id: string, retries?: number) {
+  const replies: { resolve: (markets: Market[]) => void; reject: (error: Error) => void }[] = []
+  const handlers = {
+    markets: () => new Promise<Contract[]>((resolve, reject) => replies.push({ resolve, reject })),
+  }
+  type Update = Record<string, unknown>
+  const windows = new Set<Update[]>()
+  const startRead = (): ReadWindow<Market> => {
+    const heard: Update[] = []
+    windows.add(heard)
+    return {
+      settle: (read) =>
+        heard.reduce<Market>((market, update) => ({ ...market, ...update }) as Market, read),
+      end: () => {
+        windows.delete(heard)
+      },
+    }
+  }
+  const options = { startRead, retries }
   const hook: { current?: ReturnType<typeof useBatchedGetter<Market>> } = {}
   function Reads() {
     hook.current = useBatchedGetter<Market>(
@@ -118,13 +135,18 @@ function readsOfMarket(id: string) {
       { id, count: 0 } as Market,
       true,
       undefined,
-      reconcile
+      options
     )
     return null
   }
-  return { replies, hook, Reads }
+  const hear = (update: Update) => {
+    act(() => hook.current![1]((held) => ({ ...held, ...update }) as Market))
+    for (const heard of windows) heard.push(update)
+  }
+  return { replies, hook, Reads, hear, windows }
 }
 const batch = () => act(() => new Promise((resolve) => setTimeout(resolve, 30)))
+const market = (id: string, count: number) => [{ id, count } as Market]
 
 // The socket reconnects while the hook's read from before is still out.
 test('answers a refresh with its own read, not one sent before it', async () => {
@@ -139,49 +161,106 @@ test('answers a refresh with its own read, not one sent before it', async () => 
     assert.equal(replies.length, 2)
 
     // The read from before lands first, and is not taken for the refresh.
-    await act(async () => replies[0]([{ id, count: 1 } as Market]))
+    await act(async () => replies[0].resolve(market(id, 1)))
     assert.deepEqual(hook.current![0], { id, count: 0 })
-    await act(async () => replies[1]([{ id, count: 2 } as Market]))
-    assert.deepEqual(hook.current![0], { id, count: 2, heard: undefined })
+    await act(async () => replies[1].resolve(market(id, 2)))
+    assert.deepEqual(hook.current![0], { id, count: 2 })
   } finally {
     act(() => root.unmount())
   }
 })
 
-test('reads again on refresh, reconciled with what it holds, and not with a read overtaken', async () => {
-  const replies: ((markets: Market[]) => void)[] = []
-  const handlers = { markets: () => new Promise<Contract[]>((resolve) => replies.push(resolve)) }
-  // What the hook heard live is kept through a read.
-  const reconcile = (held: Market, read: Market) => ({ ...read, heard: held.heard })
+test('replays what it heard while a read was out over the read, and drops a read overtaken', async () => {
   const id = 'refreshed-market'
-  let hook: ReturnType<typeof useBatchedGetter<Market>> | undefined
-  function Reads() {
-    hook = useBatchedGetter<Market>(
-      handlers,
-      'markets',
-      id,
-      { id, count: 0 } as Market,
-      true,
-      undefined,
-      reconcile
-    )
-    return null
-  }
+  const { replies, hook, Reads, hear, windows } = readsOfMarket(id)
   const root = createRoot(document.createElement('div'))
   try {
     act(() => root.render(<Reads />))
     await batch()
-    act(() => hook![1]((held) => ({ ...held, heard: 'live' })))
-    act(() => hook![3]())
+    act(() => hook.current![3]())
     await batch()
-    assert.equal(replies.length, 2)
+    hear({ heard: 'live' })
 
-    await act(async () => replies[1]([{ id, count: 2 } as Market]))
-    assert.deepEqual(hook![0], { id, count: 2, heard: 'live' })
+    await act(async () => replies[1].resolve(market(id, 2)))
+    assert.deepEqual(hook.current![0], { id, count: 2, heard: 'live' })
     // The first read, overtaken, lands last.
-    await act(async () => replies[0]([{ id, count: 1 } as Market]))
-    assert.deepEqual(hook![0], { id, count: 2, heard: 'live' })
+    await act(async () => replies[0].resolve(market(id, 1)))
+    assert.deepEqual(hook.current![0], { id, count: 2, heard: 'live' })
+    // Neither read listens any longer.
+    assert.equal(windows.size, 0)
   } finally {
     act(() => root.unmount())
+  }
+})
+
+test('tries a failed read again after 1s, 2s and 4s, then waits', async () => {
+  vi.useFakeTimers()
+  const id = 'failing-market'
+  const { replies, hook, Reads, windows } = readsOfMarket(id, 3)
+  const root = createRoot(document.createElement('div'))
+  // Advances the clock by `ms`, then lets the batch go out.
+  const after = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms + 20))
+  try {
+    act(() => root.render(<Reads />))
+    await after(0)
+    for (const wait of [1000, 2000, 4000]) {
+      const sent = replies.length
+      await act(async () => replies.at(-1)!.reject(new Error('down')))
+      await after(wait - 30)
+      assert.equal(replies.length, sent, `no retry before ${wait}ms`)
+      await after(30)
+      assert.equal(replies.length, sent + 1, `a retry after ${wait}ms`)
+    }
+    await act(async () => replies.at(-1)!.reject(new Error('down')))
+    await after(60_000)
+    assert.equal(replies.length, 4)
+    assert.deepEqual(hook.current![0], { id, count: 0 })
+    assert.equal(windows.size, 0)
+  } finally {
+    act(() => root.unmount())
+    vi.useRealTimers()
+  }
+})
+
+test('drops a pending retry for a newer read, or when unmounted', async () => {
+  vi.useFakeTimers()
+  const id = 'retried-market'
+  const { replies, hook, Reads } = readsOfMarket(id, 3)
+  const root = createRoot(document.createElement('div'))
+  const after = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms + 20))
+  try {
+    act(() => root.render(<Reads />))
+    await after(0)
+    await act(async () => replies[0].reject(new Error('down')))
+    // A reconnection reads again before the retry is due.
+    act(() => hook.current![3]())
+    await after(0)
+    assert.equal(replies.length, 2)
+    await after(5000)
+    assert.equal(replies.length, 2)
+
+    await act(async () => replies[1].reject(new Error('down')))
+    act(() => root.unmount())
+    await after(5000)
+    assert.equal(replies.length, 2)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test("doesn't try a read again unless asked to", async () => {
+  vi.useFakeTimers()
+  const id = 'unretried-market'
+  const { replies, Reads } = readsOfMarket(id)
+  const root = createRoot(document.createElement('div'))
+  try {
+    act(() => root.render(<Reads />))
+    await act(async () => vi.advanceTimersByTimeAsync(20))
+    await act(async () => replies[0].reject(new Error('down')))
+    await act(async () => vi.advanceTimersByTimeAsync(10_000))
+    assert.equal(replies.length, 1)
+  } finally {
+    act(() => root.unmount())
+    vi.useRealTimers()
   }
 })

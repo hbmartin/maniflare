@@ -45,13 +45,20 @@ export function applyContractBroadcast<C extends Pick<Contract, 'id'>>(
 export const useContractUpdates = <C extends ContractReference>(
   initial: C,
   setContract: (value: SetStateAction<C>) => void,
-  // Called once the market's topics are followed, and again after a lost
-  // connection is back, as what was sent while it was down is missed.
-  onFollowing?: () => void
+  options?: {
+    // Called once the market's topics are followed, and again after a lost
+    // connection is back, as what was sent while it was down is missed.
+    onFollowing?: () => void
+    // Called with each update, as it is applied.
+    onHeard?: (message: ServerMessage<'broadcast'>) => void
+  }
 ) => {
   useApiSubscription({
     topics: contractUpdateTopics(initial),
-    onBroadcast: (message) => setContract((contract) => applyContractBroadcast(contract, message)),
-    onAcknowledged: onFollowing,
+    onBroadcast: (message) => {
+      setContract((contract) => applyContractBroadcast(contract, message))
+      options?.onHeard?.(message)
+    },
+    onAcknowledged: options?.onFollowing,
   })
 }

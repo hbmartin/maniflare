@@ -63,7 +63,8 @@ export function withWholeResolution<T extends Partial<Answer>>(update: T): T {
 // revision that orders it, its price and its pending subsidy
 // (resolveMarketHelper, unresolve). The price goes with the pools and p it
 // is computed from, which a page also reads it from (getAnswerProbability),
-// so an older copy changes none of them.
+// so an older copy changes none of them, and an update with a revision
+// carries them all (priceInputs).
 const RESOLUTION_WRITES = [
   ...RESOLUTION_FIELDS,
   'resolutionRevision',
@@ -73,6 +74,17 @@ const RESOLUTION_WRITES = [
   'p',
   'subsidyPool',
 ] as const
+
+/**
+ * The inputs a page reads an answer's price from, which a resolve or
+ * unresolve sends with the answer's new revision and price, so a page holding
+ * older pools never shows one price in its row and another in a position.
+ */
+export const priceInputs = (answer: Answer) => ({
+  poolYes: answer.poolYes,
+  poolNo: answer.poolNo,
+  p: answer.p,
+})
 
 /**
  * The revision of a copy of an answer stored before answers had one, as a

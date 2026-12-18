@@ -7,16 +7,17 @@ import { Reaction } from 'common/reaction'
 import { DisplayUser } from 'common/api/user-types'
 import { debounce } from 'lodash'
 
-type Callback = (data: any) => void
+// What a request does with its batch's answer, or with its failure
+type Request = { onLoad: (data: any) => void; onFail: () => void }
 
-// Reads of one query type for one User, sent together, with what each
-// request does with its answer, by key. A request is answered by its own
-// batch, never by one sent before it.
+// Reads of one query type for one User, sent together, with each key's
+// requests. A request is answered by its own batch, never by one sent
+// before it.
 type Batch = {
   queryType: string
   ids: Set<string>
   userId?: string
-  callbacks: Map<string, Callback[]>
+  requests: Map<string, Request[]>
 }
 
 const pendingRequests: Batch[] = []
@@ -31,7 +32,9 @@ const batchKey = (queryType: string, userId: string | undefined, id: string) =>
 
 /** Every request still waiting for its batch's answer, by key. */
 export const pendingCallbacks = () =>
-  [...pendingRequests, ...inFlight].flatMap((batch) => [...batch.callbacks.entries()])
+  [...pendingRequests, ...inFlight].flatMap((batch) =>
+    [...batch.requests].map(([key, requests]) => [key, requests.map((r) => r.onLoad)] as const)
+  )
 
 type FilterCallback<T> = (data: T[], id: string) => T | undefined
 
@@ -39,26 +42,26 @@ const executeBatchQuery = debounce(async (handlers: QueryHandlers) => {
   const requestsToProcess = pendingRequests.splice(0, pendingRequests.length)
 
   const batchPromises = requestsToProcess.map(async (batch) => {
-    const { queryType, ids, userId, callbacks } = batch
+    const { queryType, ids, userId, requests } = batch
     if (!ids.size) return
+    const waiting = (id: string) => requests.get(batchKey(queryType, userId, id)) ?? []
 
     inFlight.add(batch)
     try {
       const handler = handlers[queryType as keyof QueryHandlers]
-      if (!handler) {
-        console.error(`No handler found for query type: ${queryType}`)
-        return
-      }
+      if (!handler) throw new Error(`No handler found for query type: ${queryType}`)
 
       const data = await handler({ ids, userId })
 
       ids.forEach((id) => {
         const filteredData = filtersByQueryType[queryType](data, id)
-        for (const callback of callbacks.get(batchKey(queryType, userId, id)) ?? [])
-          callback(filteredData)
+        for (const request of waiting(id)) request.onLoad(filteredData)
       })
     } catch (error) {
       console.error(`Error fetching batch data for ${queryType}:`, error)
+      ids.forEach((id) => {
+        for (const request of waiting(id)) request.onFail()
+      })
     } finally {
       inFlight.delete(batch)
     }
@@ -85,6 +88,21 @@ const filtersByQueryType: Record<string, FilterCallback<any>> = {
     id.split(',').map((userId) => data.find((u) => u.id === userId) ?? null),
 }
 
+/**
+ * What a read does with the live updates heard while it is out: `settle`
+ * gives what the read shows, with them, and `end` stops listening.
+ */
+export type ReadWindow<T> = { settle: (read: T) => T; end: () => void }
+
+export type BatchedGetterOptions<T> = {
+  /** Called as each read is asked for. By default a read replaces what the hook holds. */
+  startRead?: () => ReadWindow<T>
+  /** How many times a failed read is tried again: after 1s, then 2s, 4s… */
+  retries?: number
+}
+
+const RETRY_MS = 1000
+
 export type BatchQueryParams = { ids: Set<string>; userId?: string }
 export type QueryHandler<T> = (params: BatchQueryParams) => Promise<T>
 export type QueryHandlers = {
@@ -104,8 +122,7 @@ export const useBatchedGetter = <T>(
   initialValue: T,
   enabled = true,
   userId?: string,
-  /** How a read joins what the hook holds. By default it replaces it. */
-  reconcile?: (held: T, read: T) => T
+  options?: BatchedGetterOptions<T>
 ) => {
   const key = batchKey(queryType, userId, id)
   const generation = useRequestGeneration(JSON.stringify([key, enabled]))
@@ -114,13 +131,19 @@ export const useBatchedGetter = <T>(
   // The last read asked for: only it applies. One asked for before it is
   // dropped, whether it lands first or last.
   const latestRead = useRef(0)
+  const retry = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const MAX_BATCH_SIZE = 38
 
   // Asks for `id` in the next batch, and returns what withdraws the request.
-  const read = useEvent(() => {
+  const read = useEvent((attempt = 0) => {
+    clearTimeout(retry.current)
+    retry.current = undefined
     const requestGeneration = generation.current
     const thisRead = ++latestRead.current
+    const isLatest = () =>
+      generation.current === requestGeneration && latestRead.current === thisRead
+    const window = options?.startRead?.()
 
     // Find the latest batch for this query type and User
     let currentBatch = pendingRequests.findLast(
@@ -133,32 +156,49 @@ export const useBatchedGetter = <T>(
         queryType,
         ids: new Set(),
         userId,
-        callbacks: new Map(),
+        requests: new Map(),
       }
       pendingRequests.push(currentBatch)
     }
 
     currentBatch.ids.add(id)
-    const { callbacks } = currentBatch
+    const { requests } = currentBatch
     // Live updates can change state before the batch query finishes. Keep
     // successful loading separate from those updates and from cached state.
     const onLoad = (data: T) => {
-      if (generation.current !== requestGeneration || latestRead.current !== thisRead) return
-      setState((held) => (reconcile && held != null && data != null ? reconcile(held, data) : data))
-      setLoadedKey(data == null ? undefined : key)
+      if (isLatest()) {
+        setState(window && data != null ? window.settle(data) : data)
+        setLoadedKey(data == null ? undefined : key)
+      }
+      window?.end()
     }
-    callbacks.set(key, [...(callbacks.get(key) ?? []), onLoad])
+    const onFail = () => {
+      window?.end()
+      if (!isLatest() || attempt >= (options?.retries ?? 0)) return
+      retry.current = setTimeout(() => read(attempt + 1), RETRY_MS * 2 ** attempt)
+    }
+    const request = { onLoad, onFail }
+    requests.set(key, [...(requests.get(key) ?? []), request])
 
     executeBatchQuery(handlers)
 
     return () => {
-      const remaining = (callbacks.get(key) ?? []).filter((callback) => callback !== onLoad)
-      if (remaining.length) callbacks.set(key, remaining)
-      else callbacks.delete(key)
+      const remaining = (requests.get(key) ?? []).filter((r) => r !== request)
+      if (remaining.length) requests.set(key, remaining)
+      else requests.delete(key)
+      window?.end()
     }
   })
 
-  useEffect(() => (enabled ? read() : undefined), [queryType, id, enabled, userId, read])
+  useEffect(() => {
+    if (!enabled) return undefined
+    const withdraw = read()
+    return () => {
+      withdraw()
+      clearTimeout(retry.current)
+      retry.current = undefined
+    }
+  }, [queryType, id, enabled, userId, read])
 
   // Reads again, as when a live connection has caught up on what it missed.
   const refresh = useEvent(() => {

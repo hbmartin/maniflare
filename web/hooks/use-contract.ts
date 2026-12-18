@@ -1,13 +1,17 @@
 import { type Contract } from 'common/contract'
-import { reconcileContractRead } from 'common/util/contract-update'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getContract, getContracts, getPublicContractIdsInTopics } from 'web/lib/api/contracts'
 import { useEffectCheckEquality } from './use-effect-check-equality'
 import { difference, uniqBy } from 'lodash'
 import { useIsPageVisible } from './use-page-visible'
-import { useBatchedGetter } from 'client-common/hooks/use-batched-getter'
+import { useBatchedGetter, type ReadWindow } from 'client-common/hooks/use-batched-getter'
+import { useEvent } from 'client-common/hooks/use-event'
+import type { ServerMessage } from 'common/api/websockets'
 import { queryHandlers } from 'web/lib/api/batch-query-handlers'
-import { useContractUpdates } from 'client-common/hooks/use-contract-updates'
+import {
+  applyContractBroadcast,
+  useContractUpdates,
+} from 'client-common/hooks/use-contract-updates'
 
 export const usePublicContracts = (
   contractIds: string[] | undefined,
@@ -53,6 +57,21 @@ export function useLiveContract<C extends Contract = Contract>(initial: C): C {
 
 export function useLiveContractWithStatus<C extends Contract = Contract>(initial: C) {
   const isPageVisible = useIsPageVisible()
+  // The updates heard while each read of the market is out. A read started
+  // after an update was heard includes it, so what can be newer than the
+  // read is only what is heard while it is out: replayed over it, in order.
+  const listening = useRef(new Set<ServerMessage<'broadcast'>[]>())
+  const startRead = useEvent((): ReadWindow<C> => {
+    const heard: ServerMessage<'broadcast'>[] = []
+    listening.current.add(heard)
+    return {
+      settle: (read) =>
+        heard.reduce((market, message) => applyContractBroadcast(market, message), read),
+      end: () => {
+        listening.current.delete(heard)
+      },
+    }
+  })
   // ian: Batching is helpful on pages like /browse
   const [contract, setContract, hasLoaded, refresh] = useBatchedGetter<C>(
     queryHandlers,
@@ -61,12 +80,17 @@ export function useLiveContractWithStatus<C extends Contract = Contract>(initial
     initial,
     isPageVisible,
     undefined,
-    reconcileContractRead
+    { startRead, retries: 3 }
   )
 
   // Read again once the market's topics are followed, and after a lost
   // connection is back: a reopened answer, or one added, would otherwise
   // wait for the next update of it.
-  useContractUpdates(initial, setContract, refresh)
+  useContractUpdates(initial, setContract, {
+    onFollowing: refresh,
+    onHeard: (message) => {
+      for (const heard of listening.current) heard.push(message)
+    },
+  })
   return { contract: contract ?? initial, hasLoaded }
 }

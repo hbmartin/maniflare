@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest'
 import type { Answer } from 'common/answer'
 import { getAnswerProbability } from 'common/calculate'
 import type { MultiContract } from 'common/contract'
-import { mergeAnswerUpdate, withNewerResolution, withWholeResolution } from './answer-resolution'
+import {
+  mergeAnswerUpdate,
+  priceInputs,
+  withNewerResolution,
+  withWholeResolution,
+} from './answer-resolution'
 
 describe('withWholeResolution', () => {
   // As an edit reads an answer back once it's unresolved: the revision, and
@@ -98,6 +103,24 @@ describe('mergeAnswerUpdate', () => {
     // The answer's row and the Member's position value it alike.
     const market = { answers: [merged] } as MultiContract
     expect(getAnswerProbability(market, 'a1')).toBeCloseTo(merged.prob)
+  })
+
+  // A page holding 50% pools missed a trade to 70% and a resolution; the
+  // reopen it hears says the price, and the pools and p it comes from.
+  it('takes the pools a reopen sends with its price', () => {
+    const stale = { ...held, poolYes: 100, poolNo: 100, p: 0.5, prob: 0.5 }
+    const pools = { poolYes: 60, poolNo: 140, p: 0.5 }
+    const reopen = withWholeResolution({
+      id: 'a1',
+      prob: 0.7,
+      ...priceInputs({ ...stale, ...pools }),
+      subsidyPool: 30,
+      resolutionRevision: 2,
+    })
+    const merged = mergeAnswerUpdate(stale, reopen)
+    expect(merged).toMatchObject({ ...pools, prob: 0.7, resolutionRevision: 2 })
+    expect(merged.resolution).toBeUndefined()
+    expect(getAnswerProbability({ answers: [merged] } as MultiContract, 'a1')).toBeCloseTo(0.7)
   })
 
   it('clears the resolution an update at a newer revision clears', () => {
