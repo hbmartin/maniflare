@@ -829,6 +829,33 @@ describeSqlite('unresolving a market', () => {
     })
   })
 
+  // A page holding older pools takes a price and the pools it is computed
+  // from together, or its row and a position disagree.
+  describe('what a resolution or unresolve sends of an answer', () => {
+    it('carries the pools and p of its price, as recorded', async () => {
+      const sentAsRecorded = async (ids: string[]) => {
+        const [, updates] = vi.mocked(broadcastUpdatedAnswers).mock.calls.at(-1)!
+        for (const id of ids) {
+          const { poolYes, poolNo, p, prob, resolutionRevision } = await answerNow(id)
+          expect(updates.find((u) => u.id === id)).toMatchObject({
+            poolYes,
+            poolNo,
+            p,
+            prob,
+            resolutionRevision,
+          })
+        }
+      }
+      await resolve('A', 'YES')
+      await sentAsRecorded(['A'])
+      await unresolve('A')
+      await sentAsRecorded(['A'])
+      await tick()
+      await resolveWith({ outcome: 'CANCEL' })
+      await sentAsRecorded(['A', 'B'])
+    })
+  })
+
   describe('a binary market', () => {
     beforeEach(() => {
       exec(`delete from answers; delete from contract_liquidity;

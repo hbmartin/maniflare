@@ -1,6 +1,7 @@
 import { APIError, APIHandler } from 'api/helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from 'api/helpers/rate-limit'
 import { Answer } from 'common/answer'
+import { priceInputs } from 'common/api/answer-resolution'
 import { getCpmmProbability } from 'common/calculate-cpmm'
 import { Contract, MINUTES_ALLOWED_TO_UNRESOLVE, isMultiCpmm } from 'common/contract'
 import { convertTxn } from 'common/db/convert'
@@ -402,6 +403,8 @@ const undoResolution = async (
     answerUpdates = reopenedAnswers.map((a) => ({
       id: a.id,
       prob: isV2 ? poolProb(a) : (lastBetProbs[a.id] ?? (answerId ? 0.5 : poolProb(a))),
+      // Sent, not written: the pools stay as they were.
+      ...priceInputs(a),
       subsidyPool: (a.subsidyPool ?? 0) + editSubsidy(a.id),
       // Explicit nulls are required so websocket merge can clear old values.
       resolution: null as any,
