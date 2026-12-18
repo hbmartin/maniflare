@@ -223,6 +223,44 @@ describe('realtime', () => {
     expect(update.data.contract).not.toHaveProperty('answers')
   })
 
+  // An edit runs alongside trades and resolutions, so the row it reads back
+  // can be older than what a page has heard of them since.
+  it('sends what an edit of an answer changed, not the row it read', async () => {
+    const market = await json(
+      await apiCall(ann, 'market', {
+        question: 'Which of these will happen next?',
+        outcomeType: 'MULTIPLE_CHOICE',
+        answers: ['Rain', 'Wind'],
+        shouldAnswersSumToOne: false,
+        addAnswersMode: 'DISABLED',
+        liquidityTier: 100,
+      })
+    )
+    const rain = await env.DB.prepare(
+      `select id from answers where contract_id = ? and "index" = 0`
+    )
+      .bind(market.id)
+      .first<{ id: string }>()
+      .then((a) => a!.id)
+    const { client } = await connect(ann)
+    const topics = [`contract/${market.id}/updated-answers`, `answer/${rain}/update`]
+    await client!.request({ type: 'subscribe', topics })
+    await json(
+      await apiCall(ann, 'edit-answer-cpmm', {
+        contractId: market.id,
+        answerId: rain,
+        text: 'Rain, edited',
+      })
+    )
+
+    const edited = { id: rain, text: 'Rain, edited' }
+    const [answers, answer] = await Promise.all(
+      topics.map((topic) => client!.next((m) => m.type === 'broadcast' && m.topic === topic))
+    )
+    expect(answers.data.answers).toEqual([edited])
+    expect(answer.data.answer).toEqual(edited)
+  })
+
   it('sends nothing for a bet that was refused', async () => {
     const { client } = await connect(ann)
     await client!.request({

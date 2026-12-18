@@ -1,4 +1,5 @@
 import { type Contract } from 'common/contract'
+import { reconcileContractRead } from 'common/util/contract-update'
 import { useEffect, useState } from 'react'
 import { getContract, getContracts, getPublicContractIdsInTopics } from 'web/lib/api/contracts'
 import { useEffectCheckEquality } from './use-effect-check-equality'
@@ -53,14 +54,19 @@ export function useLiveContract<C extends Contract = Contract>(initial: C): C {
 export function useLiveContractWithStatus<C extends Contract = Contract>(initial: C) {
   const isPageVisible = useIsPageVisible()
   // ian: Batching is helpful on pages like /browse
-  const [contract, setContract, hasLoaded] = useBatchedGetter<C>(
+  const [contract, setContract, hasLoaded, refresh] = useBatchedGetter<C>(
     queryHandlers,
     'markets',
     initial.id,
     initial,
-    isPageVisible
+    isPageVisible,
+    undefined,
+    reconcileContractRead
   )
 
-  useContractUpdates(initial, setContract)
+  // Read again once the market's topics are followed, and after a lost
+  // connection is back: a reopened answer, or one added, would otherwise
+  // wait for the next update of it.
+  useContractUpdates(initial, setContract, refresh)
   return { contract: contract ?? initial, hasLoaded }
 }

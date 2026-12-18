@@ -61,11 +61,16 @@ export function withWholeResolution<T extends Partial<Answer>>(update: T): T {
 
 // What a resolve or unresolve writes on an answer: its resolution, with the
 // revision that orders it, its price and its pending subsidy
-// (resolveMarketHelper, unresolve).
+// (resolveMarketHelper, unresolve). The price goes with the pools and p it
+// is computed from, which a page also reads it from (getAnswerProbability),
+// so an older copy changes none of them.
 const RESOLUTION_WRITES = [
   ...RESOLUTION_FIELDS,
   'resolutionRevision',
   'prob',
+  'poolYes',
+  'poolNo',
+  'p',
   'subsidyPool',
 ] as const
 

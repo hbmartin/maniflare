@@ -1,6 +1,7 @@
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { useRequestGeneration } from 'client-common/hooks/use-request-generation'
 import { useEffect, useState } from 'react'
+import { useEvent } from 'client-common/hooks/use-event'
 import { Contract } from 'common/contract'
 import { Reaction } from 'common/reaction'
 import { DisplayUser } from 'common/api/user-types'
@@ -88,7 +89,9 @@ export const useBatchedGetter = <T>(
   id: string,
   initialValue: T,
   enabled = true,
-  userId?: string
+  userId?: string,
+  /** How a read joins what the hook holds. By default it replaces it. */
+  reconcile?: (held: T, read: T) => T
 ) => {
   const key = batchKey(queryType, userId, id)
   const generation = useRequestGeneration(JSON.stringify([key, enabled]))
@@ -97,8 +100,9 @@ export const useBatchedGetter = <T>(
 
   const MAX_BATCH_SIZE = 38
 
-  useEffect(() => {
-    if (!enabled) return
+  // Asks for `id` in the next batch, and returns what withdraws the request.
+  // The first batch to answer for `id` answers every request then waiting.
+  const read = useEvent(() => {
     const requestGeneration = generation.current
 
     // Find the latest batch for this query type and User
@@ -125,7 +129,7 @@ export const useBatchedGetter = <T>(
     // successful loading separate from those updates and from cached state.
     const onLoad = (data: T) => {
       if (generation.current !== requestGeneration) return
-      setState(data)
+      setState((held) => (reconcile && held != null && data != null ? reconcile(held, data) : data))
       setLoadedKey(data == null ? undefined : key)
     }
     pendingCallbacks.get(key)!.push(onLoad)
@@ -144,7 +148,14 @@ export const useBatchedGetter = <T>(
         }
       }
     }
-  }, [queryType, id, enabled, userId])
+  })
 
-  return [state, setState, loadedKey === key] as const
+  useEffect(() => (enabled ? read() : undefined), [queryType, id, enabled, userId, read])
+
+  // Reads again, as when a live connection has caught up on what it missed.
+  const refresh = useEvent(() => {
+    if (enabled) read()
+  })
+
+  return [state, setState, loadedKey === key, refresh] as const
 }

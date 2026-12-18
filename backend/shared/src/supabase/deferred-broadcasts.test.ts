@@ -86,8 +86,9 @@ describe('answer writes', () => {
     expect(inserted.id).toBe('ans')
     expect(broadcastNewAnswer).toHaveBeenCalledWith(inserted)
 
+    // What changed, not the row read back (updateAnswer)
     await updateAnswer(pg, 'ans', { index: 1 })
-    expect(broadcastUpdatedAnswers).toHaveBeenCalledWith('c1', [inserted])
+    expect(broadcastUpdatedAnswers).toHaveBeenCalledWith('c1', [{ id: 'ans', index: 1 }])
 
     await updateAnswers(pg, 'c1', [{ id: 'ans', prob: 0.4 }])
     expect(broadcastUpdatedAnswers).toHaveBeenLastCalledWith('c1', [{ id: 'ans', prob: 0.4 }])
