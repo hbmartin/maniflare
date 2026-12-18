@@ -182,6 +182,17 @@ test('less than a mana settled reads to the cent, not as nothing', () => {
     { totalShares: { YES: 1 }, invested: 0.5 }
   )
   assert.equal(settledSentence(partly), 'Red resolved at 60% · paid you Ṁ0.60')
+  // A partial resolution reads as recorded, to a tenth of a percent.
+  const tenth = settledLine(
+    { resolution: 'MKT', resolutionProbability: 0.125 },
+    { totalShares: { YES: 8 }, invested: 0.5 }
+  )
+  assert.equal(settledSentence(tenth), 'Red resolved at 12.5% · paid you Ṁ1')
+  const none = settledLine(
+    { resolution: 'MKT', resolutionProbability: 0 },
+    { totalShares: { YES: 1 }, invested: 0.5 }
+  )
+  assert.equal(settledSentence(none), 'Red resolved at 0% · paid nothing')
   // Shares on the side that lost still pay nothing.
   const lost = settledLine({ resolution: 'NO' }, { totalShares: { YES: 0.3 }, invested: 0.2 })
   assert.equal(settledSentence(lost), 'Red resolved NO · paid nothing')

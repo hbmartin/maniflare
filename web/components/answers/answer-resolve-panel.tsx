@@ -18,6 +18,7 @@ import { ChooseCancelSelector } from '../bet/yes-no-selector'
 import { ResolveConfirmationButton } from '../buttons/confirmation-button'
 import { removeUndefinedProps } from 'common/util/object'
 import { searchInAny } from 'common/util/search-text'
+import { formatResolutionPercent } from 'common/util/format'
 import { Button } from '../buttons/button'
 import { useUser } from 'web/hooks/use-user'
 import { Answer, OTHER_TOOLTIP_TEXT } from 'common/answer'
@@ -35,6 +36,7 @@ import {
 } from './answer-components'
 import { useAdmin } from 'web/hooks/use-admin'
 import { AmountInput } from '../widgets/amount-input'
+import { PercentInput } from '../widgets/percent-input'
 import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 import { YesNoCancelSelector } from '../bet/yes-no-selector'
 import { resolution } from 'common/contract'
@@ -457,7 +459,12 @@ export const IndependentAnswersResolvePanel = (props: {
     }
   }, [])
 
+  // An answer the batch has reached keeps the pick it was sent with: the
+  // confirmation reports what became of that pick, not of a later edit.
+  const reached = (answerId: string) => results[answerId] !== undefined
+
   const handleSelectResolution = (answerId: string, resolution: resolution) => {
+    if (reached(answerId)) return
     setSelectedResolutions((prev) => ({
       ...prev,
       [answerId]: resolution,
@@ -474,6 +481,7 @@ export const IndependentAnswersResolvePanel = (props: {
   }
 
   const handleRemoveResolution = (answerId: string) => {
+    if (reached(answerId)) return
     setSelectedResolutions((prev) => {
       const updated = { ...prev }
       delete updated[answerId]
@@ -489,10 +497,8 @@ export const IndependentAnswersResolvePanel = (props: {
   }
 
   const handleSetResolutionProb = (answerId: string, prob?: number) => {
-    setResolutionProbs((prev) => ({
-      ...prev,
-      [answerId]: prob, // Default to 50% if undefined
-    }))
+    if (reached(answerId)) return
+    setResolutionProbs((prev) => ({ ...prev, [answerId]: prob }))
   }
 
   const selectedCount = Object.keys(selectedResolutions).length
@@ -534,7 +540,7 @@ export const IndependentAnswersResolvePanel = (props: {
           })
           continue
         }
-        if (outcome === 'MKT' && !resolutionProbs[answerId]) {
+        if (outcome === 'MKT' && resolutionProbs[answerId] == null) {
           setError(`Please set a chance for ${answer?.text}`)
           break
         }
@@ -634,33 +640,12 @@ export const IndependentAnswersResolvePanel = (props: {
                 >
                   <div className="font-medium">{answer.text}</div>
                   <Row className="items-center gap-2">
-                    <div
-                      className={clsx(
-                        'font-semibold',
-                        resolution === 'YES'
-                          ? 'text-teal-700'
-                          : resolution === 'NO'
-                            ? 'text-scarlet-700'
-                            : 'text-ink-700',
-                        conflict && 'line-through'
-                      )}
-                    >
-                      {resolution}
-                      {resolution === 'MKT' &&
-                        resolutionProbs[answerId] &&
-                        ` ${resolutionProbs[answerId]}%`}
-                    </div>
-
-                    {result?.kind === 'sent' && <ResolvedTag label="Completed" />}
-                    {result?.kind === 'elsewhere' && !conflict && (
-                      <ResolvedTag label="Already resolved" />
-                    )}
-                    {conflict && (
-                      <div className="ml-2 inline-flex items-center gap-1 text-sm font-medium text-yellow-700 dark:text-yellow-400">
-                        <ExclamationTriangleIcon className="h-4 w-4" aria-hidden />
-                        {recordedText(conflict)}
-                      </div>
-                    )}
+                    <PickLabel
+                      resolution={resolution}
+                      percent={resolutionProbs[answerId]}
+                      struck={!!conflict}
+                    />
+                    {result && <ResultTag result={result} conflict={conflict} />}
 
                     {processingId === answerId && (
                       <div className="text-ink-500 ml-2 animate-pulse text-sm font-medium">
@@ -729,6 +714,8 @@ export const IndependentAnswersResolvePanel = (props: {
               isAdmin={isAdmin}
               selectedResolution={selectedResolutions[answer.id]}
               resolutionProb={resolutionProbs[answer.id]}
+              result={results[answer.id]}
+              conflict={conflictOf(answer.id, results[answer.id])}
               onSelectResolution={handleSelectResolution}
               onRemoveResolution={handleRemoveResolution}
               onSetResolutionProb={handleSetResolutionProb}
@@ -783,7 +770,7 @@ const outcomeLabel = (outcome: resolution | undefined, percent: number | undefin
   outcome === 'MKT'
     ? percent == null
       ? 'a percentage'
-      : `${Number(percent.toFixed(1))}%`
+      : formatResolutionPercent(percent / 100)
     : outcome === 'CANCEL'
       ? 'Cancellation'
       : (outcome ?? 'nothing')
@@ -808,11 +795,48 @@ const resolveErrorMessage = (e: unknown) => {
     : 'Error resolving answer: Unknown error'
 }
 
-function ResolvedTag(props: { label: string }) {
+// The outcome the Member picked for an answer, struck through when it was
+// resolved differently elsewhere.
+function PickLabel(props: {
+  resolution: resolution
+  percent: number | undefined
+  struck?: boolean
+  className?: string
+}) {
+  const { resolution, percent, struck, className } = props
+  return (
+    <div
+      className={clsx(
+        'font-semibold',
+        resolution === 'YES'
+          ? 'text-teal-700'
+          : resolution === 'NO'
+            ? 'text-scarlet-700'
+            : 'text-ink-700',
+        struck && 'line-through',
+        className
+      )}
+    >
+      {resolution}
+      {resolution === 'MKT' && percent != null && ` ${percent}%`}
+    </div>
+  )
+}
+
+// What became of an answer the batch reached.
+function ResultTag(props: { result: AnswerResult; conflict: RecordedResolution | undefined }) {
+  const { result, conflict } = props
+  if (conflict)
+    return (
+      <div className="ml-2 inline-flex items-center gap-1 text-sm font-medium text-yellow-700 dark:text-yellow-400">
+        <ExclamationTriangleIcon className="h-4 w-4" aria-hidden />
+        {recordedText(conflict)}
+      </div>
+    )
   return (
     <div className="text-ink-700 ml-2 inline-flex items-center gap-1 text-sm font-medium">
       <CheckIcon className="h-4 w-4" aria-hidden />
-      {props.label}
+      {result.kind === 'sent' ? 'Completed' : 'Already resolved'}
     </div>
   )
 }
@@ -1047,6 +1071,9 @@ function IndependentResolutionAnswerItem(props: {
   isAdmin: boolean
   selectedResolution?: resolution
   resolutionProb?: number
+  // What became of the pick, once the batch has reached this answer
+  result?: AnswerResult
+  conflict?: RecordedResolution
   onSelectResolution: (answerId: string, resolution: resolution) => void
   onRemoveResolution: (answerId: string) => void
   onSetResolutionProb: (answerId: string, prob?: number) => void
@@ -1058,6 +1085,8 @@ function IndependentResolutionAnswerItem(props: {
     isAdmin,
     selectedResolution,
     resolutionProb,
+    result,
+    conflict,
     onSelectResolution,
     onRemoveResolution,
     onSetResolutionProb,
@@ -1071,31 +1100,46 @@ function IndependentResolutionAnswerItem(props: {
 
   const addAnswersMode = contract.addAnswersMode ?? 'DISABLED'
 
-  // Skip already resolved answers
-  if (answer.resolution) {
+  const label = (
+    <Row className={'items-center gap-1'}>
+      <AnswerStatus contract={contract} answer={answer} />
+      {answer.isOther ? (
+        <span>
+          Other <InfoTooltip className="text-ink-600!" text={OTHER_TOOLTIP_TEXT} />
+        </span>
+      ) : (
+        <CreatorAndAnswerLabel
+          text={answer.text}
+          createdTime={answer.createdTime}
+          creator={addAnswersMode === 'ANYONE' ? (answerCreator ?? false) : undefined}
+          className={clsx('items-center text-sm leading-none! sm:text-base')}
+        />
+      )}
+    </Row>
+  )
+
+  // Read-only once resolved, or once the batch has reached it: the live
+  // market can show the resolution a moment after the request returns.
+  if (answer.resolution || result) {
     return (
       <Col>
         <AnswerBar
           color={color}
           prob={prob}
-          label={
-            <Row className={'items-center gap-1'}>
-              <AnswerStatus contract={contract} answer={answer} />
-              {answer.isOther ? (
-                <span>
-                  Other <InfoTooltip className="text-ink-600!" text={OTHER_TOOLTIP_TEXT} />
-                </span>
-              ) : (
-                <CreatorAndAnswerLabel
-                  text={answer.text}
-                  createdTime={answer.createdTime}
-                  creator={addAnswersMode === 'ANYONE' ? (answerCreator ?? false) : undefined}
-                  className={clsx('items-center text-sm leading-none! sm:text-base')}
+          label={label}
+          end={
+            result && selectedResolution ? (
+              <Row className="items-center">
+                <PickLabel
+                  resolution={selectedResolution}
+                  percent={resolutionProb}
+                  struck={!!conflict}
+                  className="text-sm"
                 />
-              )}
-            </Row>
+                <ResultTag result={result} conflict={conflict} />
+              </Row>
+            ) : null
           }
-          end={null}
         />
       </Col>
     )
@@ -1108,7 +1152,7 @@ function IndependentResolutionAnswerItem(props: {
       onSelectResolution(answer.id, outcome)
 
       // Set default probability if MKT selected
-      if (outcome === 'MKT' && !resolutionProb) {
+      if (outcome === 'MKT' && resolutionProb == null) {
         onSetResolutionProb(answer.id, Math.round(prob * 100))
       }
     }
@@ -1119,38 +1163,14 @@ function IndependentResolutionAnswerItem(props: {
       <AnswerBar
         color={color}
         prob={prob}
-        label={
-          <Row className={'items-center gap-1'}>
-            <AnswerStatus contract={contract} answer={answer} />
-            {answer.isOther ? (
-              <span>
-                Other <InfoTooltip className="text-ink-600!" text={OTHER_TOOLTIP_TEXT} />
-              </span>
-            ) : (
-              <CreatorAndAnswerLabel
-                text={answer.text}
-                createdTime={answer.createdTime}
-                creator={addAnswersMode === 'ANYONE' ? (answerCreator ?? false) : undefined}
-                className={clsx('items-center text-sm leading-none! sm:text-base')}
-              />
-            )}
-          </Row>
-        }
+        label={label}
         end={
           selectedResolution ? (
-            <div
-              className={clsx(
-                'text-sm font-semibold',
-                selectedResolution === 'YES'
-                  ? 'text-teal-700'
-                  : selectedResolution === 'NO'
-                    ? 'text-scarlet-700'
-                    : 'text-ink-700'
-              )}
-            >
-              {selectedResolution}
-              {selectedResolution === 'MKT' && resolutionProb && ` ${resolutionProb}%`}
-            </div>
+            <PickLabel
+              resolution={selectedResolution}
+              percent={resolutionProb}
+              className="text-sm"
+            />
           ) : null
         }
       />
@@ -1165,14 +1185,11 @@ function IndependentResolutionAnswerItem(props: {
           {selectedResolution === 'MKT' && (
             <Row className="items-center gap-2">
               <span className="text-ink-500 text-sm">Resolve to</span>
-              <AmountInput
-                inputClassName="w-20 h-9"
-                label="%"
-                amount={resolutionProb ? Math.round(resolutionProb) : undefined}
-                onChangeAmount={(value) =>
-                  onSetResolutionProb(answer.id, value ? value : undefined)
-                }
-                disableClearButton
+              <PercentInput
+                inputClassName="w-24 h-9"
+                percent={resolutionProb}
+                ariaLabel={`Resolution percentage for ${answer.text}`}
+                onChange={(percent) => onSetResolutionProb(answer.id, percent)}
               />
             </Row>
           )}
