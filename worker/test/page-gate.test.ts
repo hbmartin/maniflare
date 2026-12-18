@@ -97,11 +97,14 @@ describe('public Market link previews', () => {
     expect(preview.headers.get('cache-control')).toContain('no-store')
     expect(preview.headers.get('x-robots-tag')).toContain('noindex')
     expect(preview.headers.get('vary')).toBe('Cookie')
+    expect(preview.headers.get('strict-transport-security')).toBe('max-age=31536000')
+    expect(preview.headers.get('content-security-policy')).toContain("img-src 'self';")
     const html = await preview.text()
     expect(html).toContain('content="A pond with &quot;fish&quot; &amp; frogs?"')
     expect(html).toContain('property="og:url" content="' + ORIGIN + path + '"')
     expect(html).toContain('property="og:image" content="' + ORIGIN + imagePath + '"')
     expect(html).toContain('name="twitter:image" content="' + ORIGIN + imagePath + '"')
+    expect(html).toContain('<img src="' + ORIGIN + imagePath + '" alt="">')
     expect(html).not.toContain('Private resolution rules.')
     expect(html).not.toContain(coverImageUrl)
     expect(html).toContain('href="/sign-in?next=' + encodeURIComponent(marketLink) + '"')
@@ -123,6 +126,7 @@ describe('public Market link previews', () => {
     const image = await fetchPage(imagePath)
     expect(image.status).toBe(200)
     expect(image.headers.get('content-type')).toBe('image/png')
+    expect(image.headers.get('strict-transport-security')).toBe('max-age=31536000')
     expect(new Uint8Array(await image.arrayBuffer())).toEqual(new Uint8Array([9, 8, 7]))
     expect((await fetchPage(coverImageUrl)).status).toBe(401)
     expect((await fetchPage('/someone-else/pond')).status).toBe(302)
@@ -168,9 +172,18 @@ describe('public Market link previews', () => {
     await edit('coverImageUrl', 'https://images.example.test/banner.jpg')
     const external = await fetchPage(path)
     expect(external.status).toBe(200)
-    expect(await external.text()).toContain(
+    // Preview services still get the banner in the card. A visitor's browser
+    // isn't sent to the other site: the page shows no image and allows none.
+    expect(external.headers.get('content-security-policy')).not.toContain('https:')
+    const externalHtml = await external.text()
+    expect(externalHtml).toContain(
       'property="og:image" content="https://images.example.test/banner.jpg"'
     )
+    expect(externalHtml).toContain(
+      'name="twitter:image" content="https://images.example.test/banner.jpg"'
+    )
+    expect(externalHtml).not.toContain('<img')
+    expect(externalHtml).toContain('Sign in to view this market')
   })
 })
 

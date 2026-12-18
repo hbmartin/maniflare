@@ -1,9 +1,26 @@
-# The Worker decides which Market links and banners have a public preview.
-User-agent: *
+# Link preview services may fetch a Market's public preview and its banner.
+# The Worker decides which links have one. Every other crawler, search engines
+# and AI crawlers included, stays out. web/lib/robots.test.ts checks this file.
+User-agent: Twitterbot
+User-agent: facebookexternalhit
+User-agent: Facebot
+User-agent: LinkedInBot
+User-agent: Discordbot
+User-agent: Slackbot
+User-agent: Slackbot-LinkExpanding
+User-agent: TelegramBot
+User-agent: WhatsApp
+User-agent: SkypeUriPreview
+User-agent: redditbot
+User-agent: Mastodon
+User-agent: Cardyb
 Allow: /*/*
 Allow: /media/market-banners/
 Disallow: /api/
 Disallow: /_next/
 Disallow: /link/
 Disallow: /media/
+Disallow: /
+
+User-agent: *
 Disallow: /
