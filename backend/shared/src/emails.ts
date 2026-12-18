@@ -4,7 +4,12 @@ import { Bet } from 'common/bet'
 import { getProbability } from 'common/calculate'
 import { Contract, contractUrl, MultiContract, renderResolution } from 'common/contract'
 import { PrivateUser, User } from 'common/user'
-import { formatLargeNumber, formatMoney, formatMoneyWithDecimals } from 'common/util/format'
+import {
+  formatLargeNumber,
+  formatMoney,
+  formatMoneyWithDecimals,
+  formatResolutionPercent,
+} from 'common/util/format'
 import { formatNumericProbability } from 'common/pseudo-numeric'
 import { queueEmails } from 'shared/email/send'
 import type { EmailTemplate } from 'shared/email/templates'
@@ -143,7 +148,14 @@ export const toDisplayResolution = (
   if (isIndependentMulti && answerId) {
     const answer = contract.answers.find((a) => a.id === answerId)
     if (answer) {
-      return `${answer.text} ${renderResolution(resolution, resolutionProbability ?? answer.prob)}`
+      // A partial resolution reads as the market shows it: 12.5%, not 13%.
+      const outcome =
+        resolution === 'MKT'
+          ? formatResolutionPercent(
+              answer.resolutionProbability ?? resolutionProbability ?? answer.prob
+            )
+          : renderResolution(resolution)
+      return `${answer.text} ${outcome}`
     }
   }
   if ((resolution === 'MKT' && resolutions) || resolution === 'CHOOSE_MULTIPLE') return 'MULTI'
