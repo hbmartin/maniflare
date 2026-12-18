@@ -10,6 +10,7 @@ import { Action } from './contract-table-action'
 
 // Each resolve request, and the reply the test lets through.
 const requests = vi.hoisted(() => [] as { answerId: string; reply: () => void }[])
+const HOUR_MS = 60 * 60 * 1000
 const toasts = vi.hoisted(() => [] as string[])
 vi.mock('react-hot-toast', () => ({
   default: { error: (message: string) => toasts.push(message), success: () => {} },
@@ -29,7 +30,12 @@ vi.mock('web/hooks/use-admin', () => ({ useAdmin: () => false, useAdminOrMod: ()
 vi.mock('web/lib/api/api', async () => ({
   APIError: (await import('common/api/utils')).APIError,
   api: (_path: string, props: { answerId: string }) =>
-    new Promise<void>((resolve) => requests.push({ answerId: props.answerId, reply: resolve })),
+    new Promise((resolve) =>
+      requests.push({
+        answerId: props.answerId,
+        reply: () => resolve({ message: 'success', resolutionTime: 1 }),
+      })
+    ),
 }))
 // The dialog as its content, mounted while open
 vi.mock('web/components/layout/modal', () => ({
@@ -94,15 +100,20 @@ const button = (host: HTMLElement, label: string, nth = 0) => {
 }
 const click = (element: HTMLElement) => act(() => element.click())
 
-// A market card's Resolve: the market resolving closes its dialog, which can
-// be before the request that resolved it returns. The update that resolves
-// the market also brings its final answers.
-test('reports a conflict the final market shows, from a market card', async () => {
+function card() {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
   roots.push(root)
   const render = (contract: Contract) => act(() => root.render(<Action contract={contract} />))
+  return { host, render }
+}
+
+// A market card's Resolve: the market resolving closes its dialog, which can
+// be before the request that resolved it returns. The update that resolves
+// the market also brings its final answers.
+test('reports a conflict the final market shows, from a market card', async () => {
+  const { host, render } = card()
 
   render(market())
   click(button(host, 'Resolve'))
@@ -119,4 +130,18 @@ test('reports a conflict the final market shows, from a market card', async () =
 
   expect(requests).toHaveLength(1)
   expect(toasts).toEqual(['Answer a2: Resolved NO elsewhere; you picked YES.'])
+})
+
+// The API lets a market resolve before it closes, so a dialog left open
+// could resolve it while it trades.
+test('closes a market card’s Resolve once the market reopens to trading', () => {
+  const { host, render } = card()
+  render(market())
+  click(button(host, 'Resolve'))
+  expect(button(host, 'Review & submit')).toBeTruthy()
+
+  // Another tab extends the close time.
+  render({ ...market(), closeTime: Date.now() + HOUR_MS } as Contract)
+  expect(host.textContent).not.toContain('Review & submit')
+  expect(host.textContent).not.toContain('Resolve')
 })
