@@ -70,6 +70,7 @@ export const resolveMarketHelper = async (
   // In the write coordinator: every read, then the writes in one batch.
   const {
     resolvedContract,
+    resolutionTime,
     updatedContractMetrics,
     notifiedPayouts,
     updatedContractAttrs,
@@ -338,6 +339,7 @@ export const resolveMarketHelper = async (
 
     return {
       resolvedContract,
+      resolutionTime,
       notifiedPayouts,
       updatedContractAttrs,
       userUpdates,
@@ -384,7 +386,9 @@ export const resolveMarketHelper = async (
     )
   })
 
-  return { contract: resolvedContract, userUpdates }
+  // The time recorded for this resolution: a resolver racing another tells
+  // by it which of what it hears is newer.
+  return { contract: resolvedContract, resolutionTime, userUpdates }
 }
 
 const getPayoutInfo = (

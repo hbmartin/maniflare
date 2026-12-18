@@ -592,6 +592,7 @@ export const IndependentAnswersResolvePanel = (props: {
             kind: 'elsewhere',
             resolution: answer.resolution,
             resolutionProbability: answer.resolutionProbability,
+            resolutionTime: answer.resolutionTime ?? 0,
           })
           continue
         }
@@ -832,7 +833,11 @@ const recordedOutcome = (
   result: AnswerResult | undefined
 ): RecordedResolution | undefined =>
   answer?.resolution
-    ? { resolution: answer.resolution, resolutionProbability: answer.resolutionProbability }
+    ? {
+        resolution: answer.resolution,
+        resolutionProbability: answer.resolutionProbability,
+        resolutionTime: answer.resolutionTime ?? 0,
+      }
     : result?.kind === 'elsewhere'
       ? result
       : undefined
