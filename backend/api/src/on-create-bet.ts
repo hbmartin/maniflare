@@ -2,7 +2,7 @@ import { log, getUsers } from 'shared/utils'
 import { Bet, LimitBet } from 'common/bet'
 import { Contract } from 'common/contract'
 import { User } from 'common/user'
-import { groupBy, sortBy, sumBy } from 'lodash'
+import { groupBy, omit, sortBy, sumBy } from 'lodash'
 import { filterDefined } from 'common/util/array'
 import {
   createBetFillNotification,
@@ -79,7 +79,14 @@ export const onCreateBets = async (result: ExecuteNewBetResult) => {
   }
   if (contractUpdate) {
     const startContractUpdate = Date.now()
-    broadcastUpdatedContract(contract.visibility, contractUpdate)
+    // Without the market's answers: what the bet changed of them goes out on
+    // their own topic (answerUpdates). The rest of an independent market's
+    // list is its stored copy, which a resolve, unresolve or edit of an
+    // answer doesn't write, so it can be older than what a page holds.
+    broadcastUpdatedContract(
+      contract.visibility,
+      omit(contractUpdate, 'answers') as Partial<Contract> & { id: string }
+    )
     log(`Broadcasting contract update took ${Date.now() - startContractUpdate}ms`)
   }
   if (answerUpdates) {

@@ -169,6 +169,60 @@ describe('realtime', () => {
     expect(update.data.user).toMatchObject({ id: bob.id, balance: 950 })
   })
 
+  // A bet on one answer of an independent market reads that answer's row
+  // alone: the rest of the market's list is its stored copy, which a resolve
+  // or unresolve of an answer doesn't write.
+  it("sends what a bet changed of a market's answers on their own topic, not the stored copy", async () => {
+    const market = await json(
+      await apiCall(ann, 'market', {
+        question: 'Which of these will happen?',
+        outcomeType: 'MULTIPLE_CHOICE',
+        answers: ['Rain', 'Wind'],
+        shouldAnswersSumToOne: false,
+        addAnswersMode: 'DISABLED',
+        liquidityTier: 100,
+      })
+    )
+    const { results } = await env.DB.prepare(
+      `select id from answers where contract_id = ? order by "index"`
+    )
+      .bind(market.id)
+      .all<{ id: string }>()
+    const [rain, wind] = results.map((a) => a.id)
+    const resolve = { contractId: market.id, answerId: rain, outcome: 'YES' }
+    await json(await apiCall(ann, 'market/:contractId/resolve', resolve))
+    await json(await apiCall(ann, 'unresolve', { contractId: market.id, answerId: rain }))
+    const stored = await env.DB.prepare(`select data from contracts where id = ?`)
+      .bind(market.id)
+      .first<{ data: string }>()
+    expect(JSON.parse(stored!.data).answers[0]).toMatchObject({ id: rain, resolution: 'YES' })
+
+    const { client } = await connect(ann)
+    const topic = `contract/${market.id}`
+    await client!.request({ type: 'subscribe', topics: [topic, `${topic}/updated-answers`] })
+    await json(
+      await apiCall(bob, 'bet', {
+        contractId: market.id,
+        answerId: wind,
+        outcome: 'YES',
+        amount: 50,
+      })
+    )
+    // The resolution's own broadcasts can still be on their way.
+    const answers = await client!.next(
+      (m) =>
+        m.type === 'broadcast' &&
+        m.topic === `${topic}/updated-answers` &&
+        m.data.answers.some((a: { id: string }) => a.id === wind)
+    )
+    expect(answers.data.answers).toEqual([expect.objectContaining({ id: wind, volume: 50 })])
+    const update = await client!.next(
+      (m) => m.type === 'broadcast' && m.topic === topic && m.data.contract.volume === 50
+    )
+    // Was the stored copy, with Rain still resolved YES.
+    expect(update.data.contract).not.toHaveProperty('answers')
+  })
+
   it('sends nothing for a bet that was refused', async () => {
     const { client } = await connect(ann)
     await client!.request({
