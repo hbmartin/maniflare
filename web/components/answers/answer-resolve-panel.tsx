@@ -502,6 +502,10 @@ export const IndependentAnswersResolvePanel = (props: {
   }
 
   const selectedCount = Object.keys(selectedResolutions).length
+  // A partial resolution with no percentage, or one typed that isn't one
+  const missingPercent = Object.entries(selectedResolutions).some(
+    ([answerId, outcome]) => outcome === 'MKT' && resolutionProbs[answerId] == null
+  )
 
   // The recorded outcome, if it isn't what the Member picked.
   const conflictOf = (answerId: string, result: AnswerResult | undefined) =>
@@ -731,13 +735,20 @@ export const IndependentAnswersResolvePanel = (props: {
 
         <div className="bg-canvas-0 border-ink-200 sticky -bottom-(--bottom-nav-height) z-10 border-t pt-3 lg:bottom-0">
           <Row className="bg-primary-50 items-center justify-between rounded-sm p-3">
-            <div>
-              <span className="font-medium">{selectedCount}</span> answer
-              {selectedCount !== 1 ? 's' : ''} selected for resolution
-            </div>
+            <Col>
+              <div>
+                <span className="font-medium">{selectedCount}</span> answer
+                {selectedCount !== 1 ? 's' : ''} selected for resolution
+              </div>
+              {missingPercent && (
+                <div className="text-ink-600 text-sm">
+                  Set a percentage for each partial resolution
+                </div>
+              )}
+            </Col>
             <Button
               color="indigo"
-              disabled={selectedCount === 0}
+              disabled={selectedCount === 0 || missingPercent}
               onClick={() => setIsShowingConfirmation(true)}
             >
               Review & submit

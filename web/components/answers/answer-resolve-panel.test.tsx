@@ -284,6 +284,26 @@ test('sends a partial resolution at 0%, or to a tenth of a percent', async () =>
   expect(panel.host.textContent).toContain('processed successfully')
 })
 
+// Typed key by key, "101" once went out as 10%.
+test('holds the review while a percentage typed isn’t one', async () => {
+  const panel = open(market())
+  click(button(panel.host, 'PARTIAL %', 0))
+  const input = panel.host.querySelector<HTMLInputElement>(
+    'input[aria-label^="Resolution percentage"]'
+  )!
+  type(input, '')
+  for (const key of '101') type(input, input.value + key)
+  expect(input.value).toBe('101')
+  expect(button(panel.host, 'Review & submit').disabled).toBe(true)
+  expect(panel.host.textContent).toContain('Set a percentage for each partial resolution')
+
+  type(input, '10')
+  expect(button(panel.host, 'Review & submit').disabled).toBe(false)
+  submit(panel.host)
+  await act(async () => requests[0].reply())
+  expect(requests.map((r) => [r.answerId, r.probabilityInt])).toEqual([['a1', 10]])
+})
+
 test('sends nothing more once closed mid-batch, and toasts a conflict it can’t show', async () => {
   const panel = pickBoth()
   submit(panel.host)
