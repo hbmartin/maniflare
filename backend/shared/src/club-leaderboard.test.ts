@@ -1,3 +1,4 @@
+import { groupBy, sumBy } from 'lodash'
 import { describe, expect, it } from 'vitest'
 
 import { rankClubMembers } from 'shared/club-leaderboard'
@@ -300,7 +301,7 @@ describeSqlite('the Leaderboard for a large Club', () => {
           data: '{}',
         }
       })
-    t.insert('txns', [
+    const txns = [
       ...ids.map((id) => ({
         id: `t-${id}`,
         created_time: october,
@@ -314,7 +315,8 @@ describeSqlite('the Leaderboard for a large Club', () => {
       })),
       ...neverBet.flatMap((id) => ledger(id, 10, 'QUEST_REWARD')),
       ...creators.flatMap((id) => ledger(id, 2000, 'UNIQUE_BETTOR_BONUS')),
-    ])
+    ]
+    t.insert('txns', txns)
     t.insert(
       'contracts',
       creators.map((id) => ({
@@ -322,21 +324,30 @@ describeSqlite('the Leaderboard for a large Club', () => {
         data: JSON.stringify({ id: `c-${id}`, createdTime: october }),
       }))
     )
+    // A paid answer each, added after its market was created.
+    const antes = creators.flatMap((id) =>
+      Array.from({ length: 50 }, (_, a) => ({
+        userId: id,
+        contractId: `c-${id}`,
+        id: `l-${id}-${a}`,
+        answerId: `a${a}`,
+        createdTime: october + (a + 1) * DAY,
+        amount: 10,
+      }))
+    )
     t.insert(
       'contract_liquidity',
-      creators.flatMap((id) =>
-        Array.from({ length: 50 }, (_, a) => ({
-          contract_id: `c-${id}`,
-          liquidity_id: `l-${id}-${a}`,
-          data: JSON.stringify({
-            userId: id,
-            createdTime: october + (a + 1) * DAY,
-            isAnte: true,
-            answerId: `a${a}`,
-            amount: 10,
-          }),
-        }))
-      )
+      antes.map((l) => ({
+        contract_id: l.contractId,
+        liquidity_id: l.id,
+        data: JSON.stringify({
+          userId: l.userId,
+          createdTime: l.createdTime,
+          isAnte: true,
+          answerId: l.answerId,
+          amount: l.amount,
+        }),
+      }))
     )
     const bettors = ids.slice(1000)
     t.insert(
@@ -368,5 +379,38 @@ describeSqlite('the Leaderboard for a large Club', () => {
     expect(totalGain.entries.every((e) => e.rank !== null)).toBe(true)
     expect(allTime.entries.every((e) => e.rank !== null)).toBe(true)
     expect(elapsed).toBeLessThan(5000)
+
+    // The Mana a Member's ledger had given them by a time, replayed here in
+    // JS from the fixture, so a replay that read nothing can't pass.
+    const credits = groupBy(
+      txns.filter((r) => r.to_type === 'USER'),
+      (r) => r.to_id
+    )
+    const debits = groupBy(
+      txns.filter((r) => r.from_type === 'USER'),
+      (r) => r.from_id
+    )
+    const antesBy = groupBy(antes, (l) => l.userId)
+    const ledgerNet = (id: string, time: number) =>
+      sumBy(credits[id], (r) => (r.created_time <= time ? r.amount : 0)) -
+      sumBy(debits[id], (r) => (r.created_time <= time ? r.amount : 0)) -
+      sumBy(antesBy[id], (l) => (l.createdTime <= time ? l.amount : 0))
+
+    // m<i> holds Ṁ1,000 + i of a Ṁ1,000 start and Ṁ1,000 deposited: live
+    // Betting profit and Total gain are both i. A month's figure subtracts
+    // what stood on Dec 1. For a bettor that is their Nov 20 snapshot.
+    const scores = (board: typeof profit) =>
+      Object.fromEntries(board.entries.map((e) => [e.username, e.score]))
+    const expected = (monthStart: (id: string, i: number) => number) =>
+      Object.fromEntries(ids.map((id, i) => [id, i - monthStart(id, i)]))
+    const snapshotGain = (i: number) => (i - 1000) % 7
+    expect(scores(profit)).toEqual(expected((_, i) => (i < 1000 ? 0 : snapshotGain(i))))
+    expect(scores(totalGain)).toEqual(
+      expected((id, i) => (i < 1000 ? ledgerNet(id, since) - 1000 : snapshotGain(i)))
+    )
+    expect(scores(allTime)).toEqual(expected(() => 0))
+    // By hand: m10 had a net Ṁ15 of quest rewards by Dec 1, six Ṁ5 credits
+    // and three Ṁ5 debits, and is up Ṁ10 now.
+    expect(scores(totalGain).m10).toBe(-5)
   })
 })
