@@ -11,8 +11,10 @@ import { createSupabaseDirectClient, type SupabaseDirectClient } from 'shared/su
 // A followed market names its creator. Older notices only stored the market.
 const creatorId = (data: string, marketCreator: string) =>
   `coalesce(nullif(${data} ->> 'sourceUserId', ''), ${marketCreator})`
-const legacyMarketCreator = `(select creator_id from contracts where id = data ->> 'sourceContractId')`
-const unseenCreatorId = creatorId('data', legacyMarketCreator)
+// Qualified: inside the subquery, a bare `data` is contracts.data.
+const legacyMarketCreator = `(select c.creator_id from contracts c
+  where c.id = user_notifications.data ->> 'sourceContractId')`
+const unseenCreatorId = creatorId('user_notifications.data', legacyMarketCreator)
 
 export const getNotifications: APIHandler<'get-notifications'> = async (props, auth) => {
   const { limit, after } = props
