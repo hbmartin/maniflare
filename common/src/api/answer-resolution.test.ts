@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Answer } from 'common/answer'
+import { getAnswerProbability } from 'common/calculate'
+import type { MultiContract } from 'common/contract'
 import { mergeAnswerUpdate, withNewerResolution, withWholeResolution } from './answer-resolution'
 
 describe('withWholeResolution', () => {
@@ -77,6 +79,25 @@ describe('mergeAnswerUpdate', () => {
     const { resolutionRevision: _, ...resolved } = held
     const edit = withWholeResolution({ ...resolved, text: 'Rain, edited', resolutionRevision: 1 })
     expect(mergeAnswerUpdate(reopened, edit)).toEqual({ ...reopened, text: 'Rain, edited' })
+  })
+
+  // An edit read the answer at 50%. A trade took it to 70%, and it was
+  // resolved and reopened, before the edit's row arrived.
+  it('keeps the price with the pools and p it is computed from', () => {
+    const traded = { ...reopened, poolYes: 30, poolNo: 70, p: 0.5, prob: 0.7 }
+    const row = withWholeResolution({
+      ...traded,
+      poolYes: 100,
+      poolNo: 100,
+      prob: 0.5,
+      text: 'Rain, edited',
+      resolutionRevision: 0,
+    })
+    const merged = mergeAnswerUpdate(traded, row)
+    expect(merged).toEqual({ ...traded, text: 'Rain, edited' })
+    // The answer's row and the Member's position value it alike.
+    const market = { answers: [merged] } as MultiContract
+    expect(getAnswerProbability(market, 'a1')).toBeCloseTo(merged.prob)
   })
 
   it('clears the resolution an update at a newer revision clears', () => {

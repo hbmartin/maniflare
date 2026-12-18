@@ -100,8 +100,10 @@ export const updateAnswer = async (
 ) => {
   const row = await update(pg, 'answers', 'id', partialAnswerToRow({ ...data, id: answerId }))
   const answer = convertAnswer(row)
+  // What changed, not the row: the row as read can be older than a trade or
+  // resolution a page has heard since, as an edit runs alongside them.
   if (options?.broadcast !== false) {
-    broadcastUpdatedAnswers(answer.contractId, [answer])
+    broadcastUpdatedAnswers(answer.contractId, [{ ...data, id: answerId }])
   }
   return answer
 }
