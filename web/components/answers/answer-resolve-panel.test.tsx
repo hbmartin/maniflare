@@ -266,6 +266,68 @@ test('unlocks the pick of an answer reopened elsewhere', async () => {
   expect(yesButtons(panel.host)).toHaveLength(2)
 })
 
+// The market shows a1 resolved by its request, then another tab reopens it,
+// all before the response arrives.
+test('leaves an answer to reach again when it reopens while its request is out', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  panel.render(market(['a1']))
+  panel.render(market())
+  await act(async () => requests[0].reply())
+  await act(async () => requests[1].reply())
+
+  expect(panel.host.textContent).not.toContain('processed successfully')
+  click(button(panel.host, 'Continue resolving'))
+  expect(requests.map((r) => r.answerId)).toEqual(['a1', 'a2', 'a1'])
+})
+
+test('leaves it to reach again when a refusal arrives after it reopened', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  panel.render(market({ a1: { resolution: 'NO' } }))
+  panel.render(market())
+  const recorded = answer('a1', 0, { resolution: 'NO' })
+  await act(async () => requests[0].fail(alreadyResolvedAnswerError(recorded)))
+  await act(async () => requests[1].reply())
+
+  expect(panel.host.textContent).not.toContain('Resolved NO elsewhere')
+  click(button(panel.host, 'Continue resolving'))
+  expect(requests.map((r) => r.answerId)).toEqual(['a1', 'a2', 'a1'])
+  await act(async () => requests[2].reply())
+  panel.close()
+  expect(toasts).toEqual([])
+})
+
+test('reports on closing against the picks submitted, not a later edit', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  await act(async () => requests[0].reply())
+  await act(async () => requests[1].fail(new APIError(500, 'boom')))
+  // Back, and a2 changed to NO, never sent.
+  click(button(panel.host, 'Back'))
+  click(button(panel.host, 'NO'))
+  // Another tab resolves a2 YES, as submitted, which resolves the market.
+  panel.render(market({ a1: {}, a2: { resolution: 'YES' } }))
+  panel.close()
+  expect(toasts).toEqual([])
+})
+
+test('drops a conflict once the market shows the answer resolved as picked', async () => {
+  const panel = pickBoth()
+  submit(panel.host)
+  const recorded = answer('a1', 0, { resolution: 'NO' })
+  await act(async () => requests[0].fail(alreadyResolvedAnswerError(recorded)))
+  panel.render(market({ a1: { resolution: 'NO' } }))
+  // Unresolved and resolved YES elsewhere, shown in one update.
+  panel.render(market({ a1: { resolution: 'YES', resolutionTime: 2 } }))
+  await act(async () => requests[1].reply())
+
+  expect(panel.host.textContent).not.toContain('Resolved NO elsewhere')
+  expect(panel.host.textContent).toContain('Already resolved')
+  panel.close()
+  expect(toasts).toEqual([])
+})
+
 test('compares a partial resolution’s percentage too', async () => {
   const panel = open(market())
   // PARTIAL % starts at the answer's chance, 50%.
