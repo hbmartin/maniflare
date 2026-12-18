@@ -263,10 +263,16 @@ describeSqlite('the Leaderboard over a period', () => {
 describeSqlite('the Leaderboard for a large Club', () => {
   // Each Member's figures were once looked up by rebuilding a map of every
   // Member, once per Member. The bound is loose on purpose: it catches a
-  // return to that, not a slow machine.
-  it('ranks 3,000 Members quickly', async () => {
+  // return to that, not a slow machine. A third never bet, so Total gain
+  // replays their ledgers (the review of #188): most have a few entries, and
+  // ten run markets, each with 2,000 entries and 50 paid answers. On D1 this
+  // fixture read about 180,000 rows for a month's Total gain, 62,000 of them
+  // replaying ledgers, and 118,000 for Betting profit.
+  it('ranks 3,000 Members quickly, with the ledgers of those who never bet', async () => {
     const t = testDatabase()
     const ids = Array.from({ length: 3000 }, (_, i) => `m${i}`)
+    const neverBet = ids.slice(0, 1000)
+    const creators = neverBet.slice(0, 10)
     t.insert(
       'users',
       ids.map((id, i) => ({
@@ -278,9 +284,24 @@ describeSqlite('the Leaderboard for a large Club', () => {
         total_deposits: 1000,
       }))
     )
-    t.insert(
-      'txns',
-      ids.map((id) => ({
+    // Spread over October to December, two credits for each debit.
+    const ledger = (id: string, count: number, category: string) =>
+      Array.from({ length: count }, (_, i) => {
+        const credit = i % 3 !== 2
+        return {
+          id: `t-${id}-${category}-${i}`,
+          created_time: october + Math.floor(((i + 1) * (now - october)) / (count + 2)),
+          from_id: credit ? 'BANK' : id,
+          from_type: credit ? 'BANK' : 'USER',
+          to_id: credit ? id : 'BANK',
+          to_type: credit ? 'USER' : 'BANK',
+          amount: 5,
+          category,
+          data: '{}',
+        }
+      })
+    t.insert('txns', [
+      ...ids.map((id) => ({
         id: `t-${id}`,
         created_time: october,
         from_id: 'BANK',
@@ -290,11 +311,37 @@ describeSqlite('the Leaderboard for a large Club', () => {
         amount: 1000,
         category: 'SIGNUP_BONUS',
         data: '{}',
+      })),
+      ...neverBet.flatMap((id) => ledger(id, 10, 'QUEST_REWARD')),
+      ...creators.flatMap((id) => ledger(id, 2000, 'UNIQUE_BETTOR_BONUS')),
+    ])
+    t.insert(
+      'contracts',
+      creators.map((id) => ({
+        id: `c-${id}`,
+        data: JSON.stringify({ id: `c-${id}`, createdTime: october }),
       }))
     )
     t.insert(
+      'contract_liquidity',
+      creators.flatMap((id) =>
+        Array.from({ length: 50 }, (_, a) => ({
+          contract_id: `c-${id}`,
+          liquidity_id: `l-${id}-${a}`,
+          data: JSON.stringify({
+            userId: id,
+            createdTime: october + (a + 1) * DAY,
+            isAnte: true,
+            answerId: `a${a}`,
+            amount: 10,
+          }),
+        }))
+      )
+    )
+    const bettors = ids.slice(1000)
+    t.insert(
       'contract_bets',
-      ids.map((id) => ({
+      bettors.map((id) => ({
         contract_id: 'c1',
         created_time: Date.parse('2026-11-01T00:00:00Z'),
         data: JSON.stringify({ userId: id, contractId: 'c1', amount: 10 }),
@@ -302,7 +349,7 @@ describeSqlite('the Leaderboard for a large Club', () => {
     )
     t.insert(
       'user_portfolio_history',
-      ids.map((id, i) => ({
+      bettors.map((id, i) => ({
         user_id: id,
         ts: Date.parse('2026-11-20T00:00:00Z'),
         balance: 1000 + (i % 7),
@@ -314,10 +361,12 @@ describeSqlite('the Leaderboard for a large Club', () => {
     const start = performance.now()
     const profit = await rankClubMembers(t.db, { kind: 'profit', since, now })
     const totalGain = await rankClubMembers(t.db, { kind: 'total-gain', since, now })
+    const allTime = await rankClubMembers(t.db, { kind: 'total-gain', since: null, now })
     const elapsed = performance.now() - start
 
     expect(profit.entries).toHaveLength(3000)
     expect(totalGain.entries.every((e) => e.rank !== null)).toBe(true)
+    expect(allTime.entries.every((e) => e.rank !== null)).toBe(true)
     expect(elapsed).toBeLessThan(5000)
   })
 })
