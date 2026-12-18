@@ -1,4 +1,4 @@
-import { keyBy } from 'lodash'
+import { keyBy, sortBy } from 'lodash'
 
 import type { Answer } from 'common/answer'
 import { withNewerResolution } from 'common/api/answer-resolution'
@@ -6,9 +6,10 @@ import type { Contract } from 'common/contract'
 
 /**
  * A market read whole again, as when a page's live connection catches up on
- * what it missed. The read stands, except for what the page heard since at
- * a newer revision: its Topics, and an answer's resolution, with the price
- * and pending subsidy that resolution wrote (withNewerResolution).
+ * what it missed. The read stands, except for what the page heard while it
+ * was out: its Topics or an answer's resolution at a newer revision, with
+ * the price and pending subsidy that resolution wrote (withNewerResolution),
+ * and an answer added too late for it.
  */
 export function reconcileContractRead<C extends Pick<Contract, 'id'>>(held: C, read: C): C {
   const heard = held as Partial<Contract>
@@ -21,10 +22,19 @@ export function reconcileContractRead<C extends Pick<Contract, 'id'>>(held: C, r
     }
   if (!('answers' in read && 'answers' in held)) return reconciled
   const heldAnswers = keyBy(held.answers as Answer[], 'id')
+  const readAnswers = read.answers as Answer[]
+  const readIds = new Set(readAnswers.map((answer) => answer.id))
+  // Answers aren't deleted: one the page holds that the read lacks was added
+  // after it, and heard of while it was out.
+  const added = (held.answers as Answer[]).filter((answer) => !readIds.has(answer.id))
   return {
     ...reconciled,
-    answers: (read.answers as Answer[]).map((answer) =>
-      withNewerResolution(answer, heldAnswers[answer.id])
+    answers: sortBy(
+      [
+        ...readAnswers.map((answer) => withNewerResolution(answer, heldAnswers[answer.id])),
+        ...added,
+      ],
+      'index'
     ),
   }
 }
