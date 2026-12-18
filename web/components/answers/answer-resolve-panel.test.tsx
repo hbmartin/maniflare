@@ -360,6 +360,24 @@ test('holds the review while a percentage typed isn’t one', async () => {
   expect(requests.map((r) => [r.answerId, r.probabilityInt])).toEqual([['a1', 10]])
 })
 
+test('lets the rest go once an answer with no percentage is resolved elsewhere', async () => {
+  const panel = open(market())
+  click(button(panel.host, 'PARTIAL %', 0))
+  const percentInput = panel.host.querySelector<HTMLInputElement>(
+    'input[aria-label="Resolution percentage for Answer a1"]'
+  )!
+  type(percentInput, '101')
+  click(button(panel.host, 'YES', 1))
+  expect(button(panel.host, 'Review & submit').disabled).toBe(true)
+
+  // Another tab resolves a1: its row can no longer be edited.
+  panel.render(market({ a1: { resolution: 'NO' } }))
+  expect(button(panel.host, 'Review & submit').disabled).toBe(false)
+  submit(panel.host)
+  await act(async () => {})
+  expect(requests.map((r) => r.answerId)).toEqual(['a2'])
+})
+
 test('keeps a percentage typed through a search that hides its answer', () => {
   const panel = open(market())
   click(button(panel.host, 'PARTIAL %', 0))

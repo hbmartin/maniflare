@@ -533,9 +533,15 @@ export const IndependentAnswersResolvePanel = (props: {
   }
 
   const selectedCount = Object.keys(selectedResolutions).length
-  // A partial resolution with no percentage, or one typed that isn't one
+  // A partial resolution still to send with no percentage, or one typed
+  // that isn't one. An answer resolved meanwhile, here or elsewhere, isn't
+  // sent, and its row can't be edited, so it holds nothing up.
   const missingPercent = Object.entries(selectedResolutions).some(
-    ([answerId, outcome]) => outcome === 'MKT' && percentOf(answerId) == null
+    ([answerId, outcome]) =>
+      outcome === 'MKT' &&
+      percentOf(answerId) == null &&
+      !reached(answerId) &&
+      !answers.find((a) => a.id === answerId)?.resolution
   )
 
   // The recorded outcome, if it isn't what the Member picked.
