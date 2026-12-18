@@ -4,7 +4,7 @@ import { escape } from 'lodash'
 import { signInPathForPage } from 'common/auth/auth-pages'
 import { contractPath } from 'common/contract'
 import { getMarketBanner, UPLOAD_IMAGE_EXTENSIONS } from 'common/market-banner'
-import { matchMarketUrl } from 'common/util/market-url'
+import type { MarketUrl } from 'common/util/market-url'
 import type { Env } from 'shared/runtime/env'
 import type { AppEnv } from './auth'
 
@@ -25,11 +25,9 @@ const previewHeaders = {
 const isUploadedImage = (contentType: string | undefined): contentType is string =>
   !!contentType && Object.prototype.hasOwnProperty.call(UPLOAD_IMAGE_EXTENSIONS, contentType)
 
-/** A social card at the ordinary Market URL, before rendering the member page. */
-export async function marketLinkPreview(request: Request, env: Env) {
-  const match = matchMarketUrl(request.url)
-  if (!match) return
-  const { origin, slug, username: creatorUsername } = match
+/** The signed-out page and social card at the ordinary Market URL. */
+export async function marketLinkPreview(request: Request, env: Env, marketUrl: MarketUrl) {
+  const { origin, slug, username: creatorUsername } = marketUrl
   const market = await env.DB.prepare(
     `select id, question, data ->> 'coverImageUrl' as coverImageUrl
      from contracts where slug = ? and data ->> 'creatorUsername' = ?
@@ -54,6 +52,7 @@ export async function marketLinkPreview(request: Request, env: Env) {
 <html lang="en" prefix="og: https://ogp.me/ns#">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${title}</title>
   <meta property="og:title" content="${title}">
   <meta property="og:description" content="${description}">
@@ -62,15 +61,31 @@ export async function marketLinkPreview(request: Request, env: Env) {
   <meta property="og:image" content="${image}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="${image}">
+  <style>
+    html { color-scheme: light dark; }
+    body { margin: 0; font: 1rem/1.5 system-ui, sans-serif; }
+    main { max-width: 42rem; margin: clamp(2rem, 8vh, 5rem) auto; padding: 0 1.25rem; }
+    h1 { font-size: clamp(1.6rem, 5vw, 2.5rem); line-height: 1.15; overflow-wrap: anywhere; }
+    img { display: block; max-width: 100%; max-height: min(48vh, 24rem); border-radius: 0.75rem; }
+    a { display: inline-block; margin-top: 1.5rem; padding: 0.75rem 1.25rem; border-radius: 0.5rem; background: LinkText; color: Canvas; font-weight: 600; }
+  </style>
 </head>
-<body><a href="${signIn}">Sign in to view this Market</a></body>
+<body>
+  <main>
+    <h1>${title}</h1>
+    <img src="${image}" alt="">
+    <a href="${signIn}">Sign in to view this market</a>
+  </main>
+</body>
 </html>`
   return new Response(request.method === 'HEAD' ? null : html, {
     headers: {
       ...previewHeaders,
       'Content-Type': 'text/html; charset=utf-8',
-      'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
-      Vary: 'Cookie, Sec-Fetch-Mode, User-Agent',
+      'Content-Security-Policy':
+        "default-src 'none'; img-src 'self' https:; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+      'Referrer-Policy': 'no-referrer',
+      Vary: 'Cookie',
     },
   })
 }

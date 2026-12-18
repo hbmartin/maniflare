@@ -58,7 +58,7 @@ test('market links preview their banner and open through sign-in', async ({
 
     const preview = await page.request.get(market.path, {
       headers: {
-        'user-agent': 'facebookexternalhit/1.1',
+        'user-agent': 'ExamplePreviewFetcher/1.0',
         'sec-fetch-dest': 'document',
         'sec-fetch-mode': 'navigate',
       },
@@ -71,8 +71,19 @@ test('market links preview their banner and open through sign-in', async ({
     expect(await image.body()).toEqual(bytes)
     expect((await page.request.get(coverImageUrl)).status()).toBe(401)
 
-    await page.goto(market.path)
-    await expect(page).toHaveURL(/\/sign-in\?next=/)
+    const destination = market.path + '?tab=bets'
+    const browserPreview = await page.goto(destination)
+    expect(browserPreview?.status()).toBe(200)
+    await expect(page).toHaveURL(destination)
+    await expect(page.getByRole('heading', { name: question })).toBeVisible()
+    const banner = page.locator('main img')
+    await expect(banner).toHaveAttribute('src', imageUrl)
+    await expect(banner).toHaveJSProperty('naturalWidth', 1)
+    await expect(page.getByText(rules)).toHaveCount(0)
+    await page.getByRole('link', { name: 'Sign in to view this market' }).click()
+    await expect(page).toHaveURL(
+      (url) => url.pathname === '/sign-in' && url.searchParams.get('next') === destination
+    )
     await author.goto(market.path)
     await expect(author.locator('meta[property="og:image"]')).toHaveAttribute('content', imageUrl)
   } finally {
