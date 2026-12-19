@@ -275,6 +275,34 @@ describe('markets', () => {
       const otherMember = await json(await apiCall(alice, 'market-row-snapshots', { ids }))
       expect(otherMember.heldIds).toEqual(['bin'])
     })
+
+    // Lists hold the stored copy of a market's answers, which can be older
+    // than the market's revision: only reads of the answers' table say which
+    // revision the answers were read at.
+    it("says the revision a market's answers were read at only where they come from their table", async () => {
+      await env.DB.prepare(
+        `update contracts set revision = 4,
+          data = json_set(data, '$.answersRevision', 1) where id = 'multi'`
+      ).run()
+      const [byIds] = await json<Contract[]>(
+        await apiCall(bob, 'markets-by-ids', { ids: ['multi'] })
+      )
+      const { rows } = await json(await apiCall(bob, 'market-row-snapshots', { ids: ['multi'] }))
+      const page = await json<Contract>(await apiCall(bob, 'get-contract', { contractId: 'multi' }))
+      for (const read of [byIds, rows[0], page])
+        expect(read).toMatchObject({ id: 'multi', revision: 4, answersRevision: 4 })
+
+      const listed = await json<Contract[]>(
+        await apiCall(bob, 'search-markets-full', { sort: 'newest', filter: 'all', limit: 1000 })
+      )
+      const fromList = listed.find((market) => market.id === 'multi')
+      expect(fromList).toMatchObject({ revision: 4 })
+      expect(fromList).not.toHaveProperty('answersRevision')
+      const [binary] = await json<Contract[]>(
+        await apiCall(bob, 'markets-by-ids', { ids: ['bin'] })
+      )
+      expect(binary).not.toHaveProperty('answersRevision')
+    })
   })
 
   describe('bets and positions', () => {

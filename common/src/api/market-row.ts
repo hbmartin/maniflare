@@ -31,8 +31,10 @@ const rowFields = [
   'isLogScale',
   'bountyLeft',
   'groupSlugsRevision',
-  // What a row read holds of the market's writes (Contract.revision).
+  // What a row read holds of the market's writes (Contract.revision), and
+  // of its answers' (Contract.answersRevision).
   'revision',
+  'answersRevision',
 ] as const
 
 type RowFields<T> = T extends Contract

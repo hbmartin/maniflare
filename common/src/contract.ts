@@ -90,6 +90,14 @@ export type Contract<T extends AnyContractType = AnyContractType> = {
    * drops a broadcast at or below the revision of the read it holds.
    */
   revision?: number
+  /**
+   * The market revision its answers were read at: set only by a read that
+   * loads them from their table in the same batch as the market. A market
+   * from a list holds the stored copy of its answers, which can be older than
+   * its revision, so it has none. A page drops an answer's broadcast at or
+   * below it. Never stored.
+   */
+  answersRevision?: number
   /** @deprecated - not deprecated, only updated in native column though*/
   popularityScore: number
   /** @deprecated - not deprecated, only updated in native column though*/

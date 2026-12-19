@@ -709,6 +709,38 @@ test('keeps an answer reopened during a snapshot that was read before it', async
   }
 })
 
+// Search pairs a market's revision with the stored copy of its answers,
+// which can be older: the row takes an answer's broadcast at that revision,
+// until a snapshot reads the answers from their table.
+test("applies an answer's broadcast to a search row until a snapshot reads its answers", async () => {
+  const initial = { ...multi('m3', [0.5]), revision: 5 } as CPMMMultiContract
+  const socket = mockSocket()
+  const { deliver } = mockSnapshots()
+  const row = renderRow([initial], 'answers-revision', (market) =>
+    (market as CPMMMultiContract).answers.map((answer) => answer.prob).join(',')
+  )
+  const answerAt = (prob: number, revision: number) => ({
+    type: 'broadcast' as const,
+    topic: 'contract/m3/updated-answers',
+    data: { answers: [{ id: 'a0', prob }], revision },
+  })
+
+  try {
+    await row.mount()
+    await act(async () => socket.broadcast?.(answerAt(0.7, 5)))
+    expect(row.container.textContent).toBe('0.7 false')
+    await act(async () => socket.acknowledge?.())
+    await act(async () =>
+      deliver([{ ...initial, answers: answers([0.8]), answersRevision: 6, revision: 6 }])
+    )
+    expect(row.container.textContent).toBe('0.8 false')
+    await act(async () => socket.broadcast?.(answerAt(0.75, 6)))
+    expect(row.container.textContent).toBe('0.8 false')
+  } finally {
+    await row.unmount()
+  }
+})
+
 test('shows a resolution whose time is earlier than the search result', async () => {
   // Edited after it closed, then resolved: resolution sets the time back to the close.
   const initial = { ...binary('m3'), isResolved: false, lastUpdatedTime: 10 }

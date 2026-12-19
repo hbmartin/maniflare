@@ -118,6 +118,8 @@ export const convertContract = <T extends Contract>(
     viewCount: Number(c.view_count ?? 0),
     dailyScore: c.daily_score ?? undefined,
     revision: c.revision ?? undefined,
+    // Only a read of the answers' table sets it (shared/supabase/contracts).
+    answersRevision: undefined,
   } as T)
 
 export const convertTxn = (row: Row<'txns'>): Txn =>
