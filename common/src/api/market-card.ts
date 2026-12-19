@@ -61,8 +61,11 @@ export function cardMarket(market: Contract, matches?: Answer[]): CardMarket {
 }
 
 function cardValue(market: Contract, matches?: Answer[]): CardValue {
+  // A legacy search result can arrive without its embedded answers. Keep
+  // the kind label until a table-backed read supplies the choices.
   if (
     isMultiCpmm(market) &&
+    market.answers &&
     (matches?.length || (!market.isResolved && market.outcomeType === 'MULTIPLE_CHOICE'))
   ) {
     const matched = !!matches?.length
@@ -94,7 +97,7 @@ function cardValue(market: Contract, matches?: Answer[]): CardValue {
   if (market.outcomeType === 'BOUNTIED_QUESTION')
     return label(formatMoney(market.bountyLeft) + ' left')
   if (market.outcomeType === 'POLL') return label('Poll')
-  if (market.isResolved && 'answers' in market) {
+  if (market.isResolved && 'answers' in market && market.answers) {
     const winner = market.answers.find((a) => a.id === market.resolution)
     if (winner) return label(winner.isOther ? 'Other' : winner.text)
     const several = severalAnswersText(market, 2)
