@@ -26,9 +26,15 @@ export const uploadPublicImage = async (
 }
 
 // The compressor loads only for an image that needs it: the pages that can
-// upload (a market, a comment, a profile) don't download it otherwise.
+// upload (a market, a comment, a profile) don't download it otherwise. If it
+// can't load, as when a deploy since the page loaded took the old build's
+// files away, the image goes as it is: the server takes up to 20 MB too.
 const compress = async (file: File) => {
-  const { default: Compressor } = await import('compressorjs')
+  const Compressor = await import('compressorjs').then(
+    (module) => module.default,
+    () => undefined
+  )
+  if (!Compressor) return file
   return await new Promise<File>((resolve, reject) => {
     new Compressor(file, {
       quality: 0.6,

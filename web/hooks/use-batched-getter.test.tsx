@@ -514,3 +514,30 @@ test("doesn't let a read that found nothing clear a market a read asked for afte
     await batch()
   }
 })
+
+// The other order: the read asked for last lands after the one asked for
+// first, older than it, and isn't taken. It still found the market, so the
+// read asked for between them, finding nothing, can't clear it.
+test("doesn't let a read that found nothing clear a market a later read found older", async () => {
+  const id = 'three-reads-older-last'
+  const { replies, hook, Reads } = readsOfMarket(id, undefined, byRevision)
+  const root = createRoot(document.createElement('div'))
+  try {
+    act(() => root.render(<Reads at={0} />))
+    await batch()
+    for (let refresh = 0; refresh < 2; refresh++) {
+      act(() => hook.current![3]())
+      await batch()
+    }
+    assert.equal(replies.length, 3)
+    const [first, second, third] = replies
+    await act(async () => first.resolve([{ id, count: 5, revision: 5 } as Market]))
+    await act(async () => third.resolve([{ id, count: 4, revision: 4 } as Market]))
+    assert.deepEqual(hook.current![0], { id, count: 5, revision: 5 })
+    await act(async () => second.resolve([]))
+    assert.deepEqual(hook.current![0], { id, count: 5, revision: 5 })
+  } finally {
+    act(() => root.unmount())
+    await batch()
+  }
+})

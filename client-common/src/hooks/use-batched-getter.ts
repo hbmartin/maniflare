@@ -110,10 +110,10 @@ export type BatchedGetterOptions<T> = {
    * stays eligible, as reads can reach the server in another order than they
    * were asked for: a read applies unless it is older than what the hook
    * holds, or as old and asked for before the read that brought it. A read
-   * that finds nothing applies only if it was asked for after every read
-   * applied, and drops the reads asked for before it. The cache that hooks of
-   * the same key share keeps the newest. Without it, only the latest read
-   * applies.
+   * that finds nothing applies only if it was asked for after every read that
+   * found a value, applied or not, and drops the reads asked for before it.
+   * The cache that hooks of the same key share keeps the newest. Without it,
+   * only the latest read applies.
    */
   isOlder?: (read: T, held: T) => boolean
 }
@@ -151,7 +151,7 @@ export const useBatchedGetter = <T>(
   const latestRead = useRef(0)
   // With isOlder: what the hook holds, kept in step at each commit and as a
   // read applies; which read of this key brought it, and the last asked for
-  // of those applied (0: none yet).
+  // of the reads that landed with a value, applied or not (0: none yet).
   const held = useRef(state)
   useSafeLayoutEffect(() => {
     held.current = state
@@ -213,9 +213,11 @@ export const useBatchedGetter = <T>(
       if (isOlder) {
         const { held: heldRead, last } =
           applied.current.generation === requestGeneration ? applied.current : { held: 0, last: 0 }
+        // Asked for after every read that found it, and so the latest word.
+        const latest = Math.max(last, thisRead)
         if (data == null) {
-          // Gone, unless a read asked for after this one found it, whichever
-          // read's value the hook holds now. The reads asked for before it
+          // Gone, unless a read asked for after this one found it, whether
+          // or not the hook took its value. The reads asked for before it
           // would bring it back.
           if (thisRead < last) return
           withdrawReads((read) => read < thisRead)
@@ -224,13 +226,14 @@ export const useBatchedGetter = <T>(
           const older =
             current != null &&
             (isOlder(data, current) || (!isOlder(current, data) && thisRead < heldRead))
-          if (older) return
+          if (older) {
+            // Found, if older than what the hook holds: no read asked for
+            // before it that finds nothing can clear the market.
+            applied.current = { generation: requestGeneration, held: heldRead, last: latest }
+            return
+          }
         }
-        applied.current = {
-          generation: requestGeneration,
-          held: thisRead,
-          last: Math.max(last, thisRead),
-        }
+        applied.current = { generation: requestGeneration, held: thisRead, last: latest }
       }
       const settled = window && data != null ? window.settle(data) : data
       held.current = settled

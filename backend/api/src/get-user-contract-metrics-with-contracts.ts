@@ -1,4 +1,5 @@
-import { convertContract } from 'common/db/convert'
+import { convertContract, withTableAnswers } from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import { calculateUpdatedMetricsForContracts } from 'common/calculate-metrics'
 import { MarketContract } from 'common/contract'
 import { ContractMetric, isSummary } from 'common/contract-metric'
@@ -35,25 +36,33 @@ export const getUserContractMetricsWithContracts: APIHandler<
     (r: { contract_id: string }) => r.contract_id
   )
   if (ranked.length === 0) return { metricsByContract: {}, contracts: [] }
-  const [contractRows, metricRows] = await Promise.all([
-    pg.map(
-      `select ${prefixedContractColumnsToSelect} from contracts c
-       where c.id in ($1:list)`,
-      [ranked],
-      (r) => convertContract<MarketContract>(r)
+  // The markets, their answers and the positions in one batch, as of one
+  // moment: the prices that value a position are those its shares were
+  // bought at or after, and a multiple-choice market's answers, with their
+  // resolutions, come from their table, not the copy kept for lists, which
+  // can be older than both.
+  const [contractRows, answerRows, metricRows] = (await pg.multi(
+    `select ${prefixedContractColumnsToSelect} from contracts c
+     where c.id in ($2:list);
+     select * from answers where contract_id in ($2:list);
+     SELECT ucm.data FROM user_contract_metrics ucm
+     JOIN contracts c ON c.id = ucm.contract_id
+     WHERE ucm.user_id = $1
+       AND ucm.contract_id in ($2:list)
+       AND ${metricFilterSQL}`,
+    [userId, ranked]
+  )) as [Row<'contracts'>[], Row<'answers'>[], { data: ContractMetric }[]]
+  const contractsById = keyBy(
+    withTableAnswers(
+      contractRows.map((r) => convertContract<MarketContract>(r)),
+      answerRows
     ),
-    pg.map(
-      `SELECT ucm.data FROM user_contract_metrics ucm
-       JOIN contracts c ON c.id = ucm.contract_id
-       WHERE ucm.user_id = $1
-         AND ucm.contract_id in ($2:list)
-         AND ${metricFilterSQL}`,
-      [userId, ranked],
-      (r: { data: ContractMetric }) => r.data
-    ),
-  ])
-  const contractsById = keyBy(contractRows, 'id')
-  const metricsById = groupBy(metricRows, (m) => m.contractId)
+    'id'
+  )
+  const metricsById = groupBy(
+    metricRows.map((r) => r.data),
+    (m) => m.contractId
+  )
   const results = ranked
     .filter((id) => contractsById[id])
     .map((id) => ({

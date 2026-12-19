@@ -149,6 +149,16 @@ export const answers = sqliteTable(
   (t) => [index('answer_contract_id').on(t.contractId)]
 )
 
+// Markets whose answers changed since denormalize-answers last copied them
+// onto the market for lists. Triggers on answers keep it
+// (migrations/0032_answers_copy_queue.sql), so every write counts, whoever
+// makes it and whether or not it advances the market revision. `writes`
+// counts them: the job takes a market off only if none came after its read.
+export const answersCopyQueue = sqliteTable('answers_copy_queue', {
+  contractId: text('contract_id').primaryKey(),
+  writes: integer('writes').notNull().default(1),
+})
+
 export const contractEdits = sqliteTable(
   'contract_edits',
   {

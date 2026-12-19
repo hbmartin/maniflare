@@ -111,18 +111,24 @@ export const EditProfile = (props: { user: User }) => {
     }
 
     setAvatarLoading(true)
-    await toast.promise(
-      uploadPublicImage(user.username, file).then(async (url) => {
-        await updateUser({ avatarUrl: url })
-        setAvatarUrl(url)
-      }),
-      {
-        loading: 'Updating profile picture...',
-        success: 'Profile picture updated successfully',
-        error: 'Failed to update profile picture',
-      }
-    )
-    setAvatarLoading(false)
+    try {
+      await toast.promise(
+        uploadPublicImage(user.username, file).then(async (url) => {
+          await updateUser({ avatarUrl: url })
+          setAvatarUrl(url)
+        }),
+        {
+          loading: 'Updating profile picture...',
+          success: 'Profile picture updated successfully',
+          error: 'Failed to update profile picture',
+        }
+      )
+    } catch (e) {
+      // The toast says so. The picker comes back, to try again.
+      console.error(e)
+    } finally {
+      setAvatarLoading(false)
+    }
   }
 
   const removeAvatar = async () => {

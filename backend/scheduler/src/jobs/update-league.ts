@@ -1,7 +1,7 @@
 import type { Row } from 'common/db/types'
-import { convertContract } from 'common/db/convert'
+import { convertContract, withTableAnswers } from 'common/db/convert'
 import { Bet } from 'common/bet'
-import { Contract } from 'common/contract'
+import { Contract, MULTI_CPMM_MECHANISMS_SQL } from 'common/contract'
 import { addLeagueProfitForContract, isLeagueScorableContract } from 'common/leagues'
 import { chunk, groupBy, sum, zipObject } from 'lodash'
 import { DAY_MS } from 'common/util/time'
@@ -40,12 +40,7 @@ export async function updateLeague(manualSeason?: number, tx?: SupabaseDirectCli
   // do not advance contracts.last_bet_time. EXISTS can use the existing
   // (contract_id, created_time) index and stop at the first season bet.
   log('Loading users and contracts...')
-  const results = await pg.multi(
-    `select users.id from users
-    join leagues on leagues.user_id = users.id
-    where leagues.season = $1;
-    select ${contractColumnsToSelectWithPrefix('contracts')}
-    from contracts
+  const seasonContracts = `from contracts
     where exists (
       select 1 from contract_bets cb
       where cb.contract_id = contracts.id
@@ -53,12 +48,28 @@ export async function updateLeague(manualSeason?: number, tx?: SupabaseDirectCli
         and cb.created_time < $3
     )
       and contracts.visibility = 'public'
-      and coalesce(contracts.data ->> '$.isRanked', 1) = 1;`,
+      and coalesce(contracts.data ->> '$.isRanked', 1) = 1`
+  // Multiple-choice markets' answers come from their table, read with the
+  // markets: the copy a market keeps for lists (data.answers) can be older
+  // than the trades scored against it.
+  const results = await pg.multi(
+    `select users.id from users
+    join leagues on leagues.user_id = users.id
+    where leagues.season = $1;
+    select ${contractColumnsToSelectWithPrefix('contracts')}
+    ${seasonContracts};
+    select * from answers where contract_id in (
+      select contracts.id ${seasonContracts}
+        and contracts.mechanism in ${MULTI_CPMM_MECHANISMS_SQL}
+    );`,
     [season, seasonStart, seasonEnd]
   )
 
   const userIds = results[0].map((r: any) => r.id as string)
-  const contracts = results[1].map(convertContract)
+  const contracts = withTableAnswers(
+    results[1].map(convertContract),
+    results[2] as Row<'answers'>[]
+  )
   log(`Loaded ${userIds.length} user ids, ${contracts.length} contracts.`)
 
   log('Computing metric updates...')

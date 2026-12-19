@@ -81,4 +81,75 @@ describeSqlite('denormalizing answers', () => {
     await t.run(() => denormalizeAnswers())
     expect(copy()).toEqual([{ revision: 7, prob: 0.5 }])
   })
+
+  const queue = () => t.query(`select contract_id from answers_copy_queue`)
+  const copiedProb = () =>
+    t.query(`select json_extract(data, '$.answers[0].prob') as prob from contracts`)[0].prob
+
+  // An answer resolved or edited on a quiet market leaves its update time as
+  // it was, or sets it back to its close: the job copies what was written to
+  // its answers, whenever.
+  it('copies a market whose answers were written, however long ago, and then leaves it', async () => {
+    t.query(`update contracts set data = json_set(data, '$.lastUpdatedTime', 0)`)
+    await t.run(() => denormalizeAnswers())
+    expect(queue()).toEqual([])
+
+    t.query(`update answers set prob = 1, resolution = 'YES'`)
+    expect(queue()).toEqual([{ contract_id: 'market' }])
+    await t.run(() => denormalizeAnswers())
+    expect(copiedProb()).toBe(1)
+    expect(queue()).toEqual([])
+
+    // Nothing written since: the next run leaves the copy alone.
+    t.query(`update contracts set data = json_set(data, '$.answers[0].prob', 0.3)`)
+    await t.run(() => denormalizeAnswers())
+    expect(copiedProb()).toBe(0.3)
+  })
+
+  it('keeps a market queued when its answers are written after the job read them', async () => {
+    const db = t.db
+    const writeDuringRun = {
+      ...db,
+      map: db.map.bind(db),
+      runStatements: db.runStatements.bind(db),
+      multi: async (...args: Parameters<typeof db.multi>) => {
+        const read = await db.multi(...args)
+        await db.none(`update answers set prob = 0.8`)
+        return read
+      },
+    }
+    vi.mocked(createSupabaseDirectClient).mockReturnValue(writeDuringRun as typeof db)
+    await t.run(() => denormalizeAnswers())
+    // The copy of what it read, and the market still queued for the rest.
+    expect(copiedProb()).toBe(0.5)
+    expect(queue()).toEqual([{ contract_id: 'market' }])
+
+    vi.mocked(createSupabaseDirectClient).mockReturnValue(db)
+    await t.run(() => denormalizeAnswers())
+    expect(copiedProb()).toBe(0.8)
+    expect(queue()).toEqual([])
+  })
+
+  it('copies a market whose last answer was deleted', async () => {
+    await t.run(() => denormalizeAnswers())
+    t.query(`delete from answers`)
+    await t.run(() => denormalizeAnswers())
+    expect(t.query(`select data ->> '$.answers' as answers from contracts`)).toEqual([
+      { answers: '[]' },
+    ])
+    expect(queue()).toEqual([])
+  })
+
+  it('takes a market without a copy of answers off the queue, writing nothing', async () => {
+    t.insert('contracts', {
+      id: 'binary',
+      data: { id: 'binary', slug: 'binary', creatorId: 'creator', mechanism: 'cpmm-1' },
+    })
+    t.insert('answers', { id: 'B', contract_id: 'binary', index: 0, text: 'B' })
+    await t.run(() => denormalizeAnswers())
+    expect(queue()).toEqual([])
+    expect(
+      t.query(`select data ->> '$.answers' as answers from contracts where id = 'binary'`)
+    ).toEqual([{ answers: null }])
+  })
 })

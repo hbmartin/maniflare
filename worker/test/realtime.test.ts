@@ -421,6 +421,50 @@ describe('realtime', () => {
     await runJob()
     expect(await listed()).toEqual({ revision: 2, answersCopyRevision: 2, rain: await tableProb() })
     expect((await listed()).rain).toBeGreaterThan(opened.rain)
+
+    // An answer's resolution and an edit, and the job's next run more than a
+    // minute later, with the market's update time as it was before them.
+    const wind = await env.DB.prepare(
+      `select id from answers where contract_id = ? and "index" = 1`
+    )
+      .bind(market.id)
+      .first<{ id: string }>()
+      .then((row) => row!.id)
+    const updated = () =>
+      env.DB.prepare(`select data ->> '$.lastUpdatedTime' as time from contracts where id = ?`)
+        .bind(market.id)
+        .first<{ time: number }>()
+        .then((row) => row!.time)
+    const before = await updated()
+    await json(
+      await apiCall(ann, 'market/:contractId/resolve', {
+        contractId: market.id,
+        answerId: rain,
+        outcome: 'YES',
+      })
+    )
+    await json(
+      await apiCall(ann, 'edit-answer-cpmm', {
+        contractId: market.id,
+        answerId: wind,
+        text: 'Gales',
+      })
+    )
+    await env.DB.prepare(
+      `update contracts set data = json_set(data, '$.lastUpdatedTime', ?) where id = ?`
+    )
+      .bind(Math.min(before, Date.now() - 10 * 60_000), market.id)
+      .run()
+    await runJob()
+    const found = await json<CPMMMultiContract[]>(
+      await apiCall(bob, 'search-markets-full', { sort: 'newest', filter: 'all', limit: 1000 })
+    )
+    const copy = found.find((m) => m.id === market.id)!
+    expect(copy.answersCopyRevision).toBe(3)
+    expect(copy.answers.map((a) => [a.text, a.resolution ?? null])).toEqual([
+      ['Rain', 'YES'],
+      ['Gales', null],
+    ])
   })
 
   // An edit runs alongside trades and resolutions, so the row it reads back
