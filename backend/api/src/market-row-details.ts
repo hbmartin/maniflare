@@ -1,16 +1,17 @@
-import { groupBy, keyBy, sortBy } from 'lodash'
+import { groupBy, keyBy } from 'lodash'
 
 import type { MarketRowDetails, RowFace, RowPosition } from 'common/api/market-row'
 import {
   calculateProfitMetricsAtProbOrCancel,
   calculateUpdatedMetricsForContracts,
 } from 'common/calculate-metrics'
-import { type Contract, type CPMMMultiContract, isMultiCpmm } from 'common/contract'
+import { type Contract, isMultiCpmm } from 'common/contract'
 import { type ContractMetric, getMaxSharesOutcome, isSummary } from 'common/contract-metric'
-import { convertAnswer, convertContract, convertContractMetric } from 'common/db/convert'
+import { convertContract, convertContractMetric } from 'common/db/convert'
 import { DEFAULT_AVATAR_URL } from 'common/user'
 import { floatingEqual } from 'common/util/math'
 import type { SupabaseDirectClient } from 'shared/supabase/init'
+import { withTableAnswers } from 'shared/supabase/contracts'
 import { contractColumnsToSelect } from 'shared/utils'
 
 // A row shows at most this many of its latest bettors.
@@ -83,15 +84,7 @@ export async function readMarketRows(pg: SupabaseDirectClient, ids: string[], us
       [ids, userId]
     )
 
-  const contracts: Contract[] = contractRows.map(convertContract)
-  const answersByContract = groupBy(answerRows.map(convertAnswer), (a) => a.contractId)
-  for (const contract of contracts) {
-    if (isMultiCpmm(contract))
-      (contract as CPMMMultiContract).answers = sortBy(
-        answersByContract[contract.id] ?? [],
-        (a) => a.index
-      )
-  }
+  const contracts: Contract[] = withTableAnswers(contractRows.map(convertContract), answerRows)
   const metricsByContract = groupBy(
     metricRows.map(convertContractMetric),
     (m: ContractMetric) => m.contractId

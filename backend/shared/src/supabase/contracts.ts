@@ -7,11 +7,11 @@ import {
   isMultiCpmm,
   nativeContractColumnsArray,
 } from 'common/contract'
-import { camelCase, groupBy, mapValues, sortBy, uniq } from 'lodash'
+import { groupBy, mapValues, sortBy, uniq } from 'lodash'
 import { SupabaseDirectClient } from 'shared/supabase/init'
 import { contractColumnsToSelect, log } from 'shared/utils'
 import { broadcastUpdatedContract } from 'shared/websockets/helpers'
-import { DataUpdate, update, updateDataQuery } from './utils'
+import { DataUpdate, updateDataQuery } from './utils'
 import { as } from 'shared/db/format'
 // used for API to allow slug as param
 export const getContractIdFromSlug = async (pg: SupabaseDirectClient, slug?: string) => {
@@ -68,15 +68,29 @@ export const getContractsDirect = async (contractIds: string[], pg: SupabaseDire
             `,
     [ids]
   )
-  const contracts = results[0].map(convertContract)
+  return withTableAnswers(results[0].map(convertContract), results[1])
+}
+
+/**
+ * Gives each multiple-choice market its answers, read from their table in
+ * the same batch as the markets, and the revision they were read at
+ * (Contract.answersRevision): the market's own. A market's stored copy of
+ * its answers can be older than its revision, so only a read like this one
+ * sets it.
+ */
+export const withTableAnswers = <C extends Contract>(
+  contracts: C[],
+  answerRows: Row<'answers'>[]
+) => {
   // Group the answers in one pass. Filtering every answer once per contract
   // is O(contracts x answers), which froze an API worker for 12 minutes on
   // 2026-11-21 when a request passed it a whole account's markets.
-  const answersByContract = groupBy(results[1].map(convertAnswer), (a) => a.contractId)
+  const answersByContract = groupBy(answerRows.map(convertAnswer), (a) => a.contractId)
   for (const contract of contracts) {
     if (!isMultiCpmm(contract)) continue
     const multiContract = contract as CPMMMultiContract
     multiContract.answers = sortBy(answersByContract[contract.id] ?? [], (a) => a.index)
+    multiContract.answersRevision = contract.revision
   }
   return contracts
 }
@@ -156,24 +170,6 @@ export const updateContract = async (
   if (options?.broadcast !== false) {
     broadcastUpdatedContract(newContract.visibility, updatedValues, undefined)
   }
-  return newContract
-}
-
-export const updateContractNativeColumns = async (
-  pg: SupabaseDirectClient,
-  contractId: string,
-  updated: Partial<Row<'contracts'>>
-) => {
-  const fullUpdate = { ...updated, id: contractId }
-  const newContract = convertContract(await update(pg, 'contracts', 'id', fullUpdate))
-  log('updated contract native columns', updated)
-  const updatedValues = Object.fromEntries(
-    Object.keys(fullUpdate).map((k) => {
-      const camelKey = camelCase(k)
-      return [camelKey, newContract[camelKey as keyof Contract] ?? null]
-    })
-  ) as Partial<Contract> & { id: string }
-  broadcastUpdatedContract(newContract.visibility, updatedValues, undefined)
   return newContract
 }
 

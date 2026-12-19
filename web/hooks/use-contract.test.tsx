@@ -221,14 +221,23 @@ test('reads the market again a second after a read fails', async () => {
   act(() => root.unmount())
 })
 
-// A market read at a revision, under its own id: what one test leaves in the
-// cache that hooks of a key share can't reach another's.
+// A market read at a revision, with its answers from their table, under its
+// own id: what one test leaves in the cache that hooks of a key share can't
+// reach another's.
 const readAt = (
   id: string,
   revision: number,
   answers: Answer[],
   props: Partial<CPMMMultiContract> = {}
-) => ({ ...marketOf(answers), id, slug: id, revision, ...props }) as CPMMMultiContract
+) =>
+  ({
+    ...marketOf(answers),
+    id,
+    slug: id,
+    revision,
+    answersRevision: revision,
+    ...props,
+  }) as CPMMMultiContract
 const hearOn = (id: string, topic: string, data: Record<string, unknown>) =>
   act(() => subscriptions[0].handler({ topic: `contract/${id}${topic}`, data }))
 const mount = async (market: CPMMMultiContract) => {
@@ -345,5 +354,59 @@ test("keeps an answer's edit heard before a resolution of another answer", async
   hearOn(id, '', { contract: { id, lastUpdatedTime: 1 }, revision: 2 })
   expect(shown!.answers[0]).toMatchObject(resolution)
   expect(shown!.answers[1].text).toBe('Answer a2, edited')
+  act(() => root.unmount())
+})
+
+// A market from a list holds the stored copy of its answers, which can be
+// older than its revision: an answer's broadcast at that revision applies,
+// until a read that loaded the answers sets the revision they were read at.
+test("applies an answer's broadcast to a market from a list until a read of its answers", async () => {
+  const id = 'listed'
+  const listed = readAt(id, 5, [answerOf('a1', { prob: 0.5 })], { answersRevision: undefined })
+  const root = await mount(listed)
+  hearOn(id, '/updated-answers', { answers: [{ id: 'a1', prob: 0.7 }], revision: 5 })
+  expect(shown!.answers[0].prob).toBe(0.7)
+  await act(async () => reads[0]([readAt(id, 6, [answerOf('a1', { prob: 0.8 })])]))
+  hearOn(id, '/updated-answers', { answers: [{ id: 'a1', prob: 0.75 }], revision: 6 })
+  expect(shown!.answers[0].prob).toBe(0.8)
+  hearOn(id, '/updated-answers', { answers: [{ id: 'a1', prob: 0.85 }], revision: 7 })
+  expect(shown!.answers[0].prob).toBe(0.85)
+  act(() => root.unmount())
+})
+
+// A card in a list leaves its market, with the stored copy of its answers,
+// in the cache the market page reads first.
+test('starts a market page from its own read over a list copy cached at the same revision', async () => {
+  const id = 'cached-list'
+  const listed = readAt(id, 5, [answerOf('a1', { prob: 0.5 })], { answersRevision: undefined })
+  const card = await mount(listed)
+  hearOn(id, '', { contract: { id, volume: 10 } })
+  act(() => card.unmount())
+  const page = createRoot(document.createElement('div'))
+  act(() => page.render(<Shows market={readAt(id, 5, [answerOf('a1', { prob: 0.7 })])} />))
+  expect(shown!.answers[0].prob).toBe(0.7)
+  act(() => page.unmount())
+  await batch()
+})
+
+// An answer added while the page was connected, whose own broadcast was
+// lost: an update naming it reads the market again, once.
+test('reads the market again, once, when an update names an answer it lacks', async () => {
+  const id = 'unknown-answer'
+  const root = await mount(readAt(id, 1, [answerOf('a1')]))
+  await act(async () => reads[0]([readAt(id, 1, [answerOf('a1')])]))
+  const update = { answers: [{ id: 'a2', prob: 0.3 }], revision: 3 }
+  hearOn(id, '/updated-answers', update)
+  hearOn(id, '/updated-answers', update)
+  await batch()
+  expect(reads).toHaveLength(2)
+  await act(async () => reads[1]([readAt(id, 2, [answerOf('a1'), answerOf('a2', { prob: 0.2 })])]))
+  expect(shown!.answers.map((a) => [a.id, a.prob])).toEqual([
+    ['a1', 0.5],
+    ['a2', 0.3],
+  ])
+  hearOn(id, '/updated-answers', { answers: [{ id: 'a2', prob: 0.4 }], revision: 4 })
+  await batch()
+  expect(reads).toHaveLength(2)
   act(() => root.unmount())
 })

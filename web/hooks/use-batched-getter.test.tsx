@@ -409,3 +409,58 @@ test("doesn't let a read asked for earlier bring back a market a later one didn'
     await batch()
   }
 })
+
+// Two reads out at once: separate batches can reach the server in another
+// order than they were asked for.
+async function twoReadsOut(id: string) {
+  const reads = readsOfMarket(id, undefined, byRevision)
+  const root = createRoot(document.createElement('div'))
+  act(() => root.render(<reads.Reads at={0} />))
+  await batch()
+  act(() => reads.hook.current![3]())
+  await batch()
+  assert.equal(reads.replies.length, 2)
+  const [first, second] = reads.replies
+  const finish = async () => {
+    act(() => root.unmount())
+    await batch()
+  }
+  return { hook: reads.hook, first, second, finish }
+}
+
+test('takes the newer of two reads out at once, whichever was asked for first', async () => {
+  const id = 'overlapping-market'
+  const { hook, first, second, finish } = await twoReadsOut(id)
+  try {
+    await act(async () => second.resolve([{ id, count: 4, revision: 4 } as Market]))
+    assert.deepEqual(hook.current![0], { id, count: 4, revision: 4 })
+    await act(async () => first.resolve([{ id, count: 5, revision: 5 } as Market]))
+    assert.deepEqual(hook.current![0], { id, count: 5, revision: 5 })
+  } finally {
+    await finish()
+  }
+})
+
+test('keeps the read asked for last of two at one revision', async () => {
+  const id = 'tied-market'
+  const { hook, first, second, finish } = await twoReadsOut(id)
+  try {
+    await act(async () => second.resolve([{ id, count: 2, revision: 4 } as Market]))
+    await act(async () => first.resolve([{ id, count: 1, revision: 4 } as Market]))
+    assert.deepEqual(hook.current![0], { id, count: 2, revision: 4 })
+  } finally {
+    await finish()
+  }
+})
+
+test("doesn't let a read asked for earlier that found nothing erase one found since", async () => {
+  const id = 'found-since-market'
+  const { hook, first, second, finish } = await twoReadsOut(id)
+  try {
+    await act(async () => second.resolve([{ id, count: 2, revision: 2 } as Market]))
+    await act(async () => first.resolve([]))
+    assert.deepEqual(hook.current![0], { id, count: 2, revision: 2 })
+  } finally {
+    await finish()
+  }
+})

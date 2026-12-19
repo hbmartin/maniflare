@@ -1,4 +1,4 @@
-import { type Contract } from 'common/contract'
+import { type Contract, type CPMMMultiContract } from 'common/contract'
 import { useEffect, useRef, useState } from 'react'
 import { getContract, getContracts, getPublicContractIdsInTopics } from 'web/lib/api/contracts'
 import { useEffectCheckEquality } from './use-effect-check-equality'
@@ -85,14 +85,27 @@ export function useLiveContractWithStatus<C extends Contract = Contract>(initial
     { startRead, retries: 3, isOlder: isOlderMarketRead }
   )
 
+  // The answers an update named that the market didn't hold, read for once
+  // each: an added answer whose own broadcast was lost would otherwise wait
+  // for the next read, as an update merges only into the answers held.
+  const askedFor = useRef(new Set<string>())
+  const onHeard = useEvent((message: ServerMessage<'broadcast'>) => {
+    for (const heard of listening.current) heard.push(message)
+    if (!message.topic.endsWith('/updated-answers')) return
+    const held = new Set(
+      ((contract ?? initial) as Partial<CPMMMultiContract>).answers?.map((a) => a.id)
+    )
+    const unknown = (message.data.answers as { id: string }[])
+      .map((a) => a.id)
+      .filter((id) => !held.has(id) && !askedFor.current.has(id))
+    if (!unknown.length) return
+    for (const id of unknown) askedFor.current.add(id)
+    refresh()
+  })
+
   // Read again once the market's topics are followed, and after a lost
   // connection is back: a reopened answer, or one added, would otherwise
   // wait for the next update of it.
-  useContractUpdates(initial, setContract, {
-    onFollowing: refresh,
-    onHeard: (message) => {
-      for (const heard of listening.current) heard.push(message)
-    },
-  })
+  useContractUpdates(initial, setContract, { onFollowing: refresh, onHeard })
   return { contract: contract ?? initial, hasLoaded }
 }

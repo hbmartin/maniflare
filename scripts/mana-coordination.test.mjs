@@ -1374,6 +1374,7 @@ const coordinatedEndpoints = [
   'market/:contractId/add-liquidity',
   'market/:contractId/answer',
   'market/:contractId/award-bounty',
+  'market/:contractId/close',
   'market/:contractId/rebalance',
   'market/:contractId/remove-liquidity',
   'market/:contractId/resolve',
@@ -2100,7 +2101,7 @@ it('keeps known balance and ledger writes under declared coordination', () => {
 })
 
 it('pins the coordinated endpoints', () => {
-  const conditional = new Set(['bet', 'market/:contractId/update'])
+  const conditional = new Set(['bet'])
   expect([...actual.policies].sort(([a], [b]) => (a < b ? -1 : 1))).toEqual(
     coordinatedEndpoints.map((route) => [route, conditional.has(route) ? 'conditional' : 'always'])
   )

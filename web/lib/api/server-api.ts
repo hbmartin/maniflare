@@ -1,3 +1,4 @@
+import { keyBy } from 'lodash'
 import type {
   GetServerSideProps,
   GetServerSidePropsContext,
@@ -23,7 +24,7 @@ import {
   cookieHeaderHasSession,
   SESSION_COOKIE_NAMES,
 } from 'common/auth/session-cookie'
-import type { MarketRowDetails } from 'common/api/market-row'
+import { applyMarketRowData, type MarketRowDetails } from 'common/api/market-row'
 import type { HomeSummary, NeedsYou } from 'common/home'
 import { instanceTimezone } from 'common/instance-timezone'
 import type { User } from 'common/user'
@@ -191,16 +192,22 @@ export const homePageProps = withServerApi<HomePageProps>(async (ctx, api) => {
             filter: 'open',
             limit: MARKET_LIST_PAGE_SIZE,
           }).then(
-            async (contracts) => ({
-              contracts,
+            async (contracts) => {
               // The rows' details read the page's markets, so they follow it.
-              details: contracts.length
-                ? await api('market-row-snapshots', { ids: contracts.map((c) => c.id) }).then(
-                    (snapshot) => snapshot.details,
+              const snapshot = contracts.length
+                ? await api('market-row-snapshots', { ids: contracts.map((c) => c.id) }).catch(
                     () => undefined
                   )
-                : undefined,
-            }),
+                : undefined
+              // Each market as its row read it: search holds the stored copy
+              // of a market's answers, the row read their table, with the
+              // revision they were read at (Contract.answersRevision).
+              const rows = keyBy(snapshot?.rows, 'id')
+              return {
+                contracts: contracts.map((c) => (rows[c.id] ? applyMarketRowData(c, rows[c.id]) : c)),
+                details: snapshot?.details,
+              }
+            },
             () => undefined
           )
         : undefined

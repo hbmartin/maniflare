@@ -1,10 +1,9 @@
-import { convertAnswer, convertContract } from 'common/db/convert'
+import { convertContract } from 'common/db/convert'
 import { toMarketRowData } from 'common/api/market-row'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
+import { withTableAnswers } from 'shared/supabase/contracts'
 import { contractColumnsToSelect } from 'shared/utils'
-import { CPMMMultiContract, isMultiCpmm } from 'common/contract'
 import { APIHandler } from './helpers/endpoint'
-import { sortBy } from 'lodash'
 import { readMarketRows } from './market-row-details'
 
 export const getMarketsByIds: APIHandler<'markets-by-ids'> = ({ ids }) => readMarketsByIds(ids)
@@ -29,14 +28,5 @@ async function readMarketsByIds(ids: string[]) {
             `,
     [ids]
   )
-  const contracts = results[0].map(convertContract)
-  const answers = results[1].map(convertAnswer)
-  const multiContracts = contracts.filter((c) => isMultiCpmm(c))
-  for (const contract of multiContracts) {
-    ;(contract as CPMMMultiContract).answers = sortBy(
-      answers.filter((a) => a.contractId === contract.id),
-      (a) => a.index
-    )
-  }
-  return contracts
+  return withTableAnswers(results[0].map(convertContract), results[1])
 }

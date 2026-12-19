@@ -8,7 +8,6 @@ import { trackPublicEvent } from 'shared/analytics'
 import { trackAuditEvent } from 'shared/audit-events'
 import { throwErrorIfNotMod, isAdmin, isMod } from 'shared/helpers/auth'
 import { recordContractEdit } from 'shared/record-contract-edit'
-import { updateContract, updateContractNativeColumns } from 'shared/supabase/contracts'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { getOpenLimitOrdersForUser } from 'shared/expire-limit-orders'
 import { cancelLimitOrdersQuery } from 'shared/supabase/bets'
@@ -113,53 +112,44 @@ export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWh
       homePageScoreAdjustment != null && homePageScoreAdjustmentDays != null
         ? Date.now() + homePageScoreAdjustmentDays * DAY_MS
         : null
-    if (creatorBannedFromBetting !== undefined || visibility !== undefined) {
-      await pg.tx(async (tx) => {
-        const orders = creatorBannedFromBetting
-          ? await getOpenLimitOrdersForUser(tx, contractId, contract.creatorId)
-          : []
-        const { query, bets } = cancelLimitOrdersQuery(orders)
-        await updateData(tx, 'contracts', 'id', {
-          id: contractId,
-          ...dataUpdate,
-        })
-        if (isUpdatingHomePageScoreAdjustment) {
-          await tx.none(
-            `update contracts set home_page_score_adjustment = $2,
-             home_page_score_adjustment_expires_at = $3 where id = $1`,
-            [contractId, homePageScoreAdjustment, homePageScoreAdjustmentExpiresAt]
-          )
-        }
-        if (orders.length) await tx.multi(query)
-        // In the write coordinator, as this branch is (its route's predicate):
-        // the market was read under its lock.
-        const revision = await advanceMarketRevision(tx, contract)
-        tx.afterCommit(() => {
-          broadcastUpdatedContract(
-            visibility ?? contract.visibility,
-            {
-              id: contractId,
-              ...update,
-              ...(coverImageUrl === null && { coverImageUrl: null }),
-              ...(isUpdatingHomePageScoreAdjustment && {
-                homePageScoreAdjustment,
-                homePageScoreAdjustmentExpiresAt,
-              }),
-            } as Partial<Contract> & { id: string },
-            revision
-          )
-          broadcastOrders(bets)
-        })
+    await pg.tx(async (tx) => {
+      const orders = creatorBannedFromBetting
+        ? await getOpenLimitOrdersForUser(tx, contractId, contract.creatorId)
+        : []
+      const { query, bets } = cancelLimitOrdersQuery(orders)
+      await updateData(tx, 'contracts', 'id', {
+        id: contractId,
+        ...dataUpdate,
       })
-    } else {
-      await updateContract(pg, contractId, dataUpdate)
       if (isUpdatingHomePageScoreAdjustment) {
-        await updateContractNativeColumns(pg, contractId, {
-          home_page_score_adjustment: homePageScoreAdjustment,
-          home_page_score_adjustment_expires_at: homePageScoreAdjustmentExpiresAt,
-        })
+        await tx.none(
+          `update contracts set home_page_score_adjustment = $2,
+           home_page_score_adjustment_expires_at = $3 where id = $1`,
+          [contractId, homePageScoreAdjustment, homePageScoreAdjustmentExpiresAt]
+        )
       }
-    }
+      if (orders.length) await tx.multi(query)
+      // In the write coordinator, as every edit of a market is: the market
+      // was read under its lock, and its revision orders the edit's
+      // broadcast against reads (ADR 0009).
+      const revision = await advanceMarketRevision(tx, contract)
+      tx.afterCommit(() => {
+        broadcastUpdatedContract(
+          visibility ?? contract.visibility,
+          {
+            id: contractId,
+            ...update,
+            ...(coverImageUrl === null && { coverImageUrl: null }),
+            ...(isUpdatingHomePageScoreAdjustment && {
+              homePageScoreAdjustment,
+              homePageScoreAdjustmentExpiresAt,
+            }),
+          } as Partial<Contract> & { id: string },
+          revision
+        )
+        broadcastOrders(bets)
+      })
+    })
 
     log(`updated fields: ${Object.keys(fields).join(', ')}`)
 

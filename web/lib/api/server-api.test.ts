@@ -128,6 +128,10 @@ test('Home gives the browser an ended or deactivated session to clear', async ()
 test('Home seeds the default document without exposing market descriptions', async () => {
   const member = { id: 'member' }
   const details = [{ id: 'market', comments: 2, seen: false, bettors: [] }]
+  // The market as its row read it: its answers from their table, at the
+  // revision search reports, where search holds their stored copy.
+  const answers = [{ id: 'answer', prob: 0.7 }]
+  const row = { id: 'market', revision: 5, answersRevision: 5, answers }
   const needsYou = { toResolve: [], closingSoon: [] }
   const summary = { netWorth: 1000 }
   const latest = {
@@ -158,13 +162,20 @@ test('Home seeds the default document without exposing market descriptions', asy
     }
     if (url.pathname === '/api/market-row-snapshots') {
       assert.deepEqual(await (request as Request).json(), { ids: ['market'] })
-      return Response.json({ rows: [], heldIds: [], details })
+      return Response.json({ rows: [row], heldIds: [], details })
     }
     assert.equal(url.pathname, '/api/search-markets-full')
     assert.equal(url.searchParams.get('sort'), 'newest')
     assert.equal(url.searchParams.get('filter'), 'open')
     assert.equal(url.searchParams.get('limit'), '40')
-    return Response.json([{ id: 'market', description: 'A long description' }])
+    return Response.json([
+      {
+        id: 'market',
+        description: 'A long description',
+        revision: 5,
+        answers: [{ id: 'answer', prob: 0.5 }],
+      },
+    ])
   })
   const url = '/home?s=newest&f=open&ct=ALL&hb=0'
   const response = await render(homePageProps, url)
@@ -172,7 +183,7 @@ test('Home seeds the default document without exposing market descriptions', asy
   const props = await response.props
   assert.deepEqual(props.auth, member)
   assert.equal(props.initialMarkets?.memberId, member.id)
-  assert.deepEqual(props.initialMarkets?.contracts, [{ id: 'market', description: '' }])
+  assert.deepEqual(props.initialMarkets?.contracts, [{ ...row, description: '' }])
   assert.equal(props.initialMarkets?.shouldLoadMore, false)
   // What the rows show besides, Needs you, Your line and Latest in the club
   // come in the same batch.
