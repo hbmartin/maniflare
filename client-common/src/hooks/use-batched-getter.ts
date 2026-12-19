@@ -2,6 +2,7 @@ import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-i
 import { useRequestGeneration } from 'client-common/hooks/use-request-generation'
 import { useEffect, useRef, useState } from 'react'
 import { useEvent } from 'client-common/hooks/use-event'
+import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
 import { Contract } from 'common/contract'
 import { Reaction } from 'common/reaction'
 import { DisplayUser } from 'common/api/user-types'
@@ -100,10 +101,14 @@ export type BatchedGetterOptions<T> = {
   /** How many times a failed read is tried again: after 1s, then 2s, 4s… */
   retries?: number
   /**
-   * Whether a value read is older than one held. With it, a read that isn't
-   * applies even once a newer one is asked for, so a read that fails after
-   * it doesn't leave the hook without one, and the cache that hooks of the
-   * same key share keeps the newest. Without it, only the latest read applies.
+   * Whether a value read is older than one held. With it, every read out
+   * stays eligible, as reads can reach the server in another order than they
+   * were asked for: a read applies unless it is older than what the hook
+   * holds, or as old and asked for before the read that brought it. A read
+   * that finds nothing applies only if it was asked for after every read
+   * applied, and drops the reads asked for before it. The cache that hooks of
+   * the same key share keeps the newest. Without it, only the latest read
+   * applies.
    */
   isOlder?: (read: T, held: T) => boolean
 }
@@ -136,9 +141,16 @@ export const useBatchedGetter = <T>(
   const isOlder = options?.isOlder
   const [state, setState] = usePersistentInMemoryState<T>(initialValue, key, isOlder)
   const [loadedKey, setLoadedKey] = useState<string>()
-  // The last read asked for: only it applies. One asked for before it is
-  // dropped, whether it lands first or last.
+  // The last read asked for. Without isOlder only it applies: one asked for
+  // before it is dropped, whether it lands first or last.
   const latestRead = useRef(0)
+  // With isOlder: what the hook holds, kept in step at each commit and as a
+  // read applies, and which read of this key brought it (0: none yet).
+  const held = useRef(state)
+  useSafeLayoutEffect(() => {
+    held.current = state
+  })
+  const applied = useRef({ generation: -1, read: 0 })
   // The hook's reads still out, each with what withdraws it: its request
   // leaves its batch and its window closes.
   const outstanding = useRef(new Map<number, () => void>())
@@ -192,14 +204,26 @@ export const useBatchedGetter = <T>(
     const onLoad = (data: T) => {
       done()
       if (!(isOlder ? isCurrent() : isLatest())) return
+      if (isOlder) {
+        const appliedRead =
+          applied.current.generation === requestGeneration ? applied.current.read : 0
+        if (data == null) {
+          // Gone, unless a read asked for after this one found it. The reads
+          // asked for before it would bring it back.
+          if (thisRead < appliedRead) return
+          withdrawReads((read) => read < thisRead)
+        } else {
+          const current = held.current
+          const older =
+            current != null &&
+            (isOlder(data, current) || (!isOlder(current, data) && thisRead < appliedRead))
+          if (older) return
+        }
+        applied.current = { generation: requestGeneration, read: thisRead }
+      }
       const settled = window && data != null ? window.settle(data) : data
-      // Unless what it holds is newer, as a later read's can be.
-      if (isOlder && data != null)
-        setState((held) => (held != null && isOlder(data, held) ? held : settled))
-      else setState(settled)
-      // Those asked for before it have nothing newer to bring, even when it
-      // found nothing: one that found the market would bring it back.
-      if (isOlder) withdrawReads((read) => read < thisRead)
+      held.current = settled
+      setState(settled)
       setLoadedKey(data == null ? undefined : key)
     }
     const onFail = () => {
