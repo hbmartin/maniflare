@@ -31,7 +31,7 @@ export const getMarketCards: APIHandler<'market-cards'> = async (props, { uid })
         )
       : []
   const ids = props.mode === 'ids' ? uniq(props.ids) : page.map((r) => r.id)
-  if (!ids.length) return { cards: [], missingIds: [] }
+  if (!ids.length) return { memberId: uid, cards: [], missingIds: [] }
   const { contracts, details, heldIds } = await readMarketRows(pg, ids, uid, { privateUser })
   const held = new Set(heldIds)
   const byId = new Map<string, MarketCardView>()
@@ -47,6 +47,7 @@ export const getMarketCards: APIHandler<'market-cards'> = async (props, { uid })
   // Advance over removed rows too. Ties are ordered by ascending ID.
   const last = page[MARKET_LIST_PAGE_SIZE - 1]
   return {
+    memberId: uid,
     cards: ids.flatMap((id) => byId.get(id) ?? []),
     missingIds: ids.filter((id) => !byId.has(id)),
     ...(last && { next: { beforeTime: last.created_time, beforeId: last.id } }),

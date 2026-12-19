@@ -26,10 +26,12 @@ import { type InitialMarketPage, useSearchResults } from 'web/components/search/
 import { LiveRegion } from 'web/components/widgets/live-region'
 import { LoadMoreUntilNotVisible } from 'web/components/widgets/visibility-observer'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
+import type { HomePageProps } from 'web/lib/api/server-api'
 import type { HomeChoices } from 'web/lib/home-cookies'
 import { MarketControls, MarketsHeading } from './market-controls'
 import { MarketCard } from './market-card'
 import { MemberAvatar } from './member-avatar'
+import { useMarketCards } from './use-market-cards'
 import { useMarketRowSnapshots } from './use-market-row-snapshots'
 
 // Only an empty topics directory shows it.
@@ -40,6 +42,7 @@ const TopicsDirectoryEmpty = dynamic(() =>
 // What Home renders with: the first page of the list, what its rows show
 // besides, and Needs you.
 type HomeData = {
+  cardPilot?: HomePageProps['cardPilot']
   initialMarkets?: InitialMarketPage
   rowDetails?: MarketRowDetails[]
   needsYou?: NeedsYou
@@ -76,6 +79,7 @@ export function MarketsPage(props: HomeData) {
   const user = useUser()
   const mine = initialMarkets?.memberId === user?.id
   const initialPage = mine ? initialMarkets : undefined
+  const pilot = props.cardPilot?.memberId === user?.id ? props.cardPilot : undefined
   const directory = useRouter().query.t === 'Topics'
   return (
     <Page trackPageView="home" className="min-w-0 sm:px-4 lg:px-8 lg:pb-10" hideFooter>
@@ -85,11 +89,12 @@ export function MarketsPage(props: HomeData) {
         url={directory ? '/?t=Topics' : '/'}
       />
       <DowntimeBanner />
-      <HomeQuestions hasServerResults={!!initialPage}>
+      <HomeQuestions hasServerResults={!!initialPage || !!pilot?.initial}>
         {user && (
           <Markets
             key={user.id}
             user={user}
+            cardPilot={pilot}
             initialMarkets={initialPage}
             rowDetails={mine ? rowDetails : undefined}
             needsYou={needsYou}
@@ -113,7 +118,10 @@ function Markets(props: HomeData & { user: User }) {
     router.isReady
   )
   const initialPage = isDefaultMarketsSearch(params) ? initialMarkets : undefined
-  const [initialRenderTime, setInitialRenderTime] = useState(initialPage?.renderedAt)
+  const pilot = props.cardPilot && isDefaultMarketsSearch(params) ? props.cardPilot : undefined
+  const [initialRenderTime, setInitialRenderTime] = useState(
+    initialPage?.renderedAt ?? pilot?.renderedAt
+  )
   useEffect(() => setInitialRenderTime(undefined), [])
   const ready = routerReady && profile?.id === memberId
   const prefix = 'browse-' + memberId
@@ -135,10 +143,49 @@ function Markets(props: HomeData & { user: User }) {
   useEffect(() => {
     if (toLeaderboard) void router.replace('/club/leaderboard')
   }, [toLeaderboard, router])
+  const beforeRefreshCommit = (scroll: 'restart' | 'preserve') => {
+    if (scroll === 'restart') {
+      anchor.current = 'restart'
+      return
+    }
+    if (!results.current || !window.scrollY) return
+    const edge = pinnedControls()?.getBoundingClientRect().bottom ?? 0
+    const inView = (row: HTMLElement) => {
+      const { top, bottom } = row.getBoundingClientRect()
+      return bottom > edge && top < window.innerHeight
+    }
+    // The card the Member is on, if it's in view; else the first in view.
+    const focused = document.activeElement?.closest<HTMLElement>('[data-market-id]')
+    const row =
+      focused && results.current.contains(focused) && inView(focused)
+        ? focused
+        : Array.from(results.current.querySelectorAll<HTMLElement>('[data-market-id]')).find(inView)
+    if (row)
+      anchor.current = { id: row.dataset.marketId ?? '', top: row.getBoundingClientRect().top }
+  }
+  const legacy = useSearchResults({
+    persistPrefix: prefix,
+    memberId,
+    initialPage,
+    searchParams: params,
+    includeUsersAndTopics: directory || (!!params.q && !params.t && !params.tf && !params.gids),
+    isReady: ready && !pilot,
+    enableLiveRefresh: true,
+    additionalFilter: {
+      excludeContractIds: profile?.blockedContractIds,
+      excludeGroupSlugs: profile?.blockedGroupSlugs,
+      excludeUserIds: buildArray(profile?.blockedUserIds, profile?.blockedByUserIds),
+    },
+
+    beforeRefreshCommit,
+  })
+  const snapshots = useMarketCards({
+    enabled: ready && !!pilot,
+    memberId,
+    initial: props.cardPilot?.initial,
+    beforeMove: () => beforeRefreshCommit('preserve'),
+  })
   const {
-    contracts,
-    users,
-    topics,
     searchError,
     refreshError,
     loading,
@@ -146,43 +193,14 @@ function Markets(props: HomeData & { user: User }) {
     shouldLoadMore,
     loadMoreContracts,
     refreshRevision,
-  } = useSearchResults({
-    persistPrefix: prefix,
-    memberId,
-    initialPage,
-    searchParams: params,
-    includeUsersAndTopics: directory || (!!params.q && !params.t && !params.tf && !params.gids),
-    isReady: ready,
-    enableLiveRefresh: true,
-    additionalFilter: {
-      excludeContractIds: profile?.blockedContractIds,
-      excludeGroupSlugs: profile?.blockedGroupSlugs,
-      excludeUserIds: buildArray(profile?.blockedUserIds, profile?.blockedByUserIds),
-    },
-    beforeRefreshCommit: (scroll) => {
-      if (scroll === 'restart') {
-        anchor.current = 'restart'
-        return
-      }
-      if (!results.current || !window.scrollY) return
-      const edge = pinnedControls()?.getBoundingClientRect().bottom ?? 0
-      const inView = (row: HTMLElement) => {
-        const { top, bottom } = row.getBoundingClientRect()
-        return bottom > edge && top < window.innerHeight
-      }
-      // The card the Member is on, if it's in view; else the first in view.
-      const focused = document.activeElement?.closest<HTMLElement>('[data-market-id]')
-      const row =
-        focused && results.current.contains(focused) && inView(focused)
-          ? focused
-          : Array.from(results.current.querySelectorAll<HTMLElement>('[data-market-id]')).find(
-              inView
-            )
-      if (row)
-        anchor.current = { id: row.dataset.marketId ?? '', top: row.getBoundingClientRect().top }
-    },
-  })
-  const getMarketRow = useMarketRowSnapshots(contracts, ready, prefix)
+  } = pilot ? snapshots : legacy
+  const { users, topics } = legacy
+  const contracts = pilot ? snapshots.cards : legacy.contracts
+  const getMarketRow = useMarketRowSnapshots(
+    pilot ? undefined : legacy.contracts,
+    ready && !pilot,
+    prefix
+  )
   const [initialDetails] = useState(() => new Map(rowDetails?.map((d) => [d.id, d])))
   // Back to the start of the list, under the sections above it, if the
   // reader has scrolled past it.
@@ -213,7 +231,7 @@ function Markets(props: HomeData & { user: User }) {
     })
   })
   const warmMarketOnFocus = useEvent(() => warmMarket(true))
-  const firstMarket = contracts?.[0]?.id
+  const firstMarket = pilot ? snapshots.cards?.[0]?.market.id : legacy.contracts?.[0]?.id
   useEffect(() => {
     if (!routerReady || directory || !firstMarket || warmed.current) return
     // The first frame paints the rows. After that, this shared route can wait for idle.
@@ -258,8 +276,8 @@ function Markets(props: HomeData & { user: User }) {
   }
   const card = (contract: NonNullable<typeof contracts>[number]) => (
     <MarketCard
-      key={contract.id}
-      {...withDetails(getMarketRow(contract), initialDetails)}
+      key={'market' in contract ? contract.market.id : contract.id}
+      {...('market' in contract ? contract : withDetails(getMarketRow(contract), initialDetails))}
       initialRenderTime={initialRenderTime}
       onFocus={warmMarketOnFocus}
     />
@@ -337,6 +355,7 @@ function Markets(props: HomeData & { user: User }) {
                 : count + (shouldLoadMore ? ' or more ' : ' ') + title.toLowerCase()
           }
         />
+        {pilot && snapshots.behind && !refreshError && <p role="status">Updating markets…</p>}
         {(searchError || refreshError) && (
           <div role="alert" className="bg-canvas-0 flex items-center justify-between gap-4 p-5">
             <p>

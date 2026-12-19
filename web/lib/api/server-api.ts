@@ -6,6 +6,7 @@ import type {
 } from 'next'
 
 import { inProcessApi } from 'common/api/in-process'
+import type { MarketCardPage } from 'common/api/market-card'
 import { MARKET_LIST_PAGE_SIZE } from 'common/api/market-search-types'
 import { API, type APIPath, type APIResponse } from 'common/api/schema'
 import {
@@ -154,6 +155,7 @@ function expireSessionCookies(ctx: GetServerSidePropsContext) {
 
 export type HomePageProps = {
   auth?: User | null
+  cardPilot?: { memberId: string; renderedAt: number; initial?: MarketCardPage }
   initialMarkets?: InitialMarketPage
   rowDetails?: MarketRowDetails[]
   needsYou?: NeedsYou
@@ -184,8 +186,13 @@ const withoutDescriptions = (activity: APIResponse<'get-site-activity'>) => {
 
 export const homePageProps = withServerApi<HomePageProps>(async (ctx, api) => {
   try {
+    const cookies = ctx.req.headers.cookie
+    // Temporary comparison switch. Carry one decision through hydration and
+    // client navigation, including visits with no server-rendered list.
+    const pilot = cookies?.split(';').some((c) => c.trim() === 'maniflare-market-cards=1')
+    const renderList = !isClientNavigation(ctx) && isDefaultMarketsSearchUrl(ctx.resolvedUrl)
     const firstPage =
-      !isClientNavigation(ctx) && isDefaultMarketsSearchUrl(ctx.resolvedUrl)
+      renderList && !pilot
         ? api('search-markets-full', {
             token: 'MANA',
             sort: 'newest',
@@ -211,12 +218,11 @@ export const homePageProps = withServerApi<HomePageProps>(async (ctx, api) => {
             () => undefined
           )
         : undefined
-    const cookies = ctx.req.headers.cookie
     // Your line, Get started and Latest in the club render with the page,
     // so nothing moves when they arrive. The day and week are the Member's,
     // as the browser keeps.
     const timeZone = readTimezoneCookie(cookies)?.timeZone ?? instanceTimezone()
-    const [auth, page, needsYou, summary, latest] = await Promise.all([
+    const [auth, page, needsYou, summary, latest, cards] = await Promise.all([
       api('me', {}),
       firstPage,
       api('home-needs-you', {}).catch(() => undefined),
@@ -224,10 +230,20 @@ export const homePageProps = withServerApi<HomePageProps>(async (ctx, api) => {
       api('me/private', {})
         .then((blocks) => api('get-site-activity', latestActivityParams(blocks)))
         .catch(() => undefined),
+      pilot && renderList
+        ? api('market-cards', { mode: 'page' }).catch(() => undefined)
+        : undefined,
     ])
     return {
       props: {
         auth,
+        ...(pilot && {
+          cardPilot: {
+            memberId: auth.id,
+            renderedAt: Date.now(),
+            ...(cards?.memberId === auth.id && { initial: cards }),
+          },
+        }),
         ...(page && {
           initialMarkets: {
             memberId: auth.id,

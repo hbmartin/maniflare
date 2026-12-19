@@ -59,7 +59,7 @@ async function journey(page: Page) {
   await page.waitForFunction(
     (title) =>
       location.pathname !== '/' &&
-      document.body.innerText.includes(title) &&
+      document.body?.innerText.includes(title) &&
       /\d+%/.test(document.body.innerText) &&
       Array.from(document.querySelectorAll('button')).some(
         (b) =>

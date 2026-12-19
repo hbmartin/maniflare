@@ -19,6 +19,7 @@ export default function Home(props: HomePageProps) {
   const theirs = !!auth && auth.id === user?.id
   return (
     <MarketsPage
+      cardPilot={theirs ? props.cardPilot : undefined}
       initialMarkets={initialMarkets}
       rowDetails={rowDetails}
       needsYou={needsYou}
