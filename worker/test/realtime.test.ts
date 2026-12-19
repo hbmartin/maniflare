@@ -253,12 +253,15 @@ describe('realtime', () => {
     const { client } = await connect(ann)
     const topic = `contract/${market.id}`
     await client!.request({ type: 'subscribe', topics: [topic, `${topic}/updated-answers`] })
-    // Each frame on both topics a write sends, once it has committed.
-    const framesOf = async (write: () => Promise<unknown>) => {
+    // Each frame a write sends on the topics, once it has committed.
+    const framesOf = async (
+      write: () => Promise<unknown>,
+      topics = [topic, `${topic}/updated-answers`]
+    ) => {
       await write()
       const written = await revision()
       const frames = await Promise.all(
-        [topic, `${topic}/updated-answers`].map((t) =>
+        topics.map((t) =>
           client!.next(
             (m) => m.type === 'broadcast' && m.topic === t && m.data.revision === written
           )
@@ -305,6 +308,27 @@ describe('realtime', () => {
     )
     expect(edit.data).not.toHaveProperty('revision')
     expect(await revision()).toBe(3)
+
+    // An edit of the market itself, and closing it, run in the write
+    // coordinator too: a delayed one is ordered against a page's read.
+    const retitled = await framesOf(
+      () =>
+        apiCall(ann, 'market/:contractId/update', {
+          contractId: market.id,
+          question: 'Which of these will happen, at last?',
+        }),
+      [topic]
+    )
+    expect(retitled.written).toBe(4)
+    expect(retitled.frames[0].data.contract).toMatchObject({
+      question: 'Which of these will happen, at last?',
+    })
+    const closing = await framesOf(
+      () => apiCall(ann, 'market/:contractId/close', { contractId: market.id }),
+      [topic]
+    )
+    expect(closing.written).toBe(5)
+    expect(closing.frames[0].data.contract.closeTime).toBeLessThanOrEqual(Date.now())
   })
 
   // An edit runs alongside trades and resolutions, so the row it reads back

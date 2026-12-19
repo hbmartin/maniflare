@@ -82,15 +82,20 @@ describe('write coordinator', () => {
     expect(await post('bet', { ...bet, dryRun: true })).toMatchObject({
       betId: 'dry-run',
     })
-    const update = 'market/coordination-policy/update'
-    await post(update, { question: 'Edited question' })
     expect(exec).not.toHaveBeenCalled()
 
+    // Every edit of a market, as its broadcast carries the market's revision.
+    const update = 'market/coordination-policy/update'
+    await post(update, { question: 'Edited question' })
     await post('bet', bet)
     await post('bet', { ...bet, dryRun: false })
     await post(update, { creatorBannedFromBetting: false })
     await post(update, { visibility: 'unlisted' })
     expect(exec.mock.calls.map(([command]) => command.args)).toEqual([
+      expect.objectContaining({
+        name: 'market/:contractId/update',
+        props: expect.objectContaining({ question: 'Edited question' }),
+      }),
       expect.objectContaining({ name: 'bet', props: { ...bet, outcome: 'YES' } }),
       expect.objectContaining({
         name: 'bet',

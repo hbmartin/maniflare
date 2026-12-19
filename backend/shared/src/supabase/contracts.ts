@@ -7,11 +7,11 @@ import {
   isMultiCpmm,
   nativeContractColumnsArray,
 } from 'common/contract'
-import { camelCase, groupBy, mapValues, sortBy, uniq } from 'lodash'
+import { groupBy, mapValues, sortBy, uniq } from 'lodash'
 import { SupabaseDirectClient } from 'shared/supabase/init'
 import { contractColumnsToSelect, log } from 'shared/utils'
 import { broadcastUpdatedContract } from 'shared/websockets/helpers'
-import { DataUpdate, update, updateDataQuery } from './utils'
+import { DataUpdate, updateDataQuery } from './utils'
 import { as } from 'shared/db/format'
 // used for API to allow slug as param
 export const getContractIdFromSlug = async (pg: SupabaseDirectClient, slug?: string) => {
@@ -170,24 +170,6 @@ export const updateContract = async (
   if (options?.broadcast !== false) {
     broadcastUpdatedContract(newContract.visibility, updatedValues, undefined)
   }
-  return newContract
-}
-
-export const updateContractNativeColumns = async (
-  pg: SupabaseDirectClient,
-  contractId: string,
-  updated: Partial<Row<'contracts'>>
-) => {
-  const fullUpdate = { ...updated, id: contractId }
-  const newContract = convertContract(await update(pg, 'contracts', 'id', fullUpdate))
-  log('updated contract native columns', updated)
-  const updatedValues = Object.fromEntries(
-    Object.keys(fullUpdate).map((k) => {
-      const camelKey = camelCase(k)
-      return [camelKey, newContract[camelKey as keyof Contract] ?? null]
-    })
-  ) as Partial<Contract> & { id: string }
-  broadcastUpdatedContract(newContract.visibility, updatedValues, undefined)
   return newContract
 }
 

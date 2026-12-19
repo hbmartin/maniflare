@@ -934,14 +934,15 @@ export const API = (_apiTypeCheck = {
     props: createMarketProps,
   },
   'market/:contractId/update': {
-    coordinated: (props: z.output<typeof updateMarketProps>) =>
-      props.creatorBannedFromBetting !== undefined || props.visibility !== undefined,
+    // Every edit, so its broadcast carries the market's revision (ADR 0009).
+    coordinated: true,
     method: 'POST',
     visibility: 'public',
     props: updateMarketProps,
     returns: {} as { success: true },
   },
   'market/:contractId/close': {
+    coordinated: true,
     method: 'POST',
     visibility: 'public',
     // returns: {} as LiteMarket,
