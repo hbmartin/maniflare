@@ -225,6 +225,13 @@
       "when": 1797638863706,
       "tag": "0031_market_revision",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1797691826117,
+      "tag": "0032_answers_copy_queue",
+      "breakpoints": true
     }
   ]
 }
