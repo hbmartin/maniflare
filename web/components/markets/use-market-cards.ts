@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 import { contractUpdateTopics } from 'client-common/hooks/use-contract-updates'
@@ -10,7 +10,9 @@ import type { MarketCardPage } from 'common/api/market-card'
 import { MARKET_LIST_PAGE_SIZE } from 'common/api/market-search-types'
 import { APIError } from 'common/api/utils'
 import { MAX_TOPICS_PER_SOCKET } from 'common/api/websockets'
+import type { SearchAdditionalFilter } from 'web/components/search/search-filters'
 import { useBrowseRefresh } from 'web/components/search/use-browse-refresh'
+import { useMarketFilter } from 'web/components/search/use-market-filter'
 import { useIsPageVisible, usePageShownCount } from 'web/hooks/use-page-visible'
 import { api } from 'web/lib/api/api'
 
@@ -20,6 +22,7 @@ export function useMarketCards(options: {
   memberId: string
   enabled: boolean
   initial?: MarketCardPage
+  additionalFilter?: SearchAdditionalFilter
   beforeMove: () => void
 }) {
   const { memberId, enabled, initial } = options
@@ -40,7 +43,15 @@ export function useMarketCards(options: {
     )
   )
   const snapshot = useSyncExternalStore(store.subscribe, store.snapshot, store.snapshot)
-  const { page, failed, movement, behind } = snapshot
+  const { page: source, failed, movement, behind } = snapshot
+  const includeMarket = useMarketFilter(options.additionalFilter)
+  // Never display a saved Back window before this Member's profile is ready.
+  // Apply the current blocks to late responses, subscriptions and the next seed.
+  const page = useMemo(() => {
+    if (!source || (!enabled && !initial)) return undefined
+    const cards = source.cards.filter(({ market }) => includeMarket(market))
+    return cards.length === source.cards.length ? source : { ...source, cards }
+  }, [source, enabled, initial, includeMarket])
   useEffect(() => {
     if (!enabled) return
     save(page && page.cards.length <= 5 * MARKET_LIST_PAGE_SIZE ? page : undefined)
@@ -53,6 +64,12 @@ export function useMarketCards(options: {
     if (live) return store.start()
   }, [live, store])
   useBrowseRefresh(enabled, visible, store.refresh, !!initial)
+  // A newly unblocked Market may be missing from the current window.
+  const previousFilter = useRef(includeMarket)
+  useEffect(() => {
+    if (live && previousFilter.current !== includeMarket) void store.refresh()
+    previousFilter.current = includeMarket
+  }, [includeMarket, live, store])
   const topics = useMemo(() => {
     if (!live) return []
     const result: string[] = []
