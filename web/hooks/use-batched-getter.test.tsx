@@ -127,12 +127,14 @@ function readsOfMarket(id: string, retries?: number) {
   }
   const options = { startRead, retries }
   const hook: { current?: ReturnType<typeof useBatchedGetter<Market>> } = {}
-  function Reads() {
+  // Of `id`, or of the market the test moves it to.
+  function Reads(props: { of?: string }) {
+    const market = props.of ?? id
     hook.current = useBatchedGetter<Market>(
       handlers,
       'markets',
-      id,
-      { id, count: 0 } as Market,
+      market,
+      { id: market, count: 0 } as Market,
       true,
       undefined,
       options
@@ -259,6 +261,52 @@ test("doesn't try a read again unless asked to", async () => {
     await act(async () => replies[0].reject(new Error('down')))
     await act(async () => vi.advanceTimersByTimeAsync(10_000))
     assert.equal(replies.length, 1)
+  } finally {
+    act(() => root.unmount())
+    vi.useRealTimers()
+  }
+})
+
+// What still waits on a batch for the market `id`.
+const waitingFor = (id: string) =>
+  pendingCallbacks()
+    .filter(([key]) => key.endsWith(`-${id}`))
+    .flatMap(([, callbacks]) => callbacks).length
+
+test('withdraws a read once a newer one is asked for, and every read once unmounted', async () => {
+  const id = 'withdrawn-market'
+  const { hook, Reads, windows } = readsOfMarket(id)
+  const root = createRoot(document.createElement('div'))
+  act(() => root.render(<Reads />))
+  await batch()
+  assert.equal(waitingFor(id), 1)
+  // Two refreshes: each leaves only itself waiting, and listening.
+  for (let refresh = 0; refresh < 2; refresh++) {
+    act(() => hook.current![3]())
+    assert.equal(waitingFor(id), 1)
+    assert.equal(windows.size, 1)
+  }
+  act(() => root.unmount())
+  assert.equal(waitingFor(id), 0)
+  assert.equal(windows.size, 0)
+  // The last refresh's batch goes out, with no one waiting on it.
+  await batch()
+})
+
+test('drops a retry pending when the hook moves to another market', async () => {
+  vi.useFakeTimers()
+  const { replies, Reads } = readsOfMarket('first-market', 3)
+  const root = createRoot(document.createElement('div'))
+  const after = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms + 20))
+  try {
+    act(() => root.render(<Reads />))
+    await after(0)
+    await act(async () => replies[0].reject(new Error('down')))
+    act(() => root.render(<Reads of="second-market" />))
+    await after(0)
+    assert.equal(replies.length, 2)
+    await after(10_000)
+    assert.equal(replies.length, 2)
   } finally {
     act(() => root.unmount())
     vi.useRealTimers()
