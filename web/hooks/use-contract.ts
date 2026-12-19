@@ -74,6 +74,13 @@ export function useLiveContractWithStatus<C extends Contract = Contract>(initial
       },
     }
   })
+  // The answers an update named that the market didn't hold, read for once
+  // each: an added answer whose own broadcast was lost would otherwise wait
+  // for the next read, as an update merges only into the answers held. A
+  // read that failed for good, retries and all, brought none of them, so the
+  // next update naming one asks again.
+  const askedFor = useRef(new Set<string>())
+  const forgetAsked = useEvent(() => askedFor.current.clear())
   // ian: Batching is helpful on pages like /browse
   const [contract, setContract, hasLoaded, refresh] = useBatchedGetter<C>(
     queryHandlers,
@@ -82,13 +89,9 @@ export function useLiveContractWithStatus<C extends Contract = Contract>(initial
     initial,
     isPageVisible,
     undefined,
-    { startRead, retries: 3, isOlder: isOlderMarketRead }
+    { startRead, retries: 3, isOlder: isOlderMarketRead, onFailed: forgetAsked }
   )
 
-  // The answers an update named that the market didn't hold, read for once
-  // each: an added answer whose own broadcast was lost would otherwise wait
-  // for the next read, as an update merges only into the answers held.
-  const askedFor = useRef(new Set<string>())
   const onHeard = useEvent((message: ServerMessage<'broadcast'>) => {
     for (const heard of listening.current) heard.push(message)
     if (!message.topic.endsWith('/updated-answers')) return
