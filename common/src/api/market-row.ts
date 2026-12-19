@@ -32,9 +32,11 @@ const rowFields = [
   'bountyLeft',
   'groupSlugsRevision',
   // What a row read holds of the market's writes (Contract.revision), and
-  // of its answers' (Contract.answersRevision).
+  // of its answers': read from their table (Contract.answersRevision), or
+  // the stored copy's (Contract.answersCopyRevision).
   'revision',
   'answersRevision',
+  'answersCopyRevision',
 ] as const
 
 type RowFields<T> = T extends Contract

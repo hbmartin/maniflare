@@ -20,12 +20,12 @@ const answerRow = (id: string, index: number) =>
   ({ id, index, contract_id: 'market', prob: 0.7 }) as Row<'answers'>
 
 // denormalize-answers stores the revision it read the copy at; a page takes
-// it as the revision of the answers it holds (Contract.answersRevision).
+// the answers' broadcasts only from after it (Contract.answersCopyRevision).
 it("gives a market's stored copy of its answers the revision it was read at", () => {
   const market = convertContract(stored({ answersCopyRevision: 4 }))
-  expect(market).toMatchObject({ revision: 6, answersRevision: 4 })
-  expect(market).not.toHaveProperty('answersCopyRevision')
-  expect(convertContract(stored({}))).not.toHaveProperty('answersRevision')
+  expect(market).toMatchObject({ revision: 6, answersCopyRevision: 4 })
+  expect(market).not.toHaveProperty('answersRevision')
+  expect(convertContract(stored({}))).not.toHaveProperty('answersCopyRevision')
   expect(convertContract(stored({ answersRevision: 9 }))).not.toHaveProperty('answersRevision')
 })
 
@@ -35,5 +35,6 @@ it('gives answers read from their table the revision of the market read with the
     [answerRow('second', 1), answerRow('first', 0)]
   ) as CPMMMultiContract[]
   expect(market.answersRevision).toBe(6)
+  expect(market).not.toHaveProperty('answersCopyRevision')
   expect(market.answers.map((a) => a.id)).toEqual(['first', 'second'])
 })

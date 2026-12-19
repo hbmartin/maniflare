@@ -336,9 +336,14 @@ export const resolveMarketHelper = async (
         insertTxnsQuery,
         bulkIncrementBalancesQuery(undoBonusDeltas),
         undoBonus ? insertTxnQuery(undoBonus) : NO_OP_SQL,
-        updateDataQuery('contracts', 'id', updatedContractAttrs, {
-          returning: false,
-        }),
+        // The answers go to their own rows; the copy of them in the
+        // market's data is denormalize-answers' alone.
+        updateDataQuery(
+          'contracts',
+          'id',
+          omit(updatedContractAttrs, 'answers') as Partial<Contract> & { id: string },
+          { returning: false }
+        ),
         bulkUpdateContractMetricsQuery(updatedContractMetrics),
         marketRevisionQuery(contractId, revision),
       ].join(';\n')

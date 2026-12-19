@@ -43,9 +43,10 @@ const denormalizeContractAnswers = async (pg: SupabaseDirectClient, contractIds:
     const answers = answersByContractId[id]
     if (!answers) return []
     // The copy search shows, read apart from any trade or resolution, and
-    // the revision it was read at (Contract.answersRevision): a page that
-    // holds it takes the answers' broadcasts only from after it. A copy
-    // never replaces one read at a later revision. No page hears of it.
+    // the revision it was read at (Contract.answersCopyRevision): a page that
+    // holds it takes the answers' broadcasts only from after it. This job is
+    // the copy's only writer, so the two agree, and a copy never replaces one
+    // read at a later revision. No page hears of it.
     return [
       pg.none(
         `update contracts

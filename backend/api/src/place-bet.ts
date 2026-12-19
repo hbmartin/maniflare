@@ -344,16 +344,9 @@ export const executeBetResults = async (
     volume: contract.volume + sumBy(takerBets, (b) => Math.abs(b.amount)),
     lastUpdatedTime: lastBetTime,
     uniqueBettorCount: contract.uniqueBettorCount + (isUniqueBettor ? 1 : 0),
-    ...(contract.mechanism === 'cpmm-1'
-      ? cpmmUpdate
-      : isMultiCpmm(contract) && answerUpdates.size > 0 && contract.answers.length > 0
-        ? {
-            answers: contract.answers.map((answer) => {
-              const update = answerUpdates.get(answer.id)
-              return update ? { ...answer, ...update } : answer
-            }),
-          }
-        : {}),
+    // A multiple-choice market's answers are written to their own rows
+    // below; the copy of them in its data is denormalize-answers' alone.
+    ...(contract.mechanism === 'cpmm-1' ? cpmmUpdate : {}),
   })
 
   const updatedMetrics = await bulkUpdateUserMetricsWithNewBetsOnly(

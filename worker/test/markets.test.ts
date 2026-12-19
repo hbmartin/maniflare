@@ -292,15 +292,17 @@ describe('markets', () => {
       )
       const { rows } = await json(await apiCall(bob, 'market-row-snapshots', { ids: ['multi'] }))
       const page = await json<Contract>(await apiCall(bob, 'get-contract', { contractId: 'multi' }))
-      for (const read of [byIds, rows[0], page])
+      for (const read of [byIds, rows[0], page]) {
         expect(read).toMatchObject({ id: 'multi', revision: 4, answersRevision: 4 })
+        expect(read).not.toHaveProperty('answersCopyRevision')
+      }
 
       const listed = await json<Contract[]>(
         await apiCall(bob, 'search-markets-full', { sort: 'newest', filter: 'all', limit: 1000 })
       )
       const fromList = listed.find((market) => market.id === 'multi')
-      expect(fromList).toMatchObject({ revision: 4, answersRevision: 1 })
-      expect(fromList).not.toHaveProperty('answersCopyRevision')
+      expect(fromList).toMatchObject({ revision: 4, answersCopyRevision: 1 })
+      expect(fromList).not.toHaveProperty('answersRevision')
       const [binary] = await json<Contract[]>(
         await apiCall(bob, 'markets-by-ids', { ids: ['bin'] })
       )
