@@ -54,6 +54,7 @@ export const onCreateBets = async (result: ExecuteNewBetResult) => {
     userUpdates,
     contractUpdate,
     answerUpdates,
+    revision,
   } = result
 
   const pg = createSupabaseDirectClient()
@@ -85,13 +86,14 @@ export const onCreateBets = async (result: ExecuteNewBetResult) => {
     // answer doesn't write, so it can be older than what a page holds.
     broadcastUpdatedContract(
       contract.visibility,
-      omit(contractUpdate, 'answers') as Partial<Contract> & { id: string }
+      omit(contractUpdate, 'answers') as Partial<Contract> & { id: string },
+      revision
     )
     log(`Broadcasting contract update took ${Date.now() - startContractUpdate}ms`)
   }
   if (answerUpdates) {
     const startAnswerUpdates = Date.now()
-    broadcastUpdatedAnswers(contract.id, answerUpdates)
+    broadcastUpdatedAnswers(contract.id, answerUpdates, revision)
     log(`Broadcasting answer updates took ${Date.now() - startAnswerUpdates}ms`)
   }
   if (cancelledLimitOrders) {

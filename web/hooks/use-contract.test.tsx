@@ -8,6 +8,7 @@ import type { Answer } from 'common/answer'
 import { withWholeResolution } from 'common/api/answer-resolution'
 import { APIRealtimeClient } from 'common/api/websocket-client'
 import type { CPMMMultiContract, Contract } from 'common/contract'
+import { getAnswerCostFromLiquidity } from 'common/tier'
 import { useLiveContractWithStatus } from 'web/hooks/use-contract'
 
 // Each read of the market, answered when the test says
@@ -68,8 +69,11 @@ const marketOf = (answers: Answer[]) =>
   }) as unknown as CPMMMultiContract
 
 let shown: CPMMMultiContract | undefined
+let loaded = false
 function Shows(props: { market: CPMMMultiContract }) {
-  shown = useLiveContractWithStatus(props.market).contract
+  const live = useLiveContractWithStatus(props.market)
+  shown = live.contract
+  loaded = live.hasLoaded
   return null
 }
 const batch = () => act(() => new Promise((resolve) => setTimeout(resolve, 30)))
@@ -214,5 +218,132 @@ test('reads the market again a second after a read fails', async () => {
   const traded = marketOf([answerOf('a1', { prob: 0.7 })])
   await act(async () => reads[1]([traded]))
   expect(shown!.answers[0].prob).toBe(0.7)
+  act(() => root.unmount())
+})
+
+// A market read at a revision, under its own id: what one test leaves in the
+// cache that hooks of a key share can't reach another's.
+const readAt = (
+  id: string,
+  revision: number,
+  answers: Answer[],
+  props: Partial<CPMMMultiContract> = {}
+) => ({ ...marketOf(answers), id, slug: id, revision, ...props }) as CPMMMultiContract
+const hearOn = (id: string, topic: string, data: Record<string, unknown>) =>
+  act(() => subscriptions[0].handler({ topic: `contract/${id}${topic}`, data }))
+const mount = async (market: CPMMMultiContract) => {
+  const root = createRoot(document.createElement('div'))
+  act(() => root.render(<Shows market={market} />))
+  await batch()
+  return root
+}
+
+// Two trades were made before the read; the first one's broadcast comes
+// late, while the read is out and again after it.
+test('drops a broadcast of a write the read it holds already includes', async () => {
+  const id = 'delayed'
+  const root = await mount(readAt(id, 0, [answerOf('a1')]))
+  const first = { id: 'a1', poolYes: 80, poolNo: 120, prob: 0.6, volume: 20 }
+  const second = { id: 'a1', poolYes: 60, poolNo: 140, prob: 0.7, volume: 40 }
+  hearOn(id, '/updated-answers', { answers: [first], revision: 1 })
+  expect(shown!.answers[0]).toMatchObject(first)
+  await act(async () => reads[0]([readAt(id, 2, [answerOf('a1', second)])]))
+  expect(shown!.answers[0]).toMatchObject(second)
+  hearOn(id, '/updated-answers', { answers: [first], revision: 1 })
+  hearOn(id, '', { contract: { id, volume: 20 }, revision: 2 })
+  expect(shown!.answers[0]).toMatchObject(second)
+  expect(shown!.volume).toBeUndefined()
+  // A later one applies.
+  const third = { id: 'a1', poolYes: 50, poolNo: 150, prob: 0.75, volume: 60 }
+  hearOn(id, '/updated-answers', { answers: [third], revision: 3 })
+  expect(shown!.answers[0]).toMatchObject(third)
+  act(() => root.unmount())
+})
+
+test("applies each of a write's broadcasts, which share its revision", async () => {
+  const id = 'siblings'
+  const root = await mount(readAt(id, 3, [answerOf('a1')]))
+  await act(async () => reads[0]([readAt(id, 3, [answerOf('a1')])]))
+  hearOn(id, '', { contract: { id, volume: 50 }, revision: 4 })
+  hearOn(id, '/updated-answers', { answers: [{ id: 'a1', prob: 0.6, volume: 50 }], revision: 4 })
+  expect(shown).toMatchObject({ volume: 50, revision: 3 })
+  expect(shown!.answers[0]).toMatchObject({ prob: 0.6, volume: 50 })
+  act(() => root.unmount())
+})
+
+// An answer added to a market whose answers sum to one moves Other, and every
+// answer's pools, and the market's liquidity, in one write. The read made
+// before it lands after its broadcasts.
+test("takes an answer's split from its broadcasts over a read made before it", async () => {
+  const id = 'split'
+  const linked = (revision: number, answers: Answer[], totalLiquidity: number) =>
+    readAt(id, revision, answers, { shouldAnswersSumToOne: true, totalLiquidity })
+  const before = [
+    answerOf('a1', { index: 0, prob: 0.5 }),
+    answerOf('a2', { index: 1, prob: 0.25 }),
+    answerOf('other', { index: 2, prob: 0.25, isOther: true }),
+  ]
+  const root = await mount(linked(4, before, 1000))
+  await act(async () => reads[0]([linked(4, before, 1000)]))
+
+  act(() => subscriptions[0].acknowledged!())
+  await batch()
+  const added = answerOf('a3', { index: 2, prob: 0.125 })
+  const pools = [
+    { id: 'a1', poolYes: 90, poolNo: 110, prob: 0.5 },
+    { id: 'a2', poolYes: 95, poolNo: 105, prob: 0.25 },
+  ]
+  const other = { ...before[2], index: 3, prob: 0.125, poolYes: 99, poolNo: 101 }
+  hearOn(id, '/new-answer', { answer: added, revision: 5 })
+  hearOn(id, '/updated-answers', { answers: pools, revision: 5 })
+  hearOn(id, '/updated-answers', { answers: [other], revision: 5 })
+  hearOn(id, '', { contract: { id, totalLiquidity: 1100 }, revision: 5 })
+  await act(async () => reads[1]([linked(4, before, 1000)]))
+
+  expect(shown!.totalLiquidity).toBe(1100)
+  expect(shown!.answers.map((a) => [a.id, a.index])).toEqual([
+    ['a1', 0],
+    ['a2', 1],
+    ['other', 3],
+    ['a3', 2],
+  ])
+  expect(shown!.answers[0]).toMatchObject(pools[0])
+  expect(shown!.answers[2]).toMatchObject({ poolYes: 99, poolNo: 101 })
+  // The Add button's fee is what the server charges after the split.
+  expect(getAnswerCostFromLiquidity(shown!.totalLiquidity, shown!.answers.length)).toBe(
+    getAnswerCostFromLiquidity(1100, 4)
+  )
+  act(() => root.unmount())
+})
+
+// The socket follows the market while its first read is out, and the read
+// that follows fails: the first, which landed, stands.
+test('keeps a read that landed when the one asked for after it fails', async () => {
+  const id = 'refresh-fails'
+  const root = await mount(readAt(id, 0, [answerOf('a1')]))
+  act(() => subscriptions[0].acknowledged!())
+  await batch()
+  expect(reads).toHaveLength(2)
+  const read = readAt(id, 1, [answerOf('a1', { prob: 0.7 }), answerOf('a2')])
+  await act(async () => reads[0]([read]))
+  await act(async () => failures[1](new Error('down')))
+  expect(loaded).toBe(true)
+  expect(shown!.answers.map((a) => a.id)).toEqual(['a1', 'a2'])
+  act(() => root.unmount())
+})
+
+// An edit of an answer, outside the write coordinator, can commit between a
+// resolution's read and its write: what the resolution sends of the market
+// doesn't list the answers, so the edit stands.
+test("keeps an answer's edit heard before a resolution of another answer", async () => {
+  const id = 'edited'
+  const root = await mount(readAt(id, 1, [answerOf('a1'), answerOf('a2')]))
+  await act(async () => reads[0]([readAt(id, 1, [answerOf('a1'), answerOf('a2')])]))
+  hearOn(id, '/updated-answers', { answers: [{ id: 'a2', text: 'Answer a2, edited' }] })
+  const resolution = { id: 'a1', resolution: 'YES' as const, prob: 1, resolutionRevision: 1 }
+  hearOn(id, '/updated-answers', { answers: [withWholeResolution(resolution)], revision: 2 })
+  hearOn(id, '', { contract: { id, lastUpdatedTime: 1 }, revision: 2 })
+  expect(shown!.answers[0]).toMatchObject(resolution)
+  expect(shown!.answers[1].text).toBe('Answer a2, edited')
   act(() => root.unmount())
 })

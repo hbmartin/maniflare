@@ -105,6 +105,7 @@ export const convertContract = <T extends Contract>(
         | 'home_page_score_adjustment'
         | 'home_page_score_adjustment_expires_at'
         | 'view_count'
+        | 'revision'
       >
     >
 ) =>
@@ -116,6 +117,7 @@ export const convertContract = <T extends Contract>(
     freshnessScore: c.freshness_score ?? undefined,
     viewCount: Number(c.view_count ?? 0),
     dailyScore: c.daily_score ?? undefined,
+    revision: c.revision ?? undefined,
   } as T)
 
 export const convertTxn = (row: Row<'txns'>): Txn =>

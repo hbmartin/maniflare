@@ -30,6 +30,7 @@ import { bulkInsertQuery, FieldVal, updateDataQuery } from 'shared/supabase/util
 import { txnToRow } from 'shared/txn/run-txn'
 import { getContract, getUser, log } from 'shared/utils'
 import { broadcastUpdatedAnswers, broadcastUpdatedContract } from 'shared/websockets/helpers'
+import { marketRevisionQuery, nextMarketRevision } from 'shared/market-revision'
 
 const TXNS_PR_MERGED_ON = 1675693800000 // #PR 1476
 
@@ -145,12 +146,13 @@ export const unresolveMain: APIHandler<'unresolve'> = async (props, auth) => {
   const result = await pg.tx((tx) => unresolveInTransaction(tx, contractId, answerId, auth.uid))
 
   if (result.answerUpdates.length > 0) {
-    broadcastUpdatedAnswers(contractId, result.answerUpdates)
+    broadcastUpdatedAnswers(contractId, result.answerUpdates, result.revision)
   }
-  broadcastUpdatedContract(result.visibility, {
-    id: contractId,
-    ...result.contractWebsocketUpdates,
-  })
+  broadcastUpdatedContract(
+    result.visibility,
+    { id: contractId, ...result.contractWebsocketUpdates },
+    result.revision
+  )
   broadcastUserUpdates(result.userUpdates)
 
   await trackPublicEvent(auth.uid, 'unresolve market', {
@@ -187,6 +189,7 @@ const unresolveInTransaction = async (
     answerUpdates: undoResult.answerUpdates,
     contractWebsocketUpdates: undoResult.contractWebsocketUpdates,
     userUpdates: undoResult.userUpdates,
+    revision: undoResult.revision,
     visibility: contract.visibility,
   }
 }
@@ -395,6 +398,8 @@ const undoResolution = async (
   // holds as for the market's. Resolution leaves the pools as they were.
   const editSubsidy = (id: string) =>
     positiveOrZero(edit.answers?.find((a) => a.id === id)?.subsidyPool)
+  // Written with the unresolve, and sent with each of its broadcasts.
+  const revision = nextMarketRevision(contract)
   let answerUpdates: (Partial<Answer> & { id: string })[] = []
   if (isMultiCpmm(contract)) {
     const reopenedAnswers = answerId
@@ -436,6 +441,7 @@ const undoResolution = async (
         { returning: false }
       ),
       bulkUpdateContractMetricsQuery(metricUpdates),
+      marketRevisionQuery(contractId, revision),
       ...answerUpdates.map((u) =>
         pgp.as.format(
           `update answers set
@@ -456,7 +462,7 @@ const undoResolution = async (
     await recordContractEdit(contract, userId, Object.keys(contractUpdate), undefined, pg)
 
   log('updated contract')
-  return { answerUpdates, contractWebsocketUpdates, userUpdates }
+  return { answerUpdates, contractWebsocketUpdates, userUpdates, revision }
 }
 
 function getUndoOldContractPayout(txnData: ContractOldResolutionPayoutTxn) {

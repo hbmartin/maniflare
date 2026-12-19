@@ -98,6 +98,10 @@ _Avoid_: first predictor
 The **Mana** a **Market** holds to take the other side of **Bets**: the more it has, the less each **Bet** moves the **Chance**. Its creator puts in the first, and any **Member** can add more.
 _Avoid_: ante, starting funds, subsidy, pool
 
+**Market revision**:
+How many changes to a **Market**'s trading (**Bets**, resolutions, answers added, **Liquidity** added or removed) have happened so far. Of two views of a **Market**, the one with the higher **Market revision** is the newer.
+_Avoid_: version, sequence number
+
 ## Mana
 
 **Mana**:

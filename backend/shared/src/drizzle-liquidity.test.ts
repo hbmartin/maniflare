@@ -57,7 +57,7 @@ import { getAnswer, updateAnswers } from 'shared/supabase/answers'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { updateData } from 'shared/supabase/utils'
 import { getContract, log } from 'shared/utils'
-import { broadcastUpdatedContract } from 'shared/websockets/helpers'
+import { broadcastUpdatedAnswers, broadcastUpdatedContract } from 'shared/websockets/helpers'
 
 const mocked = <T extends (...args: never[]) => unknown>(fn: T) =>
   fn as unknown as MockedFunction<T>
@@ -110,7 +110,7 @@ const multi = (
   subsidyPool,
   uniqueBettorCount: 10,
 })
-type Market = ReturnType<typeof binary> | ReturnType<typeof multi>
+type Market = (ReturnType<typeof binary> | ReturnType<typeof multi>) & { revision?: number }
 
 // The markets as the drizzle's transactions read them, the answers with
 // their own pending liquidity, and the price check of each market.
@@ -123,7 +123,10 @@ let unitsRows: { [contractId: string]: boolean } = {}
 const tx = {
   oneOrNone: vi.fn(async (sql: string, params: unknown[]) => {
     if (sql.includes('select mechanism'))
-      return { mechanism: markets[params[0] as string]?.mechanism }
+      return {
+        mechanism: markets[params[0] as string]?.mechanism,
+        revision: markets[params[0] as string]?.revision ?? 0,
+      }
     throw new Error(`unexpected: ${sql}`)
   }),
   one: vi.fn(async (sql: string, params: unknown[]) => {
@@ -135,6 +138,11 @@ const tx = {
   none: vi.fn(async (_sql: string, _params: unknown) => undefined),
   assert: vi.fn(),
 }
+// The market revisions the runs wrote.
+const revisionWrites = () =>
+  mocked(tx.none)
+    .mock.calls.map(([sql]) => sql)
+    .filter((sql) => sql.includes('set revision'))
 const pg = {
   manyOrNone: vi.fn(async () =>
     Object.values(markets)
@@ -462,6 +470,11 @@ describe("the drizzle of an answer's own pending liquidity", () => {
     expect(update.prob).toBeCloseTo(0.3, 9)
     expect(logged('left 2 markets and answers pending')).toBe(true)
     expect(logged('left the subsidy of answer a2 pending')).toBe(true)
+    // Written with the market's next revision, and sent with it.
+    expect(revisionWrites()).toEqual(["update contracts set revision = 1 where id = 'm'"])
+    expect(mocked(broadcastUpdatedAnswers).mock.calls).toEqual([
+      ['m', [expect.objectContaining({ id: 'a1' })], 1],
+    ])
   })
 
   it("reads the answer, then its prices, in the answer's transaction, before writing it", async () => {
@@ -590,7 +603,7 @@ describe("the drizzle of a market's pending liquidity, past the magnitude limit 
   })
 
   it('announces the market only once its transaction has committed (finding 10)', async () => {
-    markets.b = binary('b', 0.4, 100)
+    markets.b = { ...binary('b', 0.4, 100), revision: 7 }
     snapshots.b = snapshot({ market: at(0.4) })
     const committed = vi.fn()
     pg.tx.mockImplementationOnce(async (fn: (t: typeof tx) => unknown) => {
@@ -607,6 +620,9 @@ describe("the drizzle of a market's pending liquidity, past the magnitude limit 
       id: 'b',
       subsidyPool: expect.closeTo(85, 9),
     })
+    // With the market's next revision, written in the same transaction.
+    expect(revisionWrites()).toEqual(["update contracts set revision = 8 where id = 'b'"])
+    expect(mocked(broadcastUpdatedContract).mock.calls[0][2]).toBe(8)
   })
 })
 

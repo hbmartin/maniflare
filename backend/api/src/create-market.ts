@@ -88,7 +88,8 @@ export const createMarket: APIHandler<'market'> = onlyUsersWhoCanPerformAction(
       continue: async () => {
         broadcastNewContract(market, user)
         if ('answers' in market) {
-          market.answers.forEach(broadcastNewAnswer)
+          // A new market's page reads its answers: these go with no revision.
+          market.answers.forEach((answer) => broadcastNewAnswer(answer, undefined))
         }
         await onCreateMarket(market)
       },
@@ -270,7 +271,10 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
     }
     // The antes set the Market's totals, so plan them before writing it.
     const { provisions, txns } = planAntes(providerId, contract, ante, totalMarketCost)
-    const nativeColumns = nativeContractColumnsArray.filter((column) => column !== 'data')
+    // Its revision starts at the column's default, 0.
+    const nativeColumns = nativeContractColumnsArray.filter(
+      (column) => column !== 'data' && column !== 'revision'
+    )
     const nativeValues = nativeColumns.map((column) => {
       const camelKey = camelCase(column) as keyof Contract
       return camelKey in contract ? contract[camelKey] : null

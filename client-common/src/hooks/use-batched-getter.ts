@@ -99,6 +99,13 @@ export type BatchedGetterOptions<T> = {
   startRead?: () => ReadWindow<T>
   /** How many times a failed read is tried again: after 1s, then 2s, 4s… */
   retries?: number
+  /**
+   * Whether a value read is older than one held. With it, a read that isn't
+   * applies even once a newer one is asked for, so a read that fails after
+   * it doesn't leave the hook without one, and the cache that hooks of the
+   * same key share keeps the newest. Without it, only the latest read applies.
+   */
+  isOlder?: (read: T, held: T) => boolean
 }
 
 const RETRY_MS = 1000
@@ -126,14 +133,23 @@ export const useBatchedGetter = <T>(
 ) => {
   const key = batchKey(queryType, userId, id)
   const generation = useRequestGeneration(JSON.stringify([key, enabled]))
-  const [state, setState] = usePersistentInMemoryState<T>(initialValue, key)
+  const isOlder = options?.isOlder
+  const [state, setState] = usePersistentInMemoryState<T>(initialValue, key, isOlder)
   const [loadedKey, setLoadedKey] = useState<string>()
   // The last read asked for: only it applies. One asked for before it is
   // dropped, whether it lands first or last.
   const latestRead = useRef(0)
+  // The hook's reads still out, each with what withdraws it: its request
+  // leaves its batch and its window closes.
+  const outstanding = useRef(new Map<number, () => void>())
   const retry = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const MAX_BATCH_SIZE = 38
+
+  // Withdraws the reads still out that `which` picks.
+  const withdrawReads = (which: (read: number) => boolean) => {
+    for (const [read, withdraw] of [...outstanding.current]) if (which(read)) withdraw()
+  }
 
   // Asks for `id` in the next batch, and returns what withdraws the request.
   const read = useEvent((attempt = 0) => {
@@ -141,8 +157,11 @@ export const useBatchedGetter = <T>(
     retry.current = undefined
     const requestGeneration = generation.current
     const thisRead = ++latestRead.current
-    const isLatest = () =>
-      generation.current === requestGeneration && latestRead.current === thisRead
+    const isCurrent = () => generation.current === requestGeneration
+    const isLatest = () => isCurrent() && latestRead.current === thisRead
+    // The reads before it can no longer apply, unless one that isn't older
+    // than what the hook holds still can.
+    if (!isOlder) withdrawReads((read) => read < thisRead)
     const window = options?.startRead?.()
 
     // Find the latest batch for this query type and User
@@ -163,38 +182,57 @@ export const useBatchedGetter = <T>(
 
     currentBatch.ids.add(id)
     const { requests } = currentBatch
+    // No longer out: answered, failed or withdrawn.
+    const done = () => {
+      outstanding.current.delete(thisRead)
+      window?.end()
+    }
     // Live updates can change state before the batch query finishes. Keep
     // successful loading separate from those updates and from cached state.
     const onLoad = (data: T) => {
-      if (isLatest()) {
-        setState(window && data != null ? window.settle(data) : data)
-        setLoadedKey(data == null ? undefined : key)
-      }
-      window?.end()
+      done()
+      if (!(isOlder ? isCurrent() : isLatest())) return
+      const settled = window && data != null ? window.settle(data) : data
+      // Unless what it holds is newer, as a later read's can be.
+      if (isOlder && data != null)
+        setState((held) => (held != null && isOlder(data, held) ? held : settled))
+      else setState(settled)
+      // Those asked for before it have nothing newer to bring, even when it
+      // found nothing: one that found the market would bring it back.
+      if (isOlder) withdrawReads((read) => read < thisRead)
+      setLoadedKey(data == null ? undefined : key)
     }
     const onFail = () => {
-      window?.end()
+      done()
       if (!isLatest() || attempt >= (options?.retries ?? 0)) return
-      retry.current = setTimeout(() => read(attempt + 1), RETRY_MS * 2 ** attempt)
+      retry.current = setTimeout(
+        () => {
+          // Only while it would still be the read asked for.
+          if (generation.current === requestGeneration) read(attempt + 1)
+        },
+        RETRY_MS * 2 ** attempt
+      )
     }
     const request = { onLoad, onFail }
     requests.set(key, [...(requests.get(key) ?? []), request])
-
-    executeBatchQuery(handlers)
-
-    return () => {
+    const withdraw = () => {
       const remaining = (requests.get(key) ?? []).filter((r) => r !== request)
       if (remaining.length) requests.set(key, remaining)
       else requests.delete(key)
-      window?.end()
+      done()
     }
+    outstanding.current.set(thisRead, withdraw)
+
+    executeBatchQuery(handlers)
+    return withdraw
   })
 
   useEffect(() => {
     if (!enabled) return undefined
-    const withdraw = read()
+    read()
+    // Unmounted, turned off or moved to another key: nothing of it is out.
     return () => {
-      withdraw()
+      withdrawReads(() => true)
       clearTimeout(retry.current)
       retry.current = undefined
     }

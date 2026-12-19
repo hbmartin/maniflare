@@ -583,7 +583,10 @@ describeSqlite('removing liquidity', () => {
         totalLiquidity: 5800 - 1100,
         pool: { YES: 200, NO: 1400 },
       }),
+      // The market revision it wrote with the withdrawal.
+      revisionOf('market'),
     ])
+    expect(revisionOf('market')).toBe(1)
   })
 
   describe('a linked cpmm-multi-2 market', () => {
@@ -709,7 +712,8 @@ describeSqlite('removing liquidity', () => {
         'market',
         expect.arrayContaining(
           answers.map(({ id }) => expect.objectContaining({ id, poolYes: expect.any(Number) }))
-        )
+        ),
+        revisionOf('market')
       )
     })
 
@@ -1052,3 +1056,7 @@ describeSqlite('removing liquidity', () => {
     expect(payments).toEqual([expect.objectContaining({ toId: 'alice', amount: 1 })])
   })
 })
+
+// The market revision D1 holds for a market: what its broadcasts carry.
+const revisionOf = (id: string) =>
+  t.query<{ revision: number }>(`select revision from contracts where id = '${id}'`)[0].revision

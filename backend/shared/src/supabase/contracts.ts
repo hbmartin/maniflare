@@ -151,8 +151,10 @@ export const updateContract = async (
     fullUpdate,
     (_, k) => newContract[k as keyof Contract] ?? null
   ) as any
+  // A data update outside the write coordinator, which leaves the market
+  // revision alone: its broadcast always applies.
   if (options?.broadcast !== false) {
-    broadcastUpdatedContract(newContract.visibility, updatedValues)
+    broadcastUpdatedContract(newContract.visibility, updatedValues, undefined)
   }
   return newContract
 }
@@ -171,7 +173,7 @@ export const updateContractNativeColumns = async (
       return [camelKey, newContract[camelKey as keyof Contract] ?? null]
     })
   ) as Partial<Contract> & { id: string }
-  broadcastUpdatedContract(newContract.visibility, updatedValues)
+  broadcastUpdatedContract(newContract.visibility, updatedValues, undefined)
   return newContract
 }
 

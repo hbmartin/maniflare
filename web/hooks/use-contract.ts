@@ -7,6 +7,7 @@ import { useIsPageVisible } from './use-page-visible'
 import { useBatchedGetter, type ReadWindow } from 'client-common/hooks/use-batched-getter'
 import { useEvent } from 'client-common/hooks/use-event'
 import type { ServerMessage } from 'common/api/websockets'
+import { isOlderMarketRead } from 'common/util/contract-update'
 import { queryHandlers } from 'web/lib/api/batch-query-handlers'
 import {
   applyContractBroadcast,
@@ -57,9 +58,10 @@ export function useLiveContract<C extends Contract = Contract>(initial: C): C {
 
 export function useLiveContractWithStatus<C extends Contract = Contract>(initial: C) {
   const isPageVisible = useIsPageVisible()
-  // The updates heard while each read of the market is out. A read started
-  // after an update was heard includes it, so what can be newer than the
-  // read is only what is heard while it is out: replayed over it, in order.
+  // The updates heard while each read of the market is out, replayed over it
+  // in order when it lands: those of writes the read already includes drop
+  // out by the market's revision (applyContractBroadcast). A read older than
+  // the one held, as one sent before a refresh can be, doesn't apply.
   const listening = useRef(new Set<ServerMessage<'broadcast'>[]>())
   const startRead = useEvent((): ReadWindow<C> => {
     const heard: ServerMessage<'broadcast'>[] = []
@@ -80,7 +82,7 @@ export function useLiveContractWithStatus<C extends Contract = Contract>(initial
     initial,
     isPageVisible,
     undefined,
-    { startRead, retries: 3 }
+    { startRead, retries: 3, isOlder: isOlderMarketRead }
   )
 
   // Read again once the market's topics are followed, and after a lost

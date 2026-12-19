@@ -16,7 +16,7 @@ import { CancelUniqueBettorBonusTxn, Txn } from 'common/txn'
 import { User } from 'common/user'
 import { sumExactlyIfPossible } from 'common/util/math'
 import { removeUndefinedProps } from 'common/util/object'
-import { groupBy, keyBy, mapValues, sum, sumBy } from 'lodash'
+import { groupBy, keyBy, mapValues, omit, sum, sumBy } from 'lodash'
 import { trackPublicEvent } from 'shared/analytics'
 import { recordContractEdit } from 'shared/record-contract-edit'
 import { getResolutionEditKey } from 'shared/resolution-edit-key'
@@ -25,6 +25,7 @@ import { bulkUpdateContractMetricsQuery } from './helpers/user-contract-metrics'
 import { afterCommand } from './coordinator/commands'
 import { NO_OP_SQL } from './db/statements'
 import { partialAnswerToRow } from './supabase/answers'
+import { marketRevisionQuery, nextMarketRevision } from './market-revision'
 import { createSupabaseDirectClient, SupabaseTransaction } from './supabase/init'
 import {
   broadcastUserUpdates,
@@ -75,6 +76,7 @@ export const resolveMarketHelper = async (
     updatedContractAttrs,
     userUpdates,
     answerUpdates,
+    revision,
   } = await pg.tx(async (tx) => {
     onTransactionState?.('started')
     const { closeTime, id: contractId } = unresolvedContract
@@ -85,6 +87,8 @@ export const resolveMarketHelper = async (
     } = await getContractAndMetricsAndLiquidities(tx, unresolvedContract, answerId)
     assertManaMarket(c)
     const isIndieMC = isMultiCpmm(c) && !c.shouldAnswersSumToOne
+    // Written with the resolution, and sent with each of its broadcasts.
+    const revision = nextMarketRevision(c)
 
     unresolvedContract = c as MarketContract
     // Re-check the answer against this transaction's read of the contract:
@@ -242,17 +246,14 @@ export const resolveMarketHelper = async (
 
     log('negative payouts', { negativePayouts })
 
-    const resolvedAnswer =
-      answerId && isMultiCpmm(resolvedContract)
-        ? resolvedContract.answers.find((a) => a.id === answerId)
-        : undefined
+    // What the resolution writes on each answer. The pools aren't among them:
+    // a resolution leaves them as they are.
     const answerUpdates: (Partial<Answer> & { id: string })[] =
       updateAnswerAttrs && answerId
         ? [
             removeUndefinedProps({
               id: answerId,
               ...updateAnswerAttrs,
-              ...(resolvedAnswer && priceInputs(resolvedAnswer)),
               subsidyPool: 0,
             }),
           ]
@@ -262,7 +263,6 @@ export const resolveMarketHelper = async (
                 id: a.id,
                 ...updateAnswerAttrs,
                 prob: a.prob,
-                ...priceInputs(a),
                 // What an answer resolved before keeps: with its new
                 // revision, an update says its whole resolution.
                 resolution: a.resolution,
@@ -272,6 +272,13 @@ export const resolveMarketHelper = async (
               })
             )
           : []
+    // What a page is sent of each: that, and the pools and p its price is
+    // computed from, so it never holds a new price with older pools.
+    const answersById = isMultiCpmm(resolvedContract) ? keyBy(resolvedContract.answers, 'id') : {}
+    const answerBroadcasts = answerUpdates.map((update) => {
+      const answer = answersById[update.id]
+      return answer ? { ...update, ...priceInputs(answer) } : update
+    })
     const { metricsByContract } = calculateUpdatedMetricsForContracts(
       [{ contract: resolvedContract, metrics: contractMetrics }],
       isIndieMC
@@ -333,6 +340,7 @@ export const resolveMarketHelper = async (
           returning: false,
         }),
         bulkUpdateContractMetricsQuery(updatedContractMetrics),
+        marketRevisionQuery(contractId, revision),
       ].join(';\n')
     )
     if (undoBonus) log(`Cancel Bonus txn for user: ${undoBonus.fromId} completed: ${undoBonus.id}`)
@@ -356,13 +364,21 @@ export const resolveMarketHelper = async (
       updatedContractAttrs,
       userUpdates,
       updatedContractMetrics,
-      answerUpdates,
+      answerUpdates: answerBroadcasts,
+      revision,
     }
   })
 
   onTransactionState?.('committed')
-  if (answerUpdates.length > 0) broadcastUpdatedAnswers(resolvedContract.id, answerUpdates)
-  broadcastUpdatedContract(resolvedContract.visibility, updatedContractAttrs)
+  if (answerUpdates.length > 0)
+    broadcastUpdatedAnswers(resolvedContract.id, answerUpdates, revision)
+  // Not the market's answers, which the resolution read before an edit could
+  // commit: each answer's update above says what the resolution changed.
+  broadcastUpdatedContract(
+    resolvedContract.visibility,
+    omit(updatedContractAttrs, 'answers') as Partial<Contract> & { id: string },
+    revision
+  )
   broadcastUserUpdates(userUpdates)
   broadcastUpdatedMetrics(updatedContractMetrics)
   // Announced once the command is done, outside the write coordinator.

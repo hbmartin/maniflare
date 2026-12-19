@@ -28,6 +28,7 @@ import { broadcastUpdatedAnswers, broadcastUpdatedContract } from 'shared/websoc
 import { APIError, type APIHandler } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
 import { onCreateLiquidityProvision } from './on-update-liquidity-provision'
+import { advanceMarketRevision } from 'shared/market-revision'
 
 export const addLiquidity: APIHandler<'market/:contractId/add-liquidity'> =
   onlyUsersWhoCanPerformAction('addLiquidity', async ({ contractId, amount, answerId }, auth) => {
@@ -198,11 +199,12 @@ export const addContractLiquidity = async (
       ...getNewLiquidityProvision(userId, subsidyAmount, contract, answerId, answerIds),
       ...getAddLiquidityFields(kind, subsidyAmount, keepsUnits),
     })
+    const revision = await advanceMarketRevision(tx, contract)
 
     return {
       result: liquidity,
       continue: async () => {
-        broadcastUpdatedContract(contract.visibility, contractUpdate)
+        broadcastUpdatedContract(contract.visibility, contractUpdate, revision)
         // Only what the add changed: the answers' new pending subsidy.
         // Without it, open pages count the subsidy as active until a reload.
         if (updatedAnswers.length > 0)
@@ -212,7 +214,8 @@ export const addContractLiquidity = async (
               id,
               subsidyPool,
               totalLiquidity,
-            }))
+            })),
+            revision
           )
         await onCreateLiquidityProvision(liquidity)
       },

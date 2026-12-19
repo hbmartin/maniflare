@@ -47,6 +47,7 @@ import { createSupabaseDirectClient, SupabaseTransaction } from 'shared/supabase
 import { updateData } from 'shared/supabase/utils'
 import { getContract, log } from 'shared/utils'
 import { broadcastUpdatedAnswers, broadcastUpdatedContract } from 'shared/websockets/helpers'
+import { marketRevisionQuery, nextMarketRevision } from 'shared/market-revision'
 
 // The drizzle: pending liquidity, a market's own or an answer's, put into
 // the pools a part at a time while prices have settled. Each run on a market
@@ -71,6 +72,10 @@ export const drizzleMarket = command(
   async ({ contractId }: { contractId: string }) => drizzleMarketMain(contractId)
 )
 
+// What a run announces once it has committed, with the market revision it
+// wrote.
+type Announcement = (revision: number) => void
+
 const drizzleMarketMain = async (contractId: string): Promise<DrizzleMarketResult> => {
   const pg = createSupabaseDirectClient()
   // What the run decided, and what it announces once it has committed: an
@@ -79,8 +84,10 @@ const drizzleMarketMain = async (contractId: string): Promise<DrizzleMarketResul
   let waitReason: string | undefined
   let waitingSlug: string | undefined
   let keepsUnits = false
-  const announce: (() => void)[] = []
-  await pg.tx(async (pgTrans) => {
+  const announce: Announcement[] = []
+  // The market revision the run writes, if it announces anything.
+  let revision = 0
+  const run = async (pgTrans: SupabaseTransaction) => {
     // Liquidity goes in at the prices of the moment, so only while prices
     // going back to where they have been would cost it little
     // (common/src/liquidity-drizzle.ts). Where they have been is read first;
@@ -90,6 +97,7 @@ const drizzleMarketMain = async (contractId: string): Promise<DrizzleMarketResul
     const fetched = await getContract(pgTrans, contractId)
     if (!fetched) throw new APIError(404, 'Market not found')
     const contract = fetched as CPMMContract | CPMMMultiContract
+    revision = nextMarketRevision(contract)
 
     const { subsidyPool, slug, uniqueBettorCount } = contract
 
@@ -242,7 +250,7 @@ const drizzleMarketMain = async (contractId: string): Promise<DrizzleMarketResul
           broadcast: false,
         })
         const updates = answerUpdates
-        announce.push(() => broadcastUpdatedAnswers(contractId, updates))
+        announce.push((revision) => broadcastUpdatedAnswers(contractId, updates, revision))
       }
       // The broadcast above doesn't carry subsidyPool, so send each new pending
       // balance too, or open pages count it as active liquidity.
@@ -252,7 +260,7 @@ const drizzleMarketMain = async (contractId: string): Promise<DrizzleMarketResul
       }))
       for (const { id, subsidyPool } of pendingUpdates)
         await pgTrans.none(`update answers set subsidy_pool = $1 where id = $2`, [subsidyPool, id])
-      announce.push(() => broadcastUpdatedAnswers(contractId, pendingUpdates))
+      announce.push((revision) => broadcastUpdatedAnswers(contractId, pendingUpdates, revision))
 
       await updateContractAndAnnounce(
         pgTrans,
@@ -292,8 +300,13 @@ const drizzleMarketMain = async (contractId: string): Promise<DrizzleMarketResul
       'pool to',
       slug
     )
+  }
+  await pg.tx(async (pgTrans) => {
+    await run(pgTrans)
+    // What it announces, it wrote: with the market's next revision.
+    if (announce.length > 0) await pgTrans.none(marketRevisionQuery(contractId, revision))
   })
-  for (const send of announce) send()
+  for (const send of announce) send(revision)
   if (waitReason) log('left the subsidy of', waitingSlug, 'pending:', waitReason)
   return { waits: waitReason !== undefined, keepsUnits }
 }
@@ -304,31 +317,28 @@ const updateContractAndAnnounce = async (
   tx: SupabaseTransaction,
   contract: { id: string; visibility: CPMMContract['visibility'] },
   update: Partial<CPMMContract>,
-  announce: (() => void)[],
+  announce: Announcement[],
   written: Record<string, unknown> = {}
 ) => {
   await updateData(tx, 'contracts', 'id', { id: contract.id, ...update })
-  announce.push(() =>
-    broadcastUpdatedContract(contract.visibility, {
-      id: contract.id,
-      ...written,
-      ...update,
-    })
+  announce.push((revision) =>
+    broadcastUpdatedContract(
+      contract.visibility,
+      { id: contract.id, ...written, ...update },
+      revision
+    )
   )
 }
 
 // Keeps the announcement of fields of the market written already for after
 // the commit.
 const announceContract = (
-  announce: (() => void)[],
+  announce: Announcement[],
   contract: { id: string; visibility: CPMMContract['visibility'] },
   written: Record<string, unknown>
 ) =>
-  announce.push(() =>
-    broadcastUpdatedContract(contract.visibility, {
-      id: contract.id,
-      ...written,
-    })
+  announce.push((revision) =>
+    broadcastUpdatedContract(contract.visibility, { id: contract.id, ...written }, revision)
   )
 
 // One run of the drizzle on a market that keeps LP shares, in its
@@ -349,7 +359,7 @@ const drizzleUnitsMarket = async (
   // the snapshot was read.
   checkedAt: number,
   // The announcements of what it writes, for after the commit.
-  announce: (() => void)[]
+  announce: Announcement[]
 ): Promise<string | undefined> => {
   const { id: contractId, slug } = contract
   // A resolved market has paid its pending liquidity out (resolution
@@ -473,7 +483,8 @@ const drizzleUnitsMarket = async (
       })),
       ...pendingUpdates.filter((x) => !answerUpdates.some((u) => u.id === x.id)),
     ]
-    if (announced.length > 0) announce.push(() => broadcastUpdatedAnswers(contractId, announced))
+    if (announced.length > 0)
+      announce.push((revision) => broadcastUpdatedAnswers(contractId, announced, revision))
     if (marketGave) announceContract(announce, contract, marketPending)
   }
 
@@ -517,6 +528,7 @@ const drizzleAnswerMain = async (answerId: string) => {
   let waitReason: string | undefined
   let waitingText: string | undefined
   let written: Answer | undefined
+  let revision = 0
   await pg.tx(async (tx) => {
     const answer = await getAnswer(tx, answerId)
     if (!answer) return
@@ -547,8 +559,9 @@ const drizzleAnswerMain = async (answerId: string) => {
     const row = await tx.oneOrNone<{
       mechanism: string
       sums_to_one: number | null
+      revision: number
     }>(
-      `select mechanism, data ->> '$.shouldAnswersSumToOne' as sums_to_one
+      `select mechanism, data ->> '$.shouldAnswersSumToOne' as sums_to_one, revision
       from contracts where id = $1`,
       [answer.contractId]
     )
@@ -611,6 +624,8 @@ const drizzleAnswerMain = async (answerId: string) => {
     await updateAnswers(tx, answer.contractId, [{ id: answerId, ...changes }], {
       broadcast: false,
     })
+    revision = nextMarketRevision({ revision: row?.revision })
+    await tx.none(marketRevisionQuery(answer.contractId, revision))
     written = { ...answer, ...changes }
 
     log(
@@ -627,7 +642,7 @@ const drizzleAnswerMain = async (answerId: string) => {
     )
   })
   // Announced once it has committed.
-  if (written) broadcastUpdatedAnswers(written.contractId, [written])
+  if (written) broadcastUpdatedAnswers(written.contractId, [written], revision)
   if (waitReason) log('left the subsidy of answer', waitingText, 'pending:', waitReason)
   return waitReason !== undefined
 }

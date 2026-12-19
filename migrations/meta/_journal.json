@@ -218,6 +218,13 @@
       "when": 1797621263317,
       "tag": "0030_answer_resolution_revision",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1797638863706,
+      "tag": "0031_market_revision",
+      "breakpoints": true
     }
   ]
 }

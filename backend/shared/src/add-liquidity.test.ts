@@ -128,9 +128,12 @@ describeSqlite('adding liquidity to a whole independent multiple choice market',
     })
     expect(liquidity.answerId).toBeUndefined()
     expect(balanceOf(t, 'whale')).toBe(910)
+    // With the market revision it wrote.
+    expect(revisionOf('M')).toBe(1)
     expect(broadcastUpdatedAnswers).toHaveBeenCalledWith(
       'M',
-      expect.arrayContaining([expect.objectContaining({ id: 'A' })])
+      expect.arrayContaining([expect.objectContaining({ id: 'A' })]),
+      1
     )
   })
 
@@ -231,3 +234,7 @@ describeSqlite('an add on a market whose rows say more pending than its bucket h
     expect(market()).toMatchObject({ subsidyPool: 90 })
   })
 })
+
+// The market revision D1 holds for a market: what its broadcasts carry.
+const revisionOf = (id: string) =>
+  t.query<{ revision: number }>(`select revision from contracts where id = '${id}'`)[0].revision

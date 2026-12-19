@@ -17,6 +17,7 @@ import { insertLiquidity } from 'shared/supabase/liquidity'
 import { updateData } from 'shared/supabase/utils'
 import { getContract } from 'shared/utils'
 import { broadcastUpdatedAnswers, broadcastUpdatedContract } from 'shared/websockets/helpers'
+import { advanceMarketRevision } from 'shared/market-revision'
 
 // The house's subsidy for a Market, paid as trading picks up. It adds
 // liquidity, so it runs in the write coordinator: each reads the Market, then
@@ -64,11 +65,13 @@ export const addHouseSubsidyCommand = command(
             answers.map((a) => a.id)
           )
         )
+        const revision = await advanceMarketRevision(tx, contract)
         tx.afterCommit(() => {
-          broadcastUpdatedContract(contract.visibility, {
-            id: contractId,
-            totalLiquidity,
-          })
+          broadcastUpdatedContract(
+            contract.visibility,
+            { id: contractId, totalLiquidity },
+            revision
+          )
           // Open pages would otherwise count the pending subsidy as active
           // liquidity.
           broadcastUpdatedAnswers(
@@ -77,7 +80,8 @@ export const addHouseSubsidyCommand = command(
               id,
               subsidyPool,
               totalLiquidity,
-            }))
+            })),
+            revision
           )
         })
         return
@@ -105,7 +109,8 @@ export const addHouseSubsidyCommand = command(
         amount,
         keepsUnits
       )
-      tx.afterCommit(() => broadcastUpdatedContract(contract.visibility, update))
+      const revision = await advanceMarketRevision(tx, contract)
+      tx.afterCommit(() => broadcastUpdatedContract(contract.visibility, update, revision))
     })
   }
 )
@@ -156,12 +161,10 @@ export const addHouseSubsidyToAnswerCommand = command(
         amount,
         keepsUnits
       )
+      const revision = await advanceMarketRevision(tx, contract)
       tx.afterCommit(() => {
-        broadcastUpdatedContract(contract.visibility, {
-          id: contractId,
-          totalLiquidity,
-        })
-        broadcastUpdatedAnswers(contractId, [answerUpdate])
+        broadcastUpdatedContract(contract.visibility, { id: contractId, totalLiquidity }, revision)
+        broadcastUpdatedAnswers(contractId, [answerUpdate], revision)
       })
     })
   }

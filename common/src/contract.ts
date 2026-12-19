@@ -84,6 +84,12 @@ export type Contract<T extends AnyContractType = AnyContractType> = {
   /** @deprecated - try to use group-contracts table instead */
   groupSlugs?: string[]
   groupSlugsRevision?: number
+  /**
+   * The market's revision, as of the read: each write in the write coordinator
+   * that a page hears of advances it, and its broadcasts carry it. A page
+   * drops a broadcast at or below the revision of the read it holds.
+   */
+  revision?: number
   /** @deprecated - not deprecated, only updated in native column though*/
   popularityScore: number
   /** @deprecated - not deprecated, only updated in native column though*/
@@ -629,6 +635,7 @@ export const nativeContractColumnsArray = [
   'freshness_score',
   'view_count',
   'daily_score',
+  'revision',
 ]
 
 export const clampChange = (currentProb: number, probChange: number) => {

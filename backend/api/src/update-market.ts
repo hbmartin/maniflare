@@ -16,6 +16,7 @@ import { broadcastOrders, broadcastUpdatedContract } from 'shared/websockets/hel
 import { FieldVal, updateData } from 'shared/supabase/utils'
 import { getContract, log } from 'shared/utils'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
+import { advanceMarketRevision } from 'shared/market-revision'
 
 export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWhoCanPerformAction(
   'updateMarket',
@@ -130,16 +131,23 @@ export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWh
           )
         }
         if (orders.length) await tx.multi(query)
+        // In the write coordinator, as this branch is (its route's predicate):
+        // the market was read under its lock.
+        const revision = await advanceMarketRevision(tx, contract)
         tx.afterCommit(() => {
-          broadcastUpdatedContract(visibility ?? contract.visibility, {
-            id: contractId,
-            ...update,
-            ...(coverImageUrl === null && { coverImageUrl: null }),
-            ...(isUpdatingHomePageScoreAdjustment && {
-              homePageScoreAdjustment,
-              homePageScoreAdjustmentExpiresAt,
-            }),
-          } as Partial<Contract> & { id: string })
+          broadcastUpdatedContract(
+            visibility ?? contract.visibility,
+            {
+              id: contractId,
+              ...update,
+              ...(coverImageUrl === null && { coverImageUrl: null }),
+              ...(isUpdatingHomePageScoreAdjustment && {
+                homePageScoreAdjustment,
+                homePageScoreAdjustmentExpiresAt,
+              }),
+            } as Partial<Contract> & { id: string },
+            revision
+          )
           broadcastOrders(bets)
         })
       })

@@ -9,6 +9,7 @@ import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { getContract, getUser } from 'shared/utils'
 import { APIError, APIHandler } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
+import { advanceMarketRevision } from 'shared/market-revision'
 
 export const castpollvote: APIHandler<'cast-poll-vote'> = onlyUsersWhoCanPerformAction(
   'pollVote',
@@ -156,11 +157,9 @@ const castPollVoteMain = async (contractId: string, userId: string, voteInput: V
       [contractId]
     )
     await updateData(t, 'contracts', 'id', { id: contractId, ...update })
+    const revision = await advanceMarketRevision(t, contract)
     t.afterCommit(() =>
-      broadcastUpdatedContract(contract.visibility, {
-        id: contractId,
-        ...update,
-      })
+      broadcastUpdatedContract(contract.visibility, { id: contractId, ...update }, revision)
     )
 
     // Create vote rows

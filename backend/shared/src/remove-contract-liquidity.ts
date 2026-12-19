@@ -29,6 +29,7 @@ import {
   broadcastUpdatedAnswers,
   broadcastUpdatedContract,
 } from 'shared/websockets/helpers'
+import { advanceMarketRevision } from 'shared/market-revision'
 
 // A withdrawal of a market's liquidity, in the caller's transaction, which
 // runs in the write coordinator (backend/api/src/remove-liquidity.ts). The
@@ -246,6 +247,7 @@ export const removeContractLiquidityInTx = async (
       : {}),
   }
   await updateData(tx, 'contracts', 'id', contractUpdate)
+  const revision = await advanceMarketRevision(tx, contract)
 
   // One provision for each provider paid.
   const providers: LiquidityWithdrawalWritten['providers'] = []
@@ -296,11 +298,8 @@ export const removeContractLiquidityInTx = async (
       after,
     })),
     postCommit: async () => {
-      broadcastUpdatedContract(contract.visibility, {
-        ...contractUpdate,
-        subsidyPool,
-      })
-      if (answerUpdates.length > 0) broadcastUpdatedAnswers(contractId, answerUpdates)
+      broadcastUpdatedContract(contract.visibility, { ...contractUpdate, subsidyPool }, revision)
+      if (answerUpdates.length > 0) broadcastUpdatedAnswers(contractId, answerUpdates, revision)
       broadcastNewSubsidy(contractId, contract.visibility, -plan.amountPlanned)
       await createLiquidityReturnedNotifications(contract, user, returned)
     },

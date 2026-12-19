@@ -854,6 +854,57 @@ describeSqlite('unresolving a market', () => {
       await resolveWith({ outcome: 'CANCEL' })
       await sentAsRecorded(['A', 'B'])
     })
+
+    it('advances the market revision with each, and sends it with every update', async () => {
+      const revision = () =>
+        query<{ revision: number }>(`select revision from contracts where id = 'market'`)[0]
+          .revision
+      const sentWith = () => [
+        vi.mocked(broadcastUpdatedAnswers).mock.calls.at(-1)![2],
+        vi.mocked(broadcastUpdatedContract).mock.calls.at(-1)![2],
+      ]
+      const before = revision()
+      await resolve('A', 'YES')
+      expect(revision()).toBe(before + 1)
+      expect(sentWith()).toEqual([before + 1, before + 1])
+      await unresolve('A')
+      expect(revision()).toBe(before + 2)
+      expect(sentWith()).toEqual([before + 2, before + 2])
+      await tick()
+      await resolveWith({ outcome: 'CANCEL' })
+      expect(revision()).toBe(before + 3)
+      expect(sentWith()).toEqual([before + 3, before + 3])
+    })
+
+    // An answer edit can commit after the resolution read the answers: a
+    // list of them would take the edit back on a page that heard it.
+    it("doesn't list the market's answers in what it sends of the market", async () => {
+      await resolve('A', 'YES')
+      expect(vi.mocked(broadcastUpdatedContract).mock.calls.at(-1)![1]).not.toHaveProperty(
+        'answers'
+      )
+      await tick()
+      await resolveWith({ outcome: 'CANCEL' })
+      const [, sent] = vi.mocked(broadcastUpdatedContract).mock.calls.at(-1)!
+      expect(sent).toMatchObject({ resolution: 'CANCEL' })
+      expect(sent).not.toHaveProperty('answers')
+    })
+
+    // The pools are sent, not written: a pool the write check refuses, as a
+    // degenerate one stored before it, doesn't stop a resolution.
+    it('resolves an answer, or cancels the market, whose stored pool is 0', async () => {
+      exec(`update answers set pool_yes = 0 where id = 'A'`)
+      await resolve('A', 'YES')
+      expect((await answerNow('A')).resolution).toBe('YES')
+      expect((await answerNow('A')).poolYes).toBe(0)
+      await unresolve('A')
+
+      exec(`update answers set pool_yes = 0 where id = 'B'`)
+      await tick()
+      await resolveWith({ outcome: 'CANCEL' })
+      expect((await marketNow()).resolution).toBe('CANCEL')
+      expect((await answerNow('B')).poolYes).toBe(0)
+    })
   })
 
   describe('a binary market', () => {

@@ -84,14 +84,19 @@ describe('answer writes', () => {
   it('broadcast by default', async () => {
     const inserted = await insertAnswer(pg, answer)
     expect(inserted.id).toBe('ans')
-    expect(broadcastNewAnswer).toHaveBeenCalledWith(inserted)
+    // Outside the write coordinator: with no market revision.
+    expect(broadcastNewAnswer).toHaveBeenCalledWith(inserted, undefined)
 
     // What changed, not the row read back (updateAnswer)
     await updateAnswer(pg, 'ans', { index: 1 })
-    expect(broadcastUpdatedAnswers).toHaveBeenCalledWith('c1', [{ id: 'ans', index: 1 }])
+    expect(broadcastUpdatedAnswers).toHaveBeenCalledWith('c1', [{ id: 'ans', index: 1 }], undefined)
 
     await updateAnswers(pg, 'c1', [{ id: 'ans', prob: 0.4 }])
-    expect(broadcastUpdatedAnswers).toHaveBeenLastCalledWith('c1', [{ id: 'ans', prob: 0.4 }])
+    expect(broadcastUpdatedAnswers).toHaveBeenLastCalledWith(
+      'c1',
+      [{ id: 'ans', prob: 0.4 }],
+      undefined
+    )
   })
 
   it('return what they would have broadcast when asked not to', async () => {
@@ -165,10 +170,11 @@ describe('balance and contract writes', () => {
       totalLiquidity: 1100,
     })
     expect(contract).toMatchObject({ id: 'c1', totalLiquidity: 1100 })
-    expect(broadcastUpdatedContract).toHaveBeenCalledWith('public', {
-      id: 'c1',
-      totalLiquidity: 1100,
-    })
+    expect(broadcastUpdatedContract).toHaveBeenCalledWith(
+      'public',
+      { id: 'c1', totalLiquidity: 1100 },
+      undefined
+    )
   })
 
   it('return the contract without broadcasting when asked not to', async () => {
