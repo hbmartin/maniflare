@@ -4,7 +4,7 @@ import type { MarketCardPage } from 'common/api/market-card'
 import { MARKET_LIST_PAGE_SIZE } from 'common/api/market-search-types'
 import { isMultiCpmm } from 'common/contract'
 import { getUniqueBettorBonusAmount } from 'common/economy'
-import { sqliteAvailable, testDatabase } from 'shared/test/d1'
+import { testDatabase } from 'shared/test/d1'
 import { seedMarket, seedUser } from 'shared/test/market-fixtures'
 import { getMarketCards } from './market-cards'
 import { readMarketRows } from './market-row-details'
@@ -35,7 +35,7 @@ function fixture(count = 1) {
   return { t, ids }
 }
 
-describe.runIf(sqliteAvailable)('Market snapshot reference reads', () => {
+describe('Market snapshot reference reads', () => {
   it('reads a page and all its valuation inputs in one batch', async () => {
     const { t, ids } = fixture(MARKET_LIST_PAGE_SIZE)
     const { contracts, details } = await readMarketRows(t.db, ids, 'reader')
