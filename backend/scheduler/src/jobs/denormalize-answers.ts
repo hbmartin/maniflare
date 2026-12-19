@@ -27,8 +27,31 @@ export async function denormalizeAnswers() {
   )
   console.log('Denormalizing answers for contracts: ', contractIds)
 
+  const failed: string[] = []
   for (const contractIdChunk of chunk(contractIds, CHUNK_SIZE)) {
-    await denormalizeContractAnswers(pg, contractIdChunk)
+    try {
+      await copyAnswers(pg, contractIdChunk)
+    } catch {
+      // One market can fail its chunk's read or batch: each again on its
+      // own, so the others' copies are written. Each is read afresh rather
+      // than its writes replayed, as the batch may have committed and its
+      // answer lost: a replay's queue count could match a market queued
+      // again since, and take it off.
+      for (const id of contractIdChunk) {
+        try {
+          await copyAnswers(pg, [id])
+        } catch (e) {
+          failed.push(id)
+          console.error(`Could not copy the answers of ${id}:`, e instanceof Error ? e.message : e)
+        }
+      }
+    }
+  }
+  if (failed.length) {
+    await pg.none(
+      `update answers_copy_queue set failures = failures + 1 where contract_id in ($1:list)`,
+      [failed]
+    )
   }
 
   console.log('Done.')
@@ -37,7 +60,7 @@ export async function denormalizeAnswers() {
 type Queued = { contract_id: string; writes: number }
 type Market = { id: string; revision: number; mechanism: string | null }
 
-const denormalizeContractAnswers = async (pg: SupabaseDirectClient, contractIds: string[]) => {
+const copyAnswers = async (pg: SupabaseDirectClient, contractIds: string[]) => {
   // What each market was queued for, its revision and its answers, in one
   // batch: each copy is labelled with the revision it was read at, and comes
   // off the queue only if no write came after the read.
@@ -51,43 +74,17 @@ const denormalizeContractAnswers = async (pg: SupabaseDirectClient, contractIds:
   const answersByContractId = groupBy(rows.map(convertAnswer), 'contractId')
   console.log('Got answers for chunk', contractIds)
 
-  const failed: string[] = []
-  const fail = (id: string, e: unknown) => {
-    failed.push(id)
-    console.error(`Could not copy the answers of ${id}:`, e instanceof Error ? e.message : e)
-  }
-  const writes = queued.flatMap(({ contract_id: id, writes }) => {
-    try {
-      const market = marketsById[id]
-      const answers = sortBy(answersByContractId[id] ?? [], (answer) => answer.index)
-      return [{ id, statements: marketWrites(id, writes, market, answers) }]
-    } catch (e) {
-      fail(id, e)
-      return []
-    }
-  })
-  try {
-    // One batch for the chunk: a market comes off the queue exactly when its
-    // copy is written.
-    await pg.runStatements(writes.flatMap((w) => w.statements))
-  } catch (e) {
-    if (writes.length === 1) fail(writes[0].id, e)
-    // One market's writes failing fails the chunk's batch: each again, on
-    // its own, so the others' copies are written.
-    else
-      for (const { id, statements } of writes) {
-        try {
-          await pg.runStatements(statements)
-        } catch (e) {
-          fail(id, e)
-        }
-      }
-  }
-  if (failed.length)
-    await pg.none(
-      `update answers_copy_queue set failures = failures + 1 where contract_id in ($1:list)`,
-      [failed]
+  // One batch: a market comes off the queue exactly when its copy is written.
+  await pg.runStatements(
+    queued.flatMap(({ contract_id: id, writes }) =>
+      marketWrites(
+        id,
+        writes,
+        marketsById[id],
+        sortBy(answersByContractId[id] ?? [], (answer) => answer.index)
+      )
     )
+  )
 }
 
 // SQLite's default limit on function arguments is 127; json_insert takes 1 + 2n.
