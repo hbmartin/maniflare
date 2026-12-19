@@ -23,13 +23,15 @@ export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWh
     const { contractId, ...fields } = body
     if (isEmpty(fields)) throw new APIError(400, 'Must provide some change to the market')
 
+    // An empty cover URL changes nothing, as none given does; null removes
+    // the cover. The write and its broadcast both take this value.
+    const coverImageUrl = fields.coverImageUrl === '' ? undefined : fields.coverImageUrl
     const {
       visibility,
       addAnswersMode,
       closeTime,
       sort,
       question,
-      coverImageUrl,
       display,
       homePageScoreAdjustment,
       homePageScoreAdjustmentDays,
@@ -106,7 +108,7 @@ export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWh
     })
     const dataUpdate = {
       ...update,
-      coverImageUrl: coverImageUrl === null ? FieldVal.delete() : update.coverImageUrl || undefined,
+      coverImageUrl: coverImageUrl === null ? FieldVal.delete() : coverImageUrl,
     }
     const homePageScoreAdjustmentExpiresAt =
       homePageScoreAdjustment != null && homePageScoreAdjustmentDays != null
@@ -139,7 +141,6 @@ export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWh
           {
             id: contractId,
             ...update,
-            ...(coverImageUrl === null && { coverImageUrl: null }),
             ...(isUpdatingHomePageScoreAdjustment && {
               homePageScoreAdjustment,
               homePageScoreAdjustmentExpiresAt,
