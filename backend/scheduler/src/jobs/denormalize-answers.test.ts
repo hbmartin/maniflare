@@ -266,6 +266,64 @@ describeSqlite('denormalizing answers', () => {
     expect(queue()).toEqual([])
   })
 
+  // D1 takes at most 1,000 calls in one Worker invocation, a batch counting
+  // as one, and the scheduler records the run with the same binding.
+  describe('when every copy fails', () => {
+    const refuseEveryCopy = (count: number) => {
+      for (let i = 0; i < count; i++) {
+        const id = `f${String(i).padStart(3, '0')}`
+        seedChoice(id, [{ id: `${id}-answer`, text: id }])
+      }
+      t.sqlite.exec(
+        `create trigger refuse before update on contracts
+         begin select raise(abort, 'refused'); end`
+      )
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+    }
+    const failures = () =>
+      t.query<{ failures: number; count: number }>(
+        `select failures, count(*) as count from answers_copy_queue
+         group by failures order by failures`
+      )
+
+    it("stays well within D1's calls, whatever is queued", async () => {
+      refuseEveryCopy(260)
+      const before = t.calls.length
+      await expect(t.run(() => denormalizeAnswers())).rejects.toThrow('of 200 markets')
+      expect(t.calls.length - before).toBeLessThan(450)
+      expect(failures()).toEqual([
+        { failures: 0, count: 61 },
+        { failures: 1, count: 200 },
+      ])
+    })
+
+    it('keeps the failures of the chunks a run finished, if D1 cuts it short', async () => {
+      refuseEveryCopy(60)
+      const db = t.db
+      let calls = 0
+      const budget =
+        <A extends unknown[], R>(call: (...args: A) => Promise<R>) =>
+        async (...args: A) => {
+          if (++calls > 100) throw new Error('Too many API requests by single Worker invocation')
+          return await call(...args)
+        }
+      const limited = {
+        ...db,
+        map: budget(db.map.bind(db)),
+        none: budget(db.none.bind(db)),
+        multi: budget(db.multi.bind(db)),
+        runStatements: budget(db.runStatements.bind(db)),
+      }
+      vi.mocked(createSupabaseDirectClient).mockReturnValue(limited as typeof db)
+      await expect(t.run(() => denormalizeAnswers())).rejects.toThrow('Too many API requests')
+      // Two chunks of 20 finished, at 43 calls each.
+      expect(failures()).toEqual([
+        { failures: 0, count: 21 },
+        { failures: 1, count: 40 },
+      ])
+    })
+  })
+
   it('queues nothing for an answer without a market, and both markets of a moved one', async () => {
     seedChoice('other', [{ id: 'B', text: 'B' }])
     await t.run(() => denormalizeAnswers())
