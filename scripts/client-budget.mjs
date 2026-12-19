@@ -12,7 +12,7 @@ export const HOME_ROUTES = ['/']
 export const HOME_CEILING_KIB = 320
 export const HOME_TARGET_KIB = 320
 // Any other route: what it adds to the shared code.
-export const ROUTE_CEILING_KIB = 305
+export const ROUTE_CEILING_KIB = 302
 export const ROUTE_TARGET_KIB = 120
 // Home's warmup: once idle, Home fetches the market page's code, so the
 // market a Member opens from it starts at once. At most what that route may
