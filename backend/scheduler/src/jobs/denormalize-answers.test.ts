@@ -224,6 +224,29 @@ describeSqlite('denormalizing answers', () => {
     expect(queued()).toEqual([{ contract_id: 'a-huge', failures: 3 }])
   })
 
+  it('queues nothing for an answer without a market, and both markets of a moved one', async () => {
+    seedChoice('other', [{ id: 'B', text: 'B' }])
+    await t.run(() => denormalizeAnswers())
+    expect(queue()).toEqual([])
+
+    // A legacy answer without a market can be written and deleted.
+    t.query(`insert into answers (id, contract_id, "index", text) values ('orphan', null, 0, 'O')`)
+    t.query(`update answers set text = 'P' where id = 'orphan'`)
+    t.query(`delete from answers where id = 'orphan'`)
+    expect(queue()).toEqual([])
+
+    // Moved: the market it left shows it until copied again.
+    t.query(`update answers set contract_id = 'other' where id = 'A'`)
+    expect(queue()).toEqual([{ contract_id: 'market' }, { contract_id: 'other' }])
+    await t.run(() => denormalizeAnswers())
+    expect(copiedIds('market')).toEqual([])
+    expect(copiedIds('other')).toEqual(['A', 'B'])
+
+    // Taken off a market: that market is queued.
+    t.query(`update answers set contract_id = null where id = 'B'`)
+    expect(queue()).toEqual([{ contract_id: 'other' }])
+  })
+
   it('takes a market without a copy of answers off the queue, writing nothing', async () => {
     t.insert('contracts', {
       id: 'binary',
