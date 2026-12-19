@@ -160,6 +160,10 @@ test('Home seeds the default document without exposing market descriptions', asy
       assert.deepEqual(url.searchParams.getAll('blockedUserIds[]'), ['blocked'])
       return Response.json(latest)
     }
+    if (url.pathname === '/api/market-cards') {
+      assert.deepEqual(await (request as Request).json(), { mode: 'page' })
+      return Response.json({ memberId: member.id, cards: [], missingIds: [] })
+    }
     if (url.pathname === '/api/market-row-snapshots') {
       assert.deepEqual(await (request as Request).json(), { ids: ['market'] })
       return Response.json({ rows: [row], heldIds: [], details })
@@ -200,6 +204,23 @@ test('Home seeds the default document without exposing market descriptions', asy
     props: { auth: member, needsYou, summary, latest: latestShown },
   })
   assert.equal(fetch.mock.calls.length, 12)
+
+  const pilot = context(url)
+  pilot.req.headers.cookie += '; maniflare-market-cards=1'
+  const before = fetch.mock.calls.length
+  const result = await homePageProps(pilot)
+  assert('props' in result)
+  const seeded = await result.props
+  assert.equal(seeded.cardPilot?.memberId, member.id)
+  assert.deepEqual(seeded.cardPilot?.initial, { memberId: member.id, cards: [], missingIds: [] })
+  assert.equal(seeded.initialMarkets, undefined)
+  assert.equal(seeded.rowDetails, undefined)
+  assert(
+    !fetch.mock.calls.slice(before).some(([request]) =>
+      /market-row-snapshots|search-markets-full/.test((request as Request).url)
+    )
+  )
+  assert.equal(fetch.mock.calls.length - before, 6)
 })
 
 test('Home leaves out Get started for a Member who dismissed it in this browser', async () => {

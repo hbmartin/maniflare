@@ -109,6 +109,11 @@ export async function createClub(browser: Browser, baseURL: string) {
     contractId: ids[2],
     content: 'One chapter left for me. How is everyone else doing?',
   })
+  if (process.env.MARKETS_CARD_PILOT === '1') {
+    await members[0].addCookies([{ name: 'maniflare-market-cards', value: '1', url: baseURL }])
+    const page = await members[0].request.get('/')
+    expect(await page.text()).toContain('"cardPilot":')
+  }
   const state = await members[0].storageState()
   for (const member of members) await member.close()
   return state

@@ -888,7 +888,7 @@ export const API = (_apiTypeCheck = {
   'market-cards': {
     method: 'POST',
     visibility: 'undocumented',
-    returns: {} as MarketCardPage,
+    returns: {} as MarketCardPage & { memberId: string },
     props: z.discriminatedUnion('mode', [
       z
         .object({
