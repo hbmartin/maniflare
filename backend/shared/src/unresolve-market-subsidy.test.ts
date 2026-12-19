@@ -855,6 +855,20 @@ describeSqlite('unresolving a market', () => {
       await sentAsRecorded(['A', 'B'])
     })
 
+    // An answer edit can commit after the resolution read the answers: a
+    // list of them would take the edit back on a page that heard it.
+    it("doesn't list the market's answers in what it sends of the market", async () => {
+      await resolve('A', 'YES')
+      expect(vi.mocked(broadcastUpdatedContract).mock.calls.at(-1)![1]).not.toHaveProperty(
+        'answers'
+      )
+      await tick()
+      await resolveWith({ outcome: 'CANCEL' })
+      const [, sent] = vi.mocked(broadcastUpdatedContract).mock.calls.at(-1)!
+      expect(sent).toMatchObject({ resolution: 'CANCEL' })
+      expect(sent).not.toHaveProperty('answers')
+    })
+
     // The pools are sent, not written: a pool the write check refuses, as a
     // degenerate one stored before it, doesn't stop a resolution.
     it('resolves an answer, or cancels the market, whose stored pool is 0', async () => {

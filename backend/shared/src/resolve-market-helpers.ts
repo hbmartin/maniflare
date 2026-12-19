@@ -16,7 +16,7 @@ import { CancelUniqueBettorBonusTxn, Txn } from 'common/txn'
 import { User } from 'common/user'
 import { sumExactlyIfPossible } from 'common/util/math'
 import { removeUndefinedProps } from 'common/util/object'
-import { groupBy, keyBy, mapValues, sum, sumBy } from 'lodash'
+import { groupBy, keyBy, mapValues, omit, sum, sumBy } from 'lodash'
 import { trackPublicEvent } from 'shared/analytics'
 import { recordContractEdit } from 'shared/record-contract-edit'
 import { getResolutionEditKey } from 'shared/resolution-edit-key'
@@ -365,7 +365,12 @@ export const resolveMarketHelper = async (
 
   onTransactionState?.('committed')
   if (answerUpdates.length > 0) broadcastUpdatedAnswers(resolvedContract.id, answerUpdates)
-  broadcastUpdatedContract(resolvedContract.visibility, updatedContractAttrs)
+  // Not the market's answers, which the resolution read before an edit could
+  // commit: each answer's update above says what the resolution changed.
+  broadcastUpdatedContract(
+    resolvedContract.visibility,
+    omit(updatedContractAttrs, 'answers') as Partial<Contract> & { id: string }
+  )
   broadcastUserUpdates(userUpdates)
   broadcastUpdatedMetrics(updatedContractMetrics)
   // Announced once the command is done, outside the write coordinator.

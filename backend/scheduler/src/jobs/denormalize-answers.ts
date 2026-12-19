@@ -40,7 +40,9 @@ const denormalizeContractAnswers = async (pg: SupabaseDirectClient, contractIds:
   await Promise.all(
     Object.entries(answersByContractId).map(([contractId, answers]) => {
       const sortedAnswers = sortBy(answers, (answer) => answer.index)
-      return updateContract(pg, contractId, { answers: sortedAnswers })
+      // The copy search shows, read apart from any trade or resolution: a
+      // page reads its answers whole, and hears each change to them.
+      return updateContract(pg, contractId, { answers: sortedAnswers }, { broadcast: false })
     })
   )
 }
