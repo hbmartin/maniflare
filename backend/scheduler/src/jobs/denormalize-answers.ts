@@ -52,6 +52,9 @@ export async function denormalizeAnswers() {
       `update answers_copy_queue set failures = failures + 1 where contract_id in ($1:list)`,
       [failed]
     )
+    // With every other market's copy written: the run fails, so the
+    // scheduler records it.
+    throw new Error(`Could not copy the answers of ${failed.length} markets: ${failed.join(', ')}`)
   }
 
   console.log('Done.')

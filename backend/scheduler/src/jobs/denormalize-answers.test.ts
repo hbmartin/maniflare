@@ -181,7 +181,8 @@ describeSqlite('denormalizing answers', () => {
   // after them in the next run.
   // One market's copy failing, as one too long for D1, a write D1 refuses or
   // a read that fails, leaves the others' to be written, in its chunk and
-  // after it. It comes after them in the next run.
+  // after it. It comes after them in the next run, and the run fails, so the
+  // scheduler records it.
   it("writes other markets' copies when one market's fails, and takes it last", async () => {
     const logged = vi.mocked(console.log)
     vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -213,7 +214,9 @@ describeSqlite('denormalizing answers', () => {
     const healthy = Array.from({ length: 25 }, (_, i) => `m${String(i).padStart(2, '0')}`)
     for (const id of healthy) seedChoice(id, [{ id: `${id}-answer`, text: id }])
 
-    await t.run(() => denormalizeAnswers())
+    await expect(t.run(() => denormalizeAnswers())).rejects.toThrow(
+      'Could not copy the answers of 3 markets: a-huge, a-refused, a-unread'
+    )
     for (const id of healthy) expect(copiedIds(id)).toEqual([`${id}-answer`])
     expect(copiedIds('market')).toEqual(['A'])
     const failing = (failures: number) =>
@@ -222,7 +225,7 @@ describeSqlite('denormalizing answers', () => {
 
     seedChoice('b-new', [{ id: 'new', text: 'new' }])
     logged.mockClear()
-    await t.run(() => denormalizeAnswers())
+    await expect(t.run(() => denormalizeAnswers())).rejects.toThrow('of 3 markets')
     expect(logged.mock.calls[0][1]).toEqual(['b-new', 'a-huge', 'a-refused', 'a-unread'])
     expect(copiedIds('b-new')).toEqual(['new'])
     expect(queued()).toEqual(failing(2))
@@ -230,7 +233,9 @@ describeSqlite('denormalizing answers', () => {
     // Copied once it can be: off the queue.
     t.sqlite.exec(`drop trigger refuse`)
     vi.mocked(createSupabaseDirectClient).mockReturnValue(db)
-    await t.run(() => denormalizeAnswers())
+    await expect(t.run(() => denormalizeAnswers())).rejects.toThrow(
+      'Could not copy the answers of 1 markets: a-huge'
+    )
     expect(copiedIds('a-refused')).toEqual(['refused'])
     expect(copiedIds('a-unread')).toEqual(['unread'])
     expect(queued()).toEqual([{ contract_id: 'a-huge', failures: 3 }])
