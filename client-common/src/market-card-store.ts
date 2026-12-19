@@ -88,6 +88,20 @@ export function createMarketCardStore(read: Read, beforeMove: () => void, seed?:
     do {
       const result = await read({ mode: 'page', cursor }, signal)
       if (signal.aborted) return
+      // A new Market at the front can push just one held card onto
+      // another page. Keep that card without silently expanding the
+      // loaded window by the rest of the page on every refresh.
+      if (boundary) {
+        const past = result.cards.findIndex(
+          ({ market }) =>
+            market.createdTime < boundary.beforeTime ||
+            (market.createdTime === boundary.beforeTime && market.id > boundary.beforeId)
+        )
+        if (past >= 0) {
+          cards.push(...result.cards.slice(0, past))
+          return { cards, next: boundary, missingIds: [] }
+        }
+      }
       cards.push(...result.cards)
       cursor = result.next
       if (!boundary || !cursor) break
