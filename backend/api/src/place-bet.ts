@@ -46,6 +46,7 @@ import { insertTxnQuery } from 'shared/txn/run-txn'
 import { log } from 'shared/utils'
 import { APIError, type APIHandler } from './helpers/endpoint'
 import { redeemShares } from './redeem-shares'
+import { marketRevisionQuery, nextMarketRevision } from 'shared/market-revision'
 
 export const placeBet: APIHandler<'bet'> = async (props, auth) => {
   const isApi = auth.creds.kind === 'key'
@@ -407,6 +408,8 @@ export const executeBetResults = async (
   const { query: cancelLimitsQuery, bets: cancelledLimitOrders } = cancelLimitOrdersQuery(
     uniqBy(ordersToCancel, 'id')
   )
+  // Written with the bet, and sent with what it changed of the market.
+  const revision = nextMarketRevision(contract)
   const startTime = Date.now()
   await tx.multi(
     [
@@ -419,6 +422,7 @@ export const executeBetResults = async (
       cancelLimitsQuery,
       makerResults.bulkUpdateLimitOrdersQuery,
       bonus ? insertTxnQuery(bonus.txn) : NO_OP_SQL,
+      marketRevisionQuery(contract.id, revision),
     ].join(';\n')
   )
   log(`placeBet writes staged in ${Date.now() - startTime}ms`)
@@ -438,6 +442,7 @@ export const executeBetResults = async (
     updatedMetrics: bettorRedemption.updatedMetrics,
     answerUpdates: [...answerUpdates.values()] as AnswerUpdate[] | undefined,
     contractUpdate: contractUpdate as (Partial<MarketContract> & { id: string }) | undefined,
+    revision,
     userUpdates: userUpdates as UserUpdate[] | undefined,
     updatedMakers: makerResults.updatedMakers as LimitBet[],
   }

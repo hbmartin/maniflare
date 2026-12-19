@@ -151,6 +151,8 @@ const tx = {
       Object.assign(row, { pending, shares, deploys: JSON.parse(deploys) })
       return
     }
+    // The market revision the run writes with what it announces.
+    if (/update contracts set revision/.test(sql)) return
     const { answerId, left } = params as { answerId?: string; left: number }
     if (/update contracts/.test(sql)) {
       market.subsidyPool = left

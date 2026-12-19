@@ -181,11 +181,14 @@ describeSqlite('createAnswerCPMM', () => {
     ])
     expect(readLiquidity(t, 'c1')[0].shares).toBeUndefined()
     // Announced once it has committed.
-    expect(broadcastNewAnswer).toHaveBeenCalledWith(expect.objectContaining({ id: newAnswerId }))
-    expect(broadcastUpdatedContract).toHaveBeenCalledWith('public', {
-      id: 'c1',
-      totalLiquidity: 1000 + cost,
-    })
+    // With the market revision it wrote.
+    expect(revisionOf('c1')).toBe(1)
+    expect(broadcastNewAnswer).toHaveBeenCalledWith(expect.objectContaining({ id: newAnswerId }), 1)
+    expect(broadcastUpdatedContract).toHaveBeenCalledWith(
+      'public',
+      { id: 'c1', totalLiquidity: 1000 + cost },
+      1
+    )
   })
 
   it("issues the answer's liquidity LP shares on a market that keeps them", async () => {
@@ -368,3 +371,7 @@ describe('addAnswerRefusalMessage', () => {
     )
   })
 })
+
+// The market revision D1 holds for a market: what its broadcasts carry.
+const revisionOf = (id: string) =>
+  t.query<{ revision: number }>(`select revision from contracts where id = '${id}'`)[0].revision

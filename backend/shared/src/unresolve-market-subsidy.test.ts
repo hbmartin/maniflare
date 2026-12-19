@@ -855,6 +855,27 @@ describeSqlite('unresolving a market', () => {
       await sentAsRecorded(['A', 'B'])
     })
 
+    it('advances the market revision with each, and sends it with every update', async () => {
+      const revision = () =>
+        query<{ revision: number }>(`select revision from contracts where id = 'market'`)[0]
+          .revision
+      const sentWith = () => [
+        vi.mocked(broadcastUpdatedAnswers).mock.calls.at(-1)![2],
+        vi.mocked(broadcastUpdatedContract).mock.calls.at(-1)![2],
+      ]
+      const before = revision()
+      await resolve('A', 'YES')
+      expect(revision()).toBe(before + 1)
+      expect(sentWith()).toEqual([before + 1, before + 1])
+      await unresolve('A')
+      expect(revision()).toBe(before + 2)
+      expect(sentWith()).toEqual([before + 2, before + 2])
+      await tick()
+      await resolveWith({ outcome: 'CANCEL' })
+      expect(revision()).toBe(before + 3)
+      expect(sentWith()).toEqual([before + 3, before + 3])
+    })
+
     // An answer edit can commit after the resolution read the answers: a
     // list of them would take the edit back on a page that heard it.
     it("doesn't list the market's answers in what it sends of the market", async () => {

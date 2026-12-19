@@ -5,6 +5,7 @@ import { formatMoneyAtMost, formatMoneyPrecise } from 'common/util/format'
 import { createSupabaseDirectClient, SupabaseTransaction } from 'shared/supabase/init'
 import { updateData } from 'shared/supabase/utils'
 import { getContract, getUser } from 'shared/utils'
+import { advanceMarketRevision } from 'shared/market-revision'
 import { broadcastUpdatedContract } from 'shared/websockets/helpers'
 import { runTxn } from './run-txn'
 
@@ -31,7 +32,8 @@ const writeBounty = async (
 ) => {
   const values = { id: contract.id, ...update }
   await updateData(tx, 'contracts', 'id', values)
-  tx.afterCommit(() => broadcastUpdatedContract(contract.visibility, values))
+  const revision = await advanceMarketRevision(tx, contract)
+  tx.afterCommit(() => broadcastUpdatedContract(contract.visibility, values, revision))
 }
 
 export async function runAddBountyTxn(txnData: Omit<BountyAddedTxn, 'id' | 'createdTime'>) {

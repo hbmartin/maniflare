@@ -223,6 +223,90 @@ describe('realtime', () => {
     expect(update.data.contract).not.toHaveProperty('answers')
   })
 
+  // A page drops what its read of the market already holds: each write in the
+  // write coordinator advances the market's revision and sends it, and an
+  // edit, outside it, sends none.
+  it('sends the market revision each write in the write coordinator wrote, and none with an edit', async () => {
+    const market = await json(
+      await apiCall(ann, 'market', {
+        question: 'Which of these will happen at last?',
+        outcomeType: 'MULTIPLE_CHOICE',
+        answers: ['Rain', 'Wind'],
+        shouldAnswersSumToOne: false,
+        addAnswersMode: 'DISABLED',
+        liquidityTier: 100,
+      })
+    )
+    const revision = () =>
+      env.DB.prepare(`select revision from contracts where id = ?`)
+        .bind(market.id)
+        .first<{ revision: number }>()
+        .then((row) => row!.revision)
+    expect(await revision()).toBe(0)
+    const { results } = await env.DB.prepare(
+      `select id from answers where contract_id = ? order by "index"`
+    )
+      .bind(market.id)
+      .all<{ id: string }>()
+    const [rain, wind] = results.map((a) => a.id)
+
+    const { client } = await connect(ann)
+    const topic = `contract/${market.id}`
+    await client!.request({ type: 'subscribe', topics: [topic, `${topic}/updated-answers`] })
+    // Each frame on both topics a write sends, once it has committed.
+    const framesOf = async (write: () => Promise<unknown>) => {
+      await write()
+      const written = await revision()
+      const frames = await Promise.all(
+        [topic, `${topic}/updated-answers`].map((t) =>
+          client!.next(
+            (m) => m.type === 'broadcast' && m.topic === t && m.data.revision === written
+          )
+        )
+      )
+      return { written, frames }
+    }
+
+    const bet = await framesOf(() =>
+      apiCall(bob, 'bet', { contractId: market.id, answerId: wind, outcome: 'YES', amount: 50 })
+    )
+    expect(bet.written).toBe(1)
+    expect(bet.frames[0].data.contract).toMatchObject({ volume: 50 })
+    expect(bet.frames[0].data.contract).not.toHaveProperty('revision')
+    const resolved = await framesOf(() =>
+      apiCall(ann, 'market/:contractId/resolve', {
+        contractId: market.id,
+        answerId: rain,
+        outcome: 'YES',
+      })
+    )
+    expect(resolved.written).toBe(2)
+    expect(resolved.frames[0].data.contract).not.toHaveProperty('answers')
+    expect(resolved.frames[1].data.answers).toEqual([
+      expect.objectContaining({ id: rain, resolution: 'YES' }),
+    ])
+    const reopened = await framesOf(() =>
+      apiCall(ann, 'unresolve', { contractId: market.id, answerId: rain })
+    )
+    expect(reopened.written).toBe(3)
+
+    await json(
+      await apiCall(ann, 'edit-answer-cpmm', {
+        contractId: market.id,
+        answerId: wind,
+        text: 'Wind, edited',
+      })
+    )
+    const edit = await client!.next(
+      (m) =>
+        m.type === 'broadcast' &&
+        m.topic === `${topic}/updated-answers` &&
+        m.data.answers.some((a: { text?: string }) => a.text === 'Wind, edited')
+    )
+    expect(edit.data).not.toHaveProperty('revision')
+    expect(await revision()).toBe(3)
+  })
+
   // An edit runs alongside trades and resolutions, so the row it reads back
   // can be older than what a page has heard of them since.
   it('sends what an edit of an answer changed, not the row it read', async () => {

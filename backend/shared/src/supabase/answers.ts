@@ -88,7 +88,8 @@ export const insertAnswer = async (
 ) => {
   const row = await insert(pg, 'answers', answerToRow(ans))
   const answer = convertAnswer(row)
-  if (options?.broadcast !== false) broadcastNewAnswer(answer)
+  // Outside the write coordinator: with no market revision.
+  if (options?.broadcast !== false) broadcastNewAnswer(answer, undefined)
   return answer
 }
 
@@ -103,7 +104,8 @@ export const updateAnswer = async (
   // What changed, not the row: the row as read can be older than a trade or
   // resolution a page has heard since, as an edit runs alongside them.
   if (options?.broadcast !== false) {
-    broadcastUpdatedAnswers(answer.contractId, [{ ...data, id: answerId }])
+    // An edit, outside the write coordinator: with no market revision.
+    broadcastUpdatedAnswers(answer.contractId, [{ ...data, id: answerId }], undefined)
   }
   return answer
 }
@@ -116,7 +118,9 @@ export const updateAnswers = async (
 ) => {
   await bulkUpdate(pg, 'answers', ['id'], updates.map(partialAnswerToRow))
 
-  if (options?.broadcast !== false) broadcastUpdatedAnswers(contractId, updates)
+  // Every caller in the write coordinator passes false, and broadcasts with
+  // the market revision it wrote.
+  if (options?.broadcast !== false) broadcastUpdatedAnswers(contractId, updates, undefined)
 }
 
 // Can update answers across multiple contracts.

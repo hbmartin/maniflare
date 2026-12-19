@@ -139,14 +139,13 @@ async function stageTopicRevision(tx: SupabaseTransaction, pg: SupabaseDirectCli
           if (!row) return
           const { groupSlugs, groupSlugsRevision, isRanked, isSubsidized, lastUpdatedTime } =
             row.data
-          broadcastUpdatedContract(row.visibility, {
-            id,
-            groupSlugs,
-            groupSlugsRevision,
-            isRanked,
-            isSubsidized,
-            lastUpdatedTime,
-          })
+          // Ordered by groupSlugsRevision, not the market revision: Topics
+          // change outside the write coordinator.
+          broadcastUpdatedContract(
+            row.visibility,
+            { id, groupSlugs, groupSlugsRevision, isRanked, isSubsidized, lastUpdatedTime },
+            undefined
+          )
         })
         .catch((err) => log.error('Could not publish updated market topics', { id, err }))
     )

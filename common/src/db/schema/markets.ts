@@ -86,6 +86,10 @@ export const contracts = sqliteTable(
     homePageScoreAdjustment: real('home_page_score_adjustment'),
     homePageScoreAdjustmentExpiresAt: integer('home_page_score_adjustment_expires_at'),
     viewCount: integer('view_count').notNull().default(0),
+    // The market's revision: advanced by each write in the write coordinator
+    // that a page hears of, and carried by its broadcasts, so a page can tell
+    // which of them a read of the market already holds.
+    revision: integer('revision').notNull().default(0),
   },
   (t) => [
     index('contracts_slug').on(t.slug),

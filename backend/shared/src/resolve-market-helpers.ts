@@ -25,6 +25,7 @@ import { bulkUpdateContractMetricsQuery } from './helpers/user-contract-metrics'
 import { afterCommand } from './coordinator/commands'
 import { NO_OP_SQL } from './db/statements'
 import { partialAnswerToRow } from './supabase/answers'
+import { marketRevisionQuery, nextMarketRevision } from './market-revision'
 import { createSupabaseDirectClient, SupabaseTransaction } from './supabase/init'
 import {
   broadcastUserUpdates,
@@ -75,6 +76,7 @@ export const resolveMarketHelper = async (
     updatedContractAttrs,
     userUpdates,
     answerUpdates,
+    revision,
   } = await pg.tx(async (tx) => {
     onTransactionState?.('started')
     const { closeTime, id: contractId } = unresolvedContract
@@ -85,6 +87,8 @@ export const resolveMarketHelper = async (
     } = await getContractAndMetricsAndLiquidities(tx, unresolvedContract, answerId)
     assertManaMarket(c)
     const isIndieMC = isMultiCpmm(c) && !c.shouldAnswersSumToOne
+    // Written with the resolution, and sent with each of its broadcasts.
+    const revision = nextMarketRevision(c)
 
     unresolvedContract = c as MarketContract
     // Re-check the answer against this transaction's read of the contract:
@@ -336,6 +340,7 @@ export const resolveMarketHelper = async (
           returning: false,
         }),
         bulkUpdateContractMetricsQuery(updatedContractMetrics),
+        marketRevisionQuery(contractId, revision),
       ].join(';\n')
     )
     if (undoBonus) log(`Cancel Bonus txn for user: ${undoBonus.fromId} completed: ${undoBonus.id}`)
@@ -360,16 +365,19 @@ export const resolveMarketHelper = async (
       userUpdates,
       updatedContractMetrics,
       answerUpdates: answerBroadcasts,
+      revision,
     }
   })
 
   onTransactionState?.('committed')
-  if (answerUpdates.length > 0) broadcastUpdatedAnswers(resolvedContract.id, answerUpdates)
+  if (answerUpdates.length > 0)
+    broadcastUpdatedAnswers(resolvedContract.id, answerUpdates, revision)
   // Not the market's answers, which the resolution read before an edit could
   // commit: each answer's update above says what the resolution changed.
   broadcastUpdatedContract(
     resolvedContract.visibility,
-    omit(updatedContractAttrs, 'answers') as Partial<Contract> & { id: string }
+    omit(updatedContractAttrs, 'answers') as Partial<Contract> & { id: string },
+    revision
   )
   broadcastUserUpdates(userUpdates)
   broadcastUpdatedMetrics(updatedContractMetrics)

@@ -72,7 +72,8 @@ export async function resolveClosedPoll(
         [id, close_time, unique_bettor_count]
       )
       await tx.none(`update contracts set data = json_patch(data, $2) where id = $1`, [id, update])
-      tx.afterCommit(() => broadcastUpdatedContract(visibility, { id, ...update }))
+      // Outside the write coordinator: with no market revision.
+      tx.afterCommit(() => broadcastUpdatedContract(visibility, { id, ...update }, undefined))
       await bulkInsertNotifications(notifications, tx)
     })
   } catch (err) {

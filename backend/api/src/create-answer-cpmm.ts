@@ -60,6 +60,7 @@ import {
 import { APIError, APIHandler } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
 import { redeemShares } from './redeem-shares'
+import { marketRevisionQuery, nextMarketRevision } from 'shared/market-revision'
 
 // (GPnn labels cite machine-checked proofs: https://github.com/evand/manifold-math/tree/main/cpmm-multi-2/proofs)
 export const createAnswerCPMM: APIHandler<'market/:contractId/answer'> =
@@ -124,6 +125,9 @@ type PendingBroadcasts = {
     visibility: Visibility
     update: Partial<Contract> & { id: string }
   }
+  // The market revision written with all of it, sent with each message on
+  // the market's topics.
+  revision?: number
 }
 
 // The creator's balance first; then the answer, its prices and the cancelled
@@ -131,15 +135,16 @@ type PendingBroadcasts = {
 // the new answer; then the contract's liquidity.
 const sendPendingBroadcasts = (contractId: string, pending: PendingBroadcasts) => {
   if (pending.creator) broadcastUpdatedUser(pending.creator)
-  if (pending.newAnswer) broadcastNewAnswer(pending.newAnswer)
+  const { revision } = pending
+  if (pending.newAnswer) broadcastNewAnswer(pending.newAnswer, revision)
   for (const updates of pending.answerUpdates) {
-    broadcastUpdatedAnswers(contractId, updates)
+    broadcastUpdatedAnswers(contractId, updates, revision)
   }
   broadcastOrders(pending.cancelledOrders)
   broadcastUserUpdates(pending.userUpdates)
   broadcastUpdatedMetrics(pending.metrics)
   if (pending.contract) {
-    broadcastUpdatedContract(pending.contract.visibility, pending.contract.update)
+    broadcastUpdatedContract(pending.contract.visibility, pending.contract.update, revision)
   }
 }
 
@@ -273,6 +278,7 @@ const createAnswerCpmmMain = async (
     const { query: cancelQuery, bets: cancelledOrders } = cancelLimitOrdersQuery(
       split?.ordersToCancel ?? []
     )
+    pending.revision = nextMarketRevision(current)
     await tx.multi(
       [
         bulkIncrementBalancesQuery(deltas),
@@ -302,6 +308,7 @@ const createAnswerCpmmMain = async (
           { id: contract.id, totalLiquidity },
           { returning: false }
         ),
+        marketRevisionQuery(contract.id, pending.revision),
       ].join(';\n')
     )
     await insertLiquidityAdjustments(tx, current, priced)

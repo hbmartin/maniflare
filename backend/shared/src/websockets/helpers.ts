@@ -100,11 +100,20 @@ export function broadcastNewSubsidy(contractId: string, visibility: Visibility, 
   broadcastMulti(topics, payload)
 }
 
+// A market's topics carry its revision (Contract.revision) when the write
+// they announce advanced it, as each one in the write coordinator does, so a
+// page drops one that a read it holds already includes. A write outside the
+// coordinator passes undefined: its update always applies.
+
 export function broadcastUpdatedContract(
   visibility: Visibility,
-  contract: Partial<Contract> & { id: string }
+  contract: Partial<Contract> & { id: string },
+  revision: number | undefined
 ) {
-  const payload = { contract, broadcastTime: Date.now() }
+  // The revision goes beside the update, never in it: a page's market keeps
+  // the revision of the read it holds.
+  const { revision: _held, ...update } = contract
+  const payload = { contract: update, revision, broadcastTime: Date.now() }
   const topics = [`contract/${contract.id}`]
   if (visibility === 'public') {
     topics.push('global', 'global/updated-contract')
@@ -112,8 +121,8 @@ export function broadcastUpdatedContract(
   broadcastMulti(topics, payload)
 }
 
-export function broadcastNewAnswer(answer: Answer) {
-  const payload = { answer }
+export function broadcastNewAnswer(answer: Answer, revision: number | undefined) {
+  const payload = { answer, revision }
   const topics = [`contract/${answer.contractId}/new-answer`]
   // TODO: broadcast to global. we don't do this rn cuz too lazy get contract visibility to filter out unlisted
   broadcastMulti(topics, payload)
@@ -121,7 +130,8 @@ export function broadcastNewAnswer(answer: Answer) {
 
 export function broadcastUpdatedAnswers(
   contractId: string,
-  answers: (Partial<Answer> & { id: string })[]
+  answers: (Partial<Answer> & { id: string })[],
+  revision: number | undefined
 ) {
   if (answers.length === 0) return
 
@@ -130,6 +140,7 @@ export function broadcastUpdatedAnswers(
   const updates = answers.map(withWholeResolution)
   broadcast(`contract/${contractId}/updated-answers`, {
     answers: updates,
+    revision,
     broadcastTime: Date.now(),
   })
   for (const a of updates) {
