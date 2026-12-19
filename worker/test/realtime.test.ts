@@ -1,5 +1,7 @@
-import { env } from 'cloudflare:test'
+import { env, introspectWorkflow } from 'cloudflare:test'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+
+import type { CPMMMultiContract } from 'common/contract'
 
 import { creatorOf, seedMarket } from './fixtures'
 import {
@@ -188,14 +190,14 @@ describe('realtime', () => {
     )
       .bind(market.id)
       .all<{ id: string }>()
-    const [rain, wind] = results.map((a) => a.id)
-    const resolve = { contractId: market.id, answerId: rain, outcome: 'YES' }
-    await json(await apiCall(ann, 'market/:contractId/resolve', resolve))
-    await json(await apiCall(ann, 'unresolve', { contractId: market.id, answerId: rain }))
-    const stored = await env.DB.prepare(`select data from contracts where id = ?`)
+    const [, wind] = results.map((a) => a.id)
+    // A stale copy: Rain resolved YES since reopened, which the job has yet
+    // to copy.
+    await env.DB.prepare(
+      `update contracts set data = json_set(data, '$.answers[0].resolution', 'YES') where id = ?`
+    )
       .bind(market.id)
-      .first<{ data: string }>()
-    expect(JSON.parse(stored!.data).answers[0]).toMatchObject({ id: rain, resolution: 'YES' })
+      .run()
 
     const { client } = await connect(ann)
     const topic = `contract/${market.id}`
@@ -351,6 +353,74 @@ describe('realtime', () => {
     )
     expect(closing.written).toBe(8)
     expect(closing.frames[0].data.contract.closeTime).toBeLessThanOrEqual(Date.now())
+  })
+
+  // Lists show the copy of a market's answers that denormalize-answers keeps,
+  // with the revision it read them at: a page holding it drops the answers'
+  // broadcasts up to that revision. A trade between the job's runs writes
+  // only the answers' rows, so the copy and its revision still agree.
+  it("leaves a list's copy of a market's answers, and its revision, to the job", async () => {
+    const market = await json(
+      await apiCall(ann, 'market', {
+        question: 'Which of these will happen this week?',
+        outcomeType: 'MULTIPLE_CHOICE',
+        answers: ['Rain', 'Wind'],
+        shouldAnswersSumToOne: false,
+        addAnswersMode: 'DISABLED',
+        liquidityTier: 100,
+      })
+    )
+    const rain = await env.DB.prepare(
+      `select id from answers where contract_id = ? and "index" = 0`
+    )
+      .bind(market.id)
+      .first<{ id: string }>()
+      .then((row) => row!.id)
+    const runJob = async () => {
+      const workflows = await introspectWorkflow(env.JOBS)
+      try {
+        await json(await apiCall(operator, 'admin-run-job', { name: 'denormalize-answers' }))
+        const [instance] = await workflows.get()
+        await instance.waitForStatus('complete')
+      } finally {
+        await workflows.dispose()
+      }
+    }
+    const listed = async () => {
+      const found = await json<CPMMMultiContract[]>(
+        await apiCall(bob, 'search-markets-full', { sort: 'newest', filter: 'all', limit: 1000 })
+      )
+      const copy = found.find((m) => m.id === market.id)!
+      return {
+        revision: copy.revision,
+        answersCopyRevision: copy.answersCopyRevision,
+        rain: copy.answers.find((a) => a.id === rain)!.prob,
+      }
+    }
+    const tableProb = () =>
+      env.DB.prepare(`select prob from answers where id = ?`)
+        .bind(rain)
+        .first<{ prob: number }>()
+        .then((row) => row!.prob)
+    const trade = () =>
+      apiCall(bob, 'bet', {
+        contractId: market.id,
+        answerId: rain,
+        outcome: 'YES',
+        amount: 50,
+      }).then((r) => json(r))
+
+    await runJob()
+    const opened = await listed()
+    expect(opened).toEqual({ revision: 0, answersCopyRevision: 0, rain: await tableProb() })
+
+    await trade()
+    await trade()
+    expect(await listed()).toEqual({ ...opened, revision: 2 })
+
+    await runJob()
+    expect(await listed()).toEqual({ revision: 2, answersCopyRevision: 2, rain: await tableProb() })
+    expect((await listed()).rain).toBeGreaterThan(opened.rain)
   })
 
   // An edit runs alongside trades and resolutions, so the row it reads back
