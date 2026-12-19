@@ -179,11 +179,13 @@ describeSqlite('denormalizing answers', () => {
   // One market's copy failing, as one too long for D1 or a write D1 refuses,
   // leaves the others' to be written, in its chunk and after it, and comes
   // after them in the next run.
+  // One market's copy failing, as one too long for D1, a write D1 refuses or
+  // a read that fails, leaves the others' to be written, in its chunk and
+  // after it. It comes after them in the next run, and the run fails, so the
+  // scheduler records it.
   it("writes other markets' copies when one market's fails, and takes it last", async () => {
     const logged = vi.mocked(console.log)
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    // An answer longer than D1 takes in a statement, and a market whose
-    // every write D1 refuses.
     seedChoice('a-huge', [])
     t.sqlite
       .prepare(
@@ -196,32 +198,72 @@ describeSqlite('denormalizing answers', () => {
       `create trigger refuse before update on contracts when new.id = 'a-refused'
        begin select raise(abort, 'refused'); end`
     )
+    seedChoice('a-unread', [{ id: 'unread', text: 'unread' }])
+    const db = t.db
+    const unreadable = {
+      ...db,
+      map: db.map.bind(db),
+      none: db.none.bind(db),
+      runStatements: db.runStatements.bind(db),
+      multi: async (...args: Parameters<typeof db.multi>) => {
+        if ((args[1] as string[][])[0].includes('a-unread')) throw new Error('read failed')
+        return await db.multi(...args)
+      },
+    }
+    vi.mocked(createSupabaseDirectClient).mockReturnValue(unreadable as typeof db)
     const healthy = Array.from({ length: 25 }, (_, i) => `m${String(i).padStart(2, '0')}`)
     for (const id of healthy) seedChoice(id, [{ id: `${id}-answer`, text: id }])
 
-    await t.run(() => denormalizeAnswers())
+    await expect(t.run(() => denormalizeAnswers())).rejects.toThrow(
+      'Could not copy the answers of 3 markets: a-huge, a-refused, a-unread'
+    )
     for (const id of healthy) expect(copiedIds(id)).toEqual([`${id}-answer`])
     expect(copiedIds('market')).toEqual(['A'])
-    expect(queued()).toEqual([
-      { contract_id: 'a-huge', failures: 1 },
-      { contract_id: 'a-refused', failures: 1 },
-    ])
+    const failing = (failures: number) =>
+      ['a-huge', 'a-refused', 'a-unread'].map((contract_id) => ({ contract_id, failures }))
+    expect(queued()).toEqual(failing(1))
 
     seedChoice('b-new', [{ id: 'new', text: 'new' }])
     logged.mockClear()
-    await t.run(() => denormalizeAnswers())
-    expect(logged.mock.calls[0][1]).toEqual(['b-new', 'a-huge', 'a-refused'])
+    await expect(t.run(() => denormalizeAnswers())).rejects.toThrow('of 3 markets')
+    expect(logged.mock.calls[0][1]).toEqual(['b-new', 'a-huge', 'a-refused', 'a-unread'])
     expect(copiedIds('b-new')).toEqual(['new'])
-    expect(queued()).toEqual([
-      { contract_id: 'a-huge', failures: 2 },
-      { contract_id: 'a-refused', failures: 2 },
-    ])
+    expect(queued()).toEqual(failing(2))
 
     // Copied once it can be: off the queue.
     t.sqlite.exec(`drop trigger refuse`)
-    await t.run(() => denormalizeAnswers())
+    vi.mocked(createSupabaseDirectClient).mockReturnValue(db)
+    await expect(t.run(() => denormalizeAnswers())).rejects.toThrow(
+      'Could not copy the answers of 1 markets: a-huge'
+    )
     expect(copiedIds('a-refused')).toEqual(['refused'])
+    expect(copiedIds('a-unread')).toEqual(['unread'])
     expect(queued()).toEqual([{ contract_id: 'a-huge', failures: 3 }])
+  })
+
+  // D1 can commit a batch and lose its answer. A market written to since is
+  // queued again, its count starting over: the retry reads it afresh, never
+  // replays the old read's writes, whose count could match and take it off.
+  it('copies a market again after a batch committed but its answer was lost', async () => {
+    const db = t.db
+    let lost = false
+    const losesAnAnswer = {
+      ...db,
+      map: db.map.bind(db),
+      none: db.none.bind(db),
+      multi: db.multi.bind(db),
+      runStatements: async (...args: Parameters<typeof db.runStatements>) => {
+        await db.runStatements(...args)
+        if (lost) return
+        lost = true
+        await db.none(`update answers set prob = 0.8`)
+        throw new Error('Network connection lost')
+      },
+    }
+    vi.mocked(createSupabaseDirectClient).mockReturnValue(losesAnAnswer as typeof db)
+    await t.run(() => denormalizeAnswers())
+    expect(copiedProb()).toBe(0.8)
+    expect(queue()).toEqual([])
   })
 
   it('queues nothing for an answer without a market, and both markets of a moved one', async () => {
