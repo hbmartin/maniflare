@@ -854,6 +854,22 @@ describeSqlite('unresolving a market', () => {
       await resolveWith({ outcome: 'CANCEL' })
       await sentAsRecorded(['A', 'B'])
     })
+
+    // The pools are sent, not written: a pool the write check refuses, as a
+    // degenerate one stored before it, doesn't stop a resolution.
+    it('resolves an answer, or cancels the market, whose stored pool is 0', async () => {
+      exec(`update answers set pool_yes = 0 where id = 'A'`)
+      await resolve('A', 'YES')
+      expect((await answerNow('A')).resolution).toBe('YES')
+      expect((await answerNow('A')).poolYes).toBe(0)
+      await unresolve('A')
+
+      exec(`update answers set pool_yes = 0 where id = 'B'`)
+      await tick()
+      await resolveWith({ outcome: 'CANCEL' })
+      expect((await marketNow()).resolution).toBe('CANCEL')
+      expect((await answerNow('B')).poolYes).toBe(0)
+    })
   })
 
   describe('a binary market', () => {

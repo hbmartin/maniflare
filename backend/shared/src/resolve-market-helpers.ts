@@ -242,17 +242,14 @@ export const resolveMarketHelper = async (
 
     log('negative payouts', { negativePayouts })
 
-    const resolvedAnswer =
-      answerId && isMultiCpmm(resolvedContract)
-        ? resolvedContract.answers.find((a) => a.id === answerId)
-        : undefined
+    // What the resolution writes on each answer. The pools aren't among them:
+    // a resolution leaves them as they are.
     const answerUpdates: (Partial<Answer> & { id: string })[] =
       updateAnswerAttrs && answerId
         ? [
             removeUndefinedProps({
               id: answerId,
               ...updateAnswerAttrs,
-              ...(resolvedAnswer && priceInputs(resolvedAnswer)),
               subsidyPool: 0,
             }),
           ]
@@ -262,7 +259,6 @@ export const resolveMarketHelper = async (
                 id: a.id,
                 ...updateAnswerAttrs,
                 prob: a.prob,
-                ...priceInputs(a),
                 // What an answer resolved before keeps: with its new
                 // revision, an update says its whole resolution.
                 resolution: a.resolution,
@@ -272,6 +268,13 @@ export const resolveMarketHelper = async (
               })
             )
           : []
+    // What a page is sent of each: that, and the pools and p its price is
+    // computed from, so it never holds a new price with older pools.
+    const answersById = isMultiCpmm(resolvedContract) ? keyBy(resolvedContract.answers, 'id') : {}
+    const answerBroadcasts = answerUpdates.map((update) => {
+      const answer = answersById[update.id]
+      return answer ? { ...update, ...priceInputs(answer) } : update
+    })
     const { metricsByContract } = calculateUpdatedMetricsForContracts(
       [{ contract: resolvedContract, metrics: contractMetrics }],
       isIndieMC
@@ -356,7 +359,7 @@ export const resolveMarketHelper = async (
       updatedContractAttrs,
       userUpdates,
       updatedContractMetrics,
-      answerUpdates,
+      answerUpdates: answerBroadcasts,
     }
   })
 
