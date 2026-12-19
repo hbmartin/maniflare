@@ -209,11 +209,15 @@ function getSearchContractWhereSQL(args: {
           : ''
   const visibilitySQL = getContractPrivacyWhereSQLFilter(uid, 'contracts.id', creatorId)
   const answerLiquidity = answerCostTiers[getTierIndexFromLiquidity(liquidity ?? 0)]
+  // Count every answer, including settled ones, before cutting a page.
+  // The answer_contract_id index covers the count. With no answers the
+  // tier applies to the whole Market, just as it does with one answer.
   const liquidityFilter = liquidity
     ? `(
     CASE
-        WHEN mechanism in ${MULTI_CPMM_MECHANISMS_SQL} AND json_type(contracts.data, '$.answers') = 'array' AND json_array_length(contracts.data, '$.answers') > 0
-        THEN (coalesce(contracts.data ->> '$.totalLiquidity', 0) * 1.0 / json_array_length(contracts.data, '$.answers'))
+        WHEN mechanism in ${MULTI_CPMM_MECHANISMS_SQL}
+        THEN coalesce(contracts.data ->> '$.totalLiquidity', 0) * 1.0 /
+             max(1, (select count(*) from answers a where a.contract_id = contracts.id))
         ELSE coalesce(contracts.data ->> '$.totalLiquidity', 0)
     END
   ) >= case when mechanism in ${MULTI_CPMM_MECHANISMS_SQL} then ${answerLiquidity} else ${liquidity} end`
