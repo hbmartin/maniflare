@@ -99,6 +99,13 @@ export type BatchedGetterOptions<T> = {
   startRead?: () => ReadWindow<T>
   /** How many times a failed read is tried again: after 1s, then 2s, 4s… */
   retries?: number
+  /**
+   * Whether a value read is older than one held. With it, a read that isn't
+   * applies even once a newer one is asked for, so a read that fails after
+   * it doesn't leave the hook without one, and the cache that hooks of the
+   * same key share keeps the newest. Without it, only the latest read applies.
+   */
+  isOlder?: (read: T, held: T) => boolean
 }
 
 const RETRY_MS = 1000
@@ -126,7 +133,8 @@ export const useBatchedGetter = <T>(
 ) => {
   const key = batchKey(queryType, userId, id)
   const generation = useRequestGeneration(JSON.stringify([key, enabled]))
-  const [state, setState] = usePersistentInMemoryState<T>(initialValue, key)
+  const isOlder = options?.isOlder
+  const [state, setState] = usePersistentInMemoryState<T>(initialValue, key, isOlder)
   const [loadedKey, setLoadedKey] = useState<string>()
   // The last read asked for: only it applies. One asked for before it is
   // dropped, whether it lands first or last.
@@ -149,10 +157,11 @@ export const useBatchedGetter = <T>(
     retry.current = undefined
     const requestGeneration = generation.current
     const thisRead = ++latestRead.current
-    const isLatest = () =>
-      generation.current === requestGeneration && latestRead.current === thisRead
-    // The reads before it can no longer apply.
-    withdrawReads((read) => read < thisRead)
+    const isCurrent = () => generation.current === requestGeneration
+    const isLatest = () => isCurrent() && latestRead.current === thisRead
+    // The reads before it can no longer apply, unless one that isn't older
+    // than what the hook holds still can.
+    if (!isOlder) withdrawReads((read) => read < thisRead)
     const window = options?.startRead?.()
 
     // Find the latest batch for this query type and User
@@ -182,8 +191,14 @@ export const useBatchedGetter = <T>(
     // successful loading separate from those updates and from cached state.
     const onLoad = (data: T) => {
       done()
-      if (!isLatest()) return
-      setState(window && data != null ? window.settle(data) : data)
+      if (!(isOlder ? isCurrent() : isLatest())) return
+      const settled = window && data != null ? window.settle(data) : data
+      if (isOlder && data != null) {
+        // Unless what it holds is newer, as a later read's can be. Those
+        // asked for before this one have nothing newer to bring.
+        setState((held) => (held != null && isOlder(data, held) ? held : settled))
+        withdrawReads((read) => read < thisRead)
+      } else setState(settled)
       setLoadedKey(data == null ? undefined : key)
     }
     const onFail = () => {

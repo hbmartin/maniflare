@@ -5,7 +5,7 @@ import type { Answer } from 'common/answer'
 import { mergeAnswerUpdate } from 'common/api/answer-resolution'
 import type { ServerMessage } from 'common/api/websockets'
 import { type Contract, isMultiCpmmMechanism } from 'common/contract'
-import { mergeContractUpdate } from 'common/util/contract-update'
+import { isInMarketRead, mergeContractUpdate } from 'common/util/contract-update'
 import { useApiSubscription } from './use-api-subscription'
 
 type ContractReference = Pick<Contract, 'id'> & { mechanism?: Contract['mechanism'] }
@@ -21,6 +21,10 @@ export function applyContractBroadcast<C extends Pick<Contract, 'id'>>(
   contract: C,
   { topic, data }: ServerMessage<'broadcast'>
 ): C {
+  // A write the read the page holds already includes: applied again over a
+  // newer one, it would show what has changed since. The market's revision
+  // stays the read's, so every broadcast of a later write applies.
+  if (isInMarketRead(contract as Partial<Contract>, data.revision)) return contract
   if (topic === `contract/${contract.id}`) return mergeContractUpdate(contract, data.contract as C)
   if (topic.endsWith('/new-answer')) {
     return {

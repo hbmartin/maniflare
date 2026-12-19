@@ -107,7 +107,11 @@ type Market = Contract & { count: number; heard?: string }
 // A hook reading a market, whose reads the test answers or fails in the
 // order it says. What the test has the hook hear while a read is out is
 // replayed over the read, as the market page does.
-function readsOfMarket(id: string, retries?: number) {
+function readsOfMarket(
+  id: string,
+  retries?: number,
+  isOlder?: (read: Market, held: Market) => boolean
+) {
   const replies: { resolve: (markets: Market[]) => void; reject: (error: Error) => void }[] = []
   const handlers = {
     markets: () => new Promise<Contract[]>((resolve, reject) => replies.push({ resolve, reject })),
@@ -125,16 +129,16 @@ function readsOfMarket(id: string, retries?: number) {
       },
     }
   }
-  const options = { startRead, retries }
+  const options = { startRead, retries, isOlder }
   const hook: { current?: ReturnType<typeof useBatchedGetter<Market>> } = {}
   // Of `id`, or of the market the test moves it to.
-  function Reads(props: { of?: string }) {
+  function Reads(props: { of?: string; at?: number }) {
     const market = props.of ?? id
     hook.current = useBatchedGetter<Market>(
       handlers,
       'markets',
       market,
-      { id: market, count: 0 } as Market,
+      { id: market, count: 0, ...(props.at === undefined ? {} : { revision: props.at }) } as Market,
       true,
       undefined,
       options
@@ -310,5 +314,79 @@ test('drops a retry pending when the hook moves to another market', async () => 
   } finally {
     act(() => root.unmount())
     vi.useRealTimers()
+  }
+})
+
+// The market page and its numeric trade panel read one market, at different
+// times. The newer read lands first.
+test('keeps the newest read in the cache hooks of one key share, whichever lands last', async () => {
+  const id = 'shared-market'
+  const { replies, hook, Reads } = readsOfMarket(id, undefined, byRevision)
+  const page = createRoot(document.createElement('div'))
+  const panel = createRoot(document.createElement('div'))
+  const later = createRoot(document.createElement('div'))
+  try {
+    act(() => page.render(<Reads />))
+    await batch()
+    act(() => panel.render(<Reads />))
+    await batch()
+    assert.equal(replies.length, 2)
+    await act(async () => replies[1].resolve([{ id, count: 2, revision: 2 } as Market]))
+    await act(async () => replies[0].resolve([{ id, count: 1, revision: 1 } as Market]))
+
+    act(() => later.render(<Reads />))
+    assert.deepEqual(hook.current![0], { id, count: 2, revision: 2 })
+  } finally {
+    act(() => [page, panel, later].forEach((root) => root.unmount()))
+    await batch()
+  }
+})
+
+const byRevision = (read: Market, held: Market) => (read.revision ?? -1) < (held.revision ?? -1)
+
+test("doesn't take a read older than the one it holds, nor a cached one older than its own", async () => {
+  const id = 'older-market'
+  const { replies, hook, Reads } = readsOfMarket(id, undefined, byRevision)
+  const first = createRoot(document.createElement('div'))
+  const later = createRoot(document.createElement('div'))
+  try {
+    act(() => first.render(<Reads />))
+    await batch()
+    await act(async () => replies[0].resolve([{ id, count: 2, revision: 2 } as Market]))
+    // A read asked for after it, answered from before it.
+    act(() => hook.current![3]())
+    await batch()
+    await act(async () => replies[1].resolve([{ id, count: 1, revision: 1 } as Market]))
+    assert.deepEqual(hook.current![0], { id, count: 2, revision: 2 })
+    act(() => first.unmount())
+
+    // A page whose own read of it is newer than the one cached.
+    act(() => later.render(<Reads at={3} />))
+    assert.deepEqual(hook.current![0], { id, count: 0, revision: 3 })
+  } finally {
+    act(() => later.unmount())
+    await batch()
+  }
+})
+
+test('takes a read that found nothing over one that found the market', async () => {
+  const id = 'missing-market'
+  const { replies, hook, Reads } = readsOfMarket(id, undefined, byRevision)
+  const first = createRoot(document.createElement('div'))
+  const later = createRoot(document.createElement('div'))
+  try {
+    act(() => first.render(<Reads />))
+    await batch()
+    await act(async () => replies[0].resolve([{ id, count: 1, revision: 1 } as Market]))
+    act(() => hook.current![3]())
+    await batch()
+    await act(async () => replies[1].resolve([]))
+    assert.equal(hook.current![0], undefined)
+    act(() => first.unmount())
+    act(() => later.render(<Reads at={0} />))
+    assert.deepEqual(hook.current![0], { id, count: 0, revision: 0 })
+  } finally {
+    act(() => later.unmount())
+    await batch()
   }
 })

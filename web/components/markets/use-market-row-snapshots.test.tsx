@@ -178,6 +178,36 @@ test('reads a row again after a broadcast that arrives after its snapshot', asyn
   }
 })
 
+// Each write in the write coordinator sends the market's revision: one a
+// snapshot already includes drops out, during the snapshot or after it.
+test("drops a broadcast of a write the row's snapshot already includes", async () => {
+  fakeTimers()
+  const initial = binary('m1')
+  const socket = mockSocket()
+  const { deliver } = mockSnapshots()
+  const row = renderRow([initial], 'revision')
+  const tradeAt = (probability: number, revision: number) => ({
+    ...contractUpdate('m1', { ...poolAt(probability), lastUpdatedTime: revision }),
+    data: { contract: { id: 'm1', ...poolAt(probability), lastUpdatedTime: revision }, revision },
+  })
+
+  try {
+    await row.mount()
+    await act(async () => socket.acknowledge?.())
+    await act(async () => socket.broadcast?.(tradeAt(0.55, 1)))
+    await act(async () =>
+      deliver([{ ...initial, ...poolAt(0.65), lastUpdatedTime: 2, revision: 2 } as Contract])
+    )
+    expect(row.container.textContent).toBe('0.65 false')
+    await act(async () => socket.broadcast?.(tradeAt(0.55, 1)))
+    expect(row.container.textContent).toBe('0.65 false')
+    await act(async () => socket.broadcast?.(tradeAt(0.75, 3)))
+    expect(row.container.textContent).toBe('0.75 false')
+  } finally {
+    await row.unmount()
+  }
+})
+
 test('keeps the fields of a snapshot that a broadcast during it leaves out', async () => {
   fakeTimers()
   const initial = { ...binary('m1'), question: 'Old title' }
