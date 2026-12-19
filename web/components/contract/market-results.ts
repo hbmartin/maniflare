@@ -1,12 +1,10 @@
-import { sortBy } from 'lodash'
-
+import { severalAnswersText } from 'common/api/market-card'
 import { FirstCaller } from 'common/api/market-page'
 import { Answer } from 'common/answer'
 import { Contract, isMultiCpmm } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
 import {
   formatChance,
-  formatResolutionPercent,
   formatMoney,
   formatMoneyChange,
   formatMoneyWithDecimals,
@@ -49,40 +47,6 @@ export function marketOutcome(contract: Contract): MarketOutcome {
 }
 
 const answerName = (answer: Answer) => (answer.isOther ? 'Other' : answer.text)
-
-/**
- * A multiple-choice market that resolved to more than one answer, in words.
- * A weighted resolution splits its payout ("Blue 60% · Red 40%"); an
- * independent market resolves each answer on its own ("Blue, Green YES ·
- * Red 30%"). Past `limit` parts, the rest are counted ("+2 more").
- * Undefined if the market has neither.
- */
-export function severalAnswersText(contract: Contract, limit = Infinity) {
-  const parts = severalAnswersParts(contract)
-  if (!parts) return undefined
-  const shown = parts.slice(0, limit).join(' · ')
-  return parts.length > limit ? `${shown} · +${parts.length - limit} more` : shown
-}
-
-function severalAnswersParts(contract: Contract): string[] | undefined {
-  if (!isMultiCpmm(contract)) return undefined
-  const byId = new Map(contract.answers.map((a) => [a.id, a]))
-  const weights = Object.entries(contract.resolutions ?? {}).filter(([, pct]) => pct > 0)
-  if (weights.length) {
-    return sortBy(weights, ([, pct]) => -pct).map(([id, pct]) => {
-      const answer = byId.get(id)
-      // A 99.6 / 0.4 split reads ">99% · <1%", never "100% · 0%".
-      return `${answer ? answerName(answer) : 'An answer'} ${formatChance(pct / 100)}`
-    })
-  }
-  const yes = contract.answers.filter((a) => a.resolution === 'YES').map(answerName)
-  const partly = contract.answers
-    .filter((a) => a.resolution === 'MKT' && a.resolutionProbability != null)
-    .map((a) => `${answerName(a)} ${formatResolutionPercent(a.resolutionProbability ?? 0)}`)
-  const parts = [...(yes.length ? [`${yes.join(', ')} YES`] : []), ...partly]
-  if (parts.length) return parts
-  return contract.answers.some((a) => a.resolution) ? ['No answer resolved YES'] : undefined
-}
 
 type YourResult =
   | { kind: 'won' | 'lost' | 'even'; profit: string; paid: string }

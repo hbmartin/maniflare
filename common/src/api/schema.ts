@@ -68,6 +68,7 @@ import {
   searchFollowedProps,
   searchProps,
 } from './market-search-types'
+import type { MarketCardPage } from './market-card'
 import type { MarketRowData, MarketRowDetails } from './market-row'
 import type { MarketPageDetails } from './market-page'
 import type { HomeSummary, NeedsYou } from '../home'
@@ -883,6 +884,31 @@ export const API = (_apiTypeCheck = {
         ids: z.array(z.string()).max(100),
       })
       .strict(),
+  },
+  'market-cards': {
+    method: 'POST',
+    visibility: 'undocumented',
+    returns: {} as MarketCardPage,
+    props: z.discriminatedUnion('mode', [
+      z
+        .object({
+          mode: z.literal('page'),
+          cursor: z
+            .object({
+              beforeTime: z.number().int(),
+              beforeId: z.string().min(1),
+            })
+            .strict()
+            .optional(),
+        })
+        .strict(),
+      z
+        .object({
+          mode: z.literal('ids'),
+          ids: z.array(z.string().min(1)).min(1).max(MARKET_LIST_PAGE_SIZE),
+        })
+        .strict(),
+    ]),
   },
   'market-row-snapshots': {
     method: 'POST',

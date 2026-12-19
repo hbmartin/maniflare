@@ -68,6 +68,7 @@ export const API_ROUTES = {
   'market-probs': { method: 'GET', public: true },
   'market-probs-history': { method: 'GET', public: false },
   'markets-by-ids': { method: 'GET', public: false },
+  'market-cards': { method: 'POST', public: false },
   'market-row-snapshots': { method: 'POST', public: false },
   'home-needs-you': { method: 'GET', public: false },
   'home-summary': { method: 'GET', public: false },

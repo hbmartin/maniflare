@@ -35,7 +35,7 @@ export const nthColor = (index: number) =>
  * stored on the answer (answer.color) is not used: it may be unreadable on one
  * of the themes or collide with a neighbour for colour-blind Members.
  */
-export function getAnswerColor(answer: Answer | undefined) {
+export function getAnswerColor(answer: Pick<Answer, 'index' | 'isOther'> | undefined) {
   if (!answer || answer.isOther) return ANSWER_GREY
   return nthColor(answer.index)
 }
