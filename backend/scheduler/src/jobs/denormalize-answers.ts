@@ -1,9 +1,11 @@
 import { chunk, groupBy, keyBy, sortBy } from 'lodash'
 
 import { isMultiCpmmMechanism } from 'common/contract'
+import type { Answer } from 'common/answer'
 import { convertAnswer } from 'common/db/convert'
 import type { Row } from 'common/db/types'
 import { format } from 'shared/db/format'
+import { chunkedSql } from 'shared/db/write'
 import { SupabaseDirectClient, createSupabaseDirectClient } from 'shared/supabase/init'
 
 // How many queued markets one run copies at most: the rest wait for the next
@@ -16,9 +18,10 @@ export async function denormalizeAnswers() {
 
   // Every market whose answers were written since the job last copied them
   // (answers_copy_queue, kept by triggers on answers), however long ago: what
-  // a run leaves, failed or over its limit, the next one takes.
+  // a run leaves, failed or over its limit, the next one takes. Those whose
+  // copy failed come last, so a market that keeps failing holds up no other.
   const contractIds = await pg.map(
-    `select contract_id from answers_copy_queue order by contract_id limit $1`,
+    `select contract_id from answers_copy_queue order by failures, contract_id limit $1`,
     [RUN_LIMIT],
     (r) => r.contract_id as string
   )
@@ -48,29 +51,84 @@ const denormalizeContractAnswers = async (pg: SupabaseDirectClient, contractIds:
   const answersByContractId = groupBy(rows.map(convertAnswer), 'contractId')
   console.log('Got answers for chunk', contractIds)
 
+  const failed: string[] = []
+  const fail = (id: string, e: unknown) => {
+    failed.push(id)
+    console.error(`Could not copy the answers of ${id}:`, e instanceof Error ? e.message : e)
+  }
   const writes = queued.flatMap(({ contract_id: id, writes }) => {
-    const taken = format(`delete from answers_copy_queue where contract_id = $1 and writes = $2`, [
-      id,
-      writes,
-    ])
-    const market = marketsById[id]
-    if (!market?.mechanism || !isMultiCpmmMechanism(market.mechanism)) return [taken]
-    const answers = sortBy(answersByContractId[id] ?? [], (answer) => answer.index)
-    // The copy search shows, read apart from any trade or resolution, and
-    // the revision it was read at (Contract.answersCopyRevision): a page that
-    // holds it takes the answers' broadcasts only from after it. This job is
-    // the copy's only writer, so the two agree, and a copy never replaces one
-    // read at a later revision. No page hears of it.
-    return [
-      format(
-        `update contracts
-          set data = json_set(data, '$.answers', json($2), '$.answersCopyRevision', $3)
-          where id = $1 and coalesce(data ->> '$.answersCopyRevision', -1) <= $3`,
-        [id, JSON.stringify(answers), market.revision]
-      ),
-      taken,
-    ]
+    try {
+      const market = marketsById[id]
+      const answers = sortBy(answersByContractId[id] ?? [], (answer) => answer.index)
+      return [{ id, statements: marketWrites(id, writes, market, answers) }]
+    } catch (e) {
+      fail(id, e)
+      return []
+    }
   })
-  // One batch: a market comes off the queue exactly when its copy is written.
-  await pg.runStatements(writes)
+  try {
+    // One batch for the chunk: a market comes off the queue exactly when its
+    // copy is written.
+    await pg.runStatements(writes.flatMap((w) => w.statements))
+  } catch (e) {
+    if (writes.length === 1) fail(writes[0].id, e)
+    // One market's writes failing fails the chunk's batch: each again, on
+    // its own, so the others' copies are written.
+    else
+      for (const { id, statements } of writes) {
+        try {
+          await pg.runStatements(statements)
+        } catch (e) {
+          fail(id, e)
+        }
+      }
+  }
+  if (failed.length)
+    await pg.none(
+      `update answers_copy_queue set failures = failures + 1 where contract_id in ($1:list)`,
+      [failed]
+    )
+}
+
+// SQLite's default limit on function arguments is 127; json_insert takes 1 + 2n.
+const MAX_APPENDS = 60
+
+// A market's writes: its copy, if it keeps one, and taking it off the queue.
+const marketWrites = (
+  id: string,
+  writes: number,
+  market: Market | undefined,
+  answers: Answer[]
+) => {
+  const taken = format(
+    `update answers_copy_queue set failures = 0 where contract_id = $1;
+     delete from answers_copy_queue where contract_id = $1 and writes = $2`,
+    [id, writes]
+  )
+  if (!market?.mechanism || !isMultiCpmmMechanism(market.mechanism)) return [taken]
+  // The copy search shows, read apart from any trade or resolution, and the
+  // revision it was read at (Contract.answersCopyRevision): a page that holds
+  // it takes the answers' broadcasts only from after it. This job is the
+  // copy's only writer, so the two agree, and a copy never replaces one read
+  // at a later revision. No page hears of it.
+  //
+  // Emptied and labelled first, then the answers appended, each statement
+  // under D1's limit on a statement's length: a market's answers can
+  // outgrow one. The appends go only where the label is this copy's.
+  const { revision } = market
+  const labelled = format(
+    `update contracts
+      set data = json_set(data, '$.answers', json('[]'), '$.answersCopyRevision', $2)
+      where id = $1 and coalesce(data ->> '$.answersCopyRevision', -1) <= $2`,
+    [id, revision]
+  )
+  const appends = chunk(answers, MAX_APPENDS).map((group) =>
+    chunkedSql(
+      `update contracts set data = json_insert(data, `,
+      group.map((answer) => format(`'$.answers[#]', json($1)`, [JSON.stringify(answer)])),
+      ', ',
+      format(`) where id = $1 and data ->> '$.answersCopyRevision' = $2`, [id, revision])
+    )
+  )
+  return [labelled, ...appends, taken]
 }

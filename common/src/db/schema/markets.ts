@@ -151,12 +151,15 @@ export const answers = sqliteTable(
 
 // Markets whose answers changed since denormalize-answers last copied them
 // onto the market for lists. Triggers on answers keep it
-// (migrations/0032_answers_copy_queue.sql), so every write counts, whoever
-// makes it and whether or not it advances the market revision. `writes`
-// counts them: the job takes a market off only if none came after its read.
+// (migrations/0033_answers_copy_queue_failures.sql), so every write counts,
+// whoever makes it and whether or not it advances the market revision.
+// `writes` counts them: the job takes a market off only if none came after
+// its read. `failures` counts the job's runs in a row that couldn't write
+// its copy: the job takes the markets that fail least first.
 export const answersCopyQueue = sqliteTable('answers_copy_queue', {
   contractId: text('contract_id').primaryKey(),
   writes: integer('writes').notNull().default(1),
+  failures: integer('failures').notNull().default(0),
 })
 
 export const contractEdits = sqliteTable(
