@@ -112,6 +112,66 @@ test('a failed batch backs off, retries are bounded and a later refresh repairs 
   expect(store.snapshot().failed).toBe(false)
 })
 
+const cursor = { beforeTime: 1, beforeId: 'm' }
+
+test.each(['more', 'refresh'] as const)(
+  'a row update cannot dismiss a failed %s or change which page Retry requests',
+  async (op) => {
+    const { store, pending, read } = setup({ ...page(card(10)), next: cursor })
+    const failed = store[op]()
+    pending.shift()!.reject(new Error('offline'))
+    await failed
+    store.dirty('m', 11)
+    await tick()
+    pending.shift()!.resolve(page(card(11)))
+    await tick()
+    expect(store.snapshot().failed).toBe(true)
+    const retry = store.retry()
+    expect(read.mock.calls.at(-1)?.[0]).toEqual({
+      mode: 'page',
+      cursor: op === 'more' ? cursor : undefined,
+    })
+    pending.shift()!.resolve(op === 'more' ? page(card(1, 'z')) : page(card(12)))
+    await retry
+    expect(store.snapshot().failed).toBe(false)
+  }
+)
+
+test('a failed background batch preserves the pagination retry, even during another batch', async () => {
+  const { store, pending, read } = setup({ ...page(card(10)), next: cursor })
+  const more = store.more()
+  pending.shift()!.reject(new Error('cannot load more'))
+  await more
+  store.dirty('m', 11)
+  await tick()
+  pending.shift()!.reject(new Error('rows offline'))
+  await tick(1500)
+  expect(pending).toHaveLength(1)
+  void store.retry()
+  pending.shift()!.resolve(page(card(11)))
+  await tick(0)
+  expect(read.mock.calls.at(-1)?.[0]).toEqual({ mode: 'page', cursor })
+  pending.shift()!.resolve(page(card(1, 'z')))
+  await tick()
+  expect(store.snapshot().failed).toBe(false)
+})
+
+test('a page refresh cannot erase a failed append while the cursor still exists', async () => {
+  const { store, pending, read } = setup({ ...page(card(10)), next: cursor })
+  const more = store.more()
+  pending.shift()!.reject(new Error('offline'))
+  await more
+  const refresh = store.refresh()
+  pending.shift()!.resolve({ ...page(card(11)), next: cursor })
+  await refresh
+  expect(store.snapshot().failed).toBe(true)
+  const retry = store.retry()
+  expect(read.mock.calls.at(-1)?.[0]).toEqual({ mode: 'page', cursor })
+  pending.shift()!.resolve(page(card(1, 'z')))
+  await retry
+  expect(store.snapshot().failed).toBe(false)
+})
+
 test('cancelled reads cannot publish after a page returns, and access loss clears the view', async () => {
   const { store, read, pending, stop, cards } = setup()
   const first = store.refresh()
@@ -140,6 +200,51 @@ test('removes missing and resolved Markets and moves the anchor once', async () 
   await tick()
   expect(cards()).toEqual([card(8, 'c')])
   expect(move).toHaveBeenCalledTimes(1)
+})
+
+test('a late edit on a resolved Market leaves no update outstanding', async () => {
+  const { store, pending, read } = setup()
+  store.dirty('m', 11)
+  await tick()
+  store.dirty('m')
+  const resolved = card(11)
+  resolved.market.isResolved = true
+  pending.shift()!.resolve(page(resolved))
+  await tick(2000)
+  expect(store.snapshot().behind).toBe(false)
+  expect(read).toHaveBeenCalledTimes(1)
+})
+
+test('the update status stays on until the last batch has caught up', async () => {
+  const list = Array.from({ length: 41 }, (_, i) => card(10, String(i)))
+  const { store, pending, read } = setup(page(...list))
+  store.reconcile()
+  await tick()
+  pending.shift()!.resolve(page(...list.slice(0, 40)))
+  await tick()
+  expect(store.snapshot().behind).toBe(true)
+  expect(read.mock.calls.at(-1)?.[0]).toEqual({ mode: 'ids', ids: ['40'] })
+  pending.shift()!.resolve(page(list[40]))
+  await tick()
+  expect(store.snapshot().behind).toBe(false)
+})
+
+test('an append anchors the list only when an earlier card disappears', async () => {
+  const a = card(10, 'a')
+  a.market.closeTime = Date.now() + 500
+  const { store, pending, move, cards } = setup({ ...page(a, card(10)), next: cursor })
+  const more = store.more()
+  await tick()
+  pending.shift()!.resolve({ ...page(card(1, 'x')), next: { beforeTime: 1, beforeId: 'x' } })
+  await more
+  expect(cards()?.map((c) => c.market.id)).toEqual(['m', 'x'])
+  expect(move).toHaveBeenCalledTimes(1)
+  expect(store.snapshot().movement).toBe(1)
+  const append = store.more()
+  pending.shift()!.resolve(page(card(1, 'z')))
+  await append
+  expect(move).toHaveBeenCalledTimes(1)
+  expect(store.snapshot().movement).toBe(1)
 })
 
 test('30 viewers at ten signals per second each make one batch per second', async () => {

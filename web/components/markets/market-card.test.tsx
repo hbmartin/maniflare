@@ -191,6 +191,23 @@ test('the compact result line names the Member’s result and the biggest winner
   assert.equal(render(<MarketResult market={market()} details={details()} />), '')
 })
 
+test.each(['cpmm-multi-1', 'cpmm-multi-2'] as const)(
+  'an open %s search result renders while its answer copy is missing or stale',
+  (mechanism) => {
+    const open = market({ mechanism, outcomeType: 'MULTIPLE_CHOICE', revision: 2 })
+    const display = (contract: Contract) =>
+      text(render(<MarketCard market={contract} holding={false} />))
+    assert.match(display(open), /Choice/)
+    assert.match(display({ ...open, answers: [] } as Contract), /Choice/)
+    const stale = {
+      ...open,
+      answersCopyRevision: 1,
+      answers: [{ id: 'a', index: 0, text: 'Alpha', poolYes: 100, poolNo: 100, p: 0.5 }],
+    } as Contract
+    assert.match(display(stale), /Alpha/)
+  }
+)
+
 test('a weighted or independent result shows its answers, not the kind of market', () => {
   const answers = [
     { id: 'a', text: 'Alpha', index: 0 },

@@ -33,8 +33,9 @@ export function createMarketCardStore(read: Read, beforeMove: () => void, seed?:
   let active: AbortController | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let refreshPending = false
-  let failures = 0
-  let failedOp: Operation | undefined
+  let retryPending: Operation | undefined
+  const failed = new Set<Operation>()
+  let rowFailures = 0
   let nextBatch = 0
 
   function publish(next: Snapshot) {
@@ -49,13 +50,14 @@ export function createMarketCardStore(read: Read, beforeMove: () => void, seed?:
     clearTimeout(timer)
     timer = undefined
     refreshPending = false
+    retryPending = undefined
     pending.clear()
-    failures = 0
+    rowFailures = 0
   }
 
   // Never move the deadline forward as more frames arrive.
   function schedule(delay = BATCH_MS) {
-    if (!running || active || timer !== undefined || !pending.size || failures >= MAX_FAILURES)
+    if (!running || active || timer !== undefined || !pending.size || rowFailures >= MAX_FAILURES)
       return
     timer = setTimeout(
       () => {
@@ -118,7 +120,6 @@ export function createMarketCardStore(read: Read, beforeMove: () => void, seed?:
     const previous = state.page?.cards ?? []
     const held = new Map(previous.map((c) => [idOf(c), c]))
     const updates = new Map<string, MarketCardView>()
-    let behind = false
     let stalled = false
     for (const card of page.cards) {
       const id = idOf(card)
@@ -127,7 +128,6 @@ export function createMarketCardStore(read: Read, beforeMove: () => void, seed?:
         updates.set(id, old)
         const demand = pending.get(id) ?? { revision: old.market.revision, edits: 0 }
         pending.set(id, demand)
-        behind = true
         stalled = true
         continue
       }
@@ -135,7 +135,6 @@ export function createMarketCardStore(read: Read, beforeMove: () => void, seed?:
       const demand = pending.get(id)
       if (demand && covered(demand, start.get(id), card.market.revision)) pending.delete(id)
       else if (demand) {
-        behind = true
         // Continuous edits are progress. Only a read stuck behind an
         // already requested revision consumes the failure allowance.
         stalled ||=
@@ -153,18 +152,24 @@ export function createMarketCardStore(read: Read, beforeMove: () => void, seed?:
     ).filter((c) => !missing.has(idOf(c)) && isOpen(c))
     const kept = new Set(cards.map(idOf))
     for (const id of pending.keys()) if (!kept.has(id)) pending.delete(id)
-    const moved =
-      op !== 'more' &&
-      !!previous.length &&
-      (previous.length !== cards.length || cards.some((c, i) => idOf(c) !== previous[i]?.market.id))
+    // Appending alone preserves the viewport, but an earlier card may
+    // have closed while the next page was loading.
+    const moved = previous.some((c, i) => idOf(c) !== cards[i]?.market.id)
     if (moved) beforeMove()
     const next = op === 'rows' ? state.page?.next : page.next
-    failures = stalled ? failures + 1 : 0
-    failedOp = undefined
+    // Reading prices cannot repair a failed page request. A complete
+    // refresh can retire a failed append if there is no longer a next page.
+    failed.delete(op)
+    if (!next) failed.delete('more')
+    if (!pending.size || op === 'rows' || op === 'refresh') {
+      rowFailures = pending.size && stalled ? rowFailures + 1 : 0
+      if (rowFailures >= MAX_FAILURES) failed.add('rows')
+      else failed.delete('rows')
+    }
     publish({
       page: { cards, next, missingIds: [] },
-      failed: failures >= MAX_FAILURES,
-      behind,
+      failed: failed.size > 0,
+      behind: pending.size > 0,
       movement: state.movement + Number(moved),
     })
   }
@@ -200,20 +205,29 @@ export function createMarketCardStore(read: Read, beforeMove: () => void, seed?:
       if (error instanceof APIError && (error.code === 401 || error.code === 403)) {
         pending.clear()
         refreshPending = false
-        failedOp = 'refresh'
+        retryPending = undefined
+        failed.clear()
+        failed.add('refresh')
+        rowFailures = 0
         publish({ failed: true, behind: false, movement: state.movement })
         return false
       }
-      failures++
-      failedOp = op
-      if (op !== 'rows' || failures >= MAX_FAILURES) publish({ ...state, failed: true })
+      if (op === 'rows') rowFailures++
+      if (op !== 'rows' || rowFailures >= MAX_FAILURES) {
+        failed.add(op)
+        publish({ ...state, failed: true })
+      }
     } finally {
       if (active === controller) {
         active = undefined
-        if (refreshPending) {
+        const retry = retryPending
+        retryPending = undefined
+        if (retry && failed.has(retry)) {
+          void request(retry)
+        } else if (refreshPending) {
           refreshPending = false
           void request('refresh')
-        } else schedule(failures ? BATCH_MS * 2 ** (failures - 1) + Math.random() * 250 : 0)
+        } else schedule(rowFailures ? BATCH_MS * 2 ** (rowFailures - 1) + Math.random() * 250 : 0)
       }
     }
     return !signal.aborted && !state.failed && !!state.page?.next
@@ -234,14 +248,25 @@ export function createMarketCardStore(read: Read, beforeMove: () => void, seed?:
     dirty,
     reconcile() {
       if (!running) return
-      failures = 0
+      rowFailures = 0
       for (const card of state.page?.cards ?? []) dirty(idOf(card))
     },
     refresh: () => request('refresh'),
     more: () => request('more'),
     retry() {
-      failures = 0
-      return request(failedOp ?? 'refresh')
+      const op = failed.has('more')
+        ? 'more'
+        : failed.has('refresh') || !pending.size
+          ? 'refresh'
+          : 'rows'
+      if (op === 'rows') rowFailures = 0
+      // A click during an automatic read must survive that read, unless
+      // it already repaired the failed operation.
+      if (active) {
+        retryPending = op
+        return Promise.resolve(false)
+      }
+      return request(op)
     },
   }
 }
