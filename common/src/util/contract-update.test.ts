@@ -50,15 +50,24 @@ it('keeps the newer resolution of an answer an update lists', () => {
 })
 
 // A read's revision first, then the revision its answers were read at: a
-// table read's is its own, a list's copy may be older or have none.
+// table read's is its own, a list's copy may be older or have none, and a
+// copy loses a tie with its table read.
 it('orders reads of a market by revision, then by the revision of their answers', () => {
-  const at = (revision?: number, answersRevision?: number) => ({ revision, answersRevision })
-  expect(isOlderMarketRead(at(4, 4), at(5))).toBe(true)
-  expect(isOlderMarketRead(at(5), at(4, 4))).toBe(false)
-  expect(isOlderMarketRead(at(5), at(5, 5))).toBe(true)
-  expect(isOlderMarketRead(at(5, 3), at(5, 5))).toBe(true)
-  expect(isOlderMarketRead(at(5, 5), at(5, 3))).toBe(false)
-  expect(isOlderMarketRead(at(5, 5), at(5, 5))).toBe(false)
-  expect(isOlderMarketRead(at(5, 3), at(5))).toBe(false)
-  expect(isOlderMarketRead(at(undefined, 5), at(5, 5))).toBe(false)
+  const table = (revision?: number) => ({ revision, answersRevision: revision })
+  const copy = (revision: number, answersCopyRevision?: number) => ({
+    revision,
+    answersCopyRevision,
+  })
+  expect(isOlderMarketRead(table(4), copy(5))).toBe(true)
+  expect(isOlderMarketRead(copy(5), table(4))).toBe(false)
+  expect(isOlderMarketRead(copy(5), table(5))).toBe(true)
+  expect(isOlderMarketRead(copy(5, 3), table(5))).toBe(true)
+  expect(isOlderMarketRead(copy(5, 5), table(5))).toBe(true)
+  expect(isOlderMarketRead(table(5), copy(5, 5))).toBe(false)
+  expect(isOlderMarketRead(table(5), table(5))).toBe(false)
+  expect(isOlderMarketRead(copy(5, 3), copy(5, 4))).toBe(true)
+  expect(isOlderMarketRead(copy(5, 4), copy(5, 3))).toBe(false)
+  expect(isOlderMarketRead(copy(5), copy(5, 3))).toBe(true)
+  expect(isOlderMarketRead(copy(5, 3), copy(5))).toBe(false)
+  expect(isOlderMarketRead(table(undefined), table(5))).toBe(false)
 })

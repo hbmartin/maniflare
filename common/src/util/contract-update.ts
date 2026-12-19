@@ -4,22 +4,31 @@ import type { Answer } from 'common/answer'
 import { withNewerResolution } from 'common/api/answer-resolution'
 import type { Contract } from 'common/contract'
 
+type MarketRead = Pick<Partial<Contract>, 'revision' | 'answersRevision' | 'answersCopyRevision'>
+
+/**
+ * The revision a market's answers were read at: from their table
+ * (Contract.answersRevision), or the stored copy's (answersCopyRevision).
+ */
+export const answersReadAt = (market: MarketRead) =>
+  market.answersRevision ?? market.answersCopyRevision
+
 /**
  * Whether a read of a market is older than the one a page holds: one from
  * before a write the held read includes (Contract.revision), or one as new
- * whose answers were read at an older revision (Contract.answersRevision), as
- * a market from a list, with the stored copy of its answers, can be. Answers
- * read at no known revision are the oldest.
+ * whose answers were read at an older revision, as a market from a list,
+ * holding the stored copy of its answers, can be. Answers read at no known
+ * revision are the oldest, and a copy is older than its table read at the
+ * same revision: an answer's text and color change without one.
  */
-export const isOlderMarketRead = (
-  read: Pick<Partial<Contract>, 'revision' | 'answersRevision'>,
-  held: Pick<Partial<Contract>, 'revision' | 'answersRevision'>
-) =>
-  typeof read.revision === 'number' &&
-  typeof held.revision === 'number' &&
-  (read.revision < held.revision ||
-    (read.revision === held.revision &&
-      (read.answersRevision ?? -1) < (held.answersRevision ?? -1)))
+export const isOlderMarketRead = (read: MarketRead, held: MarketRead) => {
+  if (typeof read.revision !== 'number' || typeof held.revision !== 'number') return false
+  if (read.revision !== held.revision) return read.revision < held.revision
+  const readAt = answersReadAt(read) ?? -1
+  const heldAt = answersReadAt(held) ?? -1
+  if (readAt !== heldAt) return readAt < heldAt
+  return read.answersRevision === undefined && held.answersRevision !== undefined
+}
 
 /**
  * Whether a broadcast sent with `revision` announces a write the read of the

@@ -745,8 +745,12 @@ test("applies an answer's broadcast to a search row until a snapshot reads its a
 // delayed trade from before it doesn't undo it, one from after a stale copy
 // still applies. No snapshot lands to repair the row.
 test("takes an answer's broadcast over a search row's copy only if it's newer than the copy", async () => {
-  const current = { ...multi('m4', [0.8]), revision: 6, answersRevision: 6 } as CPMMMultiContract
-  const stale = { ...multi('m5', [0.5]), revision: 6, answersRevision: 4 } as CPMMMultiContract
+  const current = {
+    ...multi('m4', [0.8]),
+    revision: 6,
+    answersCopyRevision: 6,
+  } as CPMMMultiContract
+  const stale = { ...multi('m5', [0.5]), revision: 6, answersCopyRevision: 4 } as CPMMMultiContract
   const socket = mockSocket()
   mockSnapshots()
   const row = renderRow(

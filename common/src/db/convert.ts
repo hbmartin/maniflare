@@ -118,19 +118,16 @@ export const convertContract = <T extends Contract>(
     viewCount: Number(c.view_count ?? 0),
     dailyScore: c.daily_score ?? undefined,
     revision: c.revision ?? undefined,
-    // The revision the stored copy of its answers was read at, which only
-    // denormalize-answers writes. A read of the answers' table replaces it
-    // with the market's own (withTableAnswers).
-    answersRevision: (c.data as { answersCopyRevision?: number }).answersCopyRevision,
-    answersCopyRevision: undefined,
+    // Only a read of the answers' table sets it (withTableAnswers). The
+    // stored copy's own, answersCopyRevision, comes with the rest of data.
+    answersRevision: undefined,
   } as T)
 
 /**
  * Gives each multiple-choice market its answers, read from their table in
  * the same batch as the markets, and the revision they were read at
- * (Contract.answersRevision): the market's own. Every reader that attaches
- * answers from their table uses it, so they never carry the stored copy's
- * older revision.
+ * (Contract.answersRevision): the market's own, in place of the stored
+ * copy's. Every reader that attaches answers from their table uses it.
  */
 export const withTableAnswers = <C extends Contract>(
   contracts: C[],
@@ -145,6 +142,7 @@ export const withTableAnswers = <C extends Contract>(
     const multiContract = contract as CPMMMultiContract
     multiContract.answers = sortBy(answersByContract[contract.id] ?? [], (a) => a.index)
     multiContract.answersRevision = contract.revision
+    delete multiContract.answersCopyRevision
   }
   return contracts
 }

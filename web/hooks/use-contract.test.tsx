@@ -389,6 +389,25 @@ test('starts a market page from its own read over a list copy cached at the same
   await batch()
 })
 
+// The same, with a copy denormalize-answers read at the market's revision:
+// an answer's text was edited since, which no revision marks, and the page's
+// read from the answers' table has it.
+test('starts a market page from its own read over a list copy read at the same revision', async () => {
+  const id = 'cached-current-copy'
+  const listed = readAt(id, 5, [answerOf('a1', { text: 'Rain' })], {
+    answersRevision: undefined,
+    answersCopyRevision: 5,
+  })
+  const card = await mount(listed)
+  hearOn(id, '', { contract: { id, volume: 10 } })
+  act(() => card.unmount())
+  const page = createRoot(document.createElement('div'))
+  act(() => page.render(<Shows market={readAt(id, 5, [answerOf('a1', { text: 'Heavy rain' })])} />))
+  expect(shown!.answers[0].text).toBe('Heavy rain')
+  act(() => page.unmount())
+  await batch()
+})
+
 // An answer added while the page was connected, whose own broadcast was
 // lost: an update naming it reads the market again, once.
 test('reads the market again, once, when an update names an answer it lacks', async () => {
