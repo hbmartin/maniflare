@@ -464,3 +464,27 @@ test("doesn't let a read asked for earlier that found nothing erase one found si
     await finish()
   }
 })
+
+test("doesn't let a read that found nothing clear a market a read asked for after it found", async () => {
+  const id = 'three-reads-market'
+  const { replies, hook, Reads } = readsOfMarket(id, undefined, byRevision)
+  const root = createRoot(document.createElement('div'))
+  try {
+    act(() => root.render(<Reads at={0} />))
+    await batch()
+    for (let refresh = 0; refresh < 2; refresh++) {
+      act(() => hook.current![3]())
+      await batch()
+    }
+    assert.equal(replies.length, 3)
+    const [first, second, third] = replies
+    await act(async () => third.resolve([{ id, count: 4, revision: 4 } as Market]))
+    // Newer, though asked for first: what the hook holds now came from it.
+    await act(async () => first.resolve([{ id, count: 5, revision: 5 } as Market]))
+    await act(async () => second.resolve([]))
+    assert.deepEqual(hook.current![0], { id, count: 5, revision: 5 })
+  } finally {
+    act(() => root.unmount())
+    await batch()
+  }
+})
