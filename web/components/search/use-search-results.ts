@@ -26,6 +26,7 @@ import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { api, searchGroups } from 'web/lib/api/api'
 import { searchUsers } from 'web/lib/api/users'
 import { useBrowseRefresh } from './use-browse-refresh'
+import { useMarketFilter } from './use-market-filter'
 
 const CONTRACTS_PER_SEARCH_PAGE = MARKET_LIST_PAGE_SIZE
 const USERS_PER_PAGE = 100
@@ -356,24 +357,11 @@ export function useSearchResults(props: {
     [isReady, key]
   )
 
-  const exclusionsKey = JSON.stringify([
-    additionalFilter?.excludeContractIds,
-    additionalFilter?.excludeGroupSlugs,
-    additionalFilter?.excludeUserIds,
-  ])
+  const includeMarket = useMarketFilter(additionalFilter)
   const contracts = useMemo(() => {
     if (!hasCurrentResults || !state.contracts) return undefined
-    const [contractIds, groupSlugs, userIds] = JSON.parse(exclusionsKey) as (string[] | null)[]
-    return uniqBy(
-      state.contracts.filter(
-        (contract) =>
-          !contractIds?.includes(contract.id) &&
-          !groupSlugs?.some((slug) => contract.groupSlugs?.includes(slug)) &&
-          !userIds?.includes(contract.creatorId)
-      ),
-      'id'
-    )
-  }, [hasCurrentResults, state.contracts, exclusionsKey])
+    return uniqBy(state.contracts.filter(includeMarket), 'id')
+  }, [hasCurrentResults, state.contracts, includeMarket])
   const searchError = failure === 'search' || failure === 'more'
   return {
     contracts,

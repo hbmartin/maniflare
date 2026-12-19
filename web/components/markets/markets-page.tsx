@@ -163,6 +163,11 @@ function Markets(props: HomeData & { user: User }) {
     if (row)
       anchor.current = { id: row.dataset.marketId ?? '', top: row.getBoundingClientRect().top }
   }
+  const additionalFilter = {
+    excludeContractIds: profile?.blockedContractIds,
+    excludeGroupSlugs: profile?.blockedGroupSlugs,
+    excludeUserIds: buildArray(profile?.blockedUserIds, profile?.blockedByUserIds),
+  }
   const legacy = useSearchResults({
     persistPrefix: prefix,
     memberId,
@@ -171,17 +176,13 @@ function Markets(props: HomeData & { user: User }) {
     includeUsersAndTopics: directory || (!!params.q && !params.t && !params.tf && !params.gids),
     isReady: ready && !pilot,
     enableLiveRefresh: true,
-    additionalFilter: {
-      excludeContractIds: profile?.blockedContractIds,
-      excludeGroupSlugs: profile?.blockedGroupSlugs,
-      excludeUserIds: buildArray(profile?.blockedUserIds, profile?.blockedByUserIds),
-    },
-
+    additionalFilter,
     beforeRefreshCommit,
   })
   const snapshots = useMarketCards({
     enabled: ready && !!pilot,
     memberId,
+    additionalFilter,
     initial: props.cardPilot?.initial,
     beforeMove: () => beforeRefreshCommit('preserve'),
   })
@@ -352,10 +353,11 @@ function Markets(props: HomeData & { user: User }) {
                 : ''
               : searchError
                 ? ''
-                : count + (shouldLoadMore ? ' or more ' : ' ') + title.toLowerCase()
+                : pilot && snapshots.behind && !refreshError
+                  ? 'Updating markets…'
+                  : count + (shouldLoadMore ? ' or more ' : ' ') + title.toLowerCase()
           }
         />
-        {pilot && snapshots.behind && !refreshError && <p role="status">Updating markets…</p>}
         {(searchError || refreshError) && (
           <div role="alert" className="bg-canvas-0 flex items-center justify-between gap-4 p-5">
             <p>
