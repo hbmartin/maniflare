@@ -390,3 +390,22 @@ test('takes a read that found nothing over one that found the market', async () 
     await batch()
   }
 })
+
+test("doesn't let a read asked for earlier bring back a market a later one didn't find", async () => {
+  const id = 'gone-market'
+  const { replies, hook, Reads } = readsOfMarket(id, undefined, byRevision)
+  const root = createRoot(document.createElement('div'))
+  try {
+    act(() => root.render(<Reads at={0} />))
+    await batch()
+    act(() => hook.current![3]())
+    await batch()
+    assert.equal(replies.length, 2)
+    await act(async () => replies[1].resolve([]))
+    await act(async () => replies[0].resolve([{ id, count: 1, revision: 1 } as Market]))
+    assert.equal(hook.current![0], undefined)
+  } finally {
+    act(() => root.unmount())
+    await batch()
+  }
+})

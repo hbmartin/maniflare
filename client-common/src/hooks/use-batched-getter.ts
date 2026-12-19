@@ -193,12 +193,13 @@ export const useBatchedGetter = <T>(
       done()
       if (!(isOlder ? isCurrent() : isLatest())) return
       const settled = window && data != null ? window.settle(data) : data
-      if (isOlder && data != null) {
-        // Unless what it holds is newer, as a later read's can be. Those
-        // asked for before this one have nothing newer to bring.
+      // Unless what it holds is newer, as a later read's can be.
+      if (isOlder && data != null)
         setState((held) => (held != null && isOlder(data, held) ? held : settled))
-        withdrawReads((read) => read < thisRead)
-      } else setState(settled)
+      else setState(settled)
+      // Those asked for before it have nothing newer to bring, even when it
+      // found nothing: one that found the market would bring it back.
+      if (isOlder) withdrawReads((read) => read < thisRead)
       setLoadedKey(data == null ? undefined : key)
     }
     const onFail = () => {

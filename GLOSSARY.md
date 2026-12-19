@@ -99,7 +99,7 @@ The **Mana** a **Market** holds to take the other side of **Bets**: the more it 
 _Avoid_: ante, starting funds, subsidy, pool
 
 **Market revision**:
-A count of the writes to a **Market** that the write coordinator has made and pages hear of (**Bets**, resolutions, answers added, **Liquidity**). A read of the **Market** carries it, and so does each live update, so a page can drop an update its read already includes. Edits made outside the coordinator don't advance it.
+How many changes to a **Market**'s trading (**Bets**, resolutions, answers added, **Liquidity** added or removed) have happened so far. Of two views of a **Market**, the one with the higher **Market revision** is the newer.
 _Avoid_: version, sequence number
 
 ## Mana
