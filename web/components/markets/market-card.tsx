@@ -4,13 +4,11 @@ import { memo, type ReactNode } from 'react'
 
 import type { Answer } from 'common/answer'
 import type { MarketRowDetails, RowFace } from 'common/api/market-row'
-import { getAnswerProbability, getDisplayProbability } from 'common/calculate'
-import { clampChange, Contract, contractPath, MultiContract } from 'common/contract'
-import { getFormattedMappedValue } from 'common/pseudo-numeric'
-import { formatMoney, formatMoneyChange, formatPercent } from 'common/util/format'
+import { cardMarket, type CardChoice, type CardMarket } from 'common/api/market-card'
+import { type Contract, contractPath } from 'common/contract'
+import { formatMoneyChange, formatPercent } from 'common/util/format'
 import { DAY_MS } from 'common/util/time'
 import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
-import { severalAnswersText } from 'web/components/contract/market-results'
 import { useDisplayUserById } from 'web/hooks/use-users'
 import { TimeText, useHasPassed } from 'web/components/widgets/date-text'
 import { MemberAvatar } from './member-avatar'
@@ -24,7 +22,7 @@ import { positionWords, resultWords } from './row-words'
 type MarketCardVariant = 'compact' | 'position' | 'resolved'
 
 export const marketCardVariant = (
-  market: Contract,
+  market: Pick<Contract, 'isResolved'>,
   details: MarketRowDetails | undefined,
   holding: boolean
 ): MarketCardVariant =>
@@ -42,7 +40,7 @@ export const marketCardVariant = (
  * card selects the market instead of opening it.
  */
 export const MarketCard = memo(function MarketCard(props: {
-  market: Contract
+  market: Contract | CardMarket
   holding: boolean
   details?: MarketRowDetails
   /** Buttons beside the question, outside its link. */
@@ -58,7 +56,7 @@ export const MarketCard = memo(function MarketCard(props: {
   onOpen?: () => void
 }) {
   const {
-    market,
+    market: input,
     holding,
     details,
     actions,
@@ -70,12 +68,10 @@ export const MarketCard = memo(function MarketCard(props: {
     onFocus,
     onOpen,
   } = props
+  const market = 'value' in input ? input : cardMarket(input, answers)
   const variant = marketCardVariant(market, details, holding)
   const name = market.creatorName || market.creatorUsername
-  const choices =
-    market.outcomeType === 'MULTIPLE_CHOICE' &&
-    !market.isResolved &&
-    market.answers?.some((answer) => !answer.resolution)
+  const choices = market.value.kind === 'choices' ? market.value : undefined
   const traders = market.uniqueBettorCount ?? 0
   const closed = useHasPassed(market.closeTime ?? Number.MAX_SAFE_INTEGER)
   const isNew = !!details && !details.seen && !market.isResolved && !closed
@@ -134,11 +130,7 @@ export const MarketCard = memo(function MarketCard(props: {
             {title}
           </Link>
         )}
-        {answers?.length ? (
-          <Choices choices={answers.map((a) => choiceOf(market as MultiContract, a))} />
-        ) : (
-          !!choices && <TopChoices market={market} />
-        )}
+        {choices && <Choices choices={choices.choices} more={choices.more} />}
         <div className="text-ink-600 mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-5">
           {!hideCreator && (
             <span className="inline-flex min-w-0 max-w-[40%] items-center gap-1.5">
@@ -190,9 +182,7 @@ export const MarketCard = memo(function MarketCard(props: {
           )
         )}
       </div>
-      {!choices && !answers?.length && (
-        <MarketValue market={market} initialRenderTime={initialRenderTime} />
-      )}
+      {!choices && <MarketValue market={market} initialRenderTime={initialRenderTime} />}
       {actions && (
         // Above the stretched link, so its buttons are pressed, not the card.
         <div className="relative z-10 flex shrink-0 items-center gap-2">{actions}</div>
@@ -207,7 +197,7 @@ export const MarketCard = memo(function MarketCard(props: {
  * activity (decision Q41).
  */
 export function MarketResult(props: {
-  market: Contract
+  market: Pick<Contract, 'resolution'>
   details: MarketRowDetails | undefined
   className?: string
 }) {
@@ -237,7 +227,7 @@ export function MarketResult(props: {
 
 // "by Bob ", when someone other than the creator resolved it: a Mod, an
 // Admin, or the Club for a creator who left. The creator is named already.
-function ResolvedBy(props: { market: Contract }) {
+function ResolvedBy(props: { market: Pick<Contract, 'resolverId' | 'creatorId'> }) {
   const { resolverId, creatorId } = props.market
   const other = resolverId && resolverId !== creatorId ? resolverId : undefined
   const resolver = useDisplayUserById(other)
@@ -292,35 +282,19 @@ function Faces({ faces }: { faces: RowFace[] }) {
   )
 }
 
-type Choice = { id: string; text: string; chance: number; color: string }
-
-const choiceOf = (market: MultiContract, answer: Answer): Choice => ({
-  id: answer.id,
-  text: answer.shortText || answer.text,
-  chance: getAnswerProbability(market, answer.id),
-  color: getAnswerColor(answer),
-})
-
-/** The two leading answers, and how many more there are. */
-function TopChoices({ market }: { market: MultiContract }) {
-  const open = market.answers
-    .filter((a) => !a.resolution)
-    .map((a) => choiceOf(market, a))
-    .sort((a, b) => b.chance - a.chance)
-  const leaders = open.slice(0, 2)
-  return <Choices choices={leaders} more={open.length - leaders.length} />
-}
-
-function Choices({ choices, more = 0 }: { choices: Choice[]; more?: number }) {
+function Choices({ choices, more = 0 }: { choices: CardChoice[]; more?: number }) {
   return (
     <div className="mt-2 grid grid-cols-[minmax(0,1fr)_26%_auto] items-center gap-x-3 gap-y-1 text-[15px] leading-5 sm:grid-cols-[minmax(0,1fr)_48%_auto]">
-      {choices.map(({ id, text, chance, color }) => (
+      {choices.map(({ id, text, chance, index, isOther }) => (
         <div key={id} className="contents">
           <span className="text-ink-800 truncate">{text}</span>
           <span aria-hidden className="bg-ink-100 h-1.5 overflow-hidden rounded-full">
             <span
               className="market-bar block h-full rounded-full"
-              style={{ transform: 'scaleX(' + chance + ')', backgroundColor: color }}
+              style={{
+                transform: 'scaleX(' + chance + ')',
+                backgroundColor: getAnswerColor({ index, isOther }),
+              }}
             />
           </span>
           <span className="text-ink-900 text-right font-semibold tabular-nums">
@@ -337,76 +311,50 @@ function MarketValue({
   market,
   initialRenderTime,
 }: {
-  market: Contract
+  market: CardMarket
   initialRenderTime?: number
 }) {
-  if (market.resolution === 'CANCEL') return <Label text="Canceled" />
-  if (market.outcomeType === 'BINARY' || market.outcomeType === 'STONK') {
-    if (market.resolution === 'YES' || market.resolution === 'NO')
-      return <Label text={market.resolution} side={market.resolution} />
-    const probability = getDisplayProbability(market)
-    const change = Math.round(100 * clampChange(probability, market.probChanges?.day ?? 0))
-    return (
-      <div className="flex w-[64px] shrink-0 flex-col items-center sm:w-[76px]">
-        {/* Positioned, so it sits over the card's link: clicks go through
-            to the link. */}
-        <div className="market-chance text-primary-700 pointer-events-none relative grid h-[62px] w-[62px] place-items-center text-[19px] font-bold tracking-tight tabular-nums sm:h-[68px] sm:w-[68px] sm:text-[21px]">
-          <svg
-            className="absolute inset-0 h-full w-full -rotate-90"
-            viewBox="0 0 64 64"
-            aria-hidden
-            fill="none"
-            strokeWidth="4"
-          >
-            <circle cx="32" cy="32" r="29" className="stroke-primary-100" />
-            <circle
-              cx="32"
-              cy="32"
-              r="29"
-              pathLength="100"
-              strokeLinecap="round"
-              className="stroke-primary-500"
-              strokeDasharray={100 * probability + ' 100'}
-            />
-          </svg>
-          <span className="sr-only">Chance of Yes </span>
-          <span className={clsx(formatPercent(probability).length > 4 && 'text-base')}>
-            {formatPercent(probability)}
-          </span>
-        </div>
-        {!market.isResolved &&
-          !!change &&
-          (initialRenderTime ?? Date.now()) - market.createdTime >= DAY_MS && (
-            <span className="text-ink-600 mt-0.5 text-xs font-semibold tabular-nums">
-              {change > 0 ? '+' : '−'}
-              {Math.abs(change)} pts <span className="sr-only">over </span>24h
-            </span>
-          )}
-      </div>
-    )
-  }
-  if (market.outcomeType === 'PSEUDO_NUMERIC')
-    return <Label text={getFormattedMappedValue(market, getDisplayProbability(market))} />
-  if (market.outcomeType === 'BOUNTIED_QUESTION')
-    return <Label text={formatMoney(market.bountyLeft) + ' left'} />
-  if (market.outcomeType === 'POLL') return <Label text="Poll" />
-  if (market.isResolved && 'answers' in market) {
-    const winner = market.answers.find((a) => a.id === market.resolution)
-    if (winner) return <Label text={winner.isOther ? 'Other' : winner.text} />
-    // Weighted, or each answer resolved on its own: the answers, not a kind.
-    const several = severalAnswersText(market, 2)
-    if (several) return <Label text={several} />
-  }
+  const { value } = market
+  if (value.kind === 'label') return <Label text={value.text} side={value.side} />
+  if (value.kind === 'choices') return null
+  const { probability, change } = value
   return (
-    <Label
-      text={
-        market.outcomeType === 'DATE'
-          ? 'Date'
-          : market.outcomeType === 'MULTIPLE_CHOICE'
-            ? 'Choice'
-            : 'Numeric'
-      }
-    />
+    <div className="flex w-[64px] shrink-0 flex-col items-center sm:w-[76px]">
+      {/* Positioned, so it sits over the card's link: clicks go through
+            to the link. */}
+      <div className="market-chance text-primary-700 pointer-events-none relative grid h-[62px] w-[62px] place-items-center text-[19px] font-bold tracking-tight tabular-nums sm:h-[68px] sm:w-[68px] sm:text-[21px]">
+        <svg
+          className="absolute inset-0 h-full w-full -rotate-90"
+          viewBox="0 0 64 64"
+          aria-hidden
+          fill="none"
+          strokeWidth="4"
+        >
+          <circle cx="32" cy="32" r="29" className="stroke-primary-100" />
+          <circle
+            cx="32"
+            cy="32"
+            r="29"
+            pathLength="100"
+            strokeLinecap="round"
+            className="stroke-primary-500"
+            strokeDasharray={100 * probability + ' 100'}
+          />
+        </svg>
+        <span className="sr-only">Chance of Yes </span>
+        <span className={clsx(formatPercent(probability).length > 4 && 'text-base')}>
+          {formatPercent(probability)}
+        </span>
+      </div>
+      {!market.isResolved &&
+        !!change &&
+        (initialRenderTime ?? Date.now()) - market.createdTime >= DAY_MS && (
+          <span className="text-ink-600 mt-0.5 text-xs font-semibold tabular-nums">
+            {change > 0 ? '+' : '−'}
+            {Math.abs(change)} pts <span className="sr-only">over </span>24h
+          </span>
+        )}
+    </div>
   )
 }
 

@@ -86,6 +86,7 @@ export function getSearchContractSQL(
   args: SharedSearchArgs & {
     term: string
     groupId?: string
+    membershipOnly?: boolean
     searchType?: SearchTypes
     groupIds?: string[]
     privateUser?: PrivateUser
@@ -108,7 +109,11 @@ export function getSearchContractSQL(
   const hideStonks = sort === 'score' && !term.length && !groupId
   const userBetsJoin = hasBets === '1' && uid && userBetsJoinSql
   const baseQuery = [
-    select(contractColumnsToSelectWithPrefix('contracts')),
+    select(
+      args.membershipOnly
+        ? 'contracts.id, contracts.created_time'
+        : contractColumnsToSelectWithPrefix('contracts')
+    ),
     from('contracts'),
     userBetsJoin,
     getSearchContractWhereSQL({ ...args, hideStonks }),

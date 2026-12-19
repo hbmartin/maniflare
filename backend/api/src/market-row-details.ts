@@ -8,7 +8,10 @@ import {
 import { type Contract, isMultiCpmm } from 'common/contract'
 import { type ContractMetric, getMaxSharesOutcome, isSummary } from 'common/contract-metric'
 import { convertContract, convertContractMetric, withTableAnswers } from 'common/db/convert'
-import { DEFAULT_AVATAR_URL } from 'common/user'
+import { getContractPrivacyWhereSQLFilter } from 'shared/supabase/contracts'
+import { privateUserBlocksSql } from 'shared/supabase/search-contracts'
+import { from, renderSql, select, where } from 'shared/supabase/sql-builder'
+import { DEFAULT_AVATAR_URL, type PrivateUser } from 'common/user'
 import { floatingEqual } from 'common/util/math'
 import type { SupabaseDirectClient } from 'shared/supabase/init'
 import { contractColumnsToSelect } from 'shared/utils'
@@ -47,11 +50,28 @@ type FaceRow = {
  * for `userId`. One D1 batch, so the Markets, the caller's Positions and the
  * other Members' come from one moment: a page costs one read, not one a row.
  */
-export async function readMarketRows(pg: SupabaseDirectClient, ids: string[], userId: string) {
+export async function readMarketRows(
+  pg: SupabaseDirectClient,
+  ids: string[],
+  userId: string,
+  browse?: { privateUser?: PrivateUser }
+) {
+  // An IDs refresh has no preceding search. Recheck eligibility when
+  // hydrating a page too, in case a Market changed since selection.
+  const markets = browse
+    ? renderSql(
+        select(contractColumnsToSelect),
+        from('contracts'),
+        where('contracts.id in ($1:list)', [ids]),
+        where('contracts.deleted = false'),
+        where(getContractPrivacyWhereSQLFilter(userId, 'contracts.id')),
+        privateUserBlocksSql(browse.privateUser)
+      )
+    : `select ${contractColumnsToSelect} from contracts where id in ($1:list)`
   const [contractRows, answerRows, metricRows, bettorRows, commentRows, seenRows, winnerRows] =
     await pg.multi(
       [
-        `select ${contractColumnsToSelect} from contracts where id in ($1:list)`,
+        markets,
         `select * from answers where contract_id in ($1:list)`,
         `select data, loan, margin_loan from user_contract_metrics
         where user_id = $2 and contract_id in ($1:list)`,

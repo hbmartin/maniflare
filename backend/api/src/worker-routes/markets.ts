@@ -21,6 +21,7 @@ import { getMarketPageDetails } from '../get-market-page-details'
 import { getMarketProb } from '../get-market-prob'
 import { getMarketProbs } from '../get-market-probs'
 import { getMarketProbsHistory } from '../get-market-probs-history'
+import { getMarketCards } from '../market-cards'
 import { getMarketRowSnapshots, getMarketsByIds } from '../get-markets'
 import { getPositions } from '../get-positions'
 import { getRelatedMarketsByGroup } from '../get-related-markets-by-group'
@@ -67,6 +68,7 @@ export const marketsHandlers: Handlers = {
   'answer/:answerId': getSingleAnswer,
   'market/:contractId/answers': getContractAnswers,
   'markets-by-ids': getMarketsByIds,
+  'market-cards': getMarketCards,
   'market-row-snapshots': getMarketRowSnapshots,
   markets: getMarkets,
   'market/:id/positions': getPositions,

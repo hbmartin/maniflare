@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 
+import type { MarketCardPage } from 'common/api/market-card'
 import type { MarketRowDetails } from 'common/api/market-row'
 import type { HomeSummary, NeedsYou } from 'common/home'
 import { getQuestWeekStart } from 'common/quest'
@@ -132,6 +133,33 @@ describe('home', () => {
       await apiCall(alice, 'market-row-snapshots', { ids })
     )
     expect(alices.details.every((d) => d.seen)).toBe(true)
+  })
+
+  it('hydrates eligible cards in request order with only the caller’s Position', async () => {
+    await seedMarket(creator, 'card-unlisted', { visibility: 'unlisted' })
+    await seedMarket(creator, 'card-deleted', { data: { deleted: true } })
+    const params = {
+      mode: 'ids',
+      ids: ['settled', 'card-unlisted', 'soon', 'soon', 'card-deleted'],
+    }
+    const read = async (who: Member) =>
+      json<MarketCardPage>(await apiCall(who, 'market-cards', params))
+    const result = await read(bob)
+    expect(result.cards.map((c) => c.market.id)).toEqual(['settled', 'soon'])
+    expect(result.missingIds).toEqual(['card-unlisted', 'card-deleted'])
+    expect(result.cards[0]).toMatchObject({
+      market: { creatorId: alice.id, value: { kind: 'label', text: 'YES' } },
+      details: { winner: { profit: 50 }, position: { value: 150 } },
+      holding: true,
+    })
+    expect(result.cards[1].details.position?.outcome).toBe('YES')
+    const own = await read(alice)
+    expect(own.missingIds).toEqual(['card-deleted'])
+    expect(own.cards[2].details.position?.outcome).toBe('NO')
+    expect((await apiCall(null, 'market-cards', params)).status).toBe(401)
+    expect(
+      (await apiCall(bob, 'market-cards', { mode: 'ids', ids: Array(41).fill('soon') })).status
+    ).toBe(400)
   })
 
   it('counts as waiting the Members who still hold shares', async () => {
