@@ -55,13 +55,21 @@ export function applySqliteMigrations(db: SqliteDb, { after = -1, through = Infi
   }
 }
 
+// D1's limit on one statement's length.
+const D1_STATEMENT_LIMIT_BYTES = 100_000
+
 /**
  * A stand-in for the D1 binding: one statement per prepare, and atomic
- * batches. `calls` records each call's statements, one array per call.
+ * batches. `calls` records each call's statements, one array per call. A
+ * statement longer than D1 takes fails, as it does in D1, and with it its
+ * batch.
  */
 function fakeD1(db: SqliteDb) {
   const calls: string[][] = []
   const run = (sql: string): D1ResultLike => {
+    const length = Buffer.byteLength(sql, 'utf8')
+    if (length > D1_STATEMENT_LIMIT_BYTES)
+      throw new Error(`D1_ERROR: statement too long: ${length} bytes: SQLITE_TOOBIG`)
     const results = db.prepare(sql).all()
     const { c } = db.prepare('select changes() as c').get() as { c: number }
     return { results, meta: { changes: Number(c) } }

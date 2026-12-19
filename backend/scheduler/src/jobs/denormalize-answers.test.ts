@@ -69,17 +69,18 @@ describeSqlite('denormalizing answers', () => {
     const copy = () =>
       t.query(
         `select json_extract(data, '$.answersCopyRevision') as revision,
+          json_array_length(data, '$.answers') as answers,
           json_extract(data, '$.answers[0].prob') as prob from contracts`
       )
     t.query(`update contracts set revision = 5`)
     await t.run(() => denormalizeAnswers())
-    expect(copy()).toEqual([{ revision: 5, prob: 0.5 }])
+    expect(copy()).toEqual([{ revision: 5, answers: 1, prob: 0.5 }])
 
     // A run that read the market before a later one wrote its copy.
     t.query(`update contracts set data = json_set(data, '$.answersCopyRevision', 7)`)
     t.query(`update answers set prob = 0.8`)
     await t.run(() => denormalizeAnswers())
-    expect(copy()).toEqual([{ revision: 7, prob: 0.5 }])
+    expect(copy()).toEqual([{ revision: 7, answers: 1, prob: 0.5 }])
   })
 
   const queue = () => t.query(`select contract_id from answers_copy_queue`)
@@ -119,10 +120,12 @@ describeSqlite('denormalizing answers', () => {
       },
     }
     vi.mocked(createSupabaseDirectClient).mockReturnValue(writeDuringRun as typeof db)
+    // Failed in earlier runs: written now, it no longer comes last.
+    t.query(`update answers_copy_queue set failures = 3`)
     await t.run(() => denormalizeAnswers())
     // The copy of what it read, and the market still queued for the rest.
     expect(copiedProb()).toBe(0.5)
-    expect(queue()).toEqual([{ contract_id: 'market' }])
+    expect(queued()).toEqual([{ contract_id: 'market', failures: 0 }])
 
     vi.mocked(createSupabaseDirectClient).mockReturnValue(db)
     await t.run(() => denormalizeAnswers())
@@ -138,6 +141,87 @@ describeSqlite('denormalizing answers', () => {
       { answers: '[]' },
     ])
     expect(queue()).toEqual([])
+  })
+
+  const seedChoice = (id: string, answers: { id: string; text: string }[]) => {
+    t.insert('contracts', {
+      id,
+      data: { id, slug: id, creatorId: 'creator', mechanism: 'cpmm-multi-1', answers: [] },
+    })
+    if (answers.length)
+      t.insert(
+        'answers',
+        answers.map((a, index) => ({ ...a, contract_id: id, index, prob: 0.5, p: 0.5 }))
+      )
+  }
+  const copiedIds = (id: string) =>
+    t
+      .query<{ id: string }>(
+        `select a.value ->> '$.id' as id from contracts, json_each(data, '$.answers') a
+         where contracts.id = '${id}' order by a.key`
+      )
+      .map((r) => r.id)
+  const queued = () =>
+    t.query(`select contract_id, failures from answers_copy_queue order by contract_id`)
+
+  // D1 takes a statement of at most 100,000 bytes (shared/test/d1).
+  it("copies a market whose answers outgrow one statement's length", async () => {
+    const ids = Array.from({ length: 250 }, (_, i) => `long-${String(i).padStart(3, '0')}`)
+    seedChoice(
+      'long',
+      ids.map((id) => ({ id, text: `${id} ${'x'.repeat(1000)}` }))
+    )
+    await t.run(() => denormalizeAnswers())
+    expect(copiedIds('long')).toEqual(ids)
+    expect(queue()).toEqual([])
+  })
+
+  // One market's copy failing, as one too long for D1 or a write D1 refuses,
+  // leaves the others' to be written, in its chunk and after it, and comes
+  // after them in the next run.
+  it("writes other markets' copies when one market's fails, and takes it last", async () => {
+    const logged = vi.mocked(console.log)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    // An answer longer than D1 takes in a statement, and a market whose
+    // every write D1 refuses.
+    seedChoice('a-huge', [])
+    t.sqlite
+      .prepare(
+        `insert into answers (id, contract_id, "index", text, prob, p)
+         values ('huge', 'a-huge', 0, ?, 0.5, 0.5)`
+      )
+      .all('x'.repeat(150_000))
+    seedChoice('a-refused', [{ id: 'refused', text: 'refused' }])
+    t.sqlite.exec(
+      `create trigger refuse before update on contracts when new.id = 'a-refused'
+       begin select raise(abort, 'refused'); end`
+    )
+    const healthy = Array.from({ length: 25 }, (_, i) => `m${String(i).padStart(2, '0')}`)
+    for (const id of healthy) seedChoice(id, [{ id: `${id}-answer`, text: id }])
+
+    await t.run(() => denormalizeAnswers())
+    for (const id of healthy) expect(copiedIds(id)).toEqual([`${id}-answer`])
+    expect(copiedIds('market')).toEqual(['A'])
+    expect(queued()).toEqual([
+      { contract_id: 'a-huge', failures: 1 },
+      { contract_id: 'a-refused', failures: 1 },
+    ])
+
+    seedChoice('b-new', [{ id: 'new', text: 'new' }])
+    logged.mockClear()
+    await t.run(() => denormalizeAnswers())
+    expect(logged.mock.calls[0][1]).toEqual(['b-new', 'a-huge', 'a-refused'])
+    expect(copiedIds('b-new')).toEqual(['new'])
+    expect(queued()).toEqual([
+      { contract_id: 'a-huge', failures: 2 },
+      { contract_id: 'a-refused', failures: 2 },
+    ])
+
+    // Copied once it can be: off the queue.
+    t.sqlite.exec(`drop trigger refuse`)
+    await t.run(() => denormalizeAnswers())
+    expect(copiedIds('a-refused')).toEqual(['refused'])
+    expect(queued()).toEqual([{ contract_id: 'a-huge', failures: 3 }])
   })
 
   it('takes a market without a copy of answers off the queue, writing nothing', async () => {
