@@ -89,3 +89,46 @@ describe('createMarketProps rules', () => {
       expect(createMarketProps.safeParse({ ...base, ...props }).success).toBe(false)
   })
 })
+
+// A list's copy of a market's answers writes each answer within one SQL
+// statement, so an answer's own fields are capped at creation, as when an
+// answer is added or edited.
+describe('createMarketProps answers', () => {
+  const multi = {
+    question: 'Which of these?',
+    outcomeType: 'MULTIPLE_CHOICE',
+    answers: ['A', 'B'],
+    liquidityTier: 100,
+  }
+  const parses = (props: Record<string, unknown>) =>
+    createMarketProps.safeParse({ ...multi, ...props }).success
+
+  it('takes an answer, short text and image URL of their longest', () => {
+    expect(
+      parses({
+        answers: ['A', 'x'.repeat(240)],
+        answerShortTexts: ['A', 'x'.repeat(240)],
+        answerImageUrls: ['/media/a', `https://example.com/${'x'.repeat(1_980)}`],
+      })
+    ).toBe(true)
+  })
+
+  it.each([
+    ['an answer', { answers: ['A', 'x'.repeat(241)] }],
+    ['a short text', { answerShortTexts: ['A', 'x'.repeat(241)] }],
+    ['an image URL', { answerImageUrls: ['/media/a', 'x'.repeat(2_001)] }],
+    ['a poll option', { outcomeType: 'POLL', answers: ['A', 'x'.repeat(241)] }],
+    [
+      'a range',
+      {
+        outcomeType: 'MULTI_NUMERIC',
+        answers: ['A', 'x'.repeat(241)],
+        midpoints: [1, 2],
+        shouldAnswersSumToOne: true,
+        unit: '',
+      },
+    ],
+  ])('refuses %s past its limit', (_name, props) => {
+    expect(parses(props)).toBe(false)
+  })
+})

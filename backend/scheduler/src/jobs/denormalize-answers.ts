@@ -9,9 +9,12 @@ import { chunkedSql } from 'shared/db/write'
 import { SupabaseDirectClient, createSupabaseDirectClient } from 'shared/supabase/init'
 
 // How many queued markets one run copies at most: the rest wait for the next
-// run, a minute later.
-const RUN_LIMIT = 500
+// run, a minute later. A chunk takes two D1 calls, or 42 when it fails and
+// each market is tried on its own: 10 chunks keep even a run where every
+// chunk fails well under D1's 1,000 calls in one Worker invocation, which
+// the scheduler's own bookkeeping shares.
 const CHUNK_SIZE = 20
+const RUN_LIMIT = 10 * CHUNK_SIZE
 
 export async function denormalizeAnswers() {
   const pg = createSupabaseDirectClient()
@@ -29,6 +32,7 @@ export async function denormalizeAnswers() {
 
   const failed: string[] = []
   for (const contractIdChunk of chunk(contractIds, CHUNK_SIZE)) {
+    const chunkFailed: string[] = []
     try {
       await copyAnswers(pg, contractIdChunk)
     } catch {
@@ -41,17 +45,21 @@ export async function denormalizeAnswers() {
         try {
           await copyAnswers(pg, [id])
         } catch (e) {
-          failed.push(id)
+          chunkFailed.push(id)
           console.error(`Could not copy the answers of ${id}:`, e instanceof Error ? e.message : e)
         }
       }
     }
+    // Counted as each chunk ends, so a run cut short keeps them.
+    if (chunkFailed.length) {
+      await pg.none(
+        `update answers_copy_queue set failures = failures + 1 where contract_id in ($1:list)`,
+        [chunkFailed]
+      )
+      failed.push(...chunkFailed)
+    }
   }
   if (failed.length) {
-    await pg.none(
-      `update answers_copy_queue set failures = failures + 1 where contract_id in ($1:list)`,
-      [failed]
-    )
     // With every other market's copy written: the run fails, so the
     // scheduler records it.
     throw new Error(`Could not copy the answers of ${failed.length} markets: ${failed.join(', ')}`)

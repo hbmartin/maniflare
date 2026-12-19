@@ -1,4 +1,4 @@
-import { Answer, MAX_ANSWERS } from 'common/answer'
+import { Answer, MAX_ANSWERS, MAX_ANSWER_LENGTH } from 'common/answer'
 import { getAnswerProbability, getProbability } from 'common/calculate'
 import {
   Contract,
@@ -263,11 +263,17 @@ export const createNumericSchema = z.object({
   isLogScale: z.boolean().optional(),
 })
 
+// An answer's own fields, each capped, as when an answer is added or edited:
+// a list's copy of a market's answers (denormalize-answers) writes each
+// answer within one SQL statement of at most 90,000 bytes.
+const MAX_ANSWER_IMAGE_URL_LENGTH = 2_000
+const answerText = (max = MAX_ANSWER_LENGTH) => z.string().trim().min(1).max(max)
+
 export const createMultiSchema = z.object({
   outcomeType: z.enum(['MULTIPLE_CHOICE']),
-  answers: z.array(z.string().trim().min(1)).max(MAX_ANSWERS),
-  answerShortTexts: z.array(z.string().trim().min(1)).max(MAX_ANSWERS).optional(),
-  answerImageUrls: z.array(z.string().trim().min(1)).max(MAX_ANSWERS).optional(),
+  answers: z.array(answerText()).max(MAX_ANSWERS),
+  answerShortTexts: z.array(answerText()).max(MAX_ANSWERS).optional(),
+  answerImageUrls: z.array(answerText(MAX_ANSWER_IMAGE_URL_LENGTH)).max(MAX_ANSWERS).optional(),
   addAnswersMode: z.enum(['DISABLED', 'ONLY_CREATOR', 'ANYONE']).default('DISABLED'),
   shouldAnswersSumToOne: z.boolean().optional(),
   // Starting probability of each answer, in percent, in the same order as
@@ -289,7 +295,7 @@ export const createNumberSchema = z.object({
 
 export const createMultiNumericSchema = z.object({
   outcomeType: z.enum(['MULTI_NUMERIC']),
-  answers: z.array(z.string().trim().min(1)).max(MAX_MULTI_NUMERIC_ANSWERS),
+  answers: z.array(answerText()).max(MAX_MULTI_NUMERIC_ANSWERS),
   midpoints: z.array(z.number().safe()).max(MAX_MULTI_NUMERIC_ANSWERS),
   shouldAnswersSumToOne: z.boolean(),
   addAnswersMode: z.enum(['DISABLED']).default('DISABLED'),
@@ -298,7 +304,7 @@ export const createMultiNumericSchema = z.object({
 
 export const createMultiDateSchema = z.object({
   outcomeType: z.enum(['DATE']),
-  answers: z.array(z.string().trim().min(1)).max(MAX_MULTI_NUMERIC_ANSWERS),
+  answers: z.array(answerText()).max(MAX_MULTI_NUMERIC_ANSWERS),
   midpoints: z.array(z.number().safe()).max(MAX_MULTI_NUMERIC_ANSWERS),
   shouldAnswersSumToOne: z.boolean(),
   addAnswersMode: z.enum(['DISABLED']).default('DISABLED'),
@@ -315,7 +321,7 @@ const POLL_TYPES = ['single', 'multi-select', 'ranked-choice'] as const
 
 export const createPollSchema = z.object({
   outcomeType: z.enum(['POLL']),
-  answers: z.array(z.string().trim().min(1)).min(2).max(MAX_ANSWERS),
+  answers: z.array(answerText()).min(2).max(MAX_ANSWERS),
   voterVisibility: z.enum(['creator', 'everyone']).optional(),
   pollType: z.enum(POLL_TYPES).default('single').optional(),
   // For multi-select: max number of options user can select (defaults to all if not specified)
