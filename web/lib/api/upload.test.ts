@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 
 import { uploadPublicImage } from 'web/lib/api/upload'
 
@@ -55,4 +55,18 @@ test('sends a small image as it is', async () => {
   expect(await uploadPublicImage('member', small)).toBe('/media/image')
   expect(compressed).toEqual([])
   expect(sent).toEqual([small])
+})
+
+test('sends an image as it is when the compressor fails to load', async () => {
+  vi.resetModules()
+  vi.doMock('compressorjs', () => {
+    throw new Error('Failed to fetch dynamically imported module')
+  })
+  onTestFinished(() => {
+    vi.doUnmock('compressorjs')
+  })
+  const { uploadPublicImage: upload } = await import('web/lib/api/upload')
+  const large = image(2 * 1024 ** 2)
+  expect(await upload('member', large)).toBe('/media/image')
+  expect(sent).toEqual([large])
 })
