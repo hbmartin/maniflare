@@ -279,10 +279,13 @@ describe('markets', () => {
     // Lists hold the stored copy of a market's answers, which can be older
     // than the market's revision: only reads of the answers' table say which
     // revision the answers were read at.
-    it("says the revision a market's answers were read at only where they come from their table", async () => {
+    it("says the revision a market's answers were read at, from their table or of the stored copy", async () => {
+      // The stored copy was read at revision 1, and a stray answersRevision
+      // in data counts for nothing.
       await env.DB.prepare(
         `update contracts set revision = 4,
-          data = json_set(data, '$.answersRevision', 1) where id = 'multi'`
+          data = json_set(data, '$.answersCopyRevision', 1, '$.answersRevision', 3)
+          where id = 'multi'`
       ).run()
       const [byIds] = await json<Contract[]>(
         await apiCall(bob, 'markets-by-ids', { ids: ['multi'] })
@@ -296,8 +299,8 @@ describe('markets', () => {
         await apiCall(bob, 'search-markets-full', { sort: 'newest', filter: 'all', limit: 1000 })
       )
       const fromList = listed.find((market) => market.id === 'multi')
-      expect(fromList).toMatchObject({ revision: 4 })
-      expect(fromList).not.toHaveProperty('answersRevision')
+      expect(fromList).toMatchObject({ revision: 4, answersRevision: 1 })
+      expect(fromList).not.toHaveProperty('answersCopyRevision')
       const [binary] = await json<Contract[]>(
         await apiCall(bob, 'markets-by-ids', { ids: ['bin'] })
       )

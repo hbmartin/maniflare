@@ -323,11 +323,33 @@ describe('realtime', () => {
     expect(retitled.frames[0].data.contract).toMatchObject({
       question: 'Which of these will happen, at last?',
     })
+    // An empty cover URL changes nothing, in D1 or on a page; null removes
+    // the cover from both.
+    const cover = () =>
+      env.DB.prepare(`select data ->> '$.coverImageUrl' as url from contracts where id = ?`)
+        .bind(market.id)
+        .first<{ url: string | null }>()
+        .then((row) => row?.url)
+    const update = (coverImageUrl: string | null) =>
+      framesOf(
+        () => apiCall(ann, 'market/:contractId/update', { contractId: market.id, coverImageUrl }),
+        [topic]
+      )
+    const covered = await update('/media/cover.jpg')
+    expect(covered.frames[0].data.contract).toMatchObject({ coverImageUrl: '/media/cover.jpg' })
+    const blank = await update('')
+    expect(blank.written).toBe(6)
+    expect(blank.frames[0].data.contract).not.toHaveProperty('coverImageUrl')
+    expect(await cover()).toBe('/media/cover.jpg')
+    const removed = await update(null)
+    expect(removed.frames[0].data.contract).toMatchObject({ coverImageUrl: null })
+    expect(await cover()).toBeNull()
+
     const closing = await framesOf(
       () => apiCall(ann, 'market/:contractId/close', { contractId: market.id }),
       [topic]
     )
-    expect(closing.written).toBe(5)
+    expect(closing.written).toBe(8)
     expect(closing.frames[0].data.contract.closeTime).toBeLessThanOrEqual(Date.now())
   })
 

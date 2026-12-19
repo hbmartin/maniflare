@@ -410,3 +410,37 @@ test('reads the market again, once, when an update names an answer it lacks', as
   expect(reads).toHaveLength(2)
   act(() => root.unmount())
 })
+
+// The read for the answer an update named, and its three retries, failed
+// while the socket stayed up: the next update naming it asks again.
+test('asks again for an answer it lacks once a read for it failed for good', async () => {
+  const id = 'unknown-answer-outage'
+  const root = await mount(readAt(id, 1, [answerOf('a1')]))
+  await act(async () => reads[0]([readAt(id, 1, [answerOf('a1')])]))
+  vi.useFakeTimers()
+  try {
+    const after = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms + 20))
+    hearOn(id, '/updated-answers', { answers: [{ id: 'a2', prob: 0.3 }], revision: 3 })
+    await after(0)
+    for (const wait of [1000, 2000, 4000]) {
+      await act(async () => failures.at(-1)!(new Error('down')))
+      await after(wait)
+    }
+    await act(async () => failures.at(-1)!(new Error('down')))
+    await after(10_000)
+    expect(reads).toHaveLength(5)
+    hearOn(id, '/updated-answers', { answers: [{ id: 'a2', prob: 0.4 }], revision: 4 })
+    await after(0)
+    expect(reads).toHaveLength(6)
+    await act(async () =>
+      reads[5]([readAt(id, 4, [answerOf('a1'), answerOf('a2', { prob: 0.4 })])])
+    )
+    expect(shown!.answers.map((a) => [a.id, a.prob])).toEqual([
+      ['a1', 0.5],
+      ['a2', 0.4],
+    ])
+  } finally {
+    act(() => root.unmount())
+    vi.useRealTimers()
+  }
+})

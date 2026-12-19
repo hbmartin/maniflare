@@ -62,4 +62,23 @@ describeSqlite('denormalizing answers', () => {
     ])
     expect(broadcastUpdatedContract).not.toHaveBeenCalled()
   })
+
+  // A page that holds a market from a list takes its answers' broadcasts only
+  // from after the copy it holds (Contract.answersRevision).
+  it('stores the revision it read the copy at, and never an older copy over a newer one', async () => {
+    const copy = () =>
+      t.query(
+        `select json_extract(data, '$.answersCopyRevision') as revision,
+          json_extract(data, '$.answers[0].prob') as prob from contracts`
+      )
+    t.query(`update contracts set revision = 5`)
+    await t.run(() => denormalizeAnswers())
+    expect(copy()).toEqual([{ revision: 5, prob: 0.5 }])
+
+    // A run that read the market before a later one wrote its copy.
+    t.query(`update contracts set data = json_set(data, '$.answersCopyRevision', 7)`)
+    t.query(`update answers set prob = 0.8`)
+    await t.run(() => denormalizeAnswers())
+    expect(copy()).toEqual([{ revision: 7, prob: 0.5 }])
+  })
 })

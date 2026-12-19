@@ -101,6 +101,11 @@ export type BatchedGetterOptions<T> = {
   /** How many times a failed read is tried again: after 1s, then 2s, 4s… */
   retries?: number
   /**
+   * Called when the latest read fails and won't be tried again. A read that a
+   * later one replaced doesn't call it: the later read decides.
+   */
+  onFailed?: () => void
+  /**
    * Whether a value read is older than one held. With it, every read out
    * stays eligible, as reads can reach the server in another order than they
    * were asked for: a read applies unless it is older than what the hook
@@ -234,7 +239,8 @@ export const useBatchedGetter = <T>(
     }
     const onFail = () => {
       done()
-      if (!isLatest() || attempt >= (options?.retries ?? 0)) return
+      if (!isLatest()) return
+      if (attempt >= (options?.retries ?? 0)) return options?.onFailed?.()
       retry.current = setTimeout(
         () => {
           // Only while it would still be the read asked for.

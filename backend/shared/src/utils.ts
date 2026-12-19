@@ -1,9 +1,9 @@
 import {
-  convertAnswer,
   convertContract,
   convertLiquidity,
   convertPrivateUser,
   convertUser,
+  withTableAnswers,
 } from 'common/db/convert'
 import type { Row } from 'common/db/types'
 import { APIError } from 'common/api/utils'
@@ -33,12 +33,7 @@ export const getContract = async (pg: SupabaseDirectClient, contractId: string) 
      select * from answers where contract_id = $1 order by "index";`,
     [contractId]
   )
-  const contract = first(res[0].map(convertContract))
-  const answers = res[1].map(convertAnswer)
-  if (contract && 'answers' in contract) {
-    contract.answers = answers
-  }
-  return contract
+  return first(withTableAnswers(res[0].map(convertContract), res[1]))
 }
 
 export const getContractAndMetricsAndLiquidities = async (
@@ -78,12 +73,10 @@ export const getContractAndMetricsAndLiquidities = async (
     [contractId, answerId]
   )
 
-  const contract = first(results[0].map(convertContract)) as MarketContract
+  const contract = first(withTableAnswers(results[0].map(convertContract), results[1])) as
+    | MarketContract
+    | undefined
   if (!contract) throw new APIError(404, 'Market not found')
-  const answers = results[1].map(convertAnswer)
-  if ('answers' in contract) {
-    contract.answers = answers
-  }
   // We don't get the summary metric, we recreate them from all the answer metrics
   const contractMetrics = results[2].map(
     (row) =>
