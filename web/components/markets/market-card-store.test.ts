@@ -163,3 +163,23 @@ test('30 viewers at ten signals per second each make one batch per second', asyn
     expect(cards()?.[0].market.revision).toBe(60)
   }
 })
+
+test('a refresh across a timestamp tie preserves the window and the next load starts there', async () => {
+  const boundary = { beforeTime: 1, beforeId: 'b' }
+  const a = card(10, 'a')
+  const b = card(10, 'b')
+  const c = card(10, 'c')
+  const newest = card(10, '0')
+  const { store, read, pending, cards } = setup({ ...page(a, b), next: boundary })
+  const refresh = store.refresh()
+  pending.shift()!.resolve({ ...page(newest, a), next: { beforeTime: 1, beforeId: 'a' } })
+  await tick(0)
+  pending.shift()!.resolve(page(b, c))
+  await refresh
+  expect(cards()).toEqual([newest, a, b])
+  const more = store.more()
+  expect(read.mock.calls.at(-1)?.[0]).toEqual({ mode: 'page', cursor: boundary })
+  pending.shift()!.resolve(page(c))
+  expect(await more).toBe(false)
+  expect(cards()).toEqual([newest, a, b, c])
+})
