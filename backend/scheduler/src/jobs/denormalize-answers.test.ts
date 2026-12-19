@@ -245,6 +245,8 @@ describeSqlite('denormalizing answers', () => {
   // queued again, its count starting over: the retry reads it afresh, never
   // replays the old read's writes, whose count could match and take it off.
   it('copies a market again after a batch committed but its answer was lost', async () => {
+    // Two markets in the chunk, as a replay of its writes needed.
+    seedChoice('other', [{ id: 'B', text: 'B' }])
     const db = t.db
     let lost = false
     const losesAnAnswer = {
@@ -256,13 +258,14 @@ describeSqlite('denormalizing answers', () => {
         await db.runStatements(...args)
         if (lost) return
         lost = true
-        await db.none(`update answers set prob = 0.8`)
+        await db.none(`update answers set prob = 0.8 where id = 'A'`)
         throw new Error('Network connection lost')
       },
     }
     vi.mocked(createSupabaseDirectClient).mockReturnValue(losesAnAnswer as typeof db)
     await t.run(() => denormalizeAnswers())
     expect(copiedProb()).toBe(0.8)
+    expect(copiedIds('other')).toEqual(['B'])
     expect(queue()).toEqual([])
   })
 
