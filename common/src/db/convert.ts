@@ -1,9 +1,9 @@
-import { omit } from 'lodash'
+import { groupBy, omit, sortBy } from 'lodash'
 
 import type { Answer } from 'common/answer'
 import type { Bet } from 'common/bet'
 import type { ContractComment } from 'common/comment'
-import type { Contract } from 'common/contract'
+import { type Contract, type CPMMMultiContract, isMultiCpmm } from 'common/contract'
 import type { ContractMetric } from 'common/contract-metric'
 import type { Group } from 'common/group'
 import type { League } from 'common/leagues'
@@ -118,9 +118,36 @@ export const convertContract = <T extends Contract>(
     viewCount: Number(c.view_count ?? 0),
     dailyScore: c.daily_score ?? undefined,
     revision: c.revision ?? undefined,
-    // Only a read of the answers' table sets it (shared/supabase/contracts).
-    answersRevision: undefined,
+    // The revision the stored copy of its answers was read at, which only
+    // denormalize-answers writes. A read of the answers' table replaces it
+    // with the market's own (withTableAnswers).
+    answersRevision: (c.data as { answersCopyRevision?: number }).answersCopyRevision,
+    answersCopyRevision: undefined,
   } as T)
+
+/**
+ * Gives each multiple-choice market its answers, read from their table in
+ * the same batch as the markets, and the revision they were read at
+ * (Contract.answersRevision): the market's own. Every reader that attaches
+ * answers from their table uses it, so they never carry the stored copy's
+ * older revision.
+ */
+export const withTableAnswers = <C extends Contract>(
+  contracts: C[],
+  answerRows: Row<'answers'>[]
+) => {
+  // Group the answers in one pass. Filtering every answer once per contract
+  // is O(contracts x answers), which froze an API worker for 12 minutes on
+  // 2026-11-21 when a request passed it a whole account's markets.
+  const answersByContract = groupBy(answerRows.map(convertAnswer), (a) => a.contractId)
+  for (const contract of contracts) {
+    if (!isMultiCpmm(contract)) continue
+    const multiContract = contract as CPMMMultiContract
+    multiContract.answers = sortBy(answersByContract[contract.id] ?? [], (a) => a.index)
+    multiContract.answersRevision = contract.revision
+  }
+  return contracts
+}
 
 export const convertTxn = (row: Row<'txns'>): Txn =>
   ({

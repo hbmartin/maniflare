@@ -91,11 +91,13 @@ export type Contract<T extends AnyContractType = AnyContractType> = {
    */
   revision?: number
   /**
-   * The market revision its answers were read at: set only by a read that
-   * loads them from their table in the same batch as the market. A market
-   * from a list holds the stored copy of its answers, which can be older than
-   * its revision, so it has none. A page drops an answer's broadcast at or
-   * below it. Never stored.
+   * The market revision its answers were read at. A read that loads them
+   * from their table in the same batch as the market gives the market's own.
+   * A market from a list holds the stored copy of its answers, which can be
+   * older than its revision: it gives the revision denormalize-answers read
+   * that copy at (stored as data.answersCopyRevision), or none for a copy
+   * from before it kept one. A page drops an answer's broadcast at or below
+   * it.
    */
   answersRevision?: number
   /** @deprecated - not deprecated, only updated in native column though*/

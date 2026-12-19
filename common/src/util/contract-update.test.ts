@@ -1,7 +1,7 @@
 import { it, expect } from 'vitest'
 
 import type { Answer } from 'common/answer'
-import { mergeContractUpdate } from './contract-update'
+import { isOlderMarketRead, mergeContractUpdate } from './contract-update'
 
 it('keeps the committed Topic list when broadcasts arrive out of order', () => {
   const initial = { id: 'market', groupSlugs: [], groupSlugsRevision: 0 }
@@ -47,4 +47,18 @@ it('keeps the newer resolution of an answer an update lists', () => {
     { id: 'a2', text: 'Wind', prob: 0, resolution: 'NO', resolutionRevision: 1 },
     reopened,
   ])
+})
+
+// A read's revision first, then the revision its answers were read at: a
+// table read's is its own, a list's copy may be older or have none.
+it('orders reads of a market by revision, then by the revision of their answers', () => {
+  const at = (revision?: number, answersRevision?: number) => ({ revision, answersRevision })
+  expect(isOlderMarketRead(at(4, 4), at(5))).toBe(true)
+  expect(isOlderMarketRead(at(5), at(4, 4))).toBe(false)
+  expect(isOlderMarketRead(at(5), at(5, 5))).toBe(true)
+  expect(isOlderMarketRead(at(5, 3), at(5, 5))).toBe(true)
+  expect(isOlderMarketRead(at(5, 5), at(5, 3))).toBe(false)
+  expect(isOlderMarketRead(at(5, 5), at(5, 5))).toBe(false)
+  expect(isOlderMarketRead(at(5, 3), at(5))).toBe(false)
+  expect(isOlderMarketRead(at(undefined, 5), at(5, 5))).toBe(false)
 })

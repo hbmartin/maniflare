@@ -1,4 +1,4 @@
-import { convertAnswer, convertContract } from 'common/db/convert'
+import { convertContract, withTableAnswers } from 'common/db/convert'
 import { toFullMarket, toLiteMarket } from 'common/api/market-types'
 import { APIError } from 'common/api/utils'
 import { first } from 'lodash'
@@ -18,13 +18,8 @@ export const getMarket = async (
     [whereValue]
   )
 
-  const contract = first(res[0].map(convertContract))
+  const contract = first(withTableAnswers(res[0].map(convertContract), res[1]))
   if (!contract) throw new APIError(404, 'Market not found')
-
-  const answers = res[1].map(convertAnswer)
-  if (contract && 'answers' in contract) {
-    contract.answers = answers
-  }
 
   return props.lite ? toLiteMarket(contract) : toFullMarket(contract)
 }

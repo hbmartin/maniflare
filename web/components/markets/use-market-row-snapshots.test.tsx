@@ -741,6 +741,36 @@ test("applies an answer's broadcast to a search row until a snapshot reads its a
   }
 })
 
+// The stored copy search shows says which revision it was read at: a
+// delayed trade from before it doesn't undo it, one from after a stale copy
+// still applies. No snapshot lands to repair the row.
+test("takes an answer's broadcast over a search row's copy only if it's newer than the copy", async () => {
+  const current = { ...multi('m4', [0.8]), revision: 6, answersRevision: 6 } as CPMMMultiContract
+  const stale = { ...multi('m5', [0.5]), revision: 6, answersRevision: 4 } as CPMMMultiContract
+  const socket = mockSocket()
+  mockSnapshots()
+  const row = renderRow(
+    [current, stale],
+    'answers-copy-revision',
+    (market) => (market as CPMMMultiContract).answers.map((answer) => answer.prob).join(','),
+    ['m4', 'm5']
+  )
+  const tradeAt = (id: string, prob: number, revision: number) => ({
+    type: 'broadcast' as const,
+    topic: `contract/${id}/updated-answers`,
+    data: { answers: [{ id: 'a0', prob }], revision },
+  })
+
+  try {
+    await row.mount()
+    await act(async () => socket.broadcast?.(tradeAt('m4', 0.7, 5)))
+    await act(async () => socket.broadcast?.(tradeAt('m5', 0.7, 5)))
+    expect(row.container.textContent).toBe('0.8 false0.7 false')
+  } finally {
+    await row.unmount()
+  }
+})
+
 test('shows a resolution whose time is earlier than the search result', async () => {
   // Edited after it closed, then resolved: resolution sets the time back to the close.
   const initial = { ...binary('m3'), isResolved: false, lastUpdatedTime: 10 }

@@ -7,11 +7,10 @@ import {
 } from 'common/calculate-metrics'
 import { type Contract, isMultiCpmm } from 'common/contract'
 import { type ContractMetric, getMaxSharesOutcome, isSummary } from 'common/contract-metric'
-import { convertContract, convertContractMetric } from 'common/db/convert'
+import { convertContract, convertContractMetric, withTableAnswers } from 'common/db/convert'
 import { DEFAULT_AVATAR_URL } from 'common/user'
 import { floatingEqual } from 'common/util/math'
 import type { SupabaseDirectClient } from 'shared/supabase/init'
-import { withTableAnswers } from 'shared/supabase/contracts'
 import { contractColumnsToSelect } from 'shared/utils'
 
 // A row shows at most this many of its latest bettors.
