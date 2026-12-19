@@ -7,6 +7,7 @@ import { getUniqueBettorBonusAmount } from 'common/economy'
 import { testDatabase } from 'shared/test/d1'
 import { seedMarket, seedUser } from 'shared/test/market-fixtures'
 import { getMarketCards } from './market-cards'
+import { fetchContractBetDataAndValidate } from './helpers/bets'
 import { readMarketRows } from './market-row-details'
 
 // A full page of independent Markets. Leave their embedded copies empty,
@@ -72,6 +73,41 @@ describe('Market snapshot reference reads', () => {
     expect(second.next).toBeUndefined()
     expect([...first.cards, ...second.cards].map((c) => c.market.id)).toEqual(ids.sort())
   })
+
+  it.each(['cpmm-multi-1', 'cpmm-multi-2'])(
+    'keeps the pricing subset separate from the full %s Market',
+    async (mechanism) => {
+      const { t } = fixture()
+      const load = () =>
+        t.run(() =>
+          fetchContractBetDataAndValidate(
+            t.db,
+            {
+              contractId: 'market0',
+              answerIds: ['market0-7', 'market0-2'],
+              amount: 10,
+              outcome: 'YES',
+            },
+            'reader',
+            false
+          )
+        )
+      t.sqlite.exec(
+        `update contracts set data = json_set(json_remove(data, '$.answers'), '$.mechanism', '${mechanism}')`
+      )
+      const independent = await load()
+      expect(t.calls).toHaveLength(1)
+      expect(independent.answers.map((a) => a.id)).toEqual(['market0-2', 'market0-7'])
+      if (!isMultiCpmm(independent.contract)) throw new Error('Expected a multi-answer Market')
+      expect(independent.contract.answers).toHaveLength(10)
+      expect(independent.contract.answersRevision).toEqual(independent.contract.revision)
+      t.sqlite.exec(
+        `update contracts set data = json_set(data, '$.shouldAnswersSumToOne', json('true'))`
+      )
+      const linked = await load()
+      expect(linked.answers.map((a) => a.id)).toEqual(independent.contract.answers.map((a) => a.id))
+    }
+  )
 
   it.each(['empty', 'absent', 'stale'])('uses the full table with a %s copy', async (copy) => {
     const { t, ids } = fixture()

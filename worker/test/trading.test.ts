@@ -791,3 +791,52 @@ describe('trading', () => {
     expect(after.pool.NO + sharesOf('NO')).toBeCloseTo(before.pool.NO + paidIn, 6)
   })
 })
+
+describe('independent answer trades without a current embedded copy', () => {
+  it.each(['empty', 'absent', 'stale'])(
+    'quotes and pays the correct bonus with a %s copy',
+    async (copy) => {
+      const creator = await member('author' + copy, { startingMana: 1000 })
+      const buyer = await member('buyer' + copy, { startingMana: 1000 })
+      const id = 'independent-' + copy
+      const market = (await seedMarket(creatorOf(creator, 'Creator'), id, {
+        outcomeType: 'MULTIPLE_CHOICE',
+        answers: Array.from({ length: 10 }, (_, i) => 'Option ' + i),
+        shouldAnswersSumToOne: false,
+        addAnswersMode: 'DISABLED',
+        cpmmMulti2Enabled: false,
+        ante: 250,
+        data: { totalLiquidity: 250 },
+      })) as CPMMMultiContract
+      const answerId = market.answers[2].id
+      const body = { contractId: id, answerId, outcome: 'YES', amount: 10 }
+      const before = await json(await apiCall(buyer, 'bet', { ...body, dryRun: true }))
+      if (copy === 'absent') {
+        await env.DB.prepare("update contracts set data=json_remove(data, '$.answers') where id=?")
+          .bind(id)
+          .run()
+      } else {
+        const stale =
+          copy === 'empty' ? [] : [{ ...market.answers[2], userId: buyer.id, poolYes: 1 }]
+        await env.DB.prepare(
+          "update contracts set data=json_set(data, '$.answers', json(?)) where id=?"
+        )
+          .bind(JSON.stringify(stale), id)
+          .run()
+      }
+      const after = await json(await apiCall(buyer, 'bet', { ...body, dryRun: true }))
+      expect(after.shares).toBeCloseTo(before.shares, 10)
+      expect(await betsOn(id)).toEqual([])
+      const placed = await json(await apiCall(buyer, 'bet', body))
+      expect(placed.shares).toBeCloseTo(before.shares, 10)
+      expect(await balanceOf(buyer)).toBeCloseTo(990, 10)
+      expect(await balanceOf(creator)).toBeCloseTo(1006, 10)
+      expect(
+        await all(
+          "select amount from txns where category='UNIQUE_BETTOR_BONUS' and to_id=?",
+          creator.id
+        )
+      ).toEqual([{ amount: 6 }])
+    }
+  )
+})

@@ -1,4 +1,4 @@
-import { convertAnswer, convertBet, convertContract, convertUser } from 'common/db/convert'
+import { convertBet, convertContract, convertUser, withTableAnswers } from 'common/db/convert'
 import type { NewBetResult } from 'api/place-bet'
 import { redeemShares } from 'api/redeem-shares'
 import { Answer } from 'common/answer'
@@ -14,7 +14,7 @@ import { UniqueBettorBonusTxn } from 'common/txn'
 import { isBonusBlocked, User, UserBan } from 'common/user'
 import { floatingEqual } from 'common/util/math'
 import { removeUndefinedProps } from 'common/util/object'
-import { groupBy, mapValues, orderBy, sortBy, sumBy, uniq, uniqBy } from 'lodash'
+import { groupBy, mapValues, orderBy, sumBy, uniq, uniqBy } from 'lodash'
 import { assertManaMarket } from 'shared/helpers/mana-market'
 import { bulkUpdateUserMetricsWithNewBetsOnly } from 'shared/helpers/user-contract-metrics'
 import { log } from 'shared/monitoring/log'
@@ -35,11 +35,6 @@ type BetDataBody = {
 
 // SQL fragments for selecting a contract's open limit orders, formatted with
 // [uid, contractId, answerIds, outcome] bound to $1..$4.
-// NOTE: `isSumsToOne` makes both answer-load queries below fetch ALL of a linked contract's
-// answers, including resolved ones — safe today because linked answers cannot be individually
-// resolved. If cpmm-multi-2 early per-answer NO resolution ships (reserved; see the CPMMMulti
-// doc comment in common/src/contract.ts), the sum-to-one arb must receive only the unresolved
-// subset — these loads are the natural filter site.
 const getLimitOrderQueryFragments = (body: BetDataBody) => {
   const answerIds =
     'answerIds' in body
@@ -70,7 +65,7 @@ const getLimitOrderQueryFragments = (body: BetDataBody) => {
       (not ${isSumsToOne} and ($3 is null or b.answer_id in ($3:list)) and b.outcome != $4)
     )
   `
-  return { answerIds, isSumsToOne, whereLimitOrderBets }
+  return { answerIds, whereLimitOrderBets }
 }
 
 // Whether a market still takes trades.
@@ -169,15 +164,12 @@ export const fetchContractBetDataAndValidate = async (
 ) => {
   const startTime = Date.now()
   const { amount, contractId, outcome } = body
-  const { answerIds, isSumsToOne, whereLimitOrderBets } = getLimitOrderQueryFragments(body)
+  const { answerIds, whereLimitOrderBets } = getLimitOrderQueryFragments(body)
   const queries = pgp.as.format(
     `
     select * from users where id = $1;
     select ${contractColumnsToSelect} from contracts where id = $2;
-    select * from answers
-      where contract_id = $2 and (
-        $3 is null or id in ($3:list) or ${isSumsToOne}
-      ) order by "index";
+    select * from answers where contract_id = $2;
     select b.*, u.balance from contract_bets b join users u on b.user_id = u.id
       where ${whereLimitOrderBets};
     -- My contract metrics
@@ -213,7 +205,6 @@ export const fetchContractBetDataAndValidate = async (
   const contract = convertContract(results[1][0])
   const creatorRow = results[8]?.[0]
   const creator = creatorRow ? convertUser(creatorRow) : undefined
-  const answers = results[2].map(convertAnswer)
   const unfilledBets = results[3].map(convertBet) as (LimitBet & {
     balance: number
   })[]
@@ -250,8 +241,17 @@ export const fetchContractBetDataAndValidate = async (
   if (contract.mechanism === 'none' || contract.mechanism === 'qf')
     throw new APIError(400, 'This is not a market')
 
-  if (isMultiCpmm(contract))
-    contract.answers = sortBy(uniqBy([...answers, ...contract.answers], 'id'), 'index')
+  // The bonus tier and attribution need the full Market, even when the
+  // quote is for just one independent answer. Read it in the same batch
+  // as limit orders and balances. Keep the pricing inputs separate.
+  let answers: Answer[] = []
+  if (isMultiCpmm(contract)) {
+    withTableAnswers([contract], results[2])
+    // Linked arbitrage currently needs every answer. If linked early NO
+    // ships, only unresolved answers should participate in arbitrage.
+    const selected = !contract.shouldAnswersSumToOne && answerIds ? new Set(answerIds) : undefined
+    answers = contract.answers.filter((a) => !selected || selected.has(a.id))
+  }
 
   assertContractTradeable(contract)
   assertTraderCanTrade({
