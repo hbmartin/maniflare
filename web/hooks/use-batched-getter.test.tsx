@@ -110,7 +110,8 @@ type Market = Contract & { count: number; heard?: string }
 function readsOfMarket(
   id: string,
   retries?: number,
-  isOlder?: (read: Market, held: Market) => boolean
+  isOlder?: (read: Market, held: Market) => boolean,
+  onFailed?: () => void
 ) {
   const replies: { resolve: (markets: Market[]) => void; reject: (error: Error) => void }[] = []
   const handlers = {
@@ -129,7 +130,7 @@ function readsOfMarket(
       },
     }
   }
-  const options = { startRead, retries, isOlder }
+  const options = { startRead, retries, isOlder, onFailed }
   const hook: { current?: ReturnType<typeof useBatchedGetter<Market>> } = {}
   // Of `id`, or of the market the test moves it to.
   function Reads(props: { of?: string; at?: number }) {
@@ -202,7 +203,8 @@ test('replays what it heard while a read was out over the read, and drops a read
 test('tries a failed read again after 1s, 2s and 4s, then waits', async () => {
   vi.useFakeTimers()
   const id = 'failing-market'
-  const { replies, hook, Reads, windows } = readsOfMarket(id, 3)
+  const onFailed = vi.fn()
+  const { replies, hook, Reads, windows } = readsOfMarket(id, 3, undefined, onFailed)
   const root = createRoot(document.createElement('div'))
   // Advances the clock by `ms`, then lets the batch go out.
   const after = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms + 20))
@@ -217,14 +219,38 @@ test('tries a failed read again after 1s, 2s and 4s, then waits', async () => {
       await after(30)
       assert.equal(replies.length, sent + 1, `a retry after ${wait}ms`)
     }
+    assert.equal(onFailed.mock.calls.length, 0)
     await act(async () => replies.at(-1)!.reject(new Error('down')))
     await after(60_000)
     assert.equal(replies.length, 4)
+    assert.equal(onFailed.mock.calls.length, 1)
     assert.deepEqual(hook.current![0], { id, count: 0 })
     assert.equal(windows.size, 0)
   } finally {
     act(() => root.unmount())
     vi.useRealTimers()
+  }
+})
+
+// Two reads out of a market, as reads by revision keep them: the one asked
+// for first failing says nothing, as the later one decides.
+test('says a read failed for good only of the latest, once its retries are spent', async () => {
+  const id = 'failed-for-good'
+  const onFailed = vi.fn()
+  const { replies, hook, Reads } = readsOfMarket(id, 0, byRevision, onFailed)
+  const root = createRoot(document.createElement('div'))
+  try {
+    act(() => root.render(<Reads />))
+    await batch()
+    act(() => hook.current![3]())
+    await batch()
+    assert.equal(replies.length, 2)
+    await act(async () => replies[0].reject(new Error('down')))
+    assert.equal(onFailed.mock.calls.length, 0)
+    await act(async () => replies[1].reject(new Error('down')))
+    assert.equal(onFailed.mock.calls.length, 1)
+  } finally {
+    act(() => root.unmount())
   }
 })
 
@@ -462,5 +488,29 @@ test("doesn't let a read asked for earlier that found nothing erase one found si
     assert.deepEqual(hook.current![0], { id, count: 2, revision: 2 })
   } finally {
     await finish()
+  }
+})
+
+test("doesn't let a read that found nothing clear a market a read asked for after it found", async () => {
+  const id = 'three-reads-market'
+  const { replies, hook, Reads } = readsOfMarket(id, undefined, byRevision)
+  const root = createRoot(document.createElement('div'))
+  try {
+    act(() => root.render(<Reads at={0} />))
+    await batch()
+    for (let refresh = 0; refresh < 2; refresh++) {
+      act(() => hook.current![3]())
+      await batch()
+    }
+    assert.equal(replies.length, 3)
+    const [first, second, third] = replies
+    await act(async () => third.resolve([{ id, count: 4, revision: 4 } as Market]))
+    // Newer, though asked for first: what the hook holds now came from it.
+    await act(async () => first.resolve([{ id, count: 5, revision: 5 } as Market]))
+    await act(async () => second.resolve([]))
+    assert.deepEqual(hook.current![0], { id, count: 5, revision: 5 })
+  } finally {
+    act(() => root.unmount())
+    await batch()
   }
 })

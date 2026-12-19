@@ -101,6 +101,11 @@ export type BatchedGetterOptions<T> = {
   /** How many times a failed read is tried again: after 1s, then 2s, 4s… */
   retries?: number
   /**
+   * Called when the latest read fails and won't be tried again. A read that a
+   * later one replaced doesn't call it: the later read decides.
+   */
+  onFailed?: () => void
+  /**
    * Whether a value read is older than one held. With it, every read out
    * stays eligible, as reads can reach the server in another order than they
    * were asked for: a read applies unless it is older than what the hook
@@ -145,12 +150,13 @@ export const useBatchedGetter = <T>(
   // before it is dropped, whether it lands first or last.
   const latestRead = useRef(0)
   // With isOlder: what the hook holds, kept in step at each commit and as a
-  // read applies, and which read of this key brought it (0: none yet).
+  // read applies; which read of this key brought it, and the last asked for
+  // of those applied (0: none yet).
   const held = useRef(state)
   useSafeLayoutEffect(() => {
     held.current = state
   })
-  const applied = useRef({ generation: -1, read: 0 })
+  const applied = useRef({ generation: -1, held: 0, last: 0 })
   // The hook's reads still out, each with what withdraws it: its request
   // leaves its batch and its window closes.
   const outstanding = useRef(new Map<number, () => void>())
@@ -205,21 +211,26 @@ export const useBatchedGetter = <T>(
       done()
       if (!(isOlder ? isCurrent() : isLatest())) return
       if (isOlder) {
-        const appliedRead =
-          applied.current.generation === requestGeneration ? applied.current.read : 0
+        const { held: heldRead, last } =
+          applied.current.generation === requestGeneration ? applied.current : { held: 0, last: 0 }
         if (data == null) {
-          // Gone, unless a read asked for after this one found it. The reads
-          // asked for before it would bring it back.
-          if (thisRead < appliedRead) return
+          // Gone, unless a read asked for after this one found it, whichever
+          // read's value the hook holds now. The reads asked for before it
+          // would bring it back.
+          if (thisRead < last) return
           withdrawReads((read) => read < thisRead)
         } else {
           const current = held.current
           const older =
             current != null &&
-            (isOlder(data, current) || (!isOlder(current, data) && thisRead < appliedRead))
+            (isOlder(data, current) || (!isOlder(current, data) && thisRead < heldRead))
           if (older) return
         }
-        applied.current = { generation: requestGeneration, read: thisRead }
+        applied.current = {
+          generation: requestGeneration,
+          held: thisRead,
+          last: Math.max(last, thisRead),
+        }
       }
       const settled = window && data != null ? window.settle(data) : data
       held.current = settled
@@ -228,7 +239,8 @@ export const useBatchedGetter = <T>(
     }
     const onFail = () => {
       done()
-      if (!isLatest() || attempt >= (options?.retries ?? 0)) return
+      if (!isLatest()) return
+      if (attempt >= (options?.retries ?? 0)) return options?.onFailed?.()
       retry.current = setTimeout(
         () => {
           // Only while it would still be the read asked for.

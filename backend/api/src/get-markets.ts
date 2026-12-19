@@ -1,7 +1,6 @@
-import { convertContract } from 'common/db/convert'
+import { convertContract, withTableAnswers } from 'common/db/convert'
 import { toMarketRowData } from 'common/api/market-row'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { withTableAnswers } from 'shared/supabase/contracts'
 import { contractColumnsToSelect } from 'shared/utils'
 import { APIHandler } from './helpers/endpoint'
 import { readMarketRows } from './market-row-details'

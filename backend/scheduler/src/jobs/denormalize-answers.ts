@@ -3,7 +3,6 @@ import { chunk, groupBy, sortBy } from 'lodash'
 import { convertAnswer } from 'common/db/convert'
 import type { Row } from 'common/db/types'
 import { SupabaseDirectClient, createSupabaseDirectClient } from 'shared/supabase/init'
-import { updateContract } from 'shared/supabase/contracts'
 import { MULTI_CPMM_MECHANISMS_SQL } from 'common/contract'
 
 export async function denormalizeAnswers() {
@@ -31,18 +30,30 @@ export async function denormalizeAnswers() {
 }
 
 const denormalizeContractAnswers = async (pg: SupabaseDirectClient, contractIds: string[]) => {
-  const rows = await pg.manyOrNone<Row<'answers'>>(
-    `select * from answers where contract_id in ($1:list)`,
+  // The markets' revisions and their answers in one batch, so each copy is
+  // labelled with the revision it was read at.
+  const [markets, rows] = await pg.multi(
+    `select id, revision from contracts where id in ($1:list);
+     select * from answers where contract_id in ($1:list)`,
     [contractIds]
   )
-  const answersByContractId = groupBy(rows.map(convertAnswer), 'contractId')
+  const answersByContractId = groupBy((rows as Row<'answers'>[]).map(convertAnswer), 'contractId')
   console.log('Got answers for chunk', contractIds)
-  await Promise.all(
-    Object.entries(answersByContractId).map(([contractId, answers]) => {
-      const sortedAnswers = sortBy(answers, (answer) => answer.index)
-      // The copy search shows, read apart from any trade or resolution: a
-      // page reads its answers whole, and hears each change to them.
-      return updateContract(pg, contractId, { answers: sortedAnswers }, { broadcast: false })
-    })
-  )
+  const updates = (markets as { id: string; revision: number }[]).flatMap(({ id, revision }) => {
+    const answers = answersByContractId[id]
+    if (!answers) return []
+    // The copy search shows, read apart from any trade or resolution, and
+    // the revision it was read at (Contract.answersRevision): a page that
+    // holds it takes the answers' broadcasts only from after it. A copy
+    // never replaces one read at a later revision. No page hears of it.
+    return [
+      pg.none(
+        `update contracts
+          set data = json_set(data, '$.answers', json($2), '$.answersCopyRevision', $3)
+          where id = $1 and coalesce(data ->> '$.answersCopyRevision', -1) <= $3`,
+        [id, JSON.stringify(sortBy(answers, (answer) => answer.index)), revision]
+      ),
+    ]
+  })
+  await Promise.all(updates)
 }

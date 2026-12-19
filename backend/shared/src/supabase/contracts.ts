@@ -1,13 +1,8 @@
-import { convertAnswer, convertContract } from 'common/db/convert'
+import { convertContract, withTableAnswers } from 'common/db/convert'
 import type { Row } from 'common/db/types'
 import { APIError } from 'common/api/utils'
-import {
-  Contract,
-  CPMMMultiContract,
-  isMultiCpmm,
-  nativeContractColumnsArray,
-} from 'common/contract'
-import { groupBy, mapValues, sortBy, uniq } from 'lodash'
+import { Contract, nativeContractColumnsArray } from 'common/contract'
+import { mapValues, uniq } from 'lodash'
 import { SupabaseDirectClient } from 'shared/supabase/init'
 import { contractColumnsToSelect, log } from 'shared/utils'
 import { broadcastUpdatedContract } from 'shared/websockets/helpers'
@@ -69,30 +64,6 @@ export const getContractsDirect = async (contractIds: string[], pg: SupabaseDire
     [ids]
   )
   return withTableAnswers(results[0].map(convertContract), results[1])
-}
-
-/**
- * Gives each multiple-choice market its answers, read from their table in
- * the same batch as the markets, and the revision they were read at
- * (Contract.answersRevision): the market's own. A market's stored copy of
- * its answers can be older than its revision, so only a read like this one
- * sets it.
- */
-export const withTableAnswers = <C extends Contract>(
-  contracts: C[],
-  answerRows: Row<'answers'>[]
-) => {
-  // Group the answers in one pass. Filtering every answer once per contract
-  // is O(contracts x answers), which froze an API worker for 12 minutes on
-  // 2026-11-21 when a request passed it a whole account's markets.
-  const answersByContract = groupBy(answerRows.map(convertAnswer), (a) => a.contractId)
-  for (const contract of contracts) {
-    if (!isMultiCpmm(contract)) continue
-    const multiContract = contract as CPMMMultiContract
-    multiContract.answers = sortBy(answersByContract[contract.id] ?? [], (a) => a.index)
-    multiContract.answersRevision = contract.revision
-  }
-  return contracts
 }
 
 export const getUniqueBettorIdsForAnswer = async (

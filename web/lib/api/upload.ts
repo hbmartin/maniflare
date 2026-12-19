@@ -1,5 +1,3 @@
-import Compressor from 'compressorjs'
-
 import { getApiUrl } from 'common/api/utils'
 
 // Uploads go to the instance's own storage (R2) through POST /api/upload,
@@ -27,8 +25,11 @@ export const uploadPublicImage = async (
   return await send(file, onProgress)
 }
 
-const compress = (file: File) =>
-  new Promise<File>((resolve, reject) => {
+// The compressor loads only for an image that needs it: the pages that can
+// upload (a market, a comment, a profile) don't download it otherwise.
+const compress = async (file: File) => {
+  const { default: Compressor } = await import('compressorjs')
+  return await new Promise<File>((resolve, reject) => {
     new Compressor(file, {
       quality: 0.6,
       maxHeight: 1920,
@@ -38,6 +39,7 @@ const compress = (file: File) =>
       error: (error) => reject(error),
     })
   })
+}
 
 // XMLHttpRequest, not fetch: only it reports upload progress.
 const send = (

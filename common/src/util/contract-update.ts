@@ -7,8 +7,9 @@ import type { Contract } from 'common/contract'
 /**
  * Whether a read of a market is older than the one a page holds: one from
  * before a write the held read includes (Contract.revision), or one as new
- * holding the stored copy of its answers where the held one read their table
- * (Contract.answersRevision), as a market from a list does.
+ * whose answers were read at an older revision (Contract.answersRevision), as
+ * a market from a list, with the stored copy of its answers, can be. Answers
+ * read at no known revision are the oldest.
  */
 export const isOlderMarketRead = (
   read: Pick<Partial<Contract>, 'revision' | 'answersRevision'>,
@@ -18,8 +19,7 @@ export const isOlderMarketRead = (
   typeof held.revision === 'number' &&
   (read.revision < held.revision ||
     (read.revision === held.revision &&
-      read.answersRevision === undefined &&
-      held.answersRevision !== undefined))
+      (read.answersRevision ?? -1) < (held.answersRevision ?? -1)))
 
 /**
  * Whether a broadcast sent with `revision` announces a write the read of the
