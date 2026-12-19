@@ -12,6 +12,7 @@ import { SupabaseDirectClient } from './supabase/init'
 import { getSeasonStartAndEnd } from './supabase/leagues'
 import { bulkUpdate } from './supabase/utils'
 import { sqliteAvailable, testDatabase, TestDatabase } from './test/d1'
+import { seedAnswers } from './test/market-fixtures'
 import { updateLeague } from '../../scheduler/src/jobs/update-league'
 
 // Only service boundaries are replaced. The scheduler runs its real SQL on
@@ -122,12 +123,15 @@ const seedMembers = async (ids: string[], season = SEASON) => {
     )
 }
 
-// The table's other columns are generated from data.
-const seedContracts = async (contracts: Contract[]) =>
+// The table's other columns are generated from data. A multiple-choice
+// market's answers go in their table too, as a copy of them is in data.
+const seedContracts = async (contracts: Contract[]) => {
   t.insert(
     'contracts',
     contracts.map((c) => ({ id: c.id, data: c }))
   )
+  for (const c of contracts) if ('answers' in c) seedAnswers(t, c.id, c.answers)
+}
 
 const seedBets = async (bets: Bet[]) =>
   t.insert(
@@ -254,6 +258,24 @@ describeSqlite('updateLeague on the D1 schema', () => {
       expect(candidateIds).toEqual(['old-market'])
     }
   )
+
+  // A fill moved the answer from 50% to 80% after the job last copied the
+  // market's answers for lists: the standings score it at 80%.
+  it("scores a multiple-choice market at its answers' prices, not the list copy's", async () => {
+    await seedMembers(['member'])
+    const contract = binary('choice-market', {
+      mechanism: 'cpmm-multi-1',
+      outcomeType: 'MULTIPLE_CHOICE',
+      shouldAnswersSumToOne: false,
+      answers: [{ id: 'yes-answer', prob: 0.5, p: 0.5, poolYes: 100, poolNo: 100 }],
+    })
+    await seedContracts([contract])
+    t.query(`update answers set prob = 0.8, p = 0.8, pool_yes = 50, pool_no = 200`)
+    await seedBets([bet('fill', contract.id, { answerId: 'yes-answer', amount: 25, shares: 50 })])
+    await updateLeague(SEASON, client)
+    // 50 YES shares at 80%, for Ṁ25.
+    expect(writtenProfits().member).toBeCloseTo(15, 8)
+  })
 
   it('preserves a zero-value arbitrage marker matched to a creator first-hour order', async () => {
     await seedMembers(['creator', 'idle'])
