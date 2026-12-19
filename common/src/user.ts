@@ -42,6 +42,8 @@ export type User = {
   bio?: string
   website?: string
   twitterHandle?: string
+  /** Month and day, MM-DD: the Club puts a party hat on their avatar that day. */
+  birthday?: string
 
   balance: number // M$
   totalDeposits: number

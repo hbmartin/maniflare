@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 
 /** The one look of a page's h1 (decision Q28). */
 export const PAGE_TITLE_CLASS =
-  'text-ink-1000 text-2xl font-bold leading-tight tracking-tight wrap-anywhere sm:text-3xl'
+  'font-display text-ink-1000 text-[26px] font-extrabold leading-tight tracking-[-0.03em] wrap-anywhere sm:text-[32px]'
 
 /**
  * A page's one h1, in sentence case: the page's name in the navigation, its

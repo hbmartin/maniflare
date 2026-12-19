@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 @import '../components/motion/motion.css';
+@import '../components/motion/club-motion.css';
+@import './club.css';
 
 @config '../tailwind.config.js';
 
@@ -162,27 +164,30 @@
     --color-ink-950: 15 32 55;
     --color-ink-1000: 11 25 48;
 
-    --color-canvas-0: 255 255 255;
-    --color-canvas-50: 244 248 253;
-    --color-canvas-100: 219 229 242;
+    /* Cream paper: cards on canvas-0, the page on canvas-50 (club.css). */
+    --color-canvas-0: 255 252 245;
+    --color-canvas-50: 249 243 229;
+    --color-canvas-100: 236 226 204;
 
-    --color-primary-50: 236 245 255;
-    --color-primary-100: 217 235 255;
-    --color-primary-200: 182 216 255;
-    --color-primary-300: 133 189 255;
-    --color-primary-400: 82 141 247;
-    --color-primary-500: 37 92 221;
-    --color-primary-600: 30 78 196;
-    --color-primary-700: 23 67 171;
-    --color-primary-800: 18 55 137;
-    --color-primary-900: 16 45 108;
-    --color-primary-950: 11 32 81;
-    --color-primary-solid-hover: 27 73 187;
+    /* Ultramarine, the Club's colour: the shades the accent override makes
+       from #3340E0 (common/instance-accent.ts). */
+    --color-primary-50: 241 241 253;
+    --color-primary-100: 228 230 251;
+    --color-primary-200: 206 209 248;
+    --color-primary-300: 174 179 243;
+    --color-primary-400: 133 141 237;
+    --color-primary-500: 94 104 230;
+    --color-primary-600: 64 76 226;
+    --color-primary-700: 47 59 207;
+    --color-primary-800: 39 49 171;
+    --color-primary-900: 34 42 149;
+    --color-primary-950: 20 25 88;
+    --color-primary-solid-hover: 64 76 226;
     /* A gradient behind white text, the same in light and dark mode, so these
        stay out of .dark. An instance accent sets its own (instance-accent.ts). */
-    --color-primary-solid-from: 23 67 171;
-    --color-primary-solid-via: 37 92 221;
-    --color-primary-solid-to: 20 107 211;
+    --color-primary-solid-from: 39 49 171;
+    --color-primary-solid-via: 47 59 207;
+    --color-primary-solid-to: 64 76 226;
 
     /* The Bet YES and Bet NO fills behind white text: teal-700 and rose-700
        in both themes, so like the solid primary they stay out of .dark. */
@@ -248,17 +253,17 @@
     --color-canvas-50: 11 23 41;
     --color-canvas-100: 42 59 84;
 
-    --color-primary-950: 237 246 255;
-    --color-primary-900: 220 236 255;
-    --color-primary-800: 189 220 255;
-    --color-primary-700: 160 206 255;
-    --color-primary-600: 132 182 255;
-    --color-primary-500: 37 92 221;
-    --color-primary-400: 52 110 211;
-    --color-primary-300: 41 92 171;
-    --color-primary-200: 35 77 137;
-    --color-primary-100: 27 60 105;
-    --color-primary-50: 20 47 83;
+    --color-primary-950: 241 241 253;
+    --color-primary-900: 228 230 251;
+    --color-primary-800: 206 209 248;
+    --color-primary-700: 174 179 243;
+    --color-primary-600: 133 141 237;
+    --color-primary-500: 94 104 230;
+    --color-primary-400: 64 76 226;
+    --color-primary-300: 47 59 207;
+    --color-primary-200: 39 49 171;
+    --color-primary-100: 34 42 149;
+    --color-primary-50: 20 25 88;
 
     --color-no-950: 255 241 242;
     --color-no-900: 255 228 230;

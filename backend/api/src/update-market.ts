@@ -37,6 +37,7 @@ export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWh
       homePageScoreAdjustmentDays,
       creatorBannedFromBetting,
       description,
+      coverEmoji,
     } = fields
 
     const pg = createSupabaseDirectClient()
@@ -104,11 +105,14 @@ export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWh
       description,
       display,
       creatorBannedFromBetting,
+      coverEmoji: coverEmoji || undefined,
       lastUpdatedTime: Date.now(),
     })
+    // An empty pick removes it, and the card guesses again.
     const dataUpdate = {
       ...update,
       coverImageUrl: coverImageUrl === null ? FieldVal.delete() : coverImageUrl,
+      ...(coverEmoji === '' && { coverEmoji: FieldVal.delete() }),
     }
     const homePageScoreAdjustmentExpiresAt =
       homePageScoreAdjustment != null && homePageScoreAdjustmentDays != null

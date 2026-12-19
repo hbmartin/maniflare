@@ -1,11 +1,12 @@
 import { APIError } from 'common/api/utils'
-import { Reaction, ReactionContentTypes, ReactionType } from 'common/reaction'
+import { BET_REACTION_TYPES, Reaction, ReactionContentTypes, ReactionType } from 'common/reaction'
 import { SupabaseDirectClient } from './init'
 
 /**
- * Sets or clears a User's like or dislike on a comment or Market, and keeps a
- * comment's like and dislike counts. A User has at most one of the two on a
- * piece of content: setting one clears the other. The change and the recount
+ * Sets or clears a User's like or dislike on a comment or Market, or their
+ * emoji on a bet, and keeps a comment's like and dislike counts. A User has
+ * at most one of like and dislike on a piece of content, and one emoji on a
+ * bet: setting one clears the other. The change and the recount
  * run as one atomic batch, so concurrent votes can't leave a duplicate or a
  * stale count. Returns the reaction it added, if any.
  */
@@ -20,24 +21,33 @@ export async function writeReaction(
   }
 ): Promise<Reaction | null> {
   const { contentType, contentId, userId, type, remove } = props
+  const isBet = contentType === 'bet'
+  if (isBet !== (BET_REACTION_TYPES as string[]).includes(type))
+    throw new APIError(400, isBet ? 'React to a bet with an emoji' : 'Like or dislike it')
   const ownerId = await pg.oneOrNone(
     contentType === 'comment'
       ? 'select user_id as owner from contract_comments where comment_id = $1'
-      : 'select creator_id as owner from contracts where id = $1',
+      : isBet
+        ? 'select user_id as owner from contract_bets where bet_id = $1'
+        : 'select creator_id as owner from contracts where id = $1',
     [contentId],
     (r: { owner: string } | null) => r?.owner ?? null
   )
   if (!ownerId && !remove)
-    throw new APIError(404, `Failed to find ${contentType === 'comment' ? 'comment' : 'market'}`)
+    throw new APIError(
+      404,
+      `Failed to find ${isBet ? 'bet' : contentType === 'comment' ? 'comment' : 'market'}`
+    )
 
-  const values = { contentType, contentId, userId, type, ownerId }
+  const exclusive = isBet ? BET_REACTION_TYPES : ['like', 'dislike']
+  const values = { contentType, contentId, userId, type, ownerId, exclusive }
   const mine = `content_type = $<contentType> and content_id = $<contentId>
     and user_id = $<userId>`
   const statements = remove
     ? [`delete from user_reactions where ${mine} and reaction_type = $<type>`]
     : [
         `delete from user_reactions where ${mine}
-           and reaction_type in ('like', 'dislike') and reaction_type != $<type>`,
+           and reaction_type in ($<exclusive:list>) and reaction_type != $<type>`,
         `insert into user_reactions
            (content_id, content_type, content_owner_id, user_id, reaction_type)
          select $<contentId>, $<contentType>, $<ownerId>, $<userId>, $<type>

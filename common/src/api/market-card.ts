@@ -33,6 +33,9 @@ const fields = [
   'resolution',
   'uniqueBettorCount',
   'groupSlugs',
+  'coverEmoji',
+  'coverImageUrl',
+  'volume24Hours',
 ] as const
 
 export type CardMarket = Pick<Contract, (typeof fields)[number]> & {

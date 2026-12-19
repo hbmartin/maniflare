@@ -88,98 +88,108 @@ export function YourPositionCard(props: {
   const offerLoan = held && showsLoan(contract, user, loan)
 
   return (
+    // A betting slip: a marigold stub, notched where it would tear off, and
+    // a new one prints out of the slot (club.css, club-motion.css).
     <section
       aria-labelledby={headingId}
-      className={clsx(
-        'border-ink-200 bg-canvas-0 flex flex-col gap-4 rounded-xl border p-4',
-        wasEmpty && 'motion-arrive'
-      )}
+      className={clsx('club-ticket flex flex-col', wasEmpty && 'club-print')}
+      style={{ ['--stub-height' as string]: '2.75rem' }}
     >
-      <h2 id={headingId} className="text-ink-900 text-base font-semibold">
-        Your position
-      </h2>
-      {lines.map((line) => (
-        <PositionLineView
-          key={line.key}
-          contract={contract}
-          line={line}
-          user={user}
-          canSell={canSell && tradingAllowed(contract, line.answer)}
-        />
-      ))}
-      {otherKindHeld && summary && (
-        <BetsSummary
-          metric={summary}
-          answerMetrics={metrics}
-          areYourBets
-          hideShare
-          contract={contract}
-          includeSellButton={canSell ? user : undefined}
-        />
-      )}
-      {!held && (
-        <p className="text-ink-700">No position yet. Your limit orders wait to be filled.</p>
-      )}
-      {(summary || offerLoan) && (
-        <Row className="flex-wrap gap-2">
-          {summary && (
-            <Button
-              color="gray-outline"
-              size="sm"
-              className="min-h-11"
-              aria-expanded={showBets}
-              onClick={() => setShowBets((shown) => !shown)}
-            >
-              {showBets ? 'Hide your bets' : 'Your bets'}
-            </Button>
-          )}
-          {offerLoan && (
-            <Button
-              color="gray-outline"
-              size="sm"
-              className="min-h-11"
-              onClick={() => setLoanOpen(true)}
-            >
-              Loan
-            </Button>
-          )}
-        </Row>
-      )}
-      {offerLoan && (
-        <p className="text-ink-600 -mt-2 text-sm">
-          {loan > 0
-            ? `${formatMoney(loan)} of your loans is on this market. It’s repaid when you sell or the market resolves.`
-            : 'This position can back your daily loan, repaid when you sell or the market resolves.'}
-        </p>
-      )}
-      {showBets && summary && (
-        <YourBetsList contract={contract} metric={summary} yourNewBets={yourNewBets} />
-      )}
-      {myOrders.length > 0 && (
-        <Col className="gap-1">
-          <h3 className="text-ink-900 text-sm font-semibold">Your limit orders</h3>
-          <div className="overflow-x-auto">
-            <OrderTable
-              limitBets={sortBy(
-                myOrders,
-                (bet) => -bet.limitProb,
-                (bet) => -bet.createdTime
-              )}
-              contract={contract as BinaryContract | MultiContract}
-              isYou
-              showAnswers={isMulti}
-            />
-          </div>
-        </Col>
-      )}
-      {loanOpen && (
-        <MarketLoanModal
-          user={user}
-          isOpen={loanOpen}
-          setOpen={setLoanOpen}
-          contractId={contract.id}
-        />
-      )}
+      <div className="club-ticket-stub flex h-11 items-center justify-between px-4">
+        <h2 id={headingId} className="font-display text-base font-extrabold tracking-[-0.01em]">
+          Your position
+        </h2>
+        <span
+          aria-hidden
+          className="font-display text-xs font-extrabold uppercase tracking-[0.2em]"
+        >
+          Ticket
+        </span>
+      </div>
+      <div className="flex flex-col gap-4 p-4">
+        {lines.map((line) => (
+          <PositionLineView
+            key={line.key}
+            contract={contract}
+            line={line}
+            user={user}
+            canSell={canSell && tradingAllowed(contract, line.answer)}
+          />
+        ))}
+        {otherKindHeld && summary && (
+          <BetsSummary
+            metric={summary}
+            answerMetrics={metrics}
+            areYourBets
+            hideShare
+            contract={contract}
+            includeSellButton={canSell ? user : undefined}
+          />
+        )}
+        {!held && (
+          <p className="text-ink-700">No position yet. Your limit orders wait to be filled.</p>
+        )}
+        {(summary || offerLoan) && (
+          <Row className="flex-wrap gap-2">
+            {summary && (
+              <Button
+                color="gray-outline"
+                size="sm"
+                className="min-h-11"
+                aria-expanded={showBets}
+                onClick={() => setShowBets((shown) => !shown)}
+              >
+                {showBets ? 'Hide your bets' : 'Your bets'}
+              </Button>
+            )}
+            {offerLoan && (
+              <Button
+                color="gray-outline"
+                size="sm"
+                className="min-h-11"
+                onClick={() => setLoanOpen(true)}
+              >
+                Loan
+              </Button>
+            )}
+          </Row>
+        )}
+        {offerLoan && (
+          <p className="text-ink-600 -mt-2 text-sm">
+            {loan > 0
+              ? `${formatMoney(loan)} of your loans is on this market. It’s repaid when you sell or the market resolves.`
+              : 'This position can back your daily loan, repaid when you sell or the market resolves.'}
+          </p>
+        )}
+        {showBets && summary && (
+          <YourBetsList contract={contract} metric={summary} yourNewBets={yourNewBets} />
+        )}
+        {myOrders.length > 0 && (
+          <Col className="gap-1">
+            <h3 className="text-ink-900 text-sm font-semibold">Your limit orders</h3>
+            <div className="overflow-x-auto">
+              <OrderTable
+                limitBets={sortBy(
+                  myOrders,
+                  (bet) => -bet.limitProb,
+                  (bet) => -bet.createdTime
+                )}
+                contract={contract as BinaryContract | MultiContract}
+                isYou
+                showAnswers={isMulti}
+              />
+            </div>
+          </Col>
+        )}
+        {loanOpen && (
+          <MarketLoanModal
+            user={user}
+            isOpen={loanOpen}
+            setOpen={setLoanOpen}
+            contractId={contract.id}
+          />
+        )}
+      </div>
     </section>
   )
 }
@@ -247,7 +257,9 @@ function Figure(props: { label: string; tip?: string; children: ReactNode }) {
           </InfoTip>
         )}
       </dt>
-      <dd className="text-ink-900 text-lg font-semibold tabular-nums">{children}</dd>
+      <dd className="font-display text-ink-1000 text-lg font-extrabold tracking-[-0.01em] tabular-nums">
+        {children}
+      </dd>
     </div>
   )
 }

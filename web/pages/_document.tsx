@@ -36,7 +36,7 @@ export default function Document() {
         <script dangerouslySetInnerHTML={{ __html: trackBackHistoryScript }} />
         <script dangerouslySetInnerHTML={{ __html: initThemeScript }} />
       </Head>
-      <body className="bg-canvas-0 text-ink-1000">
+      <body className="club-paper text-ink-1000">
         <Main />
         <NextScript />
       </body>

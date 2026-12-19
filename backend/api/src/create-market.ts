@@ -259,6 +259,7 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
         maxSelections: maxSelections,
       })
     )
+    if (body.coverEmoji) contract.coverEmoji = body.coverEmoji
     // Check the child as it will be written, before inserting it or moving
     // any mana.
     if (linkedToContractId) {

@@ -17,6 +17,7 @@ import { MAX_MULTI_NUMERIC_ANSWERS } from 'common/multi-numeric'
 import { MAX_ANSWER_PROB, MIN_ANSWER_PROB } from 'common/new-contract'
 import { getMappedValue } from 'common/pseudo-numeric'
 import { liquidityTiers } from 'common/tier'
+import { isCoverEmoji } from 'common/util/cover-emoji'
 import { removeUndefinedProps } from 'common/util/object'
 import { randomStringRegex } from 'common/util/random'
 import { z } from 'zod'
@@ -335,6 +336,8 @@ const removedRichTextField = z
   .undefined({ invalid_type_error: 'Rules are plain text: send them as description.' })
   .optional()
 
+const coverEmojiSchema = z.string().refine(isCoverEmoji, 'Pick one or two emoji')
+
 export const createMarketProps = z
   .object({
     question: z.string().min(1).max(MAX_QUESTION_LENGTH),
@@ -364,6 +367,7 @@ export const createMarketProps = z
     // Polls can request neverCloses; STONKs/bounties keep native defaults.
     linkedToContractId: z.string().min(1).max(MAX_ID_LENGTH).optional(),
     linkRelation: z.enum(MARKET_LINK_RELATIONS).optional(),
+    coverEmoji: coverEmojiSchema.optional(),
   })
   .and(
     z.union([
@@ -401,6 +405,8 @@ export const updateMarketProps = z
     closeTime: z.number().optional(),
     addAnswersMode: z.enum(['ONLY_CREATOR', 'ANYONE']).optional(),
     coverImageUrl: z.string().or(z.null()).optional(),
+    // Empty clears the pick, so the card guesses again.
+    coverEmoji: z.literal('').or(coverEmojiSchema).optional(),
     sort: z.string().optional(),
     description: plainTextSchema(MAX_DESCRIPTION_LENGTH).optional(),
     display: z.enum(['clock', 'default']).optional(),

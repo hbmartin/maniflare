@@ -1,3 +1,5 @@
+import { getClubBadges } from '../club-badges'
+import { getClubPresence } from '../club-presence'
 import { getHomeNeedsYou, getHomeSummary } from '../home'
 import { getWelcome } from '../welcome'
 import type { Handlers } from './types'
@@ -9,4 +11,7 @@ export const homeHandlers: Handlers = {
   'home-needs-you': getHomeNeedsYou,
   'home-summary': getHomeSummary,
   welcome: getWelcome,
+  // The crown, the spoon and birthdays on avatars, and who's here now.
+  'club-badges': getClubBadges,
+  'club-presence': getClubPresence,
 }

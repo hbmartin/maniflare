@@ -70,6 +70,8 @@ export type Contract<T extends AnyContractType = AnyContractType> = {
   featuredLabel?: string
 
   coverImageUrl?: string
+  /** The creator's pick for the market's cover, shown on its card. */
+  coverEmoji?: string
   isRanked?: boolean
 
   creatorBannedFromBetting?: boolean

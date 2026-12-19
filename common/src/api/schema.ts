@@ -72,6 +72,8 @@ import type { MarketCardPage } from './market-card'
 import type { MarketRowData, MarketRowDetails } from './market-row'
 import type { MarketPageDetails } from './market-page'
 import type { HomeSummary, NeedsYou } from '../home'
+import { type ClubBadges, isBirthday } from '../club-badges'
+import { BET_REACTION_TYPES } from '../reaction'
 import type { Welcome } from '../welcome'
 import {
   FullMarket,
@@ -1303,6 +1305,11 @@ export const API = (_apiTypeCheck = {
       bio: z.string().optional(),
       website: z.string().optional(),
       twitterHandle: z.string().optional(),
+      // MM-DD, or empty to clear it.
+      birthday: z
+        .string()
+        .refine((value) => value === '' || isBirthday(value), 'A birthday is MM-DD')
+        .optional(),
       // settings
       optOutBetWarnings: z.boolean().optional(),
       isAdvancedTrader: z.boolean().optional(),
@@ -1444,9 +1451,12 @@ export const API = (_apiTypeCheck = {
     props: z
       .object({
         contentId: z.string(),
-        contentType: z.enum(['comment', 'contract']),
+        contentType: z.enum(['comment', 'contract', 'bet']),
         remove: z.boolean().optional(),
-        reactionType: z.enum(['like', 'dislike']).optional().default('like'),
+        reactionType: z
+          .enum(['like', 'dislike', ...BET_REACTION_TYPES])
+          .optional()
+          .default('like'),
       })
       .strict(),
     returns: { success: true },
@@ -2029,9 +2039,23 @@ export const API = (_apiTypeCheck = {
     props: z
       .object({
         contentIds: z.array(z.string()),
-        contentType: z.enum(['comment', 'contract']),
+        contentType: z.enum(['comment', 'contract', 'bet']),
       })
       .strict(),
+  },
+  // The crown, the wooden spoon and today's birthdays (common/club-badges).
+  'club-badges': {
+    method: 'GET',
+    visibility: 'undocumented',
+    returns: {} as ClubBadges,
+    props: z.object({}).strict(),
+  },
+  // The Members with the site open right now: a socket to Realtime.
+  'club-presence': {
+    method: 'GET',
+    visibility: 'undocumented',
+    returns: {} as { userIds: string[] },
+    props: z.object({}).strict(),
   },
   'mark-all-notifications-new': {
     method: 'POST',

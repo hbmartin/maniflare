@@ -1,0 +1,190 @@
+import Link from 'next/link'
+import { useEffect, useState } from 'react'
+
+import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
+import type { APIResponse } from 'common/api/schema'
+import { contractPath } from 'common/contract'
+import { formatMoney, formatPercent } from 'common/util/format'
+import { MemberAvatar } from 'web/components/markets/member-avatar'
+import { useIsPageVisible } from 'web/hooks/use-page-visible'
+import { usePrivateUser } from 'web/hooks/use-user'
+import { useDisplayUserById } from 'web/hooks/use-users'
+import { api } from 'web/lib/api/api'
+import { latestActivityParams, latestItems, type LatestItem } from './latest-items'
+
+// How many of the Club's latest moves the ticker runs through.
+const TICKER_COUNT = 8
+// Who's here is read again this often while the page is shown.
+const PRESENCE_MS = 60_000
+const TOPICS = ['global/new-bet', 'global/new-contract']
+
+/**
+ * The Club's latest moves, scrolling by under Home's header like a stock
+ * ticker, and who has the site open right now. It starts from the activity
+ * the page came with and reads again as bets come in. With reduced motion
+ * it holds still.
+ */
+export function ClubTicker(props: { rendered?: APIResponse<'get-site-activity'> }) {
+  const privateUser = usePrivateUser()
+  const visible = useIsPageVisible()
+  const [activity, setActivity] = useState(props.rendered)
+  const [version, setVersion] = useState(0)
+  const params = JSON.stringify(latestActivityParams(privateUser ?? undefined))
+  useEffect(() => {
+    if (version === 0) return
+    let current = true
+    // A burst of bets reads once.
+    const timer = setTimeout(() => {
+      api('get-site-activity', JSON.parse(params)).then(
+        (data) => {
+          if (current) setActivity(data)
+        },
+        (error) => console.error('Could not refresh the ticker', error)
+      )
+    }, 1500)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [version, params])
+  useApiSubscription({
+    topics: TOPICS,
+    enabled: visible,
+    onBroadcast: () => setVersion((v) => v + 1),
+  })
+  const here = usePresence(visible)
+
+  const items = activity ? latestItems(activity, TICKER_COUNT) : []
+  if (!items.length) return null
+  return (
+    <section
+      aria-label="Live in the club"
+      className="sticker-sm club-ticker mx-3 mt-3 flex items-center overflow-hidden sm:mx-0 lg:mt-6"
+    >
+      <span className="bg-no-600 font-display z-10 flex h-9 shrink-0 items-center gap-1.5 self-stretch px-2.5 text-xs font-extrabold uppercase tracking-wider text-white">
+        <span aria-hidden className="h-2 w-2 rounded-full bg-white" />
+        Live
+      </span>
+      <div className="min-w-0 flex-1 overflow-hidden">
+        {/* Twice over, so the line loops without a gap. */}
+        <ul
+          className="club-ticker-track flex w-max"
+          style={{ ['--ticker-seconds' as string]: items.length * 6 + 's' }}
+        >
+          {[...items, ...items].map((item, i) => (
+            <li
+              key={item.id + '-' + i}
+              aria-hidden={i >= items.length || undefined}
+              className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-sm"
+            >
+              <TickerItem item={item} focusable={i < items.length} />
+              <span aria-hidden className="text-ink-400 pl-3">
+                ◆
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {here.length > 1 && <HereNow ids={here} />}
+    </section>
+  )
+}
+
+function TickerItem(props: { item: LatestItem; focusable: boolean }) {
+  const { item, focusable } = props
+  const { contract } = item
+  const better = useDisplayUserById(item.kind === 'bet' ? item.bet.userId : undefined)
+  const name =
+    item.kind === 'bet'
+      ? (better?.name ?? '')
+      : item.kind === 'comment'
+        ? item.comment.userName
+        : contract.creatorName
+  const did =
+    item.kind === 'bet'
+      ? item.bet.amount < 0
+        ? `sold ${formatMoney(-item.bet.amount)}`
+        : `bought ${formatMoney(item.bet.amount)}${contract.outcomeType === 'BINARY' ? ' ' + item.bet.outcome : ''}`
+      : item.kind === 'comment'
+        ? 'said something on'
+        : item.kind === 'market'
+          ? 'asked'
+          : `settled ${item.outcome || ''} on`
+  const move =
+    item.kind === 'bet' && contract.outcomeType === 'BINARY'
+      ? item.bet.probAfter - item.bet.probBefore
+      : 0
+  return (
+    <>
+      <span className="text-ink-1000 font-bold">{name}</span>
+      <span className="text-ink-700">{did}</span>
+      <Link
+        href={contractPath(contract)}
+        prefetch={false}
+        tabIndex={focusable ? undefined : -1}
+        className="text-ink-1000 hover:text-primary-700 max-w-[16rem] truncate font-semibold"
+      >
+        {contract.question}
+      </Link>
+      {item.kind === 'bet' && contract.outcomeType === 'BINARY' && (
+        <span
+          className={
+            'font-display font-extrabold tabular-nums ' +
+            (move >= 0 ? 'text-yes-700' : 'text-no-700')
+          }
+        >
+          {move >= 0 ? '▲' : '▼'}
+          {formatPercent(item.bet.probAfter)}
+        </span>
+      )}
+    </>
+  )
+}
+
+/** The Members with the site open now, read while the page is shown. */
+function usePresence(visible: boolean) {
+  const [ids, setIds] = useState<string[]>([])
+  useEffect(() => {
+    if (!visible) return
+    let current = true
+    const read = () =>
+      api('club-presence', {}).then(
+        ({ userIds }) => {
+          if (current) setIds(userIds)
+        },
+        () => {}
+      )
+    void read()
+    const timer = setInterval(read, PRESENCE_MS)
+    return () => {
+      current = false
+      clearInterval(timer)
+    }
+  }, [visible])
+  return ids
+}
+
+function HereNow({ ids }: { ids: string[] }) {
+  return (
+    <span className="border-ink-200 flex h-9 shrink-0 items-center gap-1.5 border-l-2 px-2.5 text-xs font-bold">
+      <span className="flex -space-x-1.5">
+        {ids.slice(0, 3).map((id) => (
+          <Face key={id} id={id} />
+        ))}
+      </span>
+      <span className="text-ink-700 whitespace-nowrap">{ids.length} here</span>
+    </span>
+  )
+}
+
+function Face({ id }: { id: string }) {
+  const user = useDisplayUserById(id)
+  return (
+    <MemberAvatar
+      name={user?.name ?? '?'}
+      id={id}
+      url={user?.avatarUrl}
+      className="ring-canvas-0 h-5 w-5 text-[10px] ring-2"
+    />
+  )
+}

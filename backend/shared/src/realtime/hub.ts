@@ -270,6 +270,11 @@ export class RealtimeHub {
     for (const ws of sockets) closeQuietly(ws, CLOSE_DEACTIVATED, 'Deactivated')
   }
 
+  /** The Members with a socket open: who has the site open right now. */
+  onlineMembers() {
+    return uniq(this.state.getWebSockets().map((ws) => attachmentOf(ws).uid))
+  }
+
   /**
    * Closes the sockets that have gone quiet, and those accepted before
    * generations were recorded, and forgets the topics of any socket no longer

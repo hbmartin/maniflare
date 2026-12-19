@@ -6,6 +6,8 @@ export type RealtimeStub = {
   fetch(request: Request): Promise<Response>
   broadcast(batch: BroadcastBatch): Promise<number>
   disconnectUser(uid: string, authGeneration: number): Promise<void>
+  /** The Members with a socket open. */
+  onlineMembers(): Promise<string[]>
 }
 
 /**

@@ -70,7 +70,7 @@ export function PrimaryNavigation(props: { layout: 'sidebar' | 'bottom'; classNa
         className,
         desktop
           ? 'border-ink-200 h-dvh flex-col overflow-y-auto border-r px-4 py-5'
-          : 'border-ink-200 bg-canvas-0 fixed inset-x-0 bottom-0 z-50 h-(--bottom-nav-height) select-none border-t pb-[env(safe-area-inset-bottom)]'
+          : 'border-ink-1000 dark:border-ink-300 bg-canvas-0 fixed inset-x-0 bottom-0 z-50 h-(--bottom-nav-height) select-none border-t-2 pb-[env(safe-area-inset-bottom)]'
       )}
     >
       {desktop && <ManifoldLogo className="mb-7" />}
@@ -155,7 +155,9 @@ function NavigationControl(props: {
       <span
         className={clsx(
           'flex h-7 items-center justify-center',
-          featured && !desktop && 'bg-primary-500 w-11 rounded-xl text-white'
+          featured &&
+            !desktop &&
+            'bg-highlight-400 border-ink-1000 dark:border-ink-300 w-12 text-[#15161f] rounded-xl border-2 shadow-[2px_2px_0_rgb(var(--color-ink-1000))]'
         )}
       >
         {item === inbox ? (

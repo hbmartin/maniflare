@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import Link from 'next/link'
 
 import { formatMoney } from 'common/util/format'
+import { ClubSnow } from 'web/components/club-style/club-season'
 import { RollingNumber } from 'web/components/motion/rolling-number'
 import { useUser } from 'web/hooks/use-user'
 import { AvatarMenu } from './avatar-menu'
@@ -15,18 +16,19 @@ export function MobileClubHeader() {
     <header
       className={clsx(
         styles.header,
-        'bg-canvas-0/95 border-ink-200 sticky top-0 z-40 flex items-center justify-between gap-3 border-b backdrop-blur-sm lg:hidden'
+        'bg-canvas-50/95 border-ink-1000 dark:border-ink-300 sticky top-0 z-40 flex items-center justify-between gap-3 border-b-2 backdrop-blur-sm lg:hidden'
       )}
     >
+      <ClubSnow />
       <ManifoldLogo />
       {user && (
         <div className="flex min-w-0 max-w-[60%] shrink-0 items-center gap-1">
           <Link
             href="/me/bets"
             prefetch={false}
-            className="text-primary-700 flex h-11 min-w-0 items-center text-sm font-bold tabular-nums"
+            className="font-display flex h-11 min-w-0 items-center text-sm font-extrabold tabular-nums text-[#15161f]"
           >
-            <span className="bg-primary-50 truncate rounded-full px-3 py-1.5">
+            <span className="bg-highlight-300 border-ink-1000 truncate rounded-full border-2 px-3 py-1 shadow-[2px_2px_0_rgb(var(--color-ink-1000))]">
               <span className="sr-only">Balance </span>
               <RollingNumber text={formatMoney(user.balance)} />
             </span>
