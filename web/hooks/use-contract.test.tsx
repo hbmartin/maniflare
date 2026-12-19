@@ -388,3 +388,25 @@ test('starts a market page from its own read over a list copy cached at the same
   act(() => page.unmount())
   await batch()
 })
+
+// An answer added while the page was connected, whose own broadcast was
+// lost: an update naming it reads the market again, once.
+test('reads the market again, once, when an update names an answer it lacks', async () => {
+  const id = 'unknown-answer'
+  const root = await mount(readAt(id, 1, [answerOf('a1')]))
+  await act(async () => reads[0]([readAt(id, 1, [answerOf('a1')])]))
+  const update = { answers: [{ id: 'a2', prob: 0.3 }], revision: 3 }
+  hearOn(id, '/updated-answers', update)
+  hearOn(id, '/updated-answers', update)
+  await batch()
+  expect(reads).toHaveLength(2)
+  await act(async () => reads[1]([readAt(id, 2, [answerOf('a1'), answerOf('a2', { prob: 0.2 })])]))
+  expect(shown!.answers.map((a) => [a.id, a.prob])).toEqual([
+    ['a1', 0.5],
+    ['a2', 0.3],
+  ])
+  hearOn(id, '/updated-answers', { answers: [{ id: 'a2', prob: 0.4 }], revision: 4 })
+  await batch()
+  expect(reads).toHaveLength(2)
+  act(() => root.unmount())
+})
