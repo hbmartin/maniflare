@@ -161,6 +161,8 @@ export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWh
             id: contractId,
             ...update,
             ...(cover && { coverEmoji: cover }),
+            // Picked, or cleared back to the guess.
+            ...(coverEmoji !== undefined && { coverEmojiPicked: coverEmoji !== '' }),
             ...(isUpdatingHomePageScoreAdjustment && {
               homePageScoreAdjustment,
               homePageScoreAdjustmentExpiresAt,

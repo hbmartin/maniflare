@@ -7,7 +7,7 @@ import type { MarketRowDetails, RowFace } from 'common/api/market-row'
 import { cardMarket, type CardChoice, type CardMarket } from 'common/api/market-card'
 import { calledIt } from 'common/called-it'
 import { type Contract, contractPath } from 'common/contract'
-import { isUploadedImagePath } from 'common/market-banner'
+import { uploadedImagePath } from 'common/market-banner'
 import { formatMoneyChange, formatPercent } from 'common/util/format'
 import { DAY_MS } from 'common/util/time'
 import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
@@ -419,10 +419,8 @@ function Stamp({ text, side }: { text: string; side?: 'YES' | 'NO' }) {
 function Cover({ market }: { market: CardMarket }) {
   const [failed, setFailed] = useState<string>()
   const image = useRef<HTMLImageElement>(null)
-  const photo =
-    isUploadedImagePath(market.coverImageUrl) && market.coverImageUrl !== failed
-      ? market.coverImageUrl
-      : undefined
+  const uploaded = uploadedImagePath(market.coverImageUrl)
+  const photo = uploaded !== failed ? uploaded : undefined
   // A photo that failed before the page's script ran fired no error event.
   useEffect(() => {
     const img = image.current

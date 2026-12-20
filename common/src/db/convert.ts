@@ -114,6 +114,7 @@ export const convertContract = <T extends Contract>(
     ...(c.data as T),
     // Guessed here, on the server, so pages don't carry the guesses.
     coverEmoji: coverEmojiFor(c.data as T),
+    coverEmojiPicked: (c.data as T).coverEmoji ? true : undefined,
     importanceScore: c.importance_score ?? undefined,
     homePageScoreAdjustment: c.home_page_score_adjustment ?? undefined,
     homePageScoreAdjustmentExpiresAt: c.home_page_score_adjustment_expires_at ?? undefined,

@@ -76,6 +76,12 @@ export type Contract<T extends AnyContractType = AnyContractType> = {
    * question when there's none (common/util/cover-emoji).
    */
   coverEmoji?: string
+  /**
+   * Whether `coverEmoji` is the creator's pick, rather than the guess: set
+   * by a read (convertContract) and by an edit's broadcast, never stored.
+   * A pick stays when the question changes, even one equal to the guess.
+   */
+  coverEmojiPicked?: boolean
   isRanked?: boolean
 
   creatorBannedFromBetting?: boolean
