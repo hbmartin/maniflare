@@ -117,6 +117,34 @@ test('a resolved row gives the outcome, the Member’s result and the biggest wi
   assert.match(text(html), /YES/)
 })
 
+test('a resolved row says Called it only for everything back twice over, sales counted', () => {
+  const resolved = (position: { value: number; profit: number; invested: number }) =>
+    text(
+      render(
+        <MarketCard
+          market={market({ isResolved: true, resolution: 'YES', resolutionTime: Date.now() })}
+          holding
+          details={details({ position: { ...position, outcome: 'YES' } })}
+        />
+      )
+    )
+  assert.match(resolved({ value: 200, profit: 100, invested: 100 }), /Called it/)
+  // Ṁ100 in, sold for Ṁ110, and the rest paid nothing.
+  assert.doesNotMatch(resolved({ value: 0, profit: 10, invested: 100 }), /Called it/)
+  assert.doesNotMatch(resolved({ value: 150, profit: 50, invested: 100 }), /Called it/)
+})
+
+test('Hot shows only on a market still open', () => {
+  const card = (closeTime: number) =>
+    render(<MarketCard market={market({ closeTime })} holding={false} hot />)
+  const open = card(Date.now() + DAY)
+  assert.match(open, /🔥 Hot/)
+  assert.match(text(open), /Most traded today/)
+  const closed = card(Date.now() - HOUR)
+  assert.doesNotMatch(closed, /🔥 Hot/)
+  assert.doesNotMatch(text(closed), /Most traded today/)
+})
+
 test('without its details yet, a held row still says so', () => {
   const html = render(<MarketCard market={market()} holding />)
   assert.match(text(html), /You hold shares/)

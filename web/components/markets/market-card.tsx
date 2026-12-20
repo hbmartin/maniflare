@@ -71,7 +71,6 @@ export const MarketCard = memo(function MarketCard(props: {
     initialRenderTime,
     onFocus,
     onOpen,
-    hot,
   } = props
   const market = 'value' in input ? input : cardMarket(input, answers)
   const variant = marketCardVariant(market, details, holding)
@@ -79,6 +78,9 @@ export const MarketCard = memo(function MarketCard(props: {
   const choices = market.value.kind === 'choices' ? market.value : undefined
   const traders = market.uniqueBettorCount ?? 0
   const closed = useHasPassed(market.closeTime ?? Number.MAX_SAFE_INTEGER)
+  // The page picks the Hot market as it renders; one that closes meanwhile
+  // drops the tag at once.
+  const hot = props.hot && !closed
   const isNew = !!details && !details.seen && !market.isResolved && !closed
   const position = details?.position
   const swing =
@@ -231,7 +233,10 @@ export function MarketResult(props: {
   const position = details?.position
   const winner = details?.winner
   if (!position && !winner) return null
-  const called = !!position && market.resolution !== 'CANCEL' && calledIt(position)
+  const called =
+    position?.invested !== undefined &&
+    market.resolution !== 'CANCEL' &&
+    calledIt({ invested: position.invested, profit: position.profit })
   return (
     <div
       className={clsx(

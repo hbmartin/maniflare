@@ -1,7 +1,9 @@
 /**
- * A win that paid back at least double: the Member called it. `value` is
- * what the Position paid (or is worth), `profit` what it made over its cost.
+ * A win that paid back at least double: the Member called it. `invested` is
+ * all they put in (totalAmountInvested), and `profit` what they got back
+ * beyond it, sales included (calculate-metrics: payout + sold - invested),
+ * so a Position sold at a small gain before it paid nothing doesn't count.
  * Cards stamp it and the resolution reveal says it.
  */
-export const calledIt = (position: { value: number; profit: number }) =>
-  position.profit > 0 && position.profit >= position.value - position.profit
+export const calledIt = (position: { invested: number; profit: number }) =>
+  position.profit > 0 && position.profit >= position.invested

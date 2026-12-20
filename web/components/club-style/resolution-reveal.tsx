@@ -9,6 +9,12 @@ import { safeLocalStorage } from 'web/lib/util/local'
 // The drumroll lasts this long before the outcome lands.
 const DRUMROLL_MS = 1400
 
+// Stops a sound playClubSound started, if one is playing.
+const silence = (sound: { current: (() => void) | undefined }) => {
+  sound.current?.()
+  sound.current = undefined
+}
+
 export type RevealResult =
   | { kind: 'won'; text: string }
   | { kind: 'lost'; text: string }
@@ -38,6 +44,8 @@ export function ResolutionReveal(props: {
   const { marketId, userId, question, outcome, result, onRevealed } = props
   const [stage, setStage] = useState<'hidden' | 'drumroll' | 'revealed'>('hidden')
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // What stops the drumroll's sound: hidden, closed or gone, it stops too.
+  const drum = useRef<() => void>(undefined)
   // Set once the outcome lands or the Member closes it.
   const done = useRef(false)
   // Read when the reveal lands, so a newer result or callback is the one used.
@@ -58,6 +66,7 @@ export function ResolutionReveal(props: {
     latest.current.onRevealed()
   })
   const dismiss = useEvent(() => {
+    silence(drum)
     finish()
     setStage('hidden')
   })
@@ -75,7 +84,8 @@ export function ResolutionReveal(props: {
       if (document.hidden || done.current) return
       clearTimeout(timer.current)
       setStage('drumroll')
-      playClubSound('drumroll')
+      silence(drum)
+      drum.current = playClubSound('drumroll')
       timer.current = setTimeout(() => {
         finish()
         setStage('revealed')
@@ -85,13 +95,16 @@ export function ResolutionReveal(props: {
       }, DRUMROLL_MS)
     }
     const onVisibility = () => {
-      if (document.hidden) clearTimeout(timer.current)
-      else start()
+      if (document.hidden) {
+        clearTimeout(timer.current)
+        silence(drum)
+      } else start()
     }
     document.addEventListener('visibilitychange', onVisibility)
     start()
     return () => {
       clearTimeout(timer.current)
+      silence(drum)
       document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [key, finish])

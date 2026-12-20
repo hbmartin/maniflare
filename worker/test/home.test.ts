@@ -129,8 +129,14 @@ describe('home', () => {
     expect(byId.soon.position).toEqual({ value: 75, profit: -25, outcome: 'YES' })
     expect(byId.waiting).toMatchObject({ comments: 0, bettors: [] })
     expect(byId.waiting.position).toBeUndefined()
-    // Resolved: the caller's result as resolution left it, and the biggest winner.
-    expect(byId.settled.position).toEqual({ value: 150, profit: 50, outcome: 'YES' })
+    // Resolved: the caller's result as resolution left it, what they put in
+    // (for Called it), and the biggest winner.
+    expect(byId.settled.position).toEqual({
+      value: 150,
+      profit: 50,
+      invested: 100,
+      outcome: 'YES',
+    })
     expect(byId.settled.winner).toEqual({ name: 'homebob', profit: 50 })
 
     // A creator has seen their own markets.

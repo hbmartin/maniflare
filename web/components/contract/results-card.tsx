@@ -67,7 +67,7 @@ export function ResultsCard(props: {
           kind: 'won',
           // "Called it" is for a win that paid at least double, as on cards.
           text:
-            metric && calledIt({ value: metric.payout, profit: metric.profit })
+            metric && calledIt({ invested: metric.totalAmountInvested, profit: metric.profit })
               ? `You called it. +${formatMoney(metric.profit)}`
               : `You won ${formatMoney(metric?.profit ?? 0)}.`,
         }
