@@ -5,6 +5,7 @@ import { ReactNode, useId, useState } from 'react'
 import { MarketFace, MarketPageDetails } from 'common/api/market-page'
 import { Bet } from 'common/bet'
 import { Contract } from 'common/contract'
+import { calledIt } from 'common/called-it'
 import { ContractMetric } from 'common/contract-metric'
 import { User } from 'common/user'
 import { formatMoney, formatMoneyChange } from 'common/util/format'
@@ -56,7 +57,14 @@ export function ResultsCard(props: {
   const [revealed, setRevealed] = useState(false)
   const reveal: RevealResult | undefined =
     result?.kind === 'won'
-      ? { kind: 'won', text: `You called it. +${formatMoney(metric?.profit ?? 0)}` }
+      ? {
+          kind: 'won',
+          // "Called it" is for a win that paid at least double, as on cards.
+          text:
+            metric && calledIt({ value: metric.payout, profit: metric.profit })
+              ? `You called it. +${formatMoney(metric.profit)}`
+              : `You won ${formatMoney(metric?.profit ?? 0)}.`,
+        }
       : result?.kind === 'lost'
         ? { kind: 'lost', text: `Ouch. ${result.profit}. Next one’s yours.` }
         : result?.kind === 'even'
