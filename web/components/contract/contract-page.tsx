@@ -25,6 +25,7 @@ import { AuthorInfo } from 'web/components/contract/contract-details'
 import { ContractLeaderboard } from 'web/components/contract/contract-leaderboard'
 import { ContractOverview } from 'web/components/contract/contract-overview'
 import { NextMarketPrompt } from 'web/components/bet/next-market-prompt'
+import { TakeOtherSideProvider } from 'web/components/bet/take-other-side-provider'
 import { AnswerBetTrackingLocationContext } from 'web/hooks/use-answer-bet-tracking-location'
 import { ContractSummaryStats } from 'web/components/contract/contract-summary-stats'
 import { VisibilityIcon } from 'web/components/contract/contract-status-label'
@@ -342,255 +343,259 @@ export function ContractPageContent(
           <SignInButton location="market page header" />
         </Row>
       )}
-      <article className="w-full min-w-0 pb-6">
-        {coverImageUrl && !imageError && (
-          <div className="relative h-32 sm:h-48">
-            <Image
-              fill
-              alt=""
-              sizes="(max-width: 840px) 100vw, 840px"
-              className="object-cover sm:rounded-xl"
-              src={coverImageUrl}
-              onError={() => {
-                track('image error on contract', {
-                  contractId: props.contract.id,
-                  imageUrl: coverImageUrl,
-                })
-                setImageError(true)
-              }}
-              priority
-            />
-            <ChangeBannerButton contract={liveContract} className="absolute right-4 top-4" />
-          </div>
-        )}
-        <Row
-          // The sticky bet bar measures where the stuck headers end from it.
-          data-market-toolbar
-          className={clsx(
-            'sticky top-[var(--sticky-top,0px)] z-20 h-14 w-full items-center justify-between px-2 sm:px-5',
-            headerStuck
-              ? 'border-ink-200 bg-canvas-0/95 border-b backdrop-blur-xs'
-              : 'bg-canvas-0 sm:rounded-t-2xl',
-            user === null && 'hidden md:flex'
-          )}
-        >
-          <Row className="min-w-0 items-center gap-2">
-            <BackButton className="h-11 min-w-11 px-2!" />
-            {headerStuck && (
-              <button
-                type="button"
-                className="text-ink-900 line-clamp-2 min-w-0 text-left text-sm font-semibold leading-tight"
-                onClick={() => titleRef.current?.scrollIntoView({ block: 'center' })}
-              >
-                {props.contract.question}
-              </button>
-            )}
-          </Row>
-          <HeaderActions
-            contract={liveContract}
-            hasAllAnswers={hasAllAnswers}
-            pinned={headerStuck}
-            manage={{
-              isClosed,
-              showResolver,
-              onResolve: openResolver,
-              onEditQuestion: () => setEditingQuestion(true),
-              onEditRules: () => setEditingRules(true),
-              onEditTopics: () => setEditingTopics(true),
-            }}
-          />
-        </Row>
-        <Col className="min-w-0 px-4 pt-2 sm:px-0">
-          <Col className="w-full gap-3 lg:gap-4">
-            <Col>
-              <div ref={titleRef}>
-                <VisibilityIcon contract={props.contract} isLarge className="mr-1" />
-                <EditableQuestionTitle
-                  contract={liveContract}
-                  isEditing={editingQuestion}
-                  setEditing={setEditingQuestion}
-                />
-              </div>
-            </Col>
-            <Row className="text-ink-600 flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-              <AuthorInfo
-                creatorId={props.contract.creatorId}
-                creatorName={props.contract.creatorName}
-                creatorUsername={props.contract.creatorUsername}
-                creatorAvatarUrl={props.contract.creatorAvatarUrl}
-                creatorCreatedTime={props.contract.creatorCreatedTime}
-                resolverId={liveContract.resolverId}
-              />
-              <ContractSummaryStats contract={liveContract} isClosed={isClosed} />
-            </Row>
-            <ClosedMarketBanner
-              contract={liveContract}
-              isClosed={isClosed}
-              waitingHolders={readDetails.details?.waitingHolders}
-              showResolver={showResolver}
-              onResolve={openResolver}
-            />
-            <Col className="min-w-0 gap-3">
-              <AnswerBetTrackingLocationContext.Provider value="contract page answer">
-                <ContractOverview
-                  contract={liveContract}
-                  key={overviewClosed ? 'closed' : 'live'}
-                  totalBets={totalBets}
-                  betPoints={betPoints}
-                  serverLastBetTime={props.pointsLatestBetTime}
-                  serverPointAnswerIds={serverPointAnswerIds}
-                  latestPageBetTime={latestNewBetTime}
-                  hasLiveContract={hasLoaded}
-                  showResolver={showResolver}
-                  showUnresolver={showUnresolver}
-                  resolutionRating={
-                    userHasReviewed ? (
-                      <Row className="text-ink-500 items-center gap-0.5 text-sm italic">
-                        You rated this resolution {justNowReview ?? userReview?.rating}{' '}
-                        <StarIcon className="h-4 w-4" />
-                      </Row>
-                    ) : null
-                  }
-                  setShowResolver={setShowResolver}
-                  setShowUnresolver={setShowUnresolver}
-                  onAnswerCommentClick={setReplyTo}
-                  chartAnnotations={chartAnnotations}
-                  userHasBet={!!myContractMetrics}
-                  graphUser={graphUser}
-                  setGraphUser={setGraphUser}
-                  positionCard={positionCard}
-                  renderResults={resultsShown ? renderResults : undefined}
-                  rules={rules}
-                />
-                <NextMarketPrompt contract={liveContract} placement="page" className="mb-2" />
-              </AnswerBetTrackingLocationContext.Provider>
-            </Col>
-          </Col>
-          {showReview && user && (
-            <div className="relative my-2">
-              <ReviewPanel
-                marketId={props.contract.id}
-                title={props.contract.question}
-                author={props.contract.creatorName}
-                onSubmit={(rating: Rating) => {
-                  setJustNowReview(rating)
-                  setShowReview(false)
+      <TakeOtherSideProvider contract={liveContract}>
+        <article className="w-full min-w-0 pb-6">
+          {coverImageUrl && !imageError && (
+            <div className="relative h-32 sm:h-48">
+              <Image
+                fill
+                alt=""
+                sizes="(max-width: 840px) 100vw, 840px"
+                className="object-cover sm:rounded-xl"
+                src={coverImageUrl}
+                onError={() => {
+                  track('image error on contract', {
+                    contractId: props.contract.id,
+                    imageUrl: coverImageUrl,
+                  })
+                  setImageError(true)
                 }}
-                creatorUser={creatorUser}
-                currentUser={user}
-                existingReview={
-                  userReview
-                    ? {
-                        rating: userReview.rating as Rating,
-                        content: userReview.content,
-                      }
-                    : undefined
-                }
+                priority
               />
-              <button
-                type="button"
-                aria-label="Close review"
-                className="text-ink-500 hover:text-ink-700 absolute right-0 top-0 p-3"
-                onClick={() => setShowReview(false)}
-              >
-                <XMarkIcon className="h-5 w-5" aria-hidden />
-              </button>
+              <ChangeBannerButton contract={liveContract} className="absolute right-4 top-4" />
             </div>
           )}
-          {showResolver &&
-            user &&
-            (outcomeType === 'PSEUDO_NUMERIC' ? (
-              <GradientContainer className="my-2" resolvePanel>
-                <NumericResolutionPanel
-                  contract={liveContract}
-                  onClose={() => setShowResolver(false)}
-                />
-              </GradientContainer>
-            ) : outcomeType === 'BINARY' ? (
-              <GradientContainer className="my-2" resolvePanel>
-                <ResolutionPanel contract={liveContract} onClose={() => setShowResolver(false)} />
-              </GradientContainer>
-            ) : null)}
-
-          <DangerZone
-            contract={liveContract}
-            setShowResolver={setShowResolver}
-            showUnresolver={showUnresolver}
-            setShowUnresolver={setShowUnresolver}
-            showReview={showReview}
-            setShowReview={setShowReview}
-            userHasBet={!!myContractMetrics}
-            hasReviewed={!!userHasReviewed}
-          />
-          {!isResolved && !isClosed && isCreator && outcomeType === 'BOUNTIED_QUESTION' && (
-            <>
-              {showResolver && <Spacer h={4} />}
-              <CreatorSharePanel contract={liveContract} />
-            </>
-          )}
-          <Row className="mb-4 mt-2 items-center gap-2">
-            <MarketTopics
-              contract={props.contract}
-              topics={topics}
-              editOpen={editingTopics}
-              setEditOpen={setEditingTopics}
+          <Row
+            // The sticky bet bar measures where the stuck headers end from it.
+            data-market-toolbar
+            className={clsx(
+              'sticky top-[var(--sticky-top,0px)] z-20 h-14 w-full items-center justify-between px-2 sm:px-5',
+              headerStuck
+                ? 'border-ink-200 bg-canvas-0/95 border-b backdrop-blur-xs'
+                : 'bg-canvas-0 sm:rounded-t-2xl',
+              user === null && 'hidden md:flex'
+            )}
+          >
+            <Row className="min-w-0 items-center gap-2">
+              <BackButton className="h-11 min-w-11 px-2!" />
+              {headerStuck && (
+                <button
+                  type="button"
+                  className="text-ink-900 line-clamp-2 min-w-0 text-left text-sm font-semibold leading-tight"
+                  onClick={() => titleRef.current?.scrollIntoView({ block: 'center' })}
+                >
+                  {props.contract.question}
+                </button>
+              )}
+            </Row>
+            <HeaderActions
+              contract={liveContract}
+              hasAllAnswers={hasAllAnswers}
+              pinned={headerStuck}
+              manage={{
+                isClosed,
+                showResolver,
+                onResolve: openResolver,
+                onEditQuestion: () => setEditingQuestion(true),
+                onEditRules: () => setEditingRules(true),
+                onEditTopics: () => setEditingTopics(true),
+              }}
             />
           </Row>
-
-          {!isResolved &&
-            !isClosed &&
-            !isCreator &&
-            !!user &&
-            outcomeType === 'BOUNTIED_QUESTION' && <NonCreatorSharePanel contract={liveContract} />}
-          {user === null && (
-            <SignInCallout className="mb-4 flex md:hidden" location="market page" />
-          )}
-
-          {isResolved && resolution !== 'CANCEL' && (
-            <>
-              <ContractLeaderboard
-                topContractMetrics={topContractMetrics}
-                contractId={liveContract.id}
-                currentUser={user}
-                currentUserMetrics={myContractMetrics}
+          <Col className="min-w-0 px-4 pt-2 sm:px-0">
+            <Col className="w-full gap-3 lg:gap-4">
+              <Col>
+                <div ref={titleRef}>
+                  <VisibilityIcon contract={props.contract} isLarge className="mr-1" />
+                  <EditableQuestionTitle
+                    contract={liveContract}
+                    isEditing={editingQuestion}
+                    setEditing={setEditingQuestion}
+                  />
+                </div>
+              </Col>
+              <Row className="text-ink-600 flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                <AuthorInfo
+                  creatorId={props.contract.creatorId}
+                  creatorName={props.contract.creatorName}
+                  creatorUsername={props.contract.creatorUsername}
+                  creatorAvatarUrl={props.contract.creatorAvatarUrl}
+                  creatorCreatedTime={props.contract.creatorCreatedTime}
+                  resolverId={liveContract.resolverId}
+                />
+                <ContractSummaryStats contract={liveContract} isClosed={isClosed} />
+              </Row>
+              <ClosedMarketBanner
+                contract={liveContract}
+                isClosed={isClosed}
+                waitingHolders={readDetails.details?.waitingHolders}
+                showResolver={showResolver}
+                onResolve={openResolver}
               />
-              <Spacer h={12} />
-            </>
-          )}
-          <div
-            id="discussion"
-            ref={tabsContainerRef}
-            // Clears the header and the market's toolbar, both sticky; it
-            // must beat the page's rule for every [id].
-            className="mb-4 scroll-mt-[calc(var(--sticky-top,0px)+4rem)]!"
-          >
-            {tabsWanted ? (
-              <ContractTabs
-                staticContract={props.contract}
-                liveContract={liveContract}
-                bets={bets}
-                totalBets={totalBets}
-                comments={comments}
-                totalPositions={props.totalPositions}
-                replyTo={replyTo}
-                setReplyTo={setReplyTo}
-                blockedUserIds={blockedUserIds}
-                activeIndex={activeTabIndex}
-                setActiveIndex={setActiveTabIndex}
-                pinnedComments={pinnedComments}
-                totalComments={totalComments}
-                setGraphUser={setGraphUser}
-                hasApiBets={hasApiBets}
-              />
-            ) : (
-              <TabsPlaceholder />
+              <Col className="min-w-0 gap-3">
+                <AnswerBetTrackingLocationContext.Provider value="contract page answer">
+                  <ContractOverview
+                    contract={liveContract}
+                    key={overviewClosed ? 'closed' : 'live'}
+                    totalBets={totalBets}
+                    betPoints={betPoints}
+                    serverLastBetTime={props.pointsLatestBetTime}
+                    serverPointAnswerIds={serverPointAnswerIds}
+                    latestPageBetTime={latestNewBetTime}
+                    hasLiveContract={hasLoaded}
+                    showResolver={showResolver}
+                    showUnresolver={showUnresolver}
+                    resolutionRating={
+                      userHasReviewed ? (
+                        <Row className="text-ink-500 items-center gap-0.5 text-sm italic">
+                          You rated this resolution {justNowReview ?? userReview?.rating}{' '}
+                          <StarIcon className="h-4 w-4" />
+                        </Row>
+                      ) : null
+                    }
+                    setShowResolver={setShowResolver}
+                    setShowUnresolver={setShowUnresolver}
+                    onAnswerCommentClick={setReplyTo}
+                    chartAnnotations={chartAnnotations}
+                    userHasBet={!!myContractMetrics}
+                    graphUser={graphUser}
+                    setGraphUser={setGraphUser}
+                    positionCard={positionCard}
+                    renderResults={resultsShown ? renderResults : undefined}
+                    rules={rules}
+                  />
+                  <NextMarketPrompt contract={liveContract} placement="page" className="mb-2" />
+                </AnswerBetTrackingLocationContext.Provider>
+              </Col>
+            </Col>
+            {showReview && user && (
+              <div className="relative my-2">
+                <ReviewPanel
+                  marketId={props.contract.id}
+                  title={props.contract.question}
+                  author={props.contract.creatorName}
+                  onSubmit={(rating: Rating) => {
+                    setJustNowReview(rating)
+                    setShowReview(false)
+                  }}
+                  creatorUser={creatorUser}
+                  currentUser={user}
+                  existingReview={
+                    userReview
+                      ? {
+                          rating: userReview.rating as Rating,
+                          content: userReview.content,
+                        }
+                      : undefined
+                  }
+                />
+                <button
+                  type="button"
+                  aria-label="Close review"
+                  className="text-ink-500 hover:text-ink-700 absolute right-0 top-0 p-3"
+                  onClick={() => setShowReview(false)}
+                >
+                  <XMarkIcon className="h-5 w-5" aria-hidden />
+                </button>
+              </div>
             )}
-          </div>
-          <RelatedContracts contracts={relatedMarkets} loadMore={loadMore} />
-          {/* Room for the sticky bet bar, so it covers none of the page. */}
-          <div aria-hidden className="h-(--bet-bar-height,0px) lg:hidden" />
-        </Col>
-      </article>
+            {showResolver &&
+              user &&
+              (outcomeType === 'PSEUDO_NUMERIC' ? (
+                <GradientContainer className="my-2" resolvePanel>
+                  <NumericResolutionPanel
+                    contract={liveContract}
+                    onClose={() => setShowResolver(false)}
+                  />
+                </GradientContainer>
+              ) : outcomeType === 'BINARY' ? (
+                <GradientContainer className="my-2" resolvePanel>
+                  <ResolutionPanel contract={liveContract} onClose={() => setShowResolver(false)} />
+                </GradientContainer>
+              ) : null)}
+
+            <DangerZone
+              contract={liveContract}
+              setShowResolver={setShowResolver}
+              showUnresolver={showUnresolver}
+              setShowUnresolver={setShowUnresolver}
+              showReview={showReview}
+              setShowReview={setShowReview}
+              userHasBet={!!myContractMetrics}
+              hasReviewed={!!userHasReviewed}
+            />
+            {!isResolved && !isClosed && isCreator && outcomeType === 'BOUNTIED_QUESTION' && (
+              <>
+                {showResolver && <Spacer h={4} />}
+                <CreatorSharePanel contract={liveContract} />
+              </>
+            )}
+            <Row className="mb-4 mt-2 items-center gap-2">
+              <MarketTopics
+                contract={props.contract}
+                topics={topics}
+                editOpen={editingTopics}
+                setEditOpen={setEditingTopics}
+              />
+            </Row>
+
+            {!isResolved &&
+              !isClosed &&
+              !isCreator &&
+              !!user &&
+              outcomeType === 'BOUNTIED_QUESTION' && (
+                <NonCreatorSharePanel contract={liveContract} />
+              )}
+            {user === null && (
+              <SignInCallout className="mb-4 flex md:hidden" location="market page" />
+            )}
+
+            {isResolved && resolution !== 'CANCEL' && (
+              <>
+                <ContractLeaderboard
+                  topContractMetrics={topContractMetrics}
+                  contractId={liveContract.id}
+                  currentUser={user}
+                  currentUserMetrics={myContractMetrics}
+                />
+                <Spacer h={12} />
+              </>
+            )}
+            <div
+              id="discussion"
+              ref={tabsContainerRef}
+              // Clears the header and the market's toolbar, both sticky; it
+              // must beat the page's rule for every [id].
+              className="mb-4 scroll-mt-[calc(var(--sticky-top,0px)+4rem)]!"
+            >
+              {tabsWanted ? (
+                <ContractTabs
+                  staticContract={props.contract}
+                  liveContract={liveContract}
+                  bets={bets}
+                  totalBets={totalBets}
+                  comments={comments}
+                  totalPositions={props.totalPositions}
+                  replyTo={replyTo}
+                  setReplyTo={setReplyTo}
+                  blockedUserIds={blockedUserIds}
+                  activeIndex={activeTabIndex}
+                  setActiveIndex={setActiveTabIndex}
+                  pinnedComments={pinnedComments}
+                  totalComments={totalComments}
+                  setGraphUser={setGraphUser}
+                  hasApiBets={hasApiBets}
+                />
+              ) : (
+                <TabsPlaceholder />
+              )}
+            </div>
+            <RelatedContracts contracts={relatedMarkets} loadMore={loadMore} />
+            {/* Room for the sticky bet bar, so it covers none of the page. */}
+            <div aria-hidden className="h-(--bet-bar-height,0px) lg:hidden" />
+          </Col>
+        </article>
+      </TakeOtherSideProvider>
 
       <ScrollToTopButton
         className={clsx(
