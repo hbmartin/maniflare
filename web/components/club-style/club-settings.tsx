@@ -2,11 +2,10 @@ import { useRef, useState } from 'react'
 
 import { isBirthday } from 'common/club-badges'
 import type { User } from 'common/user'
-import { refreshClubBadges } from 'web/components/club-style/club-badges'
+import { saveBirthday } from 'web/components/club-style/birthday-saves'
 import { Row } from 'web/components/layout/row'
 import ShortToggle from 'web/components/widgets/short-toggle'
 import { useHasLoaded } from 'web/hooks/use-has-loaded'
-import { api } from 'web/lib/api/api'
 import { playClubSound, setSoundsOn, soundsOn } from 'web/lib/club-sounds'
 
 /** Sounds and buzzes, on or off in this browser. */
@@ -56,7 +55,7 @@ export function BirthdaySetting(props: { user: User }) {
   const [month, setMonth] = useState(saved.slice(0, 2))
   const [day, setDay] = useState(saved.slice(3, 5))
   const [status, setStatus] = useState<BirthdayStatus>()
-  const { change } = useBirthdaySaver(setStatus)
+  const { change } = useBirthdaySaver(props.user.id, setStatus)
   const pick = (nextMonth: string, nextDay: string) => {
     setMonth(nextMonth)
     setDay(nextDay)
@@ -118,15 +117,12 @@ const STATUS_TEXT: Record<BirthdayStatus, string> = {
 }
 
 /**
- * Saves the birthday as a whole: only a full date, or none. One save is sent
- * at a time, each after the one before has finished, so they commit in the
- * order made; a save a newer one replaces before it's sent is dropped. Only
- * the newest change's result shows.
+ * Saves the birthday as a whole: only a full date, or none. The saves go
+ * one at a time, in order, for the Member (birthday-saves), and only the
+ * newest change's result shows.
  */
-function useBirthdaySaver(setStatus: (status: BirthdayStatus | undefined) => void) {
+function useBirthdaySaver(userId: string, setStatus: (status: BirthdayStatus | undefined) => void) {
   const changes = useRef(0)
-  const saves = useRef(0)
-  const queue = useRef<Promise<void>>(Promise.resolve())
   const change = (month: string, day: string) => {
     const thisChange = ++changes.current
     if (month && !day) return setStatus('no-day')
@@ -134,17 +130,8 @@ function useBirthdaySaver(setStatus: (status: BirthdayStatus | undefined) => voi
     const value = month ? `${month}-${day}` : ''
     if (value && !isBirthday(value)) return setStatus('impossible')
     setStatus(undefined)
-    const thisSave = ++saves.current
-    const latest = () => thisSave === saves.current && thisChange === changes.current
-    queue.current = queue.current.then(async () => {
-      if (thisSave !== saves.current) return
-      try {
-        await api('me/update', { birthday: value })
-        if (thisSave === saves.current) refreshClubBadges()
-        if (latest()) setStatus('saved')
-      } catch {
-        if (latest()) setStatus('failed')
-      }
+    saveBirthday(userId, value, (ok) => {
+      if (thisChange === changes.current) setStatus(ok ? 'saved' : 'failed')
     })
   }
   return { change }

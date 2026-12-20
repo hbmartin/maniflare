@@ -9,6 +9,7 @@ import { instanceTimezone } from 'common/instance-timezone'
 import { getQuestWeekStart } from 'common/quest'
 import { startOfDayMs } from 'common/streak-snapshot'
 import type { User } from 'common/user'
+import { calendarDay } from 'common/util/dates'
 import type { Welcome } from 'common/welcome'
 import { monthDay } from 'api/club-badges'
 import { forgetClubStandings } from 'shared/club-standings'
@@ -279,6 +280,8 @@ describe('home', () => {
     await json(await apiCall(dan, 'me/update', { birthday: 'tomorrow' }), 400)
     const badges = await json<ClubBadges>(await apiCall(alice, 'club-badges', {}))
     expect(badges.birthdays).toEqual([{ id: carol.id, username: carol.username }])
+    // The day it counted, for the page to tell when the badges are a day old.
+    expect(badges.day).toBe(calendarDay(Date.now(), instanceTimezone()))
     if (badges.crown) expect(badges.crown.profit).toBeGreaterThan(0)
     if (badges.spoon) expect(badges.spoon.profit).toBeLessThan(0)
     expect(badges.crown?.id).not.toBe(badges.spoon?.id ?? '')

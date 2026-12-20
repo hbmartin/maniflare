@@ -1,6 +1,7 @@
 import type { ClubBadges } from 'common/club-badges'
 import { instanceTimezone } from 'common/instance-timezone'
 import { getQuestWeekStart } from 'common/quest'
+import { calendarDay } from 'common/util/dates'
 import { getWeekHolders } from 'shared/club-standings'
 import { rankedMembersSql } from 'shared/member-money'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
@@ -25,7 +26,7 @@ export const getClubBadges: APIHandler<'club-badges'> = async () => {
       [monthDay(now, zone)]
     ),
   ])
-  return { ...holders, birthdays } satisfies ClubBadges
+  return { ...holders, birthdays, day: calendarDay(now.getTime(), zone) } satisfies ClubBadges
 }
 
 /** MM-DD of `date` in `timeZone`. */
