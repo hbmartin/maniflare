@@ -5,13 +5,13 @@ import { ReactNode, useId, useState } from 'react'
 import { MarketFace, MarketPageDetails } from 'common/api/market-page'
 import { Bet } from 'common/bet'
 import { Contract } from 'common/contract'
+import { calledIt } from 'common/called-it'
 import { ContractMetric } from 'common/contract-metric'
 import { User } from 'common/user'
 import { formatMoney, formatMoneyChange } from 'common/util/format'
 import { Button } from 'web/components/buttons/button'
 import type { RevealResult } from 'web/components/club-style/resolution-reveal'
 import { Col } from 'web/components/layout/col'
-import { WinCelebration } from 'web/components/motion/win-celebration'
 import { Row } from 'web/components/layout/row'
 import { Avatar } from 'web/components/widgets/avatar'
 import { DateTime } from 'web/components/widgets/date-time'
@@ -19,6 +19,13 @@ import { Skeleton } from 'web/components/widgets/skeleton'
 import { UserLink } from 'web/components/widgets/user-link'
 import { firstCallerText, marketOutcome, yourResult } from './market-results'
 import { YourBetsList } from './your-position-card'
+
+// Loaded only on a win; it fills the result's box from behind, so nothing
+// moves when it arrives.
+const WinCelebration = dynamic(
+  () => import('web/components/motion/win-celebration').then((m) => m.WinCelebration),
+  { ssr: false }
+)
 
 // Loaded only for a Member who bet on a resolved market.
 const ResolutionReveal = dynamic(
@@ -56,7 +63,14 @@ export function ResultsCard(props: {
   const [revealed, setRevealed] = useState(false)
   const reveal: RevealResult | undefined =
     result?.kind === 'won'
-      ? { kind: 'won', text: `You called it. +${formatMoney(metric?.profit ?? 0)}` }
+      ? {
+          kind: 'won',
+          // "Called it" is for a win that paid at least double, as on cards.
+          text:
+            metric && calledIt({ value: metric.payout, profit: metric.profit })
+              ? `You called it. +${formatMoney(metric.profit)}`
+              : `You won ${formatMoney(metric?.profit ?? 0)}.`,
+        }
       : result?.kind === 'lost'
         ? { kind: 'lost', text: `Ouch. ${result.profit}. Next one’s yours.` }
         : result?.kind === 'even'

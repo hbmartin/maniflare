@@ -101,6 +101,10 @@ const visitorAddresses = {
   'resolve-deadline': '10.0.21.1',
   // A market's cover, changed from Manage (ui-market.spec.ts).
   'cover-manage': '10.0.22.1',
+  // Review fixes for #217: the reveal (ui-motion.spec.ts) and the ticker (ui-home.spec.ts).
+  'reveal-author': '10.0.23.1',
+  'reveal-bettor': '10.0.23.2',
+  'ticker-member': '10.0.23.3',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {

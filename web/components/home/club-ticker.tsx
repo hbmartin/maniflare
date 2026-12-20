@@ -1,57 +1,35 @@
+import { PauseIcon, PlayIcon } from '@heroicons/react/20/solid'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
-import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 import type { APIResponse } from 'common/api/schema'
 import { contractPath } from 'common/contract'
 import { formatMoney, formatPercent } from 'common/util/format'
 import { MemberAvatar } from 'web/components/markets/member-avatar'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
-import { usePrivateUser } from 'web/hooks/use-user'
+import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { useDisplayUserById } from 'web/hooks/use-users'
 import { api } from 'web/lib/api/api'
-import { latestActivityParams, latestItems, type LatestItem } from './latest-items'
+import { latestItems, resolverOf, resultVerb, type LatestItem } from './latest-items'
 
 // How many of the Club's latest moves the ticker runs through.
 const TICKER_COUNT = 8
 // Who's here is read again this often while the page is shown.
 const PRESENCE_MS = 60_000
-const TOPICS = ['global/new-bet', 'global/new-contract']
 
 /**
  * The Club's latest moves, scrolling by under Home's header like a stock
- * ticker, and who has the site open right now. It starts from the activity
- * the page came with and reads again as bets come in. With reduced motion
- * it holds still.
+ * ticker, and who has the site open right now. Its activity is Home's
+ * (useClubActivity), shared with Latest in the club.
+ *
+ * Pause holds it still, in this browser, until the Member plays it again;
+ * the pointer or focus on it holds it too. Held still, or with reduced
+ * motion, each move shows once and the line scrolls by hand (club.css).
  */
-export function ClubTicker(props: { rendered?: APIResponse<'get-site-activity'> }) {
-  const privateUser = usePrivateUser()
+export function ClubTicker(props: { activity: APIResponse<'get-site-activity'> | undefined }) {
+  const { activity } = props
   const visible = useIsPageVisible()
-  const [activity, setActivity] = useState(props.rendered)
-  const [version, setVersion] = useState(0)
-  const params = JSON.stringify(latestActivityParams(privateUser ?? undefined))
-  useEffect(() => {
-    if (version === 0) return
-    let current = true
-    // A burst of bets reads once.
-    const timer = setTimeout(() => {
-      api('get-site-activity', JSON.parse(params)).then(
-        (data) => {
-          if (current) setActivity(data)
-        },
-        (error) => console.error('Could not refresh the ticker', error)
-      )
-    }, 1500)
-    return () => {
-      current = false
-      clearTimeout(timer)
-    }
-  }, [version, params])
-  useApiSubscription({
-    topics: TOPICS,
-    enabled: visible,
-    onBroadcast: () => setVersion((v) => v + 1),
-  })
+  const [paused, setPaused] = usePersistentLocalState(false, 'club-ticker-paused')
   const here = usePresence(visible)
 
   const items = activity ? latestItems(activity, TICKER_COUNT) : []
@@ -65,7 +43,7 @@ export function ClubTicker(props: { rendered?: APIResponse<'get-site-activity'> 
         <span aria-hidden className="h-2 w-2 rounded-full bg-white" />
         Live
       </span>
-      <div className="club-ticker min-w-0 flex-1 overflow-hidden">
+      <div className="club-ticker min-w-0 flex-1" data-paused={paused || undefined}>
         {/* Twice over, so the line loops without a gap. */}
         <ul
           className="club-ticker-track flex w-max"
@@ -75,6 +53,7 @@ export function ClubTicker(props: { rendered?: APIResponse<'get-site-activity'> 
             <li
               key={item.id + '-' + i}
               aria-hidden={i >= items.length || undefined}
+              data-copy={i >= items.length || undefined}
               className="flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-sm sm:h-8"
             >
               <TickerItem item={item} focusable={i < items.length} />
@@ -85,6 +64,21 @@ export function ClubTicker(props: { rendered?: APIResponse<'get-site-activity'> 
           ))}
         </ul>
       </div>
+      <button
+        type="button"
+        aria-label="Pause the ticker"
+        aria-pressed={paused}
+        title={paused ? 'Play the ticker' : 'Pause the ticker'}
+        onClick={() => setPaused(!paused)}
+        // With reduced motion it never moves, so there's nothing to pause.
+        className="border-ink-200 text-ink-700 hover:text-primary-700 flex w-9 shrink-0 items-center justify-center self-stretch border-l-2 motion-reduce:hidden"
+      >
+        {paused ? (
+          <PlayIcon aria-hidden className="h-4 w-4" />
+        ) : (
+          <PauseIcon aria-hidden className="h-4 w-4" />
+        )}
+      </button>
       {here.length > 1 && <HereNow ids={here} />}
     </section>
   )
@@ -93,10 +87,12 @@ export function ClubTicker(props: { rendered?: APIResponse<'get-site-activity'> 
 function TickerItem(props: { item: LatestItem; focusable: boolean }) {
   const { item, focusable } = props
   const { contract } = item
-  const better = useDisplayUserById(item.kind === 'bet' ? item.bet.userId : undefined)
+  // A result names whoever resolved the market: the creator, or a Mod.
+  const resolverId = resolverOf(item)
+  const other = useDisplayUserById(item.kind === 'bet' ? item.bet.userId : resolverId)
   const name =
-    item.kind === 'bet'
-      ? (better?.name ?? '')
+    item.kind === 'bet' || resolverId
+      ? (other?.name ?? '')
       : item.kind === 'comment'
         ? item.comment.userName
         : contract.creatorName
@@ -109,7 +105,7 @@ function TickerItem(props: { item: LatestItem; focusable: boolean }) {
         ? 'said something on'
         : item.kind === 'market'
           ? 'asked'
-          : `settled ${item.outcome || ''} on`
+          : resultVerb(contract)
   const move =
     item.kind === 'bet' && contract.outcomeType === 'BINARY'
       ? item.bet.probAfter - item.bet.probBefore
@@ -126,6 +122,9 @@ function TickerItem(props: { item: LatestItem; focusable: boolean }) {
       >
         {contract.question}
       </Link>
+      {item.kind === 'result' && item.outcome && (
+        <span className="text-ink-1000 font-bold">{item.outcome}</span>
+      )}
       {item.kind === 'bet' && contract.outcomeType === 'BINARY' && (
         <span
           className={

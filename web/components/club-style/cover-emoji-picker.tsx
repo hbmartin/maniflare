@@ -1,4 +1,5 @@
 import clsx from 'clsx'
+import { useId } from 'react'
 
 import { COVER_EMOJI_CHOICES } from 'common/util/cover-emoji-choices'
 import { coverEmojiFor } from 'common/util/cover-emoji'
@@ -16,6 +17,7 @@ export function CoverEmojiPicker(props: {
   const { question, value, onChange } = props
   const guess = coverEmojiFor({ question })
   const shown = value ?? guess
+  const name = useId()
   return (
     <fieldset>
       <legend className="text-ink-1000 text-lg font-semibold">Cover</legend>
@@ -29,26 +31,32 @@ export function CoverEmojiPicker(props: {
         >
           {shown}
         </span>
+        {/* Native radios: one Tab stop, and the arrow keys move the pick. */}
         <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Cover emoji">
           {COVER_EMOJI_CHOICES.map((emoji) => {
             const picked = value === emoji || (value === undefined && emoji === guess)
             return (
-              <button
+              <label
                 key={emoji}
-                type="button"
-                role="radio"
-                aria-checked={picked}
-                aria-label={emoji}
-                onClick={() => onChange(emoji === guess ? undefined : emoji)}
                 className={clsx(
-                  'grid h-10 w-10 place-items-center rounded-lg border-2 text-xl',
+                  'has-focus-visible:ring-primary-500 relative grid h-10 w-10 place-items-center rounded-lg border-2 text-xl has-focus-visible:ring-2',
                   picked
                     ? 'border-primary-700 bg-primary-100'
                     : 'hover:bg-ink-100 border-transparent'
                 )}
               >
-                {emoji}
-              </button>
+                <input
+                  type="radio"
+                  name={name}
+                  value={emoji}
+                  checked={picked}
+                  aria-label={emoji}
+                  onChange={() => onChange(emoji === guess ? undefined : emoji)}
+                  // Over the whole choice, unseen, so a tap lands on it.
+                  className="absolute inset-0 m-0 cursor-pointer appearance-none opacity-0"
+                />
+                <span aria-hidden>{emoji}</span>
+              </label>
             )
           })}
         </div>

@@ -1,11 +1,13 @@
 import clsx from 'clsx'
 import Link from 'next/link'
-import { type CSSProperties, memo, type ReactNode } from 'react'
+import { type CSSProperties, memo, type ReactNode, useEffect, useRef, useState } from 'react'
 
 import type { Answer } from 'common/answer'
 import type { MarketRowDetails, RowFace } from 'common/api/market-row'
 import { cardMarket, type CardChoice, type CardMarket } from 'common/api/market-card'
+import { calledIt } from 'common/called-it'
 import { type Contract, contractPath } from 'common/contract'
+import { isUploadedImagePath } from 'common/market-banner'
 import { formatMoneyChange, formatPercent } from 'common/util/format'
 import { DAY_MS } from 'common/util/time'
 import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
@@ -110,8 +112,9 @@ export const MarketCard = memo(function MarketCard(props: {
       data-variant={variant}
       className={clsx(
         // A sticker: it lifts under the pointer and sinks into its shadow
-        // when pressed (club-motion.css).
-        'sticker sticker-press group relative flex min-h-[100px] items-center gap-3 px-3.5 py-3.5 sm:gap-5 sm:px-5 sm:py-4',
+        // when pressed (club-motion.css). Tight on a phone, so four cards
+        // fit on its first screen.
+        'sticker sticker-press group relative flex min-h-[100px] items-center gap-2.5 px-3.5 py-3 sm:gap-5 sm:px-5 sm:py-4',
         selected && 'bg-primary-100!'
       )}
     >
@@ -149,7 +152,7 @@ export const MarketCard = memo(function MarketCard(props: {
           </Link>
         )}
         {choices && <Choices choices={choices.choices} more={choices.more} />}
-        <div className="text-ink-600 mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-5">
+        <div className="text-ink-600 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-5 sm:mt-2.5">
           {!hideCreator && (
             <span className="inline-flex min-w-0 max-w-[40%] items-center gap-1.5">
               <MemberAvatar
@@ -318,7 +321,7 @@ function Faces({ faces }: { faces: RowFace[] }) {
 function Choices({ choices, more = 0 }: { choices: CardChoice[]; more?: number }) {
   const lead = Math.max(...choices.map((c) => c.chance))
   return (
-    <div className="mt-2.5 flex flex-col gap-1.5 text-[15px] leading-5">
+    <div className="mt-2 flex flex-col gap-1 text-[15px] leading-5 sm:mt-2.5 sm:gap-1.5">
       {choices.map(({ id, text, chance, index, isOther }) => (
         <div
           key={id}
@@ -409,18 +412,38 @@ function Stamp({ text, side }: { text: string; side?: 'YES' | 'NO' }) {
 }
 
 /**
- * The market's cover: its photo if it has one, else its emoji, the
- * creator's pick or a guess from the question.
+ * The market's cover: its photo if a Member uploaded one here, else its
+ * emoji, the creator's pick or a guess from the question. The photo loads
+ * as the card nears the screen, and the emoji stands in if it fails.
  */
 function Cover({ market }: { market: CardMarket }) {
+  const [failed, setFailed] = useState<string>()
+  const image = useRef<HTMLImageElement>(null)
+  const photo =
+    isUploadedImagePath(market.coverImageUrl) && market.coverImageUrl !== failed
+      ? market.coverImageUrl
+      : undefined
+  // A photo that failed before the page's script ran fired no error event.
+  useEffect(() => {
+    const img = image.current
+    if (photo && img?.complete && img.naturalWidth === 0) setFailed(photo)
+  }, [photo])
   return (
     <span
       aria-hidden
-      className="bg-highlight-100 dark:bg-highlight-900/40 border-ink-1000 dark:border-ink-300 relative grid h-11 w-11 shrink-0 place-items-center self-start overflow-hidden rounded-xl border-2 text-2xl sm:h-14 sm:w-14 sm:text-[30px]"
+      className="bg-highlight-100 dark:bg-highlight-900/40 border-ink-1000 dark:border-ink-300 relative grid h-10 w-10 shrink-0 place-items-center self-start overflow-hidden rounded-xl border-2 text-[22px] sm:h-14 sm:w-14 sm:text-[30px]"
     >
-      {market.coverImageUrl ? (
+      {photo ? (
         // eslint-disable-next-line @next/next/no-img-element -- a small, uploaded cover
-        <img alt="" src={market.coverImageUrl} className="h-full w-full object-cover" />
+        <img
+          ref={image}
+          alt=""
+          src={photo}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(photo)}
+          className="h-full w-full object-cover"
+        />
       ) : (
         (market.coverEmoji ?? '🎲')
       )}
@@ -428,12 +451,8 @@ function Cover({ market }: { market: CardMarket }) {
   )
 }
 
-/** A win that paid back at least double: the Member called it. */
-export const calledIt = (position: { value: number; profit: number }) =>
-  position.profit > 0 && position.profit >= position.value - position.profit
-
 /** A move this many points in a day earns a card its Big swing tag. */
-export const BIG_SWING_POINTS = 10
+const BIG_SWING_POINTS = 10
 
 /** The outcome, or what kind of market it is. Yes and No in their colours, at equal weight. */
 function Label({ text, side }: { text: string; side?: 'YES' | 'NO' }) {

@@ -1,50 +1,22 @@
 import Link from 'next/link'
-import { useEffect } from 'react'
 
-import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import type { APIResponse } from 'common/api/schema'
 import { contractPath } from 'common/contract'
 import { formatMoney } from 'common/util/format'
 import { SectionHeading } from 'web/components/layout/section-heading'
 import { MemberAvatar } from 'web/components/markets/member-avatar'
 import { TimeText } from 'web/components/widgets/date-text'
-import { usePageShownCount } from 'web/hooks/use-page-visible'
-import { usePrivateUser } from 'web/hooks/use-user'
 import { useDisplayUserById } from 'web/hooks/use-users'
-import { api } from 'web/lib/api/api'
-import { LATEST_COUNT, latestActivityParams, latestItems, type LatestItem } from './latest-items'
+import { LATEST_COUNT, latestItems, resultVerb, resolverOf, type LatestItem } from './latest-items'
 import { LatestSkeleton } from './latest-skeleton'
 
 /**
  * Latest in the club, after Home's fifth market: the three newest Activity
- * items, and a link to the rest at /club. Hidden when the Club has none. The
- * page renders with them; they're read again once the Member's blocks have
- * loaded, and when the page is shown again.
+ * items, and a link to the rest at /club. Hidden when the Club has none. Its
+ * activity is Home's (useClubActivity), shared with the ticker.
  */
-export function LatestInClub(props: { rendered?: APIResponse<'get-site-activity'> }) {
-  const privateUser = usePrivateUser()
-  const shown = usePageShownCount()
-  const [activity, setActivity] = usePersistentInMemoryState<
-    APIResponse<'get-site-activity'> | undefined
-  >(props.rendered, 'home-club-latest')
-  const params = JSON.stringify(latestActivityParams(privateUser ?? undefined))
-  // The server left out what the Member blocked: until the browser knows
-  // their blocks too, what it rendered stands.
-  const waitForBlocks = privateUser === undefined && activity !== undefined
-  useEffect(() => {
-    if (waitForBlocks) return
-    let current = true
-    api('get-site-activity', JSON.parse(params)).then(
-      (data) => {
-        if (current) setActivity(data)
-      },
-      (error) => console.error('Could not load the club’s latest', error)
-    )
-    return () => {
-      current = false
-    }
-  }, [params, waitForBlocks, shown, setActivity])
-
+export function LatestInClub(props: { activity: APIResponse<'get-site-activity'> | undefined }) {
+  const { activity } = props
   if (!activity) return <LatestSkeleton />
   const items = latestItems(activity, LATEST_COUNT)
   if (!items.length) return null
@@ -81,11 +53,7 @@ export function LatestInClub(props: { rendered?: APIResponse<'get-site-activity'
 
 function Item({ item }: { item: LatestItem }) {
   const { contract } = item
-  // A result names whoever resolved the market: the creator, or a Mod.
-  const resolverId =
-    item.kind === 'result' && contract.resolverId && contract.resolverId !== contract.creatorId
-      ? contract.resolverId
-      : undefined
+  const resolverId = resolverOf(item)
   const other = useDisplayUserById(item.kind === 'bet' ? item.bet.userId : resolverId)
   const who =
     item.kind === 'bet'
@@ -101,9 +69,7 @@ function Item({ item }: { item: LatestItem }) {
       : item.kind === 'market'
         ? 'created'
         : item.kind === 'result'
-          ? contract.resolution === 'CANCEL'
-            ? 'cancelled'
-            : 'resolved'
+          ? resultVerb(contract)
           : betWords(item.bet.amount, contract.outcomeType === 'BINARY' ? item.bet.outcome : '')
   return (
     <>

@@ -66,6 +66,8 @@ export const PING = 'ping'
 export const PONG = 'pong'
 /** A socket that has sent nothing, not even a ping, for this long is closed. */
 export const STALE_MS = 60_000
+/** Who's online is worked out again after this long. */
+export const ONLINE_MS = 30_000
 const MAX_TOPIC_LENGTH = 200
 
 /**
@@ -102,6 +104,9 @@ const ack = (txid: number | undefined, error?: string): ServerMessage<'ack'> =>
     : { type: 'ack', txid, success: false, error }
 
 export class RealtimeHub {
+  // Who's online, as last worked out (onlineMembers).
+  private online: { at: number; ids: string[] } | undefined
+
   constructor(private readonly state: HubState) {
     state.sql.exec(
       `create table if not exists subscriptions (
@@ -268,11 +273,20 @@ export class RealtimeHub {
     })
     this.forget(sockets.map((ws) => attachmentOf(ws).sid))
     for (const ws of sockets) closeQuietly(ws, CLOSE_DEACTIVATED, 'Deactivated')
+    // A Deactivated Member leaves who's online at once.
+    if (sockets.length) this.online = undefined
   }
 
-  /** The Members with a socket open: who has the site open right now. */
-  onlineMembers() {
-    return uniq(this.state.getWebSockets().map((ws) => attachmentOf(ws).uid))
+  /**
+   * The Members with a socket open: who has the site open right now. Each
+   * open Home asks every minute, and the answer reads every socket's
+   * attachment, so it's kept for ONLINE_MS while this object is awake.
+   */
+  onlineMembers(now = Date.now()) {
+    if (this.online && now - this.online.at < ONLINE_MS) return this.online.ids
+    const ids = uniq(this.state.getWebSockets().map((ws) => attachmentOf(ws).uid))
+    this.online = { at: now, ids }
+    return ids
   }
 
   /**

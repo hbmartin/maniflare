@@ -20,8 +20,10 @@ import {
 import { getQuestWeekStart } from 'common/quest'
 import { startOfDayMs } from 'common/streak-snapshot'
 import { type BanType, getBanTypesForAction } from 'common/ban-utils'
+import { addCalendarDays, calendarDay, startOfDay } from 'common/util/dates'
 import { DAY_MS } from 'common/util/time'
-import { getMembersMoney, getRankedMembersMoney } from 'shared/member-money'
+import { getNetWorthStandings } from 'shared/club-standings'
+import { getMembersMoney } from 'shared/member-money'
 import { NOW_MS } from 'shared/db/sql'
 import { WAITING_HOLDER_CONDITION } from 'shared/supabase/contracts'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
@@ -125,14 +127,11 @@ export const getHomeSummary: APIHandler<'home-summary'> = async ({ timeZone }, a
     limit 1`
   const exists = (sql: string) => `select exists (${sql}) as done`
   // Your line's sparkline: Net worth as each of the last days ended.
-  const ends = Array.from(
-    { length: HISTORY_DAYS },
-    (_, i) => dayStart - (HISTORY_DAYS - 1 - i) * DAY_MS
-  )
+  const ends = historyEnds(now.getTime(), zone)
   const pg = createSupabaseDirectClient()
-  const [money, ranked, results] = await Promise.all([
+  const [money, standings, results] = await Promise.all([
     getMembersMoney(pg, [auth.uid]),
-    getRankedMembersMoney(pg),
+    getNetWorthStandings(pg),
     pg.multi(
       [
         profitAt('$2'),
@@ -167,11 +166,8 @@ export const getHomeSummary: APIHandler<'home-summary'> = async ({ timeZone }, a
     rest[7] as { ts: number; net_worth: number }[],
     netWorth
   )
-  // Ranked by Net worth, as the Leaderboard's money is read.
-  const standings = Object.entries(ranked).sort(
-    ([a, x], [b, y]) => y.netWorth - x.netWorth || a.localeCompare(b)
-  )
-  const place = standings.findIndex(([id]) => id === auth.uid)
+  // The Member's place by Net worth, as of the last minute (shared/club-standings).
+  const place = standings.places[auth.uid]
   // A step the Member is banned from isn't offered.
   const unlessBanned = (action: string, done: boolean | null) =>
     getBanTypesForAction(action).some((type) => bans.has(type)) ? null : done
@@ -192,9 +188,21 @@ export const getHomeSummary: APIHandler<'home-summary'> = async ({ timeZone }, a
       create: unlessBanned('createMarket', create),
       invite: unlessBanned('invite', inviteModeFor(auth.role, policy) === null ? null : invite),
     },
-    ...(place >= 0 && { rank: place + 1, members: standings.length }),
+    ...(place !== undefined && { rank: place, members: standings.members }),
     history,
   } satisfies HomeSummary
+}
+
+/**
+ * When each of the last HISTORY_DAYS days ended in `timeZone`, oldest first:
+ * the start of the day after it, the last being the start of today. A day
+ * a clock change makes 23 or 25 hours long ends at its own midnight.
+ */
+export function historyEnds(now: number, timeZone: string) {
+  const today = calendarDay(now, timeZone)
+  return Array.from({ length: HISTORY_DAYS }, (_, i) =>
+    startOfDay(addCalendarDays(today, i - (HISTORY_DAYS - 1))!, timeZone)!
+  )
 }
 
 /**

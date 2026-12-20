@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { isBirthday } from 'common/club-badges'
 import type { User } from 'common/user'
+import { refreshClubBadges } from 'web/components/club-style/club-badges'
 import { Row } from 'web/components/layout/row'
 import ShortToggle from 'web/components/widgets/short-toggle'
 import { useHasLoaded } from 'web/hooks/use-has-loaded'
@@ -54,15 +55,12 @@ export function BirthdaySetting(props: { user: User }) {
   const saved = props.user.birthday && isBirthday(props.user.birthday) ? props.user.birthday : ''
   const [month, setMonth] = useState(saved.slice(0, 2))
   const [day, setDay] = useState(saved.slice(3, 5))
-  const [status, setStatus] = useState<'saved' | 'failed'>()
-  const save = (nextMonth: string, nextDay: string) => {
-    const value = nextMonth && nextDay ? `${nextMonth}-${nextDay}` : ''
-    if (value && !isBirthday(value)) return
-    setStatus(undefined)
-    api('me/update', { birthday: value }).then(
-      () => setStatus('saved'),
-      () => setStatus('failed')
-    )
+  const [status, setStatus] = useState<BirthdayStatus>()
+  const { change } = useBirthdaySaver(setStatus)
+  const pick = (nextMonth: string, nextDay: string) => {
+    setMonth(nextMonth)
+    setDay(nextDay)
+    change(nextMonth, nextDay)
   }
   const select =
     'border-ink-300 bg-canvas-0 min-h-11 rounded-lg border px-3 focus:border-primary-500'
@@ -79,10 +77,7 @@ export function BirthdaySetting(props: { user: User }) {
           aria-label="Birthday month"
           className={select}
           value={month}
-          onChange={(e) => {
-            setMonth(e.target.value)
-            save(e.target.value, day)
-          }}
+          onChange={(e) => pick(e.target.value, day)}
         >
           <option value="">Month</option>
           {MONTHS.map((name, i) => (
@@ -95,10 +90,7 @@ export function BirthdaySetting(props: { user: User }) {
           aria-label="Birthday day"
           className={select}
           value={day}
-          onChange={(e) => {
-            setDay(e.target.value)
-            save(month, e.target.value)
-          }}
+          onChange={(e) => pick(month, e.target.value)}
         >
           <option value="">Day</option>
           {Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0')).map((d) => (
@@ -108,9 +100,52 @@ export function BirthdaySetting(props: { user: User }) {
           ))}
         </select>
         <span role="status" className="text-ink-600 text-sm">
-          {status === 'saved' ? 'Saved' : status === 'failed' ? 'Couldn’t save. Try again.' : ''}
+          {status ? STATUS_TEXT[status] : ''}
         </span>
       </Row>
     </fieldset>
   )
+}
+
+type BirthdayStatus = 'saved' | 'failed' | 'no-day' | 'no-month' | 'impossible'
+
+const STATUS_TEXT: Record<BirthdayStatus, string> = {
+  saved: 'Saved',
+  failed: 'Couldn’t save. Try again.',
+  'no-day': 'Pick a day too.',
+  'no-month': 'Pick a month too.',
+  impossible: 'That month doesn’t have that day.',
+}
+
+/**
+ * Saves the birthday as a whole: only a full date, or none. One save is sent
+ * at a time, each after the one before has finished, so they commit in the
+ * order made; a save a newer one replaces before it's sent is dropped. Only
+ * the newest change's result shows.
+ */
+function useBirthdaySaver(setStatus: (status: BirthdayStatus | undefined) => void) {
+  const changes = useRef(0)
+  const saves = useRef(0)
+  const queue = useRef<Promise<void>>(Promise.resolve())
+  const change = (month: string, day: string) => {
+    const thisChange = ++changes.current
+    if (month && !day) return setStatus('no-day')
+    if (day && !month) return setStatus('no-month')
+    const value = month ? `${month}-${day}` : ''
+    if (value && !isBirthday(value)) return setStatus('impossible')
+    setStatus(undefined)
+    const thisSave = ++saves.current
+    const latest = () => thisSave === saves.current && thisChange === changes.current
+    queue.current = queue.current.then(async () => {
+      if (thisSave !== saves.current) return
+      try {
+        await api('me/update', { birthday: value })
+        if (thisSave === saves.current) refreshClubBadges()
+        if (latest()) setStatus('saved')
+      } catch {
+        if (latest()) setStatus('failed')
+      }
+    })
+  }
+  return { change }
 }

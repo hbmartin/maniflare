@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest'
+
+import type { BetReactionType } from 'common/reaction'
+import { createBetReactionStore, STALE_MS } from './bet-reaction-store'
+
+type Row = { content_id: string; user_id: string; reaction_type: string }
+
+// A store over requests the test answers by hand, in any order.
+function harness() {
+  const reads: { ids: string[]; resolve: (rows: Row[]) => void; reject: () => void }[] = []
+  const writes: {
+    args: [string, BetReactionType, boolean]
+    resolve: () => void
+    reject: () => void
+  }[] = []
+  let time = 1_000_000
+  let flush: (() => void) | undefined
+  const store = createBetReactionStore({
+    read: (ids) =>
+      new Promise((resolve, reject) => reads.push({ ids, resolve, reject: () => reject() })),
+    write: (...args) =>
+      new Promise<void>((resolve, reject) =>
+        writes.push({ args, resolve: () => resolve(), reject: () => reject() })
+      ),
+    now: () => time,
+    batch: (run) => {
+      flush = run
+    },
+  })
+  return {
+    store,
+    reads,
+    writes,
+    advance: (ms: number) => (time += ms),
+    /** Sends the batched read. */
+    flush: () => {
+      flush?.()
+      flush = undefined
+    },
+  }
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+const row = (bet: string, user: string, type: string): Row => ({
+  content_id: bet,
+  user_id: user,
+  reaction_type: type,
+})
+
+describe('reactions on bets', () => {
+  it('keep a tap a late first read didn’t know about', async () => {
+    const { store, reads, writes, flush } = harness()
+    store.request('b1', 'me')
+    flush()
+    store.toggle('b1', 'fire')
+    expect(store.tally('b1')).toEqual({ counts: { fire: 1 }, mine: 'fire' })
+    writes[0].resolve()
+    await settle()
+    // The first read, begun before the write, lands after it: dropped.
+    reads[0].resolve([row('b1', 'ann', 'clown')])
+    await settle()
+    expect(store.tally('b1')?.mine).toBe('fire')
+    // The read after the write settled is the one that counts.
+    flush()
+    expect(reads[1].ids).toEqual(['b1'])
+    reads[1].resolve([row('b1', 'ann', 'clown'), row('b1', 'me', 'fire')])
+    await settle()
+    expect(store.tally('b1')).toEqual({ counts: { clown: 1, fire: 1 }, mine: 'fire' })
+  })
+
+  it('send one write at a time, and an earlier failure can’t undo a later choice', async () => {
+    const { store, reads, writes, flush } = harness()
+    store.request('b1', 'me')
+    flush()
+    reads[0].resolve([])
+    await settle()
+    store.toggle('b1', 'fire')
+    store.toggle('b1', 'brain')
+    // The brain waits for the fire's write.
+    expect(writes.map((w) => w.args)).toEqual([['b1', 'fire', false]])
+    expect(store.tally('b1')?.mine).toBe('brain')
+    writes[0].reject()
+    await settle()
+    expect(store.tally('b1')?.mine).toBe('brain')
+    expect(writes[1].args).toEqual(['b1', 'brain', false])
+    writes[1].resolve()
+    await settle()
+    expect(store.tally('b1')).toEqual({ counts: { brain: 1 }, mine: 'brain' })
+  })
+
+  it('go back to the server’s after a failed write, and clear with a remove', async () => {
+    const { store, reads, writes, flush } = harness()
+    store.request('b1', 'me')
+    flush()
+    reads[0].resolve([row('b1', 'me', 'salute')])
+    await settle()
+    store.toggle('b1', 'fire')
+    writes[0].reject()
+    await settle()
+    expect(store.tally('b1')?.mine).toBe('salute')
+    store.toggle('b1', 'salute')
+    expect(writes[1].args).toEqual(['b1', 'salute', true])
+    expect(store.tally('b1')).toEqual({ counts: { salute: 0 }, mine: undefined })
+  })
+
+  it('are read again once stale, not before', async () => {
+    const { store, reads, flush, advance } = harness()
+    store.request('b1', 'me')
+    flush()
+    reads[0].resolve([])
+    await settle()
+    advance(STALE_MS - 1)
+    store.request('b1', 'me')
+    flush()
+    expect(reads).toHaveLength(1)
+    advance(1)
+    store.request('b1', 'me')
+    flush()
+    expect(reads).toHaveLength(2)
+    reads[1].resolve([row('b1', 'bo', 'fire')])
+    await settle()
+    expect(store.tally('b1')).toEqual({ counts: { fire: 1 } })
+  })
+})

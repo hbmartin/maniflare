@@ -13,7 +13,7 @@ export function useClubClock() {
   return clubClock(renderedAt, timeZone)
 }
 
-export function clubClock(time: number, timeZone: string) {
+function clubClock(time: number, timeZone: string) {
   const parts = dateTimeFormat('en-US', {
     timeZone,
     hour: 'numeric',

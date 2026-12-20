@@ -29,13 +29,9 @@ export const COVER_EMOJI_CHOICES = [
   '📈',
 ] as const
 
-const MAX_COVER_EMOJI_LENGTH = 16
+const CHOICES = new Set<string>(COVER_EMOJI_CHOICES)
 
-/** A pick is one or two emoji, nothing else. */
+/** A pick is one of the choices: what the Create form and the Manage menu offer. */
 export function isCoverEmoji(value: string) {
-  return (
-    value.length > 0 &&
-    value.length <= MAX_COVER_EMOJI_LENGTH &&
-    /^(?:\p{Extended_Pictographic}|\p{Emoji_Component}|\u200d|\ufe0f)+$/u.test(value)
-  )
+  return CHOICES.has(value)
 }

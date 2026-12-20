@@ -125,6 +125,9 @@ export class Realtime extends DurableObject<Env> {
     this.hub.disconnectUser(uid, authGeneration)
   }
 
+  // Called over RPC through RealtimeStub (backend/api/src/club-presence.ts),
+  // which the checker can't follow to this class.
+  // fallow-ignore-next-line unused-class-member
   onlineMembers() {
     return this.hub.onlineMembers()
   }

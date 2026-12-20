@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { badgesFor, isBirthday, type ClubBadges } from './club-badges'
+import { badgesFor, isBirthday, weekHolders, type ClubBadges } from './club-badges'
 
 const badges: ClubBadges = {
   crown: { id: 'u1', username: 'Mary', profit: 120 },
@@ -30,5 +30,32 @@ describe('a birthday', () => {
     expect(isBirthday('13-01')).toBe(false)
     expect(isBirthday('1-9')).toBe(false)
     expect(isBirthday('')).toBe(false)
+  })
+})
+
+describe('the week’s crown and spoon', () => {
+  const entry = (userId: string, score: number | null) => ({ userId, username: userId, score })
+
+  it('go to the top and bottom of the week’s ranking, unrounded', () => {
+    expect(weekHolders([entry('a', 10.4), entry('b', 9.6), entry('c', -3.2)])).toEqual({
+      crown: { id: 'a', username: 'a', profit: 10.4 },
+      spoon: { id: 'c', username: 'c', profit: -3.2 },
+    })
+  })
+
+  it('give a lone loser the spoon, and no one the crown', () => {
+    expect(weekHolders([entry('a', -5)])).toEqual({
+      crown: undefined,
+      spoon: { id: 'a', username: 'a', profit: -5 },
+    })
+  })
+
+  it('skip Members with no figure from the week’s start', () => {
+    // Unranked Members come last in the Leaderboard, with no score.
+    expect(weekHolders([entry('a', 4), entry('b', 0), entry('old-hand', null)])).toEqual({
+      crown: { id: 'a', username: 'a', profit: 4 },
+      spoon: undefined,
+    })
+    expect(weekHolders([])).toEqual({ crown: undefined, spoon: undefined })
   })
 })

@@ -29,6 +29,29 @@ export function badgesFor(badges: ClubBadges | undefined, idOrUsername: string |
   return worn
 }
 
+/**
+ * The week's crown and spoon from the Club's ranking over the week, best
+ * first: the crown for the top profit, when above zero, the spoon for the
+ * lowest, when below. A Member without a score (no history from the week's
+ * start) wears neither. Profits are as made, unrounded.
+ */
+export function weekHolders(
+  entries: { userId: string; username: string; score: number | null }[]
+): Pick<ClubBadges, 'crown' | 'spoon'> {
+  const ranked = entries.flatMap((e) => (e.score === null ? [] : [{ ...e, score: e.score }]))
+  const top = ranked[0]
+  const bottom = ranked[ranked.length - 1]
+  const holder = (e: { userId: string; username: string; score: number }) => ({
+    id: e.userId,
+    username: e.username,
+    profit: e.score,
+  })
+  return {
+    crown: top && top.score > 0 ? holder(top) : undefined,
+    spoon: bottom && bottom.score < 0 ? holder(bottom) : undefined,
+  }
+}
+
 /** A birthday as stored: MM-DD, a real day of the year. */
 export function isBirthday(value: string) {
   const match = /^(\d{2})-(\d{2})$/.exec(value)

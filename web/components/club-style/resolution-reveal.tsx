@@ -1,8 +1,8 @@
 import clsx from 'clsx'
-import { useEffect, useId, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useRef, useState } from 'react'
 
 import { useEvent } from 'client-common/hooks/use-event'
+import { Modal } from 'web/components/layout/modal'
 import { playClubSound } from 'web/lib/club-sounds'
 import { safeLocalStorage } from 'web/lib/util/local'
 
@@ -18,9 +18,14 @@ export type RevealResult =
  * A resolved market's outcome, revealed: the first time a Member who bet
  * opens it, a card shakes through a drumroll, then the outcome is stamped
  * on it with their result, confetti behind a win (ResultsCard plays it once
- * `onRevealed` fires) and a little rain over a loss. Tapping anywhere, or
- * Escape, closes it. With reduced motion, or seen before in this browser, it
- * doesn't show and `onRevealed` fires at once.
+ * `onRevealed` fires) and a little rain over a loss. It's a modal dialog:
+ * the page waits behind it, and Escape, the button or a tap outside closes
+ * it. The outcome is announced as it lands.
+ *
+ * It waits until the page is seen, as WinCelebration does: a market opened
+ * in a background tab keeps its reveal, and a drumroll the tab hides from
+ * starts again when it's shown. With reduced motion, or seen before in this
+ * browser, it doesn't show and `onRevealed` fires at once.
  */
 export function ResolutionReveal(props: {
   marketId: string
@@ -32,9 +37,9 @@ export function ResolutionReveal(props: {
 }) {
   const { marketId, userId, question, outcome, result, onRevealed } = props
   const [stage, setStage] = useState<'hidden' | 'drumroll' | 'revealed'>('hidden')
-  const titleId = useId()
-  const close = useRef<HTMLButtonElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // Set once the outcome lands or the Member closes it.
+  const done = useRef(false)
   // Read when the reveal lands, so a newer result or callback is the one used.
   const latest = useRef({ onRevealed, kind: result.kind })
   useEffect(() => {
@@ -43,9 +48,11 @@ export function ResolutionReveal(props: {
   const key = `revealed-${userId}-${marketId}`
 
   // Seen once the outcome lands or the Member closes it, never before: a
-  // drumroll cut short (a reload, React's double run in development) plays
-  // again next time.
+  // drumroll cut short (a reload, a hidden tab, React's double run in
+  // development) plays again.
   const finish = useEvent(() => {
+    if (done.current) return
+    done.current = true
     clearTimeout(timer.current)
     safeLocalStorage?.setItem(key, '1')
     latest.current.onRevealed()
@@ -63,93 +70,97 @@ export function ResolutionReveal(props: {
       latest.current.onRevealed()
       return
     }
-    setStage('drumroll')
-    playClubSound('drumroll')
-    timer.current = setTimeout(() => {
-      finish()
-      setStage('revealed')
-      playClubSound(latest.current.kind === 'lost' ? 'lose' : 'win')
-    }, DRUMROLL_MS)
-    return () => clearTimeout(timer.current)
+    done.current = false
+    const start = () => {
+      if (document.hidden || done.current) return
+      clearTimeout(timer.current)
+      setStage('drumroll')
+      playClubSound('drumroll')
+      timer.current = setTimeout(() => {
+        finish()
+        setStage('revealed')
+        // A break-even result gets the drumroll alone.
+        const { kind } = latest.current
+        if (kind !== 'other') playClubSound(kind === 'won' ? 'win' : 'lose')
+      }, DRUMROLL_MS)
+    }
+    const onVisibility = () => {
+      if (document.hidden) clearTimeout(timer.current)
+      else start()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    start()
+    return () => {
+      clearTimeout(timer.current)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [key, finish])
 
-  const open = stage !== 'hidden'
-  useEffect(() => {
-    if (!open) return
-    close.current?.focus()
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') dismiss()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [open, dismiss])
-
-  if (!open) return null
-  // At the page's top, over its navigation too.
-  return createPortal(
-    // The whole backdrop closes it; the button is for keyboards and readers.
-    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Escape and the button close it too
-    <div
-      className="bg-ink-1000/55 fixed inset-0 z-[70] grid place-items-center p-6 backdrop-blur-[2px]"
-      onClick={dismiss}
+  return (
+    <Modal
+      open={stage !== 'hidden'}
+      setOpen={(open) => {
+        if (!open) dismiss()
+      }}
+      size="sm"
+      // Centred on a phone too, not a sheet at the bottom.
+      className="self-center! px-6"
+      ariaLabel={`Result: ${question}`}
+      hideCloseButton
     >
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
         className={clsx(
-          'sticker relative flex w-full max-w-sm flex-col items-center gap-4 px-6 py-7 text-center',
+          'sticker relative flex w-full flex-col items-center gap-4 px-6 py-7 text-center',
           stage === 'drumroll' && 'club-drumroll'
         )}
       >
-        <p id={titleId} className="text-ink-700 line-clamp-2 text-sm font-semibold">
-          {question}
-        </p>
-        {stage === 'drumroll' ? (
-          <>
-            <span aria-hidden className="text-6xl">
-              ✉️
-            </span>
-            <p className="font-display text-2xl font-extrabold tracking-tight">
-              And the answer is…
-            </p>
-          </>
-        ) : (
-          <>
-            <span
-              className="club-stamp club-slam text-5xl"
-              data-side={outcome.side}
-              style={outcome.side ? undefined : { color: 'rgb(var(--color-primary-700))' }}
-            >
-              {outcome.text}
-            </span>
-            {result.kind === 'lost' && <RainCloud />}
-            <p
-              className={clsx(
-                'club-rise font-display text-xl font-extrabold tracking-tight',
-                result.kind === 'won' ? 'text-teal-700' : 'text-ink-1000'
-              )}
-            >
-              {result.text}
-            </p>
-          </>
-        )}
+        <p className="text-ink-700 line-clamp-2 text-sm font-semibold">{question}</p>
+        {/* Announced as it changes, so a screen reader hears the outcome land. */}
+        <div role="status" className="flex flex-col items-center gap-4">
+          {stage === 'revealed' ? (
+            <>
+              <span
+                className="club-stamp club-slam text-5xl"
+                data-side={outcome.side}
+                style={outcome.side ? undefined : { color: 'rgb(var(--color-primary-700))' }}
+              >
+                {outcome.text}
+              </span>
+              {result.kind === 'lost' && <RainCloud />}
+              <p
+                className={clsx(
+                  'club-rise font-display text-xl font-extrabold tracking-tight',
+                  result.kind === 'won' ? 'text-teal-700' : 'text-ink-1000'
+                )}
+              >
+                {result.text}
+              </p>
+            </>
+          ) : (
+            <>
+              <span aria-hidden className="text-6xl">
+                ✉️
+              </span>
+              <p className="font-display text-2xl font-extrabold tracking-tight">
+                And the answer is…
+              </p>
+            </>
+          )}
+        </div>
         <button
-          ref={close}
           type="button"
           className={clsx(
             'font-display min-h-11 rounded-full px-6 text-sm font-extrabold',
-            stage === 'drumroll'
-              ? 'text-ink-700'
-              : 'bg-primary-700 dark:bg-primary-500 border-ink-1000 dark:border-ink-300 sticker-press border-2 text-white'
+            stage === 'revealed'
+              ? 'bg-primary-700 dark:bg-primary-500 border-ink-1000 dark:border-ink-300 sticker-press border-2 text-white'
+              : 'text-ink-700'
           )}
           onClick={dismiss}
         >
-          {stage === 'drumroll' ? 'Skip' : result.kind === 'won' ? 'Nice' : 'Close'}
+          {stage === 'revealed' ? (result.kind === 'won' ? 'Nice' : 'Close') : 'Skip'}
         </button>
       </div>
-    </div>,
-    document.body
+    </Modal>
   )
 }
 

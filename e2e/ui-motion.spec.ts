@@ -109,3 +109,73 @@ test('a win celebrates once; a loss and reduced motion stay still', async ({
     await Promise.all([author, winner, loser, calm].map((page) => page.close()))
   }
 })
+
+test('the reveal waits for a hidden tab, holds focus, and announces the outcome', async ({
+  browser,
+  baseURL,
+}) => {
+  const [author, bettor] = await Promise.all([0, 1].map(() => browser.newPage({ baseURL })))
+  try {
+    await signIn(author, 'reveal-author')
+    await join(author, 'reveal-author')
+    await signIn(bettor, 'reveal-bettor')
+    await join(bettor, 'reveal-bettor')
+    const { id, url } = await post(author, '/api/v0/market', {
+      question: 'Will the bake-off start on time?',
+      outcomeType: 'BINARY',
+      initialProb: 50,
+      closeTime: Date.now() + 7 * DAY,
+      liquidityTier: 100,
+    })
+    await post(bettor, '/api/v0/bet', { contractId: id, outcome: 'YES', amount: 20 })
+    await post(author, `/api/v0/market/${id}/resolve`, { outcome: 'YES' })
+    // The page starts in a background tab: hidden until the test shows it.
+    await bettor.addInitScript(() => {
+      const state = window as typeof window & { testHidden?: boolean }
+      state.testHidden = true
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => state.testHidden })
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => (state.testHidden ? 'hidden' : 'visible'),
+      })
+    })
+    await bettor.emulateMedia({ reducedMotion: 'no-preference' })
+    const revealedKeys = () =>
+      bettor.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('revealed-')))
+    const dialog = bettor.getByRole('dialog', { name: /^Result: / })
+
+    await test.step('a hidden tab keeps its reveal until it’s shown', async () => {
+      await bettor.goto(new URL(url, 'http://localhost').pathname)
+      await expect(bettor.locator('[data-result]')).toHaveAttribute('data-result', 'won')
+      // Past the drumroll, had it started.
+      await bettor.waitForTimeout(2500)
+      await expect(dialog).toHaveCount(0)
+      expect(await revealedKeys()).toEqual([])
+      // Focus somewhere on the page, for the reveal to give back.
+      await bettor.locator('main a[href]').first().focus()
+      await bettor.evaluate(() => {
+        const state = window as typeof window & { testHidden?: boolean }
+        state.testHidden = false
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      // The dialog's own box is empty: its panel is what shows.
+      await expect(dialog.getByRole('button')).toBeVisible()
+    })
+
+    await test.step('the outcome is announced, and focus stays in the reveal', async () => {
+      // A win that paid less than double is a win, not "called it".
+      await expect(dialog.getByRole('status')).toContainText(/You won Ṁ\d+\./)
+      expect(await revealedKeys()).toHaveLength(1)
+      for (let i = 0; i < 3; i++) {
+        await bettor.keyboard.press('Tab')
+        expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true)
+      }
+      await bettor.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      // Focus goes back where it was.
+      await expect(bettor.locator('main a[href]').first()).toBeFocused()
+    })
+  } finally {
+    await Promise.all([author, bettor].map((page) => page.close()))
+  }
+})
