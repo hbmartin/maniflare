@@ -55,4 +55,19 @@ describe('settledMemo', () => {
     memo.forget()
     expect(await memo.get(undefined, 'k')).toBe(3)
   })
+
+  it('doesn’t keep a read begun before forget', async () => {
+    const reads = [deferred<string>(), deferred<string>()]
+    let calls = 0
+    const memo = settledMemo(60_000, () => reads[calls++].promise)
+    const before = memo.get(undefined, 'k')
+    memo.forget()
+    reads[0].resolve('old')
+    // Its own request still gets it.
+    expect(await before).toBe('old')
+    const after = memo.get(undefined, 'k')
+    expect(calls).toBe(2)
+    reads[1].resolve('new')
+    expect(await after).toBe('new')
+  })
 })

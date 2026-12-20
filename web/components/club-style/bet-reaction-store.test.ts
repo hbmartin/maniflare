@@ -15,6 +15,7 @@ function harness() {
   }[] = []
   let time = 1_000_000
   let flush: (() => void) | undefined
+  const retries: { run: () => void; ms: number }[] = []
   const store = createBetReactionStore({
     read: (ids) =>
       new Promise((resolve, reject) => reads.push({ ids, resolve, reject: () => reject() })),
@@ -26,11 +27,13 @@ function harness() {
     batch: (run) => {
       flush = run
     },
+    later: (run, ms) => retries.push({ run, ms }),
   })
   return {
     store,
     reads,
     writes,
+    retries,
     advance: (ms: number) => (time += ms),
     /** Sends the batched read. */
     flush: () => {
@@ -178,5 +181,35 @@ describe('reactions on bets', () => {
     expect(reads).toHaveLength(Math.ceil(550 / 38))
     expect(Math.max(...reads.map((r) => r.ids.length))).toBe(38)
     expect(reads.flatMap((r) => r.ids)).toEqual(ids)
+  })
+
+  it('try the check after a lost answer again until it lands, then send what waits', async () => {
+    const { store, reads, writes, retries, flush } = harness()
+    store.request('b1', 'me')
+    flush()
+    reads[0].resolve([])
+    await settle()
+    store.toggle('b1', 'fire')
+    store.toggle('b1', 'brain')
+    writes[0].reject()
+    await settle()
+    // The check fails too, twice: it's tried again, waiting longer.
+    flush()
+    reads[1].reject()
+    await settle()
+    expect(retries.map((r) => r.ms)).toEqual([2000])
+    retries[0].run()
+    flush()
+    reads[2].reject()
+    await settle()
+    expect(retries.map((r) => r.ms)).toEqual([2000, 4000])
+    expect(writes).toHaveLength(1)
+    expect(store.tally('b1')?.mine).toBe('brain')
+    // The connection is back: the brain goes out.
+    retries[1].run()
+    flush()
+    reads[3].resolve([])
+    await settle()
+    expect(writes[1].args).toEqual(['b1', 'brain', false])
   })
 })
