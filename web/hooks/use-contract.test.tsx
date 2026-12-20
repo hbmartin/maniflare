@@ -463,3 +463,33 @@ test('asks again for an answer it lacks once a read for it failed for good', asy
     vi.useRealTimers()
   }
 })
+
+// A dialog waiting for the market as it is now (Take the other side from a
+// feed) offers to try again once every retry has failed.
+test('says when the market couldn’t be read, retries and all, and reads again on retry', async () => {
+  vi.useFakeTimers()
+  let live: ReturnType<typeof useLiveContractWithStatus> | undefined
+  function Live(props: { market: Contract }) {
+    live = useLiveContractWithStatus(props.market)
+    return null
+  }
+  const market = { ...marketOf([]), id: 'unread' } as Contract
+  const root = createRoot(document.createElement('div'))
+  act(() => root.render(<Live market={market} />))
+  // The read, then its three retries, each fail.
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await act(() => vi.advanceTimersByTimeAsync(10_000))
+    expect(failures).toHaveLength(attempt + 1)
+    expect(live!.failed).toBe(false)
+    await act(async () => failures[attempt](new Error('offline')))
+  }
+  expect(live!.failed).toBe(true)
+  expect(live!.hasLoaded).toBe(false)
+  act(() => live!.retry())
+  expect(live!.failed).toBe(false)
+  await act(() => vi.advanceTimersByTimeAsync(100))
+  await act(async () => reads[4]([market]))
+  expect(live!.hasLoaded).toBe(true)
+  act(() => root.unmount())
+  vi.useRealTimers()
+})
