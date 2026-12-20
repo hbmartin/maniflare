@@ -1,5 +1,6 @@
 import { APIError, APIHandler } from 'api/helpers/endpoint'
 import { Contract } from 'common/contract'
+import { coverEmojiFor } from 'common/util/cover-emoji'
 import { DAY_MS } from 'common/util/time'
 import { buildArray } from 'common/util/array'
 import { removeUndefinedProps } from 'common/util/object'
@@ -8,7 +9,7 @@ import { trackPublicEvent } from 'shared/analytics'
 import { trackAuditEvent } from 'shared/audit-events'
 import { throwErrorIfNotMod, isAdmin, isMod } from 'shared/helpers/auth'
 import { recordContractEdit } from 'shared/record-contract-edit'
-import { createSupabaseDirectClient } from 'shared/supabase/init'
+import { createSupabaseDirectClient, type SupabaseDirectClient } from 'shared/supabase/init'
 import { getOpenLimitOrdersForUser } from 'shared/expire-limit-orders'
 import { cancelLimitOrdersQuery } from 'shared/supabase/bets'
 import { broadcastOrders, broadcastUpdatedContract } from 'shared/websockets/helpers'
@@ -46,6 +47,20 @@ export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWh
     if (contract.creatorId !== auth.uid) throwErrorIfNotMod(auth)
     if (contract.deleted && !isAdmin(auth))
       throw new APIError(403, 'Deleted markets cannot be edited')
+
+    // The cover the market shows after the edit, for the broadcast: a read
+    // fills in the guess when there's no pick (convertContract), so a page
+    // holds one, and clearing the pick or a new question changes it.
+    const cover =
+      coverEmoji !== undefined || question !== undefined
+        ? coverEmojiFor({
+            question: question ?? contract.question,
+            coverEmoji:
+              coverEmoji === ''
+                ? undefined
+                : (coverEmoji ?? (await storedCoverPick(pg, contractId))),
+          })
+        : undefined
 
     const isUpdatingHomePageScoreAdjustment =
       homePageScoreAdjustment !== undefined || homePageScoreAdjustmentDays !== undefined
@@ -145,6 +160,7 @@ export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWh
           {
             id: contractId,
             ...update,
+            ...(cover && { coverEmoji: cover }),
             ...(isUpdatingHomePageScoreAdjustment && {
               homePageScoreAdjustment,
               homePageScoreAdjustmentExpiresAt,
@@ -236,4 +252,14 @@ const updateMarketContinuation = async (
       ])
     )
   }
+}
+
+// The creator's pick as stored, if any: a market as read has the guess in
+// its place when there's none.
+const storedCoverPick = async (pg: SupabaseDirectClient, contractId: string) => {
+  const { pick } = await pg.one<{ pick: string | null }>(
+    `select data ->> 'coverEmoji' as pick from contracts where id = $1`,
+    [contractId]
+  )
+  return pick ?? undefined
 }

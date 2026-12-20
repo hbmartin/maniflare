@@ -505,6 +505,46 @@ describe('realtime', () => {
     expect(answer.data.answer).toEqual(edited)
   })
 
+  // A read fills in a cover guessed from the question when the creator
+  // hasn't picked one, so a page holds one: an edit that changes it sends
+  // the cover the market shows now.
+  it('sends the cover an edit leaves a market with, picked or guessed', async () => {
+    const market = await json(
+      await apiCall(ann, 'market', {
+        question: 'Will it snow on Christmas?',
+        outcomeType: 'BINARY',
+        initialProb: 50,
+        liquidityTier: 100,
+      })
+    )
+    const read = async () =>
+      (await json(await apiCall(ann, 'get-contract', { contractId: market.id }))).coverEmoji
+    expect(await read()).toBe('🎄')
+
+    const { client } = await connect(ann)
+    const topic = `contract/${market.id}`
+    await client!.request({ type: 'subscribe', topics: [topic] })
+    const edit = async (props: Record<string, unknown>) => {
+      const before = broadcastsOn(client!, topic).length
+      await json(
+        await apiCall(ann, 'market/:contractId/update', { contractId: market.id, ...props })
+      )
+      await client!.next(() => broadcastsOn(client!, topic).length > before)
+      return broadcastsOn(client!, topic)[before].data.contract.coverEmoji
+    }
+
+    // A pick stays through a new question.
+    expect(await edit({ coverEmoji: '⚡' })).toBe('⚡')
+    expect(await edit({ question: 'Will the Chargers win on Christmas?' })).toBe('⚡')
+    expect(await read()).toBe('⚡')
+    // Cleared, the cover is guessed again, and follows the question.
+    expect(await edit({ coverEmoji: '' })).toBe('🎄')
+    expect(await edit({ question: 'Will the Chargers win on Sunday?' })).toBe('🏈')
+    expect(await read()).toBe('🏈')
+    // An edit of neither leaves it out.
+    expect(await edit({ closeTime: Date.now() + 86_400_000 })).toBeUndefined()
+  })
+
   it('sends nothing for a bet that was refused', async () => {
     const { client } = await connect(ann)
     await client!.request({

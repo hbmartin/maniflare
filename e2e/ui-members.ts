@@ -99,6 +99,8 @@ const visitorAddresses = {
   'cancel-holder': '10.0.20.11',
   // Review fixes for #188: a resolver open across the deadline (ui-market.spec.ts).
   'resolve-deadline': '10.0.21.1',
+  // A market's cover, changed from Manage (ui-market.spec.ts).
+  'cover-manage': '10.0.22.1',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {

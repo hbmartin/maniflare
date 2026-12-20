@@ -620,6 +620,33 @@ test('those who run a market reach its Liquidity once it has closed', async ({ p
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Liquidity' })).toBeVisible()
 })
 
+test('a creator changes the cover from Manage, and can leave it to the question again', async ({
+  page,
+}) => {
+  await signIn(page, 'cover-manage')
+  await join(page, 'cover-manage')
+  const market = await create(page, 'Will the orchard fill twenty crates by Christmas?')
+  await page.goto(market.path)
+  const cover = page.locator('[data-market-cover]')
+  await expect(cover).toHaveText('🎄')
+  const pick = async (emoji: string) => {
+    await page.getByRole('button', { name: 'Manage', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Cover emoji' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('radio', { name: emoji }).click()
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(dialog).toBeHidden()
+  }
+  // The page follows the edit as it happens.
+  await pick('🏆')
+  await expect(cover).toHaveText('🏆')
+  // Picking the guess again clears the pick: the question decides.
+  await pick('🎄')
+  await expect(cover).toHaveText('🎄')
+  await page.reload()
+  await expect(cover).toHaveText('🎄')
+})
+
 test('on a phone, the pinned toolbar leaves the question room, and the bar its focus', async ({
   page,
   browser,
