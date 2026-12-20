@@ -2,33 +2,20 @@ import { weekHolders, type ClubBadges } from 'common/club-badges'
 import { rankScores } from 'common/club-leaderboard'
 import { rankClubMembers } from './club-leaderboard'
 import { getRankedMembersMoney } from './member-money'
+import { settledMemo } from './settled-memo'
 import type { SupabaseDirectClient } from './supabase/init'
 
 // The Club's standings value every ranked Member's portfolio. Home's rank
 // and the avatars' crown and spoon only need them about right, so each
-// isolate keeps them this long, and requests meanwhile share one read. A
-// Member's own Net worth is still read live.
+// isolate keeps them this long once read (shared/settled-memo). A Member's
+// own Net worth is still read live.
 const STANDINGS_MS = 60_000
 
-type Held<T> = { key: string; at: number; value: Promise<T> }
-const forgetters: (() => void)[] = []
-
+const memos: { forget: () => void }[] = []
 function memoized<T>(load: (pg: SupabaseDirectClient, key: string) => Promise<T>) {
-  let held: Held<T> | undefined
-  forgetters.push(() => {
-    held = undefined
-  })
-  return (pg: SupabaseDirectClient, key: string) => {
-    const now = Date.now()
-    if (held && held.key === key && now - held.at < STANDINGS_MS) return held.value
-    const entry: Held<T> = { key, at: now, value: load(pg, key) }
-    held = entry
-    // A failed read isn't kept: the next request tries again.
-    entry.value.catch(() => {
-      if (held === entry) held = undefined
-    })
-    return entry.value
-  }
+  const memo = settledMemo(STANDINGS_MS, load)
+  memos.push(memo)
+  return memo.get
 }
 
 /**
@@ -67,5 +54,5 @@ export const getWeekHolders = (pg: SupabaseDirectClient, weekStart: number) =>
 
 /** Drops the standings each isolate keeps: for tests that change them. */
 export function forgetClubStandings() {
-  for (const forget of forgetters) forget()
+  for (const memo of memos) memo.forget()
 }
