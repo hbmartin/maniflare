@@ -66,6 +66,8 @@ export type RowFace = { name: string; avatarUrl?: string; side?: 'YES' | 'NO' }
 export type RowPosition = {
   value: number
   profit: number
+  /** Once the Market resolved: all the caller put in, for "Called it". */
+  invested?: number
   /** The side held: on a multiple-choice market, of `answer`. */
   outcome?: 'YES' | 'NO'
   /** A multiple-choice market's one answer held. */

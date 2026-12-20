@@ -27,6 +27,7 @@ import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { InfoTip } from 'web/components/widgets/info-tip'
+import { LoadingContent } from 'web/components/widgets/loading-content'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { api } from 'web/lib/api/api'
 import {
@@ -40,10 +41,11 @@ import {
   showsLoan,
 } from './your-position-lines'
 
-// Loaded when the Member opens it: it mounts only then.
+// Loaded when the Member opens it: it mounts only then. If its code doesn't
+// arrive, the Member is told and can try again.
 const MarketLoanModal = dynamic(
   () => import('web/components/bet/market-loan-modal').then((m) => m.MarketLoanModal),
-  { ssr: false }
+  { ssr: false, loading: (props) => <LoadingContent {...props} floating /> }
 )
 
 /**

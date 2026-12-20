@@ -9,6 +9,7 @@ import { instanceTimezone } from 'common/instance-timezone'
 import { getQuestWeekStart } from 'common/quest'
 import { startOfDayMs } from 'common/streak-snapshot'
 import type { User } from 'common/user'
+import { calendarDay } from 'common/util/dates'
 import type { Welcome } from 'common/welcome'
 import { monthDay } from 'api/club-badges'
 import { forgetClubStandings } from 'shared/club-standings'
@@ -128,8 +129,14 @@ describe('home', () => {
     expect(byId.soon.position).toEqual({ value: 75, profit: -25, outcome: 'YES' })
     expect(byId.waiting).toMatchObject({ comments: 0, bettors: [] })
     expect(byId.waiting.position).toBeUndefined()
-    // Resolved: the caller's result as resolution left it, and the biggest winner.
-    expect(byId.settled.position).toEqual({ value: 150, profit: 50, outcome: 'YES' })
+    // Resolved: the caller's result as resolution left it, what they put in
+    // (for Called it), and the biggest winner.
+    expect(byId.settled.position).toEqual({
+      value: 150,
+      profit: 50,
+      invested: 100,
+      outcome: 'YES',
+    })
     expect(byId.settled.winner).toEqual({ name: 'homebob', profit: 50 })
 
     // A creator has seen their own markets.
@@ -279,6 +286,8 @@ describe('home', () => {
     await json(await apiCall(dan, 'me/update', { birthday: 'tomorrow' }), 400)
     const badges = await json<ClubBadges>(await apiCall(alice, 'club-badges', {}))
     expect(badges.birthdays).toEqual([{ id: carol.id, username: carol.username }])
+    // The day it counted, for the page to tell when the badges are a day old.
+    expect(badges.day).toBe(calendarDay(Date.now(), instanceTimezone()))
     if (badges.crown) expect(badges.crown.profit).toBeGreaterThan(0)
     if (badges.spoon) expect(badges.spoon.profit).toBeLessThan(0)
     expect(badges.crown?.id).not.toBe(badges.spoon?.id ?? '')

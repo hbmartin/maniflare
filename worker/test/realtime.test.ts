@@ -517,9 +517,14 @@ describe('realtime', () => {
         liquidityTier: 100,
       })
     )
+    // The cover, and whether it's the creator's pick.
+    const cover = (contract: { coverEmoji?: string; coverEmojiPicked?: boolean }) => [
+      contract.coverEmoji,
+      contract.coverEmojiPicked,
+    ]
     const read = async () =>
-      (await json(await apiCall(ann, 'get-contract', { contractId: market.id }))).coverEmoji
-    expect(await read()).toBe('🎄')
+      cover(await json(await apiCall(ann, 'get-contract', { contractId: market.id })))
+    expect(await read()).toEqual(['🎄', undefined])
 
     const { client } = await connect(ann)
     const topic = `contract/${market.id}`
@@ -530,24 +535,32 @@ describe('realtime', () => {
         await apiCall(ann, 'market/:contractId/update', { contractId: market.id, ...props })
       )
       await client!.next(() => broadcastsOn(client!, topic).length > before)
-      return broadcastsOn(client!, topic)[before].data.contract.coverEmoji
+      return cover(broadcastsOn(client!, topic)[before].data.contract)
     }
 
-    // A pick stays through a new question.
-    expect(await edit({ coverEmoji: '🎂' })).toBe('🎂')
-    expect(await edit({ question: 'Will the Chargers win on Christmas?' })).toBe('🎂')
-    expect(await read()).toBe('🎂')
+    // A pick stays through a new question; the broadcast says it's a pick
+    // only when the pick changes.
+    expect(await edit({ coverEmoji: '🎂' })).toEqual(['🎂', true])
+    expect(await edit({ question: 'Will the Chargers win on Christmas?' })).toEqual([
+      '🎂',
+      undefined,
+    ])
+    expect(await read()).toEqual(['🎂', true])
     // Only the picker's choices are covers.
     await json(
       await apiCall(ann, 'market/:contractId/update', { contractId: market.id, coverEmoji: '7' }),
       400
     )
+    // A pick that's the question's own emoji is still a pick, and stays.
+    expect(await edit({ coverEmoji: '🎄' })).toEqual(['🎄', true])
+    expect(await edit({ question: 'Will the Chargers win on Sunday?' })).toEqual(['🎄', undefined])
+    expect(await read()).toEqual(['🎄', true])
     // Cleared, the cover is guessed again, and follows the question.
-    expect(await edit({ coverEmoji: '' })).toBe('🎄')
-    expect(await edit({ question: 'Will the Chargers win on Sunday?' })).toBe('🏈')
-    expect(await read()).toBe('🏈')
-    // An edit of neither leaves it out.
-    expect(await edit({ closeTime: Date.now() + 86_400_000 })).toBeUndefined()
+    expect(await edit({ coverEmoji: '' })).toEqual(['🏈', false])
+    expect(await edit({ question: 'Will the Lakers win on Sunday?' })).toEqual(['🏀', undefined])
+    expect(await read()).toEqual(['🏀', undefined])
+    // An edit of neither leaves both out.
+    expect(await edit({ closeTime: Date.now() + 86_400_000 })).toEqual([undefined, undefined])
   })
 
   it('sends nothing for a bet that was refused', async () => {

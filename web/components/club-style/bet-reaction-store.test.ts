@@ -15,6 +15,7 @@ function harness() {
   }[] = []
   let time = 1_000_000
   let flush: (() => void) | undefined
+  const retries: { run: () => void; ms: number }[] = []
   const store = createBetReactionStore({
     read: (ids) =>
       new Promise((resolve, reject) => reads.push({ ids, resolve, reject: () => reject() })),
@@ -26,11 +27,13 @@ function harness() {
     batch: (run) => {
       flush = run
     },
+    later: (run, ms) => retries.push({ run, ms }),
   })
   return {
     store,
     reads,
     writes,
+    retries,
     advance: (ms: number) => (time += ms),
     /** Sends the batched read. */
     flush: () => {
@@ -82,10 +85,17 @@ describe('reactions on bets', () => {
     writes[0].reject()
     await settle()
     expect(store.tally('b1')?.mine).toBe('brain')
+    // The fire may have landed: the bet is read before the brain is sent.
+    expect(writes).toHaveLength(1)
+    flush()
+    reads[1].resolve([row('b1', 'me', 'fire')])
+    await settle()
+    expect(store.tally('b1')?.mine).toBe('brain')
     expect(writes[1].args).toEqual(['b1', 'brain', false])
     writes[1].resolve()
     await settle()
-    expect(store.tally('b1')).toEqual({ counts: { brain: 1 }, mine: 'brain' })
+    // The brain replaced the fire that landed.
+    expect(store.tally('b1')).toEqual({ counts: { fire: 0, brain: 1 }, mine: 'brain' })
   })
 
   it('go back to the server’s after a failed write, and clear with a remove', async () => {
@@ -99,6 +109,11 @@ describe('reactions on bets', () => {
     await settle()
     expect(store.tally('b1')?.mine).toBe('salute')
     store.toggle('b1', 'salute')
+    expect(store.tally('b1')).toEqual({ counts: { salute: 0 }, mine: undefined })
+    // The failed write is checked on first: the server still has the salute.
+    flush()
+    reads[1].resolve([row('b1', 'me', 'salute')])
+    await settle()
     expect(writes[1].args).toEqual(['b1', 'salute', true])
     expect(store.tally('b1')).toEqual({ counts: { salute: 0 }, mine: undefined })
   })
@@ -120,5 +135,81 @@ describe('reactions on bets', () => {
     reads[1].resolve([row('b1', 'bo', 'fire')])
     await settle()
     expect(store.tally('b1')).toEqual({ counts: { fire: 1 } })
+  })
+
+  it('drop a read older than one already applied', async () => {
+    const { store, reads, flush } = harness()
+    store.request('b1', 'me')
+    flush()
+    // Shown again before the first read lands: a second read starts.
+    store.request('b1', 'me')
+    flush()
+    reads[1].resolve([row('b1', 'bo', 'fire')])
+    await settle()
+    reads[0].resolve([])
+    await settle()
+    expect(store.tally('b1')).toEqual({ counts: { fire: 1 } })
+  })
+
+  it('remove a reaction whose add landed though its answer was lost', async () => {
+    const { store, reads, writes, flush } = harness()
+    store.request('b1', 'me')
+    flush()
+    reads[0].resolve([])
+    await settle()
+    store.toggle('b1', 'fire')
+    store.toggle('b1', 'fire')
+    expect(store.tally('b1')?.mine).toBeUndefined()
+    // The add commits, but its answer is lost.
+    writes[0].reject()
+    await settle()
+    expect(writes).toHaveLength(1)
+    flush()
+    reads[1].resolve([row('b1', 'me', 'fire')])
+    await settle()
+    expect(writes[1].args).toEqual(['b1', 'fire', true])
+    writes[1].resolve()
+    await settle()
+    expect(store.tally('b1')).toEqual({ counts: { fire: 0 }, mine: undefined })
+  })
+
+  it('ask about at most 38 bets a request', () => {
+    const { store, reads, flush } = harness()
+    const ids = Array.from({ length: 550 }, (_, i) => `bet-${i}`)
+    for (const id of ids) store.request(id, 'me')
+    flush()
+    expect(reads).toHaveLength(Math.ceil(550 / 38))
+    expect(Math.max(...reads.map((r) => r.ids.length))).toBe(38)
+    expect(reads.flatMap((r) => r.ids)).toEqual(ids)
+  })
+
+  it('try the check after a lost answer again until it lands, then send what waits', async () => {
+    const { store, reads, writes, retries, flush } = harness()
+    store.request('b1', 'me')
+    flush()
+    reads[0].resolve([])
+    await settle()
+    store.toggle('b1', 'fire')
+    store.toggle('b1', 'brain')
+    writes[0].reject()
+    await settle()
+    // The check fails too, twice: it's tried again, waiting longer.
+    flush()
+    reads[1].reject()
+    await settle()
+    expect(retries.map((r) => r.ms)).toEqual([2000])
+    retries[0].run()
+    flush()
+    reads[2].reject()
+    await settle()
+    expect(retries.map((r) => r.ms)).toEqual([2000, 4000])
+    expect(writes).toHaveLength(1)
+    expect(store.tally('b1')?.mine).toBe('brain')
+    // The connection is back: the brain goes out.
+    retries[1].run()
+    flush()
+    reads[3].resolve([])
+    await settle()
+    expect(writes[1].args).toEqual(['b1', 'brain', false])
   })
 })

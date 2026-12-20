@@ -626,7 +626,7 @@ test('those who run a market reach its Liquidity once it has closed', async ({ p
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Liquidity' })).toBeVisible()
 })
 
-test('a creator changes the cover from Manage, and can leave it to the question again', async ({
+test('a creator changes the cover from Manage, and can leave it to the title again', async ({
   page,
 }) => {
   await signIn(page, 'cover-manage')
@@ -635,22 +635,31 @@ test('a creator changes the cover from Manage, and can leave it to the question 
   await page.goto(market.path)
   const cover = page.locator('[data-market-cover]')
   await expect(cover).toHaveText('🎄')
-  const pick = async (emoji: string) => {
+  const pick = async (choice: string) => {
     await page.getByRole('button', { name: 'Manage', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Cover emoji' }).click()
     const dialog = page.getByRole('dialog')
-    await dialog.getByRole('radio', { name: emoji }).click()
+    await dialog.getByRole('radio', { name: choice }).click()
     await dialog.getByRole('button', { name: 'Save' }).click()
     await expect(dialog).toBeHidden()
   }
+  const retitle = (question: string) =>
+    post(page, '/api/v0/market/' + market.id + '/update', { question })
   // The page follows the edit as it happens.
   await pick('🏆')
   await expect(cover).toHaveText('🏆')
-  // Picking the guess again clears the pick: the question decides.
+  // The title's own emoji, picked, is a pick: a new title leaves it.
   await pick('🎄')
   await expect(cover).toHaveText('🎄')
+  await retitle('Will the Chargers win on Sunday?')
   await page.reload()
   await expect(cover).toHaveText('🎄')
+  // Left to the title, the cover follows it.
+  await pick('From the title')
+  await expect(cover).toHaveText('🏈')
+  await retitle('Will the Lakers win on Sunday?')
+  await page.reload()
+  await expect(cover).toHaveText('🏀')
 })
 
 test('on a phone, the pinned toolbar leaves the question room, and the bar its focus', async ({

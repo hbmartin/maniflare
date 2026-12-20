@@ -8,7 +8,9 @@ import { BET_REACTIONS, type BetReactionType } from 'common/reaction'
 // Member's latest choice, so an earlier write can't land after a later one.
 // Once they settle the bet is read again. A read that began before the last
 // write settled, or lands while one is waiting, is dropped: it can't undo
-// what the Member just did.
+// what the Member just did. Nor can a read older than one already applied.
+// A failed write may still have landed, so the bet is read before anything
+// more is sent, and read again, waiting longer each time, until a read lands.
 
 type Tally = { counts: Partial<Record<BetReactionType, number>>; mine?: BetReactionType }
 type Row = { content_id: string; user_id: string; reaction_type: string }
@@ -16,6 +18,13 @@ type Row = { content_id: string; user_id: string; reaction_type: string }
 /** A bet's reactions are read again once they're this old. */
 export const STALE_MS = 30_000
 const BATCH_MS = 40
+// Bets a request asks about at most, as use-batched-getter does: the ids
+// ride in the URL, which a Worker caps at 16 KB.
+const MAX_IDS = 38
+// After a failed write, a read that fails is tried again this long after,
+// doubling up to RETRY_MAX_MS.
+const RETRY_MS = 2000
+const RETRY_MAX_MS = 30_000
 
 type Entry = {
   /** What the server holds, from a read and the writes since. */
@@ -25,6 +34,12 @@ type Entry = {
   writing: boolean
   /** When the last write settled, on the store's clock. */
   settledAt: number
+  /** When the last read applied began, on the store's clock. */
+  readFrom: number
+  /** A write failed, and may have landed anyway: read before sending more. */
+  unsure: boolean
+  /** Reads failed in a row while unsure. */
+  retries: number
   /** When the last read applied began, in ms. */
   readAtMs?: number
 }
@@ -42,9 +57,11 @@ export function createBetReactionStore(deps: {
   write: (betId: string, type: BetReactionType, remove: boolean) => Promise<unknown>
   now?: () => number
   batch?: (run: () => void) => void
+  later?: (run: () => void, ms: number) => void
 }) {
   const now = deps.now ?? (() => Date.now())
   const batch = deps.batch ?? ((run) => void setTimeout(run, BATCH_MS))
+  const later = deps.later ?? ((run, ms) => void setTimeout(run, ms))
   const entries = new Map<string, Entry>()
   const listeners = new Set<() => void>()
   let queued = new Set<string>()
@@ -61,7 +78,10 @@ export function createBetReactionStore(deps: {
   }
   const entry = (betId: string) => {
     let e = entries.get(betId)
-    if (!e) entries.set(betId, (e = { writing: false, settledAt: 0 }))
+    if (!e) {
+      e = { writing: false, settledAt: 0, readFrom: 0, unsure: false, retries: 0 }
+      entries.set(betId, e)
+    }
     return e
   }
 
@@ -69,7 +89,10 @@ export function createBetReactionStore(deps: {
     scheduled = false
     const ids = [...queued]
     queued = new Set()
-    if (!ids.length) return
+    for (let i = 0; i < ids.length; i += MAX_IDS) readBets(ids.slice(i, i + MAX_IDS))
+  }
+
+  function readBets(ids: string[]) {
     const startedAt = ++clock
     const startedMs = now()
     const reader = me
@@ -84,15 +107,38 @@ export function createBetReactionStore(deps: {
           tally.counts[type] = (tally.counts[type] ?? 0) + 1
           if (row.user_id === me) tally.mine = type
         }
+        const reconciled: [string, Entry][] = []
         for (const id of ids) {
           const e = entry(id)
-          if (e.writing || e.desired !== undefined || startedAt < e.settledAt) continue
+          if (e.writing || startedAt < e.settledAt || startedAt < e.readFrom) continue
+          // A choice waiting stands over a read, unless the read is what it
+          // waits for: what a failed write left on the server.
+          if (e.desired !== undefined && !e.unsure) continue
           e.server = read.get(id)
           e.readAtMs = startedMs
+          e.readFrom = startedAt
+          if (e.unsure) {
+            e.unsure = false
+            e.retries = 0
+            reconciled.push([id, e])
+          }
         }
         notify()
+        for (const [id, e] of reconciled) pump(id, e)
       },
-      () => {}
+      () => {
+        if (reader !== me) return
+        // What a failed write left is still unknown: try again, so a choice
+        // waiting on it goes out once the connection is back.
+        for (const id of ids) {
+          const e = entries.get(id)
+          if (!e?.unsure) continue
+          const wait = Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** e.retries++)
+          later(() => {
+            if (entries.get(id) === e && e.unsure) read(id, true)
+          }, wait)
+        }
+      }
     )
   }
 
@@ -108,6 +154,8 @@ export function createBetReactionStore(deps: {
 
   function pump(betId: string, e: Entry) {
     if (e.writing || e.desired === undefined) return
+    // What's on the server is unknown: find out before deciding what to send.
+    if (e.unsure) return read(betId, true)
     const want = e.desired
     const have = e.server?.mine
     if ((have ?? null) === want) {
@@ -118,6 +166,8 @@ export function createBetReactionStore(deps: {
     e.writing = true
     const settle = (ok: boolean) => {
       if (ok) e.server = choose(e.server ?? { counts: {} }, want)
+      // Its answer was lost, not necessarily the write.
+      else e.unsure = true
       e.writing = false
       e.settledAt = ++clock
       // Written, or failed with nothing newer waiting: the server's stands.

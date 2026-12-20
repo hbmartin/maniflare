@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react'
 
 import { badgesFor, type ClubBadge, type ClubBadges } from 'common/club-badges'
 import { instanceTimezone } from 'common/instance-timezone'
+import { calendarDay } from 'common/util/dates'
 import { formatMoneyChange } from 'common/util/format'
-import { dateTimeFormat } from 'common/util/intl'
 import { api } from 'web/lib/api/api'
 
 // The Club's badges, shared by every avatar on the page. The server renders
@@ -25,8 +25,7 @@ let generation = 0
 const listeners = new Set<() => void>()
 
 // The Instance's day, as the badges count it.
-const instanceDay = (time: number) =>
-  dateTimeFormat('en-CA', { timeZone: instanceTimezone(), dateStyle: 'short' }).format(time)
+const instanceDay = (time: number) => calendarDay(time, instanceTimezone())
 
 function read() {
   const mine = ++generation
@@ -40,7 +39,9 @@ function read() {
       if (!Array.isArray(next?.birthdays)) return
       badges = next
       readAt = Date.now()
-      readDay = instanceDay(readAt)
+      // The day the server counted: a read across midnight is yesterday's.
+      // (A server from before it said so: the day here.)
+      readDay = typeof next.day === 'string' ? next.day : instanceDay(readAt)
       for (const l of listeners) l()
     },
     () => {
@@ -52,7 +53,9 @@ function read() {
 function readIfStale() {
   if (reading) return
   const now = Date.now()
-  const stale = !readAt || now - readAt > STALE_MS || readDay !== instanceDay(now)
+  // Days as YYYY-MM-DD sort in order: a server a moment ahead, already on
+  // tomorrow, isn't stale.
+  const stale = !readAt || now - readAt > STALE_MS || (readDay ?? '') < instanceDay(now)
   // After a failed read (tried since the last one landed), wait a little.
   const failed = triedAt > readAt
   if (stale && (!failed || now - triedAt >= RETRY_MS)) read()

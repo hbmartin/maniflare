@@ -5,9 +5,10 @@ import { COVER_EMOJI_CHOICES } from 'common/util/cover-emoji-choices'
 import { coverEmojiFor } from 'common/util/cover-emoji'
 
 /**
- * The market's cover emoji, shown big on its card. Until the creator picks
- * one it is guessed from the title; picking the guess again keeps it
- * guessed.
+ * The market's cover emoji, shown big on its card. "From the title"
+ * (`value` undefined) guesses it from the question, and follows the
+ * question as it changes. An emoji picked stays put, even the one the
+ * question would pick.
  */
 export function CoverEmojiPicker(props: {
   question: string
@@ -18,6 +19,13 @@ export function CoverEmojiPicker(props: {
   const guess = coverEmojiFor({ question })
   const shown = value ?? guess
   const name = useId()
+  const choice = (checked: boolean) =>
+    clsx(
+      'has-focus-visible:ring-primary-500 relative grid h-10 place-items-center rounded-lg border-2 text-xl has-focus-visible:ring-2',
+      checked ? 'border-primary-700 bg-primary-100' : 'hover:bg-ink-100 border-transparent'
+    )
+  // Over the whole choice, unseen, so a tap lands on it.
+  const input = 'absolute inset-0 m-0 cursor-pointer appearance-none opacity-0'
   return (
     <fieldset>
       <legend className="text-ink-1000 text-lg font-semibold">Cover</legend>
@@ -33,32 +41,35 @@ export function CoverEmojiPicker(props: {
         </span>
         {/* Native radios: one Tab stop, and the arrow keys move the pick. */}
         <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Cover emoji">
-          {COVER_EMOJI_CHOICES.map((emoji) => {
-            const picked = value === emoji || (value === undefined && emoji === guess)
-            return (
-              <label
-                key={emoji}
-                className={clsx(
-                  'has-focus-visible:ring-primary-500 relative grid h-10 w-10 place-items-center rounded-lg border-2 text-xl has-focus-visible:ring-2',
-                  picked
-                    ? 'border-primary-700 bg-primary-100'
-                    : 'hover:bg-ink-100 border-transparent'
-                )}
-              >
-                <input
-                  type="radio"
-                  name={name}
-                  value={emoji}
-                  checked={picked}
-                  aria-label={emoji}
-                  onChange={() => onChange(emoji === guess ? undefined : emoji)}
-                  // Over the whole choice, unseen, so a tap lands on it.
-                  className="absolute inset-0 m-0 cursor-pointer appearance-none opacity-0"
-                />
-                <span aria-hidden>{emoji}</span>
-              </label>
-            )
-          })}
+          <label className={clsx(choice(value === undefined), 'grid-flow-col gap-1.5 px-2.5')}>
+            <input
+              type="radio"
+              name={name}
+              value=""
+              checked={value === undefined}
+              aria-label="From the title"
+              onChange={() => onChange(undefined)}
+              className={input}
+            />
+            <span aria-hidden>{guess}</span>
+            <span aria-hidden className="text-ink-1000 text-sm font-semibold">
+              From the title
+            </span>
+          </label>
+          {COVER_EMOJI_CHOICES.map((emoji) => (
+            <label key={emoji} className={clsx(choice(value === emoji), 'w-10')}>
+              <input
+                type="radio"
+                name={name}
+                value={emoji}
+                checked={value === emoji}
+                aria-label={emoji}
+                onChange={() => onChange(emoji)}
+                className={input}
+              />
+              <span aria-hidden>{emoji}</span>
+            </label>
+          ))}
         </div>
       </div>
     </fieldset>

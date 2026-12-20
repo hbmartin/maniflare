@@ -18,15 +18,17 @@ import { trackCallback } from 'web/lib/service/analytics'
 import { duplicateLinkProps } from '../buttons/duplicate-contract-button'
 import { LiquidityIcon } from '../icons/liquidity-icon'
 import { type DropdownItem } from '../widgets/dropdown-menu'
+import { LoadingContent } from '../widgets/loading-content'
 import { ChangeBannerModal } from './change-banner-button'
 import { canBeResolved } from './closed-market-banner'
 import { EditCloseTimeModal } from './contract-details'
 import { AddLiquidityModal } from './market-dialogs'
 
 // Loaded once it's opened: the choices and the guesses stay out of the page.
+// If its code doesn't arrive, the Member is told and can try again.
 const CoverEmojiModal = dynamic(
   () => import('web/components/club-style/cover-emoji-modal').then((m) => m.CoverEmojiModal),
-  { ssr: false }
+  { ssr: false, loading: (props) => <LoadingContent {...props} floating /> }
 )
 
 /** What the market page opens for Manage's items, and when Resolve early shows. */

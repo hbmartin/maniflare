@@ -191,7 +191,12 @@ export function rowPosition(
 
   if (contract.isResolved) {
     if (!summary || floatingEqual(summary.totalAmountInvested ?? 0, 0)) return undefined
-    return { value: summary.payout, profit: summary.profit, ...words() }
+    return {
+      value: summary.payout,
+      profit: summary.profit,
+      invested: summary.totalAmountInvested ?? 0,
+      ...words(),
+    }
   }
   if (!held.length) return undefined
   if (contract.mechanism === 'cpmm-1' && summary) {

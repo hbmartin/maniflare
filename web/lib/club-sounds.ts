@@ -22,12 +22,26 @@ const BUZZ: Record<ClubSound, number[]> = {
   lose: [80],
 }
 
-/** Plays `sound`, and buzzes, if the Member turned them on. */
-export function playClubSound(sound: ClubSound) {
-  if (!soundsOn()) return
+const NOTHING_TO_STOP = () => {}
+
+/**
+ * Plays `sound`, and buzzes, if the Member turned them on. Returns what
+ * stops it: what's still to come is silenced, and a sound stopped before
+ * the synthesizer has loaded never plays.
+ */
+export function playClubSound(sound: ClubSound): () => void {
+  if (!soundsOn()) return NOTHING_TO_STOP
   if (BUZZ[sound].length) navigator.vibrate?.(BUZZ[sound])
+  let stopped = false
+  let stop: (() => void) | undefined
   import('./club-synth').then(
-    ({ synth }) => synth(sound),
+    ({ synth }) => {
+      if (!stopped) stop = synth(sound)
+    },
     () => {}
   )
+  return () => {
+    stopped = true
+    stop?.()
+  }
 }

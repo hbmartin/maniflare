@@ -13,6 +13,8 @@ export type ClubBadges = {
   spoon?: ClubBadgeHolder
   /** The Members whose birthday it is today, in the Instance timezone. */
   birthdays: ClubBadgeMember[]
+  /** Today as the server counted it, YYYY-MM-DD in the Instance timezone. */
+  day: string
 }
 
 export type ClubBadge = 'crown' | 'spoon' | 'birthday'

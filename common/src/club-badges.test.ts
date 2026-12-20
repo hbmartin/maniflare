@@ -6,6 +6,7 @@ const badges: ClubBadges = {
   crown: { id: 'u1', username: 'Mary', profit: 120 },
   spoon: { id: 'u2', username: 'Frank', profit: -80 },
   birthdays: [{ id: 'u1', username: 'Mary' }],
+  day: '2026-12-20',
 }
 
 describe('the badges a Member wears', () => {
