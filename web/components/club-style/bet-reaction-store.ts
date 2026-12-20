@@ -9,8 +9,10 @@ import { BET_REACTIONS, type BetReactionType } from 'common/reaction'
 // Once they settle the bet is read again. A read that began before the last
 // write settled, or lands while one is waiting, is dropped: it can't undo
 // what the Member just did. Nor can a read older than one already applied.
-// A failed write may still have landed, so the bet is read before anything
-// more is sent, and read again, waiting longer each time, until a read lands.
+// A failed write may still have landed, so the bet is checked (read) before
+// anything more is sent: one check at a time, read again after a failure,
+// waiting longer each time, while the bet is shown. The Member's latest
+// choice waits for it.
 
 type Tally = { counts: Partial<Record<BetReactionType, number>>; mine?: BetReactionType }
 type Row = { content_id: string; user_id: string; reaction_type: string }
@@ -38,8 +40,12 @@ type Entry = {
   readFrom: number
   /** A write failed, and may have landed anyway: read before sending more. */
   unsure: boolean
-  /** Reads failed in a row while unsure. */
+  /** Checks failed in a row while unsure. */
   retries: number
+  /** The clock when a check was asked for, while it's out; 0 for none. */
+  checking: number
+  /** A failed check will be tried again. */
+  retrying: boolean
   /** When the last read applied began, in ms. */
   readAtMs?: number
 }
@@ -79,7 +85,15 @@ export function createBetReactionStore(deps: {
   const entry = (betId: string) => {
     let e = entries.get(betId)
     if (!e) {
-      e = { writing: false, settledAt: 0, readFrom: 0, unsure: false, retries: 0 }
+      e = {
+        writing: false,
+        settledAt: 0,
+        readFrom: 0,
+        unsure: false,
+        retries: 0,
+        checking: 0,
+        retrying: false,
+      }
       entries.set(betId, e)
     }
     return e
@@ -96,9 +110,17 @@ export function createBetReactionStore(deps: {
     const startedAt = ++clock
     const startedMs = now()
     const reader = me
+    // The check asked for before this read began is this read, whatever it brings.
+    const settled = () => {
+      for (const id of ids) {
+        const e = entries.get(id)
+        if (e?.checking && e.checking < startedAt) e.checking = 0
+      }
+    }
     deps.read(ids).then(
       (rows) => {
         if (reader !== me) return
+        settled()
         const read = new Map<string, Tally>(ids.map((id) => [id, { counts: {} }]))
         for (const row of rows) {
           const type = row.reaction_type as BetReactionType
@@ -128,18 +150,30 @@ export function createBetReactionStore(deps: {
       },
       () => {
         if (reader !== me) return
-        // What a failed write left is still unknown: try again, so a choice
-        // waiting on it goes out once the connection is back.
+        settled()
+        // What a failed write left is still unknown: check again, so a choice
+        // waiting on it goes out once the connection is back. One retry at a
+        // time, and none once no bet is shown: showing it checks again.
         for (const id of ids) {
           const e = entries.get(id)
-          if (!e?.unsure) continue
+          if (!e?.unsure || e.checking || e.retrying || !listeners.size) continue
+          e.retrying = true
           const wait = Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** e.retries++)
           later(() => {
-            if (entries.get(id) === e && e.unsure) read(id, true)
+            e.retrying = false
+            if (entries.get(id) === e && e.unsure && listeners.size) check(id, e)
           }, wait)
         }
       }
     )
+  }
+
+  // Reads the bet to learn what a failed write left, unless a check is
+  // already out or waiting to be tried again.
+  function check(betId: string, e: Entry) {
+    if (e.checking || e.retrying) return
+    e.checking = ++clock
+    read(betId, true)
   }
 
   function read(betId: string, force: boolean) {
@@ -155,7 +189,7 @@ export function createBetReactionStore(deps: {
   function pump(betId: string, e: Entry) {
     if (e.writing || e.desired === undefined) return
     // What's on the server is unknown: find out before deciding what to send.
-    if (e.unsure) return read(betId, true)
+    if (e.unsure) return check(betId, e)
     const want = e.desired
     const have = e.server?.mine
     if ((have ?? null) === want) {
@@ -174,6 +208,7 @@ export function createBetReactionStore(deps: {
       if (e.desired === want) e.desired = undefined
       notify()
       if (e.desired !== undefined) pump(betId, e)
+      else if (e.unsure) check(betId, e)
       else read(betId, true)
     }
     const sent = want ? deps.write(betId, want, false) : deps.write(betId, have!, true)
@@ -208,7 +243,10 @@ export function createBetReactionStore(deps: {
         entries.clear()
         notify()
       }
-      read(betId, false)
+      const e = entries.get(betId)
+      // Shown again with what a failed write left unknown: check now.
+      if (e?.unsure) check(betId, e)
+      else read(betId, false)
     },
     /** Sets the Member's emoji on a bet, or clears it if it's the one they have. */
     toggle(betId: string, type: BetReactionType) {
