@@ -340,7 +340,11 @@ function Markets(props: HomeData & { user: User }) {
                 ? ''
                 : pilot && snapshots.behind && !refreshError
                   ? 'Updating markets…'
-                  : count + (shouldLoadMore ? ' or more ' : ' ') + title.toLowerCase()
+                  : count +
+                    (shouldLoadMore ? ' or more ' : ' ') +
+                    (count === 1 && !shouldLoadMore
+                      ? title.toLowerCase().slice(0, -1)
+                      : title.toLowerCase())
           }
         />
         {(searchError || refreshError) && (

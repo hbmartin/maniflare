@@ -36,7 +36,7 @@ async function post(page: Page, path: string, data: object) {
   expect(response.ok(), await response.text()).toBe(true)
 }
 
-test('Home shows your line and what needs you above the markets, and the club’s latest after five', async ({
+test('Home puts market results first and keeps club updates after them', async ({
   page,
   browser,
   baseURL,
@@ -96,7 +96,6 @@ test('Home shows your line and what needs you above the markets, and the club’
       await expect(toggle).toHaveAttribute('aria-expanded', 'true')
       await toggle.click()
       await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-      await expect(rows.first()).toBeInViewport()
       const rendered = await browser.newContext({
         baseURL,
         storageState: await page.context().storageState(),
@@ -113,7 +112,6 @@ test('Home shows your line and what needs you above the markets, and the club’
       }
       await page.reload()
       await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-      await expect(rows.first()).toBeInViewport()
       await page.setViewportSize({ width: 390, height: 844 })
       await toggle.click()
       await expect(toggle).toHaveAttribute('aria-expanded', 'true')

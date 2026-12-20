@@ -75,7 +75,7 @@ test("the Member's own result: a win says so, a loss gets a kind line", () => {
     payout: 36,
   } as ContractMetric)
   assert.match(won, /data-result="won"/)
-  assert.match(won, /Profit \+Ṁ16.*Total payout Ṁ36/)
+  assert.match(won, /Betting profit \+Ṁ16.*Total payout Ṁ36/)
   // The celebration's still tint is there from the server; its canvas only
   // ever comes in the browser.
   assert.doesNotMatch(won, /<canvas/)
@@ -86,7 +86,7 @@ test("the Member's own result: a win says so, a loss gets a kind line", () => {
     payout: 0,
   } as ContractMetric)
   assert.match(lost, /data-result="lost".*−Ṁ20.*Total payout Ṁ0.*Not this time/)
-  assert.doesNotMatch(lost, /Profit \+Ṁ/)
+  assert.doesNotMatch(lost, /Betting profit \+Ṁ/)
   assert.match(render(), /data-result="none".*You didn’t bet on this market/)
   // Signed out: no result at all.
   assert.doesNotMatch(render(undefined, null), /Your result/)
@@ -101,7 +101,7 @@ test("until the Member's metric for this resolution lands, no result, no celebra
   } as ContractMetric
   const loading = render(stale, member, 'loading')
   assert.match(loading, /data-result="loading".*Loading your result/)
-  assert.doesNotMatch(loading, /Profit \+Ṁ|You didn’t bet/)
+  assert.doesNotMatch(loading, /Betting profit \+Ṁ|You didn’t bet/)
   const failed = render(undefined, member, 'failed')
   assert.match(failed, /data-result="failed".*Couldn’t load your result.*Try again/)
   assert.doesNotMatch(failed, /You didn’t bet/)

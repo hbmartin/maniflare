@@ -3,30 +3,10 @@ import { type CSSProperties, useContext } from 'react'
 import { dateTimeFormat } from 'common/util/intl'
 import { DateContext } from 'web/lib/member-timezone'
 
-/**
- * The hour (0–23) and month (1–12) the page was rendered at, in the
- * Member's timezone: the server and the browser agree on both, so what
- * depends on them renders the same on each.
- */
-export function useClubClock() {
-  const { timeZone, renderedAt } = useContext(DateContext)
-  return clubClock(renderedAt, timeZone)
-}
-
-function clubClock(time: number, timeZone: string) {
-  const parts = dateTimeFormat('en-US', {
-    timeZone,
-    hour: 'numeric',
-    hourCycle: 'h23',
-    month: 'numeric',
-  }).formatToParts(new Date(time))
-  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0)
-  return { hour: part('hour') % 24, month: part('month') }
-}
-
 /** December dresses the Club up: snow in the header, a hat on the crest. */
 export function useIsDecember() {
-  return useClubClock().month === 12
+  const { timeZone, renderedAt } = useContext(DateContext)
+  return dateTimeFormat('en-US', { timeZone, month: 'numeric' }).format(renderedAt) === '12'
 }
 
 // Fixed, so the server and the browser draw the same flakes.

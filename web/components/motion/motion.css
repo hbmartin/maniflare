@@ -112,27 +112,6 @@
     transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
-  /* Cards lift under the pointer and sink when pressed; buttons press in. */
-  .motion-lift {
-    transition:
-      transform 0.18s ease-out,
-      background-color 0.15s;
-  }
-  .motion-lift:active {
-    transform: scale(0.99);
-    transition-duration: 60ms;
-  }
-  @media (hover: hover) {
-    .motion-lift:hover:not(:active) {
-      transform: translateY(-2px);
-    }
-    .motion-lift:hover .market-chance {
-      transform: scale(1.08);
-    }
-  }
-  .motion-lift:has(:focus-visible) .market-chance {
-    transform: scale(1.08);
-  }
   .motion-press {
     transition: transform 0.15s ease-out;
   }
@@ -151,9 +130,6 @@
 
   .market-bar {
     transition: transform 320ms ease-out;
-  }
-  .market-chance {
-    transition: transform 240ms cubic-bezier(0.2, 1.8, 0.4, 1);
   }
 
   .motion-check[data-draw] svg {

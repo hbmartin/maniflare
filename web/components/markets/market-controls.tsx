@@ -38,7 +38,7 @@ export function MarketsHeading({ title, directory }: { title: string; directory:
 }
 
 /** How to read a Chance, beside the Markets title. */
-export function ChanceTip() {
+function ChanceTip() {
   return (
     <InfoTip title="Reading a chance">
       A 70% chance means you’d expect Yes about 7 times out of 10 in similar situations. Bets can

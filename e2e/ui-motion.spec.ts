@@ -61,7 +61,7 @@ test('a win celebrates once; a loss and reduced motion stay still', async ({
       await calm.goto(path)
       const yours = calm.locator('[data-result]')
       await expect(yours).toHaveAttribute('data-result', 'won')
-      await expect(yours.getByText(/^Profit \+Ṁ\d+$/)).toBeVisible()
+      await expect(yours.getByText(/^Betting profit \+Ṁ\d+$/)).toBeVisible()
       // Time for a celebration to start, if one were coming.
       await calm.waitForTimeout(1500)
       await expect(calm.locator('canvas')).toHaveCount(0)
@@ -78,7 +78,7 @@ test('a win celebrates once; a loss and reduced motion stay still', async ({
       await winner.emulateMedia({ reducedMotion: 'no-preference' })
       await winner.goto(path)
       const yours = winner.locator('[data-result]')
-      await expect(yours.getByText(/^Profit \+Ṁ\d+$/)).toBeVisible()
+      await expect(yours.getByText(/^Betting profit \+Ṁ\d+$/)).toBeVisible()
       const confetti = winner.getByTestId('win-confetti')
       await expect(confetti).toHaveCount(1)
       await expect(confetti).toHaveCSS('position', 'fixed')
@@ -88,7 +88,7 @@ test('a win celebrates once; a loss and reduced motion stay still', async ({
 
       // Once: back on the market, the win shows without it.
       await winner.reload()
-      await expect(yours.getByText(/^Profit \+Ṁ\d+$/)).toBeVisible()
+      await expect(yours.getByText(/^Betting profit \+Ṁ\d+$/)).toBeVisible()
       await winner.waitForTimeout(1500)
       await expect(confetti).toHaveCount(0)
     })
@@ -101,7 +101,7 @@ test('a win celebrates once; a loss and reduced motion stay still', async ({
       await expect(
         yours.getByText('Not this time. The next market is a fresh start.')
       ).toBeVisible()
-      await expect(yours.getByText(/Profit \+Ṁ/)).toHaveCount(0)
+      await expect(yours.getByText(/Betting profit \+Ṁ/)).toHaveCount(0)
       await loser.waitForTimeout(1500)
       await expect(loser.locator('canvas')).toHaveCount(0)
     })

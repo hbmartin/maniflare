@@ -271,8 +271,7 @@ export function ContractPageContent(
   // closes (its key), taking the editor with it; the text is kept here.
   const rulesDraft = useRef<string | undefined>(undefined)
   const [editingTopics, setEditingTopics] = useState(false)
-  // How it resolves, straight after the bet buttons or answers: what a
-  // Member checks before betting, without pushing the bet below the fold.
+  // The overview puts the resolution rules next to its trading controls.
   const rules = useMemo(
     () => (
       <ContractDescription
@@ -369,14 +368,14 @@ export function ContractPageContent(
             // The sticky bet bar measures where the stuck headers end from it.
             data-market-toolbar
             className={clsx(
-              'sticky top-[var(--sticky-top,0px)] z-20 min-h-14 w-full flex-wrap items-center justify-between gap-x-1',
+              'sticky top-[var(--sticky-top,0px)] z-20 min-h-14 w-full items-center justify-between gap-x-1',
               headerStuck
                 ? 'border-ink-200 bg-canvas-0/95 border-b backdrop-blur-xs'
                 : 'bg-canvas-0 sm:rounded-t-2xl',
               user === null && 'hidden md:flex'
             )}
           >
-            <Row className="min-w-0 items-center gap-2">
+            <Row className="min-w-0 flex-1 items-center gap-2">
               <BackButton className="h-11 min-w-11 px-2!" />
               {headerStuck && (
                 <button

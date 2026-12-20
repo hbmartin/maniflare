@@ -115,6 +115,8 @@ test('each template fills the question, answer format, rules and example', async
   })
 
   await test.step('Liquidity in one line, and a labelled Add image', async () => {
+    await expect(page.getByRole('combobox', { name: 'Liquidity', exact: true })).toBeHidden()
+    await page.getByText('Market settings', { exact: true }).click()
     await expect(page.getByRole('combobox', { name: 'Liquidity', exact: true })).toHaveValue('100')
     await expect(page.locator('#liquidity-hint')).toHaveText(
       '· more liquidity means steadier chances'

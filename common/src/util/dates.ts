@@ -103,18 +103,6 @@ export function addCalendarDays(date: string, days: number) {
 const nextDay = (date: string) => addCalendarDays(date, 1)
 
 /**
- * How many calendar days in `timeZone` from the day `from` falls on to the
- * day `to` falls on: 1 from 11 PM to half past midnight.
- */
-export function calendarDaysBetween(from: number, to: number, timeZone: string) {
-  const a = parseCalendarDay(calendarDay(from, timeZone))!
-  const b = parseCalendarDay(calendarDay(to, timeZone))!
-  return Math.round(
-    (Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) / DAY
-  )
-}
-
-/**
  * The calendar days `from` through `to` (YYYY-MM-DD) in `timeZone`, as
  * instants: `start` is the first of `from`, and `end` the first of the day
  * after `to`, so the last day is whole, to its final millisecond, even when

@@ -50,8 +50,8 @@ export function StickyBetBar(props: {
       aria-label="Bet on this market"
       className={clsx(
         'bg-canvas-0/95 border-ink-200 fixed inset-x-0 bottom-(--bottom-nav-height) z-30 flex h-15 items-center gap-3 border-t px-4 backdrop-blur-sm lg:hidden',
-        // Out of the way of any dialog, its own bet dialog included.
-        '[:root:has([role=dialog])_&]:hidden',
+        // A modal covers the page. Nonmodal help and member cards leave the bar in place.
+        '[:root:has([aria-modal=true],dialog:modal)_&]:hidden',
         typing && 'hidden'
       )}
     >

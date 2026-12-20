@@ -35,7 +35,6 @@ vi.mock('web/components/home/latest-in-club', () => ({ LatestInClub: () => null 
 vi.mock('./market-controls', () => ({
   MarketControls: () => null,
   MarketsHeading: () => null,
-  ChanceTip: () => null,
 }))
 vi.mock('./market-card', () => ({
   MarketCard: ({ market }: MarketCardView) => <li data-market-id={market.id}>{market.question}</li>,

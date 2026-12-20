@@ -82,7 +82,7 @@ export const FollowMarketButton = (props: {
         color={following ? 'gray-white' : 'gray-outline'}
         className={clsx(
           'min-h-11 gap-1 motion-safe:transition-transform motion-safe:enabled:hover:-translate-y-0.5 motion-safe:enabled:active:scale-[.98]',
-          iconOnly ? 'min-w-11' : 'min-w-24 sm:min-w-28'
+          iconOnly ? 'min-w-11' : 'min-w-11 min-[360px]:min-w-24 sm:min-w-28'
         )}
         aria-label={
           failed ? 'Retry follow status' : following ? 'Unfollow market' : 'Follow market'
@@ -96,7 +96,11 @@ export const FollowMarketButton = (props: {
         ) : (
           <BookmarkIcon className="h-4 w-4" aria-hidden />
         )}
-        {!iconOnly && (failed ? 'Retry' : following ? 'Following' : 'Follow')}
+        {!iconOnly && (
+          <span className="hidden min-[360px]:inline">
+            {failed ? 'Retry' : following ? 'Following' : 'Follow'}
+          </span>
+        )}
       </Button>
       {open && <FollowMarketModal open setOpen={setOpen} title="Following this market" />}
     </>

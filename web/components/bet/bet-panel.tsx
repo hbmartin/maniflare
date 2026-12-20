@@ -1046,11 +1046,11 @@ const BuyPanelBody = (
                   <p className="text-ink-600 mt-2 text-sm">
                     {partialFill
                       ? `Estimated immediate fill ${formatMoney(filledAmount)} of ${formatMoney(betAmount)}. The rest expires after one second.`
-                      : 'Estimates in mana. Total payout includes your stake.'}
+                      : 'Estimates in mana. Total payout includes the amount you bet.'}
                   </p>
                 </div>
               )}
-              {compact && showEstimate ? (
+              {compact && !isStonk && !isPseudoNumeric ? (
                 <details className="w-full">
                   <summary className="text-primary-700 min-h-10 cursor-pointer py-2 text-sm font-semibold">
                     Chance and payout tools

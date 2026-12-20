@@ -7,7 +7,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { join, signIn } from './ui-members'
 
 const DAY = 86_400_000
-// Long enough to wrap past two lines on a phone.
+// Long enough to wrap past three lines on a phone.
 const rules =
   'Resolves YES if the community garden opens to the public before the deadline, as announced ' +
   'on its noticeboard or website. A soft opening for volunteers does not count. If the opening ' +
@@ -104,7 +104,7 @@ test('the market page: your position, Follow, comments and the rules', async ({
     await join(page, 'market-bettor')
     const market = await create(author, 'Will the community garden open by spring?')
 
-    await test.step('the chance and Bet buttons come first on a phone, then the rules', async () => {
+    await test.step('the chance and rules come before Bet on a phone', async () => {
       // The creator's page too, with Manage in the header.
       await author.setViewportSize({ width: 390, height: 664 })
       await author.goto(market.path)
@@ -115,7 +115,7 @@ test('the market page: your position, Follow, comments and the rules', async ({
         .locator('section')
         .filter({ hasText: 'How this resolves' })
         .boundingBox()
-      expect(rulesBox!.y).toBeGreaterThan((await yes.boundingBox())!.y)
+      expect(rulesBox!.y + rulesBox!.height).toBeLessThanOrEqual((await yes.boundingBox())!.y)
     })
 
     await page.setViewportSize({ width: 390, height: 844 })
@@ -124,7 +124,7 @@ test('the market page: your position, Follow, comments and the rules', async ({
     // No Position yet, so no card.
     await expect(page.getByRole('region', { name: 'Your position' })).toHaveCount(0)
 
-    await test.step('the rules fold to two lines on a phone, with More', async () => {
+    await test.step('the rules fold to three lines on a phone, with More', async () => {
       const more = page.getByRole('button', { name: 'More', exact: true })
       await expect(more).toHaveAttribute('aria-expanded', 'false')
       await more.click()
@@ -242,7 +242,7 @@ test('a resolved market shows its results in place of the bet buttons', async ({
 
     const yours = results.locator('[data-result]')
     await expect(yours).toHaveAttribute('data-result', 'won')
-    await expect(yours.getByText(/^Profit \+Ṁ\d+/)).toBeVisible()
+    await expect(yours.getByText(/^Betting profit \+Ṁ\d+/)).toBeVisible()
     // The results card takes the place of the position card.
     await expect(page.getByRole('region', { name: 'Your position' })).toHaveCount(0)
   } finally {
@@ -281,7 +281,7 @@ test('on a phone, a bar keeps the bet in reach, and two answers are rows', async
       await page.getByRole('tab', { name: /^Comments/ }).scrollIntoViewIfNeeded()
       await page.mouse.wheel(0, 600)
       await expect(bar).toBeInViewport()
-      await expect(bar).toContainText('50% chance')
+      await expect(bar).toContainText('50% Yes chance')
       await bar.getByRole('button', { name: 'Bet NO', exact: true }).click()
       await opensOn(/^Bet .*10 on NO$/)
       // Typing a comment, it gives way.

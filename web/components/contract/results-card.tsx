@@ -153,11 +153,11 @@ export function ResultsCard(props: {
               <>
                 {result.kind === 'won' ? (
                   <p className="font-display text-xl font-extrabold text-teal-700 tabular-nums">
-                    Profit {result.profit}
+                    Betting profit {result.profit}
                   </p>
                 ) : (
                   <p className="text-ink-900 text-lg font-semibold tabular-nums">
-                    Profit {result.profit}
+                    Betting profit {result.profit}
                   </p>
                 )}
                 <p className="text-ink-600 text-sm tabular-nums">Total payout {result.paid}</p>

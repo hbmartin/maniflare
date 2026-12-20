@@ -91,7 +91,7 @@ test('on a phone the document scrolls on Home, a market, My bets, Club and the I
   page,
 }) => {
   await member(page, 'layout-phone')
-  const markets = []
+  const markets: Awaited<ReturnType<typeof create>>[] = []
   for (const question of [
     'Will the swimming pool reopen in spring?',
     'Will the bakery add a Sunday shift?',
@@ -115,6 +115,20 @@ test('on a phone the document scrolls on Home, a market, My bets, Club and the I
       await expectPhoneLayout(page)
     })
   }
+
+  await test.step('market detail keeps its gutters at narrow and tablet widths', async () => {
+    for (const width of [320, 820]) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto(markets[0].path)
+      await expectPhoneLayout(page)
+      const article = page.getByRole('article')
+      const title = article.getByRole('heading', { level: 1 })
+      const bounds = (await title.boundingBox())!
+      expect(bounds.x).toBeGreaterThanOrEqual(16)
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width - 16)
+    }
+  })
+  await page.setViewportSize(PHONE)
 
   await test.step('My bets keeps its title in view as it scrolls', async () => {
     await page.goto('/me/bets')
