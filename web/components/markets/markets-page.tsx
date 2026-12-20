@@ -5,9 +5,8 @@ import { useContext, useEffect, useRef, useState } from 'react'
 
 import { useEvent } from 'client-common/hooks/use-event'
 import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
-import { cardMarket, type CardMarket } from 'common/api/market-card'
+import { cardMarket } from 'common/api/market-card'
 import type { MarketRowDetails } from 'common/api/market-row'
-import type { Contract } from 'common/contract'
 import { groupPath } from 'common/group'
 import type { APIResponse } from 'common/api/schema'
 import type { HomeSummary, NeedsYou } from 'common/home'
@@ -37,6 +36,7 @@ import { DateContext } from 'web/lib/member-timezone'
 import { ChanceTip, MarketControls, MarketsHeading } from './market-controls'
 import { MarketCard } from './market-card'
 import { MemberAvatar } from './member-avatar'
+import { useHotMarket } from './use-hot-market'
 import { useMarketCards } from './use-market-cards'
 import { useMarketRowSnapshots } from './use-market-row-snapshots'
 
@@ -269,7 +269,7 @@ function Markets(props: HomeData & { user: User }) {
     update(changes)
     scrollToTop()
   }
-  const hotId = hottest(contracts, initialRenderTime ?? Date.now())
+  const hotId = useHotMarket(contracts, initialRenderTime ?? Date.now())
   // The greeting speaks of the markets the page came with, so the server
   // and the browser say the same.
   const [greetingMarkets] = useState(() =>
@@ -454,20 +454,6 @@ function Markets(props: HomeData & { user: User }) {
       </div>
     </>
   )
-}
-
-// The listed market still trading with the most traded today, if any was:
-// it wears the Hot tag. `now` is the page's render time at first, so the
-// server and the browser pick the same one.
-function hottest(contracts: ({ market: CardMarket } | Contract)[] | undefined, now: number) {
-  let hot: { id: string; volume: number } | undefined
-  for (const item of contracts ?? []) {
-    const market = 'market' in item ? item.market : item
-    const volume = market.volume24Hours ?? 0
-    const trading = !market.isResolved && (market.closeTime === undefined || market.closeTime > now)
-    if (trading && volume > (hot?.volume ?? 0)) hot = { id: market.id, volume }
-  }
-  return hot?.id
 }
 
 // A row's details from the page, until the browser reads its own.
