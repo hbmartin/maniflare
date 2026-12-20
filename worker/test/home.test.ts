@@ -11,6 +11,7 @@ import { startOfDayMs } from 'common/streak-snapshot'
 import type { User } from 'common/user'
 import type { Welcome } from 'common/welcome'
 import { monthDay } from 'api/club-badges'
+import { forgetClubStandings } from 'shared/club-standings'
 import { creatorOf, DAY_MS, HOUR_MS, seedBet, seedMarket, seedMetric } from './fixtures'
 import { apiCall, captureLogs, json, member, operatorMember, seed, type Member } from './helpers'
 
@@ -253,6 +254,22 @@ describe('home', () => {
     } finally {
       await env.DB.prepare('delete from user_bans where user_id = ?').bind(bob.id).run()
     }
+  })
+
+  it('ranks the week from its start, so history doesn’t win the crown', async () => {
+    const weekStart = getQuestWeekStart(new Date(), instanceTimezone())
+    // A Member who bet long before the week and is far ahead for all time,
+    // with no snapshot from the week's start: the Leaderboard leaves them
+    // unranked, and so do the badges.
+    const veteran = await member('homeveteran', { startingMana: 1000 })
+    await seedBet(veteran, 'later', { createdTime: weekStart - 30 * DAY_MS })
+    await env.DB.prepare('update users set created_time = ?, balance = 500000 where id = ?')
+      .bind(weekStart - 40 * DAY_MS, veteran.id)
+      .run()
+    forgetClubStandings()
+    const badges = await json<ClubBadges>(await apiCall(alice, 'club-badges', {}))
+    expect(badges.crown?.id).not.toBe(veteran.id)
+    expect(badges.spoon?.id).not.toBe(veteran.id)
   })
 
   it('crowns the week’s top earner and names today’s birthdays', async () => {

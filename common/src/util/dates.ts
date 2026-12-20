@@ -89,12 +89,29 @@ export function startOfDay(date: string, timeZone: string) {
   return from
 }
 
-/** The calendar day after `date` (YYYY-MM-DD), or undefined if `date` isn't one. */
-function nextDay(date: string) {
+/**
+ * The calendar day `days` after `date` (YYYY-MM-DD), or before it when
+ * `days` is negative; undefined if `date` isn't one.
+ */
+export function addCalendarDays(date: string, days: number) {
   const parsed = parseCalendarDay(date)
   if (!parsed) return undefined
   const { year, month, day } = parsed
-  return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10)
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
+}
+
+const nextDay = (date: string) => addCalendarDays(date, 1)
+
+/**
+ * How many calendar days in `timeZone` from the day `from` falls on to the
+ * day `to` falls on: 1 from 11 PM to half past midnight.
+ */
+export function calendarDaysBetween(from: number, to: number, timeZone: string) {
+  const a = parseCalendarDay(calendarDay(from, timeZone))!
+  const b = parseCalendarDay(calendarDay(to, timeZone))!
+  return Math.round(
+    (Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) / DAY
+  )
 }
 
 /**

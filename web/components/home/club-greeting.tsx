@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useContext } from 'react'
 
 import type { CardMarket } from 'common/api/market-card'
 import type { NeedsYou } from 'common/home'
+import { calendarDaysBetween } from 'common/util/dates'
 import { DAY_MS } from 'common/util/time'
 import { useClubClock } from 'web/components/club-style/club-season'
+import { DateContext } from 'web/lib/member-timezone'
 
 /**
  * Home's greeting, in place of a plain title: "Evening, Harold." and one
@@ -20,6 +22,7 @@ export function ClubGreeting(props: {
 }) {
   const { name, needsYou, markets, renderedAt, tip } = props
   const { hour } = useClubClock()
+  const { timeZone } = useContext(DateContext)
   return (
     <header className="px-4 pt-2 sm:px-0 sm:pt-3 lg:pt-6">
       {/* The page's name sits at the end of the greeting's row, out of its
@@ -39,7 +42,7 @@ export function ClubGreeting(props: {
       {/* On a phone the ticker says what's happening, and Your move what's
           waiting, so the first market still shows on the first screen. */}
       <p className="text-ink-700 leading-snug max-sm:hidden">
-        {clubLine({ needsYou, markets, now: renderedAt })}
+        {clubLine({ needsYou, markets, now: renderedAt, timeZone })}
       </p>
     </header>
   )
@@ -57,8 +60,10 @@ export function clubLine(props: {
   needsYou: NeedsYou | undefined
   markets: CardMarket[]
   now: number
+  /** The Member's, for which day a market closes on. */
+  timeZone: string
 }) {
-  const { needsYou, markets, now } = props
+  const { needsYou, markets, now, timeZone } = props
   const toResolve = needsYou?.toResolve[0]
   if (toResolve) {
     const { waiting } = toResolve
@@ -79,7 +84,8 @@ export function clubLine(props: {
     .filter((m) => m.closeTime !== undefined && m.closeTime - now < 7 * DAY_MS)
     .sort((a, b) => (a.closeTime ?? 0) - (b.closeTime ?? 0))[0]
   if (soon?.closeTime) {
-    const days = Math.floor((soon.closeTime - now) / DAY_MS)
+    // Calendar days in the Member's timezone: half past midnight is tomorrow.
+    const days = calendarDaysBetween(now, soon.closeTime, timeZone)
     return `“${short(soon.question)}” closes ${days < 1 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`}. Get your bets in.`
   }
   return 'Fresh markets, same old family. Place a bet to get in the game.'
