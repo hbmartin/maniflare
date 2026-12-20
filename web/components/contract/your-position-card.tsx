@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { sortBy, uniqBy } from 'lodash'
+import dynamic from 'next/dynamic'
 import { ReactNode, useId, useState } from 'react'
 
 import { useBetsOnce, useUnfilledBets } from 'client-common/hooks/use-bets'
@@ -18,7 +19,6 @@ import { ContractMetric, isSummary } from 'common/contract-metric'
 import { User } from 'common/user'
 import { formatMoney } from 'common/util/format'
 import { ContractBetsTable } from 'web/components/bet/contract-bets-table'
-import { MarketLoanModal } from 'web/components/bet/market-loan-modal'
 import { OrderTable } from 'web/components/bet/order-book'
 import { SellSharesModal } from 'web/components/bet/sell-row'
 import { BetsSummary } from 'web/components/bet/user-bet-summary'
@@ -39,6 +39,12 @@ import {
   settledSentence,
   showsLoan,
 } from './your-position-lines'
+
+// Loaded when the Member opens it: it mounts only then.
+const MarketLoanModal = dynamic(
+  () => import('web/components/bet/market-loan-modal').then((m) => m.MarketLoanModal),
+  { ssr: false }
+)
 
 /**
  * The Member's Position on a market, in one card: a sentence and its figures

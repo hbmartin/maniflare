@@ -12,7 +12,6 @@ import { formatMoney, formatMoneyChange } from 'common/util/format'
 import { Button } from 'web/components/buttons/button'
 import type { RevealResult } from 'web/components/club-style/resolution-reveal'
 import { Col } from 'web/components/layout/col'
-import { WinCelebration } from 'web/components/motion/win-celebration'
 import { Row } from 'web/components/layout/row'
 import { Avatar } from 'web/components/widgets/avatar'
 import { DateTime } from 'web/components/widgets/date-time'
@@ -20,6 +19,13 @@ import { Skeleton } from 'web/components/widgets/skeleton'
 import { UserLink } from 'web/components/widgets/user-link'
 import { firstCallerText, marketOutcome, yourResult } from './market-results'
 import { YourBetsList } from './your-position-card'
+
+// Loaded only on a win; it fills the result's box from behind, so nothing
+// moves when it arrives.
+const WinCelebration = dynamic(
+  () => import('web/components/motion/win-celebration').then((m) => m.WinCelebration),
+  { ssr: false }
+)
 
 // Loaded only for a Member who bet on a resolved market.
 const ResolutionReveal = dynamic(
