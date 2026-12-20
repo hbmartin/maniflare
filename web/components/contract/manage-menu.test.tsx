@@ -56,6 +56,7 @@ test('the creator manages their market, Resolve early while it’s open', async 
     'Close date',
     'Rules',
     'Image',
+    'Cover emoji',
     'Topics',
     'Add liquidity',
     'Duplicate',

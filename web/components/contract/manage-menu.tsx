@@ -7,6 +7,7 @@ import {
   PencilIcon,
   PhotoIcon,
 } from '@heroicons/react/20/solid'
+import dynamic from 'next/dynamic'
 import { type ReactNode, useState } from 'react'
 
 import { canAddLiquidity } from 'common/add-liquidity'
@@ -21,6 +22,12 @@ import { ChangeBannerModal } from './change-banner-button'
 import { canBeResolved } from './closed-market-banner'
 import { EditCloseTimeModal } from './contract-details'
 import { AddLiquidityModal } from './market-dialogs'
+
+// Loaded once it's opened: the choices and the guesses stay out of the page.
+const CoverEmojiModal = dynamic(
+  () => import('web/components/club-style/cover-emoji-modal').then((m) => m.CoverEmojiModal),
+  { ssr: false }
+)
 
 /** What the market page opens for Manage's items, and when Resolve early shows. */
 export type ManageControls = {
@@ -49,6 +56,7 @@ export function useManageItems(
   const isMod = useTrusted()
   const [closeDateOpen, setCloseDateOpen] = useState(false)
   const [imageOpen, setImageOpen] = useState(false)
+  const [coverOpen, setCoverOpen] = useState(false)
   const [liquidityOpen, setLiquidityOpen] = useState(false)
 
   const isCreator = !!user && user.id === contract.creatorId
@@ -87,6 +95,17 @@ export function useManageItems(
     ...(canChangeImage
       ? [{ name: 'Image', onClick: () => setImageOpen(true), icon: icon(PhotoIcon), ...marked }]
       : []),
+    {
+      name: 'Cover emoji',
+      onClick: () => setCoverOpen(true),
+      // The cover itself, as its icon.
+      icon: (
+        <span aria-hidden className="w-5 text-center text-base leading-5">
+          {contract.coverEmoji ?? '🎲'}
+        </span>
+      ),
+      ...marked,
+    },
     { name: 'Topics', onClick: onEditTopics, icon: icon(HashtagIcon), ...marked },
     ...(liquidityContract
       ? [
@@ -126,6 +145,13 @@ export function useManageItems(
           canEdit
           adminAction={isAdmin && !isCreator}
           contract={contract}
+        />
+      )}
+      {coverOpen && (
+        <CoverEmojiModal
+          contract={contract}
+          setOpen={setCoverOpen}
+          marked={isCreator ? undefined : isAdmin ? 'admin' : 'mod'}
         />
       )}
       {/* Once open it stays through the close: the modal stops offering adds itself. */}

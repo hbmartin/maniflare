@@ -20,6 +20,7 @@ export const EditableQuestionTitle = (props: {
       {/* The market's cover, as on its card. */}
       <span
         aria-hidden
+        data-market-cover
         className="bg-highlight-100 dark:bg-highlight-900/40 border-ink-1000 dark:border-ink-300 mt-0.5 grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl border-2 text-[28px] leading-none sm:h-14 sm:w-14 sm:text-[32px]"
       >
         {contract.coverImageUrl ? (
