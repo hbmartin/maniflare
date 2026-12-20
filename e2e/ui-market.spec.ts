@@ -219,6 +219,12 @@ test('a resolved market shows its results in place of the bet buttons', async ({
     await post(author, `/api/v0/market/${market.id}/resolve`, { outcome: 'YES' })
 
     await page.goto(market.path)
+    // The caller's first visit reveals the result in a modal dialog, which
+    // hides the page until it's closed.
+    const reveal = page.getByRole('dialog', { name: /^Result: / })
+    await expect(reveal.getByRole('button')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(reveal).toHaveCount(0)
     const results = page.getByRole('region', { name: /^Resolved/ })
     await expect(results).toBeVisible()
     // The results hold the market's chart, under a heading of its own.

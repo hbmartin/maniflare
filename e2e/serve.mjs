@@ -142,6 +142,11 @@ const vars = {
     'ui-resolve-deadline@e2e.test',
     // A market's cover, changed from Manage (e2e/ui-market.spec.ts).
     'ui-cover-manage@e2e.test',
+    // Review fixes for #217 (e2e/ui-motion.spec.ts, ui-home.spec.ts, ui-me.spec.ts).
+    'ui-reveal-author@e2e.test',
+    'ui-reveal-bettor@e2e.test',
+    'ui-ticker-member@e2e.test',
+    'me-birthday@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
   ANALYTICS_SQL_DISABLED: 'true',

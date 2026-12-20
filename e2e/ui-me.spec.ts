@@ -13,6 +13,7 @@ const visitors = {
   'profile-viewer': '10.0.4.3',
   settings: '10.0.4.4',
   performance: '10.0.4.5',
+  birthday: '10.0.4.6',
 }
 
 async function member(page: Page, visitor: keyof typeof visitors) {
@@ -231,4 +232,30 @@ test('Performance shows Betting profit and says how many markets Calibration nee
   // The sample is greyed out and hidden from screen readers.
   await expect(page.getByRole('img', { name: 'Calibration chart' })).toHaveCount(0)
   await expect(page.getByText('Brier score')).toHaveCount(0)
+})
+
+test('a birthday saves as a whole date, and the last one picked is the one kept', async ({
+  page,
+}) => {
+  await member(page, 'birthday')
+  await page.goto('/settings')
+  const month = page.getByLabel('Birthday month')
+  const day = page.getByLabel('Birthday day')
+  const status = page.getByRole('group', { name: /^Birthday/ }).getByRole('status')
+  const saved = async () => (await (await page.request.get('/api/v0/me')).json()).birthday
+
+  await month.selectOption('03')
+  await expect(status).toHaveText('Pick a day too.')
+  // Two saves in a row: the second waits for the first, and wins.
+  await day.selectOption('05')
+  await month.selectOption('04')
+  await expect(status).toHaveText('Saved')
+  await expect.poll(saved).toBe('04-05')
+  // A day the month doesn't have is never sent.
+  await day.selectOption('31')
+  await expect(status).toHaveText('That month doesn’t have that day.')
+  expect(await saved()).toBe('04-05')
+  await page.reload()
+  await expect(month).toHaveValue('04')
+  await expect(day).toHaveValue('05')
 })

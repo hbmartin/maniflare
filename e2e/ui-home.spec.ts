@@ -351,3 +351,45 @@ test('on a phone, Home keeps what a Member chose, where they were, and their foc
     await maker.close()
   }
 })
+
+test('the ticker pauses until played again, and holds still with reduced motion', async ({
+  page,
+}) => {
+  await signIn(page, 'ticker-member')
+  await join(page, 'ticker-member')
+  const market = await create(page, 'Will the sledging hill stay open all week?', 4)
+  await post(page, '/api/v0/bet', { contractId: market.id, outcome: 'YES', amount: 10 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  const ticker = page.getByRole('region', { name: 'Live in the club' })
+  const line = ticker.locator('.club-ticker')
+  const track = ticker.locator('.club-ticker-track')
+  const copies = ticker.locator('[data-copy]')
+  const pause = ticker.getByRole('button', { name: 'Pause the ticker' })
+
+  await test.step('Pause holds it still, each move once, scrolled by hand', async () => {
+    await expect(track).toHaveCSS('animation-name', 'club-ticker')
+    await pause.click()
+    await expect(pause).toHaveAttribute('aria-pressed', 'true')
+    await expect(track).toHaveCSS('animation-name', 'none')
+    await expect(line).toHaveCSS('overflow-x', 'auto')
+    await expect(copies.first()).toBeHidden()
+  })
+
+  await test.step('it stays paused until played again', async () => {
+    await page.reload()
+    await expect(pause).toHaveAttribute('aria-pressed', 'true')
+    await expect(track).toHaveCSS('animation-name', 'none')
+    await pause.click()
+    await expect(pause).toHaveAttribute('aria-pressed', 'false')
+    await expect(track).toHaveCSS('animation-name', 'club-ticker')
+  })
+
+  await test.step('with reduced motion it never moves, and scrolls by hand', async () => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(track).toHaveCSS('animation-name', 'none')
+    await expect(line).toHaveCSS('overflow-x', 'auto')
+    await expect(copies.first()).toBeHidden()
+    await expect(pause).toBeHidden()
+  })
+})
