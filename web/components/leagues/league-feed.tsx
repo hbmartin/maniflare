@@ -8,6 +8,7 @@ import { ContractComment } from 'common/comment'
 import { leagueActivity } from 'web/lib/api/api'
 import { Contract, MarketContract } from 'common/contract'
 import { FeedBet } from '../feed/feed-bets'
+import { FreshBetDialog } from '../bet/fresh-bet-dialog'
 import { TakeOtherSideProvider } from '../bet/take-other-side-provider'
 import { FeedComment } from '../comments/comment'
 import { useIsAuthorized } from 'web/hooks/use-user'
@@ -41,8 +42,8 @@ export function LeagueFeed(props: { season: number; cohort: string }) {
               {!prevContractTheSame && <ContractMention contract={contract} />}
               {'amount' in item ? (
                 // Each row's market opens its own bet dialog, for Take the
-                // other side.
-                <TakeOtherSideProvider contract={contract}>
+                // other side, on the market read again: the feed's is old.
+                <TakeOtherSideProvider contract={contract} dialog={FreshBetDialog}>
                   <FeedBet
                     key={item.id}
                     bet={item as Bet}
