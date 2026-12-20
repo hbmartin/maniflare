@@ -91,6 +91,21 @@ export function latestItems(activity: APIResponse<'get-site-activity'>, count: n
   return orderBy(items, (item) => item.time, 'desc').slice(0, count)
 }
 
+/**
+ * Who a result is by when it isn't the market's creator: the Mod or Admin
+ * who resolved it. Undefined for the creator, and for any other item.
+ */
+export const resolverOf = (item: LatestItem) =>
+  item.kind === 'result' &&
+  item.contract.resolverId &&
+  item.contract.resolverId !== item.contract.creatorId
+    ? item.contract.resolverId
+    : undefined
+
+/** What a result did to its market: "cancelled" for a Cancellation, else "resolved". */
+export const resultVerb = (contract: Pick<Contract, 'resolution'>) =>
+  contract.resolution === 'CANCEL' ? 'cancelled' : 'resolved'
+
 // What a market resolved to, in the words its result label uses.
 function outcomeWord(resolution: string, answerTexts: Record<string, string>) {
   if (resolution === 'YES') return 'Yes'

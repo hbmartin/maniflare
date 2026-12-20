@@ -66,6 +66,10 @@
   .club-ticker:focus-within .club-ticker-track {
     animation-play-state: paused;
   }
+  /* Paused by the Member: still until they play it (club.css lays it out). */
+  .club-ticker[data-paused] .club-ticker-track {
+    animation: none;
+  }
 
   /* December's flakes. */
   .club-snow i {

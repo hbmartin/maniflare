@@ -50,6 +50,29 @@
   box-shadow: var(--sticker-shadow-sm);
 }
 
+/* The ticker's line, clipped while it runs (club-motion.css). Held still,
+   paused or with reduced motion, each move shows once, without the copy
+   that closes the loop, and the line scrolls by hand: swipe, scroll or Tab. */
+.club-ticker {
+  overflow: hidden;
+}
+.club-ticker[data-paused] {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.club-ticker[data-paused] [data-copy] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .club-ticker {
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .club-ticker [data-copy] {
+    display: none;
+  }
+}
+
 /* A small label stuck on at an angle: Big swing, Hot, Called it. */
 .club-tag {
   display: inline-flex;
@@ -70,7 +93,8 @@
   transform: rotate(-3deg);
 }
 .club-tag[data-tone='hot'] {
-  background: rgb(var(--color-no-500));
+  /* rose-700: white on it reads at about 6:1. */
+  background: rgb(var(--color-no-solid));
   color: white;
 }
 

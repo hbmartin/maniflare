@@ -19,6 +19,7 @@ import { ClubGreeting } from 'web/components/home/club-greeting'
 import { ClubTicker } from 'web/components/home/club-ticker'
 import { HomeSections } from 'web/components/home/home-sections'
 import { LatestInClub } from 'web/components/home/latest-in-club'
+import { useClubActivity } from 'web/components/home/use-club-activity'
 import { Page } from 'web/components/layout/page'
 import { DowntimeBanner } from 'web/components/nav/banner'
 import {
@@ -128,6 +129,8 @@ function Markets(props: HomeData & { user: User }) {
   // The market a refresh keeps in place, by id: found again once it commits.
   const anchor = useRef<{ id: string; top: number } | 'restart' | undefined>(undefined)
   const directory = params.t === 'Topics'
+  // Home's ticker and Latest in the club share it; the Topics directory shows neither.
+  const activity = useClubActivity(latest, !directory)
   const following = params.t === 'Following'
   // Members are listed on the Club's Leaderboard now.
   const toLeaderboard = params.t === 'Users'
@@ -266,7 +269,7 @@ function Markets(props: HomeData & { user: User }) {
     update(changes)
     scrollToTop()
   }
-  const hotId = hottest(contracts)
+  const hotId = hottest(contracts, initialRenderTime ?? Date.now())
   // The greeting speaks of the markets the page came with, so the server
   // and the browser say the same.
   const [greetingMarkets] = useState(() =>
@@ -339,7 +342,7 @@ function Markets(props: HomeData & { user: User }) {
         <MarketsHeading title={title} directory={directory} />
       ) : (
         <>
-          <ClubTicker rendered={latest} />
+          <ClubTicker activity={activity} />
           <ClubGreeting
             name={user.username}
             needsYou={needsYou}
@@ -440,7 +443,7 @@ function Markets(props: HomeData & { user: User }) {
                 ? []
                 : [
                     <li key="latest" data-latest hidden={!!params.q} className="py-1 empty:hidden">
-                      <LatestInClub rendered={latest} />
+                      <LatestInClub activity={activity} />
                     </li>,
                   ]),
               ...(contracts ?? []).slice(LATEST_AFTER).map(card),
@@ -453,14 +456,16 @@ function Markets(props: HomeData & { user: User }) {
   )
 }
 
-// The listed open market with the most traded today, if any was: it wears
-// the Hot tag.
-function hottest(contracts: ({ market: CardMarket } | Contract)[] | undefined) {
+// The listed market still trading with the most traded today, if any was:
+// it wears the Hot tag. `now` is the page's render time at first, so the
+// server and the browser pick the same one.
+function hottest(contracts: ({ market: CardMarket } | Contract)[] | undefined, now: number) {
   let hot: { id: string; volume: number } | undefined
   for (const item of contracts ?? []) {
     const market = 'market' in item ? item.market : item
     const volume = market.volume24Hours ?? 0
-    if (!market.isResolved && volume > (hot?.volume ?? 0)) hot = { id: market.id, volume }
+    const trading = !market.isResolved && (market.closeTime === undefined || market.closeTime > now)
+    if (trading && volume > (hot?.volume ?? 0)) hot = { id: market.id, volume }
   }
   return hot?.id
 }
