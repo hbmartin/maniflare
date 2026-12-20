@@ -70,4 +70,30 @@ describe('settledMemo', () => {
     reads[1].resolve('new')
     expect(await after).toBe('new')
   })
+
+  it('keeps the newer of two reads, whichever lands last', async () => {
+    let time = 0
+    const reads = [deferred<string>(), deferred<string>(), deferred<string>()]
+    let calls = 0
+    const memo = settledMemo(
+      60_000,
+      () => reads[calls++].promise,
+      () => time
+    )
+    // Last week's read, slow; then this week's.
+    const older = memo.get(undefined, 'last week')
+    const newer = memo.get(undefined, 'this week')
+    reads[1].resolve('this week')
+    expect(await newer).toBe('this week')
+    time = 30_000
+    reads[0].resolve('last week')
+    expect(await older).toBe('last week')
+    // This week's stays, and its time wasn't restarted by the older read.
+    expect(await memo.get(undefined, 'this week')).toBe('this week')
+    expect(calls).toBe(2)
+    time = 60_000
+    const again = memo.get(undefined, 'this week')
+    expect(calls).toBe(3)
+    void again
+  })
 })
