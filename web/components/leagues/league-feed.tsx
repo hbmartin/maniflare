@@ -8,6 +8,7 @@ import { ContractComment } from 'common/comment'
 import { leagueActivity } from 'web/lib/api/api'
 import { Contract, MarketContract } from 'common/contract'
 import { FeedBet } from '../feed/feed-bets'
+import { TakeOtherSideProvider } from '../bet/take-other-side-provider'
 import { FeedComment } from '../comments/comment'
 import { useIsAuthorized } from 'web/hooks/use-user'
 import { ContractMention } from '../contract/contract-mention'
@@ -39,12 +40,16 @@ export function LeagueFeed(props: { season: number; cohort: string }) {
             <Col key={item.id} className={clsx('gap-2', prevContractTheSame ? 'pt-2' : 'pt-4')}>
               {!prevContractTheSame && <ContractMention contract={contract} />}
               {'amount' in item ? (
-                <FeedBet
-                  key={item.id}
-                  bet={item as Bet}
-                  contract={contract as MarketContract}
-                  avatarSize="xs"
-                />
+                // Each row's market opens its own bet dialog, for Take the
+                // other side.
+                <TakeOtherSideProvider contract={contract}>
+                  <FeedBet
+                    key={item.id}
+                    bet={item as Bet}
+                    contract={contract as MarketContract}
+                    avatarSize="xs"
+                  />
+                </TakeOtherSideProvider>
               ) : (
                 <FeedComment
                   key={item.id}
