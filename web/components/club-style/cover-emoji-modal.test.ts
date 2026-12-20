@@ -7,5 +7,5 @@ test('a cover counts as picked only when it isn’t the guess', () => {
   const question = 'Will it snow on Christmas?'
   expect(pickedCover({ question, coverEmoji: '🎄' })).toBeUndefined()
   expect(pickedCover({ question, coverEmoji: undefined })).toBeUndefined()
-  expect(pickedCover({ question, coverEmoji: '⚡' })).toBe('⚡')
+  expect(pickedCover({ question, coverEmoji: '🎂' })).toBe('🎂')
 })

@@ -11,6 +11,16 @@ export const UPLOAD_IMAGE_EXTENSIONS = {
 
 const imageExtensions = new Set(Object.values(UPLOAD_IMAGE_EXTENSIONS))
 
+/**
+ * Whether `url` is an image a Member uploaded here (/media/user-images/…),
+ * as uploads are stored: the only cover photos a market's card loads.
+ */
+export function isUploadedImagePath(url: string | undefined) {
+  if (!url?.startsWith('/media/')) return false
+  const parts = UPLOAD_KEY.exec(url.slice('/media/'.length))
+  return !!parts && imageExtensions.has(parts[2])
+}
+
 export function getMarketBanner(
   marketId: string,
   coverImageUrl: string | null | undefined,

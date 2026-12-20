@@ -534,9 +534,14 @@ describe('realtime', () => {
     }
 
     // A pick stays through a new question.
-    expect(await edit({ coverEmoji: '⚡' })).toBe('⚡')
-    expect(await edit({ question: 'Will the Chargers win on Christmas?' })).toBe('⚡')
-    expect(await read()).toBe('⚡')
+    expect(await edit({ coverEmoji: '🎂' })).toBe('🎂')
+    expect(await edit({ question: 'Will the Chargers win on Christmas?' })).toBe('🎂')
+    expect(await read()).toBe('🎂')
+    // Only the picker's choices are covers.
+    await json(
+      await apiCall(ann, 'market/:contractId/update', { contractId: market.id, coverEmoji: '7' }),
+      400
+    )
     // Cleared, the cover is guessed again, and follows the question.
     expect(await edit({ coverEmoji: '' })).toBe('🎄')
     expect(await edit({ question: 'Will the Chargers win on Sunday?' })).toBe('🏈')

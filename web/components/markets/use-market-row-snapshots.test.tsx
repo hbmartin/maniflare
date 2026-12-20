@@ -178,6 +178,31 @@ test('reads a row again after a broadcast that arrives after its snapshot', asyn
   }
 })
 
+test('keeps a cover an edit changed once the row is read again', async () => {
+  fakeTimers()
+  const initial = { ...binary('m1'), coverEmoji: '🎲' } as Contract
+  const socket = mockSocket()
+  const { deliver } = mockSnapshots()
+  const cover = (market: Contract) => market.coverEmoji ?? 'none'
+  const row = renderRow([initial], 'cover-edit', cover)
+
+  try {
+    await row.mount()
+    await act(async () => socket.acknowledge?.())
+    await act(async () => deliver([initial]))
+    // The creator picks a cake; the row is read again after it settles.
+    await act(async () =>
+      socket.broadcast?.(contractUpdate('m1', { coverEmoji: '🎂', lastUpdatedTime: 1 }))
+    )
+    expect(row.container.textContent).toBe('🎂 false')
+    await act(async () => vi.advanceTimersByTime(1000))
+    await act(async () => deliver([{ ...initial, coverEmoji: '🎂', lastUpdatedTime: 1 }]))
+    expect(row.container.textContent).toBe('🎂 false')
+  } finally {
+    await row.unmount()
+  }
+})
+
 // Each write in the write coordinator sends the market's revision: one a
 // snapshot already includes drops out, during the snapshot or after it.
 test("drops a broadcast of a write the row's snapshot already includes", async () => {

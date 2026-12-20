@@ -31,6 +31,9 @@ const rowFields = [
   'isLogScale',
   'bountyLeft',
   'groupSlugsRevision',
+  // The cover: a row read replaces it too, so an edit's sticks.
+  'coverEmoji',
+  'coverImageUrl',
   // What a row read holds of the market's writes (Contract.revision), and
   // of its answers': read from their table (Contract.answersRevision), or
   // the stored copy's (Contract.answersCopyRevision).

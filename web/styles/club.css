@@ -141,6 +141,12 @@
   overflow: hidden;
   isolation: isolate;
 }
+/* A little lower on a phone, so four cards fit on its first screen. */
+@media (max-width: 639px) {
+  .answer-bar {
+    min-height: 1.75rem;
+  }
+}
 .answer-bar > .answer-fill {
   position: absolute;
   inset: 0;

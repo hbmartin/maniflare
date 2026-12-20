@@ -15,12 +15,10 @@ describe('a market’s cover emoji', () => {
     expect(coverEmojiFor({ question: 'Will Grandma finish her crossword?' })).toBe('🎲')
   })
 
-  it('accepts each of the choices, and one or two emoji, but no words', () => {
+  it('accepts each of the choices and nothing else', () => {
     for (const emoji of COVER_EMOJI_CHOICES) expect(isCoverEmoji(emoji)).toBe(true)
-    expect(isCoverEmoji('👨‍👩‍👧')).toBe(true)
-    expect(isCoverEmoji('🏈🏆')).toBe(true)
-    expect(isCoverEmoji('hi')).toBe(false)
-    expect(isCoverEmoji('🏈 go')).toBe(false)
-    expect(isCoverEmoji('')).toBe(false)
+    // Digits, a keycap's parts and a lone skin tone are emoji components, not covers.
+    for (const value of ['7', '123', '#', '🏽', '\u200d', '\ufe0f', '🦄', '🏈🏆', 'hi', ''])
+      expect(isCoverEmoji(value)).toBe(false)
   })
 })

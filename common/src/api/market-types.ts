@@ -336,7 +336,7 @@ const removedRichTextField = z
   .undefined({ invalid_type_error: 'Rules are plain text: send them as description.' })
   .optional()
 
-const coverEmojiSchema = z.string().refine(isCoverEmoji, 'Pick one or two emoji')
+const coverEmojiSchema = z.string().refine(isCoverEmoji, 'Pick one of the cover emoji')
 
 export const createMarketProps = z
   .object({
