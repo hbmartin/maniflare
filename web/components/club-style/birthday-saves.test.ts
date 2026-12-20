@@ -21,7 +21,7 @@ describe('createBirthdaySaves', () => {
     const writes: { birthday: string; done: ReturnType<typeof deferred> }[] = []
     const committed: string[] = []
     const refresh = vi.fn()
-    const save = createBirthdaySaves({
+    const { saveBirthday: save } = createBirthdaySaves({
       write: (birthday) => {
         const done = deferred()
         writes.push({ birthday, done })
@@ -51,7 +51,7 @@ describe('createBirthdaySaves', () => {
   it('drops a save still waiting when a newer one comes', async () => {
     const sent: string[] = []
     const first = deferred()
-    const save = createBirthdaySaves({
+    const { saveBirthday: save } = createBirthdaySaves({
       write: (birthday) => {
         sent.push(birthday)
         return sent.length === 1 ? first.promise : Promise.resolve()
@@ -72,7 +72,7 @@ describe('createBirthdaySaves', () => {
     const first = deferred()
     const refresh = vi.fn()
     let calls = 0
-    const save = createBirthdaySaves({
+    const { saveBirthday: save } = createBirthdaySaves({
       write: () => (++calls === 1 ? first.promise : Promise.reject(new Error('offline'))),
       refresh,
     })
@@ -90,7 +90,7 @@ describe('createBirthdaySaves', () => {
   it('keeps each Member’s saves apart', async () => {
     const sent: string[] = []
     const held = deferred()
-    const save = createBirthdaySaves({
+    const { saveBirthday: save } = createBirthdaySaves({
       write: (birthday) => {
         sent.push(birthday)
         return birthday === 'a' ? held.promise : Promise.resolve()
