@@ -147,6 +147,8 @@ const vars = {
     'ui-reveal-bettor@e2e.test',
     'ui-ticker-member@e2e.test',
     'me-birthday@e2e.test',
+    // Review fixes for #220 (e2e/ui-market.spec.ts).
+    'ui-cover-retry@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
   ANALYTICS_SQL_DISABLED: 'true',

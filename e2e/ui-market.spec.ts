@@ -662,6 +662,32 @@ test('a creator changes the cover from Manage, and can leave it to the title aga
   await expect(cover).toHaveText('🏀')
 })
 
+test('on a phone, Cover emoji that couldn’t load offers to try again, clear of the header', async ({
+  page,
+}) => {
+  await signIn(page, 'cover-retry')
+  await join(page, 'cover-retry')
+  const market = await create(page, 'Will the orchard fill twenty crates by Christmas?')
+  await page.setViewportSize({ width: 390, height: 664 })
+  await page.goto(market.path)
+  await page.getByRole('button', { name: 'Manage', exact: true }).click()
+  const item = page.getByRole('menuitem', { name: 'Cover emoji' })
+  await expect(item).toBeVisible()
+  // The dialog's code doesn't arrive.
+  const chunks = '**/_next/static/chunks/**'
+  await page.route(chunks, (route) => route.abort())
+  await item.click()
+  const retry = page.getByRole('button', { name: 'Couldn’t load. Try again' })
+  await expect(retry).toBeVisible()
+  // Nothing takes the tap from it: the phone's header is under it.
+  await retry.click({ trial: true, timeout: 5000 })
+  await page.unroute(chunks)
+  await retry.click()
+  await expect(
+    page.getByRole('dialog').getByRole('radio', { name: 'From the title' })
+  ).toBeVisible()
+})
+
 test('on a phone, the pinned toolbar leaves the question room, and the bar its focus', async ({
   page,
   browser,
