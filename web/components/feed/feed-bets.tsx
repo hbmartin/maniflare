@@ -356,7 +356,13 @@ export const FeedBet = memo(function FeedBet(props: {
   const showUser = dayjs(createdTime).isAfter('2022-06-01')
 
   return (
-    <div className={clsx('group/trade sticker-sm w-full px-3 py-2.5 sm:px-4 sm:py-3', className)}>
+    <div
+      className={clsx(
+        'group/trade w-full px-3 py-2.5 sm:px-4 sm:py-3',
+        !hideActions && 'sticker-sm',
+        className
+      )}
+    >
       <Row className="items-start justify-between gap-2">
         <Row className="min-w-0 flex-1 items-start gap-2.5 sm:gap-3">
           {showUser ? (

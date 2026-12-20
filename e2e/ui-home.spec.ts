@@ -227,7 +227,7 @@ test('Home shows your line and what needs you above the markets, and the club’
       const bar = page.getByRole('navigation', { name: 'Bottom navigation' })
       const applyBox = (await apply.boundingBox())!
       expect(applyBox.y + applyBox.height).toBeLessThanOrEqual((await bar.boundingBox())!.y)
-      await expect(dialog.getByRole('combobox', { name: 'Sort by' })).toBeVisible()
+      await expect(dialog.getByRole('combobox', { name: 'Status' })).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(dialog).toBeHidden()
     })
@@ -242,6 +242,14 @@ test('Home shows your line and what needs you above the markets, and the club’
       await resolve.click()
       await expect(creatorPage).toHaveURL(waiting.path + '#resolve')
       await expect(creatorPage.getByText('If you know the answer, resolve')).toBeVisible()
+      await creatorPage.goto('/inbox')
+      const actions = creatorPage.getByRole('region', { name: 'Needs action' })
+      await expect(
+        actions.getByRole('link', { name: 'Resolve ' + waiting.question })
+      ).toHaveAttribute('href', waiting.path + '#resolve')
+      await expect(actions.getByRole('link', { name: 'Resolve ' + settled.question })).toHaveCount(
+        0
+      )
     })
 
     await test.step('opening a market clears its dot', async () => {

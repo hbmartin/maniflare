@@ -123,6 +123,14 @@ function PlayMoney(props: { startingMana: number }) {
         Mana (Ṁ) is the club’s play money. You bet with it, and you win more when you’re right. It
         can’t be bought, and it isn’t worth real money.
       </p>
+      <Link
+        href="/how-it-works#simulator"
+        target="_blank"
+        rel="noopener"
+        className="text-primary-700 inline-flex min-h-11 items-center self-start font-semibold underline"
+      >
+        Practice with the bet simulator<span className="sr-only"> (opens in a new tab)</span>
+      </Link>
       {startingMana > 0 ? (
         <div className="bg-canvas-0 border-ink-200 flex flex-col rounded-2xl border p-4 sm:p-5">
           <span className="text-4xl font-bold tabular-nums">{formatMoney(startingMana)}</span>

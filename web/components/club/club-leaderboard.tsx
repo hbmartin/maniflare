@@ -148,7 +148,13 @@ export function ClubLeaderboardView(props: { initial: ClubLeaderboard }) {
         )}
       </div>
 
-      {mine && board && <YourRank entry={mine} of={rankedCount} />}
+      {mine && board && (
+        <YourRank
+          entry={mine}
+          of={rankedCount}
+          measure={kind === 'profit' ? 'Betting profit' : 'Total gain'}
+        />
+      )}
 
       {board ? (
         <LeaderboardTable
@@ -174,11 +180,14 @@ export function ClubLeaderboardView(props: { initial: ClubLeaderboard }) {
   )
 }
 
-function YourRank(props: { entry: ClubLeaderboardEntry; of: number }) {
-  const { entry, of } = props
+function YourRank(props: { entry: ClubLeaderboardEntry; of: number; measure: string }) {
+  const { entry, of, measure } = props
   return (
     <div className="bg-canvas-50 border-ink-200 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3">
-      <span className="text-ink-700 text-sm">Your rank</span>
+      <div>
+        <div className="text-ink-900 text-sm font-semibold">Your rank</div>
+        <div className="text-ink-600 text-xs">{measure}</div>
+      </div>
       {entry.rank === null ? (
         <span className="text-ink-600 text-sm">No history for this period</span>
       ) : (

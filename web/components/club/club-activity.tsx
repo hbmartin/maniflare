@@ -429,15 +429,15 @@ const MarketActivity = memo(function MarketActivity(props: {
       )}
     >
       <ContractMention contract={contract} trackingLocation="club activity" />
-      <ul className="flex flex-col gap-1">
+      <ul className="divide-ink-100 divide-y">
         {items.map((item) => (
           <li
             key={item.key}
-            className={clsx(!allFresh && fresh.includes(item.key) && 'motion-arrive')}
+            className={clsx('py-1.5', !allFresh && fresh.includes(item.key) && 'motion-arrive')}
           >
             {item.kind === 'bet' ? (
               <FeedBet
-                className="border-none px-0! py-1!"
+                className="px-0! py-1!"
                 contract={contract as MarketContract}
                 bet={item.bet}
                 avatarSize="xs"

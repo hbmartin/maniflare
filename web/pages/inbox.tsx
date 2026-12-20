@@ -26,6 +26,7 @@ import { groupBy, sortBy } from 'lodash'
 import { useRouter } from 'next/router'
 import { createParser, parseAsString, useQueryState } from 'nuqs'
 import { ReactNode, useContext, useState } from 'react'
+import { NeedsYouSection } from 'web/components/home/needs-you-section'
 import { Page } from 'web/components/layout/page'
 import { PageHeader } from 'web/components/layout/page-header'
 import { SectionHeading } from 'web/components/layout/section-heading'
@@ -53,6 +54,7 @@ import { SEO } from 'web/components/SEO'
 import { ShowMoreLessButton } from 'web/components/widgets/show-more-less-button'
 import { SkeletonRows } from 'web/components/widgets/skeleton'
 import { Pagination } from 'web/components/widgets/pagination'
+import { useNeedsYou } from 'web/hooks/use-needs-you'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { useIsAuthorized, usePrivateUser, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
@@ -208,6 +210,9 @@ function NotificationsContent(props: { privateUser: PrivateUser; user: User }) {
               </button>
             </div>
           )}
+          {current === 'all' && (
+            <InboxActions lastUpdate={groupedNotifications?.[0]?.latestCreatedTime} />
+          )}
           {hasUnread && (
             <div className="bg-primary-50 text-primary-700 mt-2 flex flex-wrap items-center justify-between gap-x-2 rounded-lg px-3 text-sm">
               <span className="inline-flex items-center gap-2 py-2 font-semibold">
@@ -275,6 +280,20 @@ function NotificationsContent(props: { privateUser: PrivateUser; user: User }) {
         </>
       )}
     </MarkNotificationSeenContext.Provider>
+  )
+}
+
+function InboxActions({ lastUpdate }: { lastUpdate?: number }) {
+  const needsYou = useNeedsYou(undefined, lastUpdate)
+  if (!needsYou?.toResolve.length) return null
+  return (
+    <div className="my-3">
+      <NeedsYouSection
+        needsYou={{ toResolve: needsYou.toResolve, closingSoon: [] }}
+        open={false}
+        title="Needs action"
+      />
+    </div>
   )
 }
 

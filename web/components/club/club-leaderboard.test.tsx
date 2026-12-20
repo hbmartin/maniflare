@@ -92,7 +92,7 @@ test('lists every Member, linking each name to their profile', () => {
 test('shows the Member their rank, and an Invite button when they can invite', () => {
   state.showInvites = true
   const host = render()
-  assert.match(host.textContent ?? '', /Your rank\s*#2 of 3/)
+  assert.match(host.textContent ?? '', /Your rank\s*Betting profit\s*#2 of 3/)
   const invite = [...host.querySelectorAll('a')].find((a) => a.textContent === 'Invite')
   assert.equal(invite?.getAttribute('href'), '/me/invitations')
 })
@@ -120,7 +120,7 @@ test('lists a Member with no figure for the period last, and counts only the ran
   const rows = [...host.querySelectorAll('ol[aria-label="Leaderboard"] > li')]
   assert.match(rows[3].textContent ?? '', /no history for this period/)
   assert.match(rows[3].textContent ?? '', /^–/)
-  assert.match(host.textContent ?? '', /Your rank\s*#2 of 3/)
+  assert.match(host.textContent ?? '', /Your rank\s*Betting profit\s*#2 of 3/)
 })
 
 test('offers a disabled "No topics yet" when the Club has none', () => {
