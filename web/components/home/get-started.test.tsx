@@ -77,30 +77,3 @@ test('folded, the checklist is one row naming the next step, and opens again', a
   assert.deepEqual(fold.mock.calls, [[false], [true]])
   act(() => root.unmount())
 })
-
-test('unchosen, it folds on a phone and opens on wider screens, by CSS until hydrated', async () => {
-  for (const wide of [false, true]) {
-    vi.spyOn(window, 'matchMedia').mockImplementation(
-      (query) => ({ matches: wide, media: query }) as MediaQueryList
-    )
-    const container = document.createElement('div')
-    const root = createRoot(container)
-    const fold = vi.fn()
-    await act(async () =>
-      root.render(
-        <GetStarted steps={steps('bet')} folded={undefined} onFold={fold} onDismiss={() => {}} />
-      )
-    )
-    const list = container.querySelector('ol') as HTMLOListElement
-    // The server can't know the width: the list is there, folded by CSS below sm.
-    assert.equal(list.hidden, false)
-    assert.match(list.className, /max-sm:hidden/)
-    const toggle = container.querySelector('h2 button') as HTMLButtonElement
-    assert.equal(toggle.getAttribute('aria-expanded'), String(wide))
-    // Pressing it chooses the other way, for every screen.
-    await act(async () => toggle.click())
-    assert.deepEqual(fold.mock.calls, [[wide]])
-    act(() => root.unmount())
-    vi.restoreAllMocks()
-  }
-})

@@ -37,7 +37,6 @@ vi.mock('./market-controls', () => ({
   MarketsHeading: () => null,
   ChanceTip: () => null,
 }))
-vi.mock('web/components/home/club-ticker', () => ({ ClubTicker: () => null }))
 vi.mock('./market-card', () => ({
   MarketCard: ({ market }: MarketCardView) => <li data-market-id={market.id}>{market.question}</li>,
 }))

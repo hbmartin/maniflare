@@ -5,18 +5,17 @@ import {
 } from 'web/components/search/search-filters'
 
 // Home's tabs and its sort: which tab a search is, what a tab sets, and the
-// sorts on offer. Wider screens show the sort beside the tabs; on a phone it
-// sits in More filters, and one the Member chose shows with the filters.
+// sorts on offer. Following is a separate view of markets the Member follows.
 
-export const MARKET_VIEWS = ['Open', 'Closing soon', 'Following', 'Resolved'] as const
-type MarketView = (typeof MARKET_VIEWS)[number]
+export const MARKET_VIEWS = ['Open', 'Closing soon', 'Resolved'] as const
+type MarketView = (typeof MARKET_VIEWS)[number] | 'Following'
 
 // What each tab sets: its status filter, and the sort it starts with.
 const VIEW_SEARCH = {
   Open: { f: 'open', s: 'newest' },
   'Closing soon': { f: 'closing-week', s: 'close-date' },
   Resolved: { f: 'resolved', s: 'resolve-date' },
-} as const satisfies Record<Exclude<MarketView, 'Following'>, Partial<SearchParams>>
+} as const satisfies Record<(typeof MARKET_VIEWS)[number], Partial<SearchParams>>
 
 const viewFilters: readonly string[] = Object.values(VIEW_SEARCH).map((v) => v.f)
 
@@ -71,23 +70,4 @@ export function sortOptions(params: SearchParams) {
   if (options.some((o) => o.value === params.s)) return options
   const other = SEARCH_SORT_OPTIONS.find((o) => o.value === params.s)
   return other ? [...options, { value: params.s, label: other.label }] : options
-}
-
-/**
- * The sort's label when it isn't the one the search's tab starts with, as
- * the Member chose it. Following and the directories have no sort to
- * choose; Questions does.
- */
-export function chosenSort(params: SearchParams): string | undefined {
-  if (params.t === 'Following' || params.t === 'Users' || params.t === 'Topics') return undefined
-  const view = activeView(params)
-  const start = view && view !== 'Following' ? VIEW_SEARCH[view].s : 'newest'
-  if (params.s === start) return undefined
-  return sortOptions(params).find((o) => o.value === params.s)?.label
-}
-
-/** The change back to the sort the search's tab starts with. */
-export function startingSort(params: SearchParams): Partial<SearchParams> {
-  const view = activeView(params)
-  return { s: view && view !== 'Following' ? VIEW_SEARCH[view].s : 'newest' }
 }

@@ -13,7 +13,7 @@ import { useUser } from 'web/hooks/use-user'
 import type { Step, StepKey } from './get-started-steps'
 
 const STEPS: Record<StepKey, { title: string; hint: string; href?: string; stamp: string }> = {
-  bet: { title: 'Place a bet', hint: 'Pick a market below and choose Yes or No.', stamp: '🎲' },
+  bet: { title: 'Place a bet', hint: 'Open a market and choose an outcome.', stamp: '🎲' },
   comment: {
     title: 'Comment on a market',
     hint: 'Say why you bet the way you did. Trash talk welcome.',
@@ -39,18 +39,10 @@ const STEPS: Record<StepKey, { title: string; hint: string; href?: string; stamp
   },
 }
 
-/**
- * Club initiation, the Get started checklist as a membership card: a new
- * Member's first steps, each punched with its stamp once done, with the quest
- * bonus for creating a market. Until every step is done it shows open on
- * wider screens and folded to one row, naming the next step, on a phone,
- * where the markets below come first. The Member can fold or open it, which
- * holds on every screen, or dismiss it.
- */
+/** Club initiation opens on request and remembers the Member’s choice. */
 export function GetStarted(props: {
   steps: Step[]
-  /** As the Member chose; unset, the width decides, in CSS. */
-  folded: boolean | undefined
+  folded: boolean
   onFold: (folded: boolean) => void
   onDismiss: () => void
 }) {
@@ -59,13 +51,12 @@ export function GetStarted(props: {
   const next = steps.find((step) => !step.done)
   const fresh = useFreshChecks(steps)
   const listId = useId()
-  // With no choice, the server can't know the width: CSS folds it below
-  // `sm`, and once hydrated the button says which it is.
-  const byWidth = folded === undefined
-  const wide = useIsWide(byWidth)
-  const expanded = byWidth ? !!wide : !folded
+  const expanded = !folded
   return (
-    <section aria-labelledby="get-started-title" className="sticker punch-card px-4 py-1">
+    <section
+      aria-labelledby="get-started-title"
+      className="bg-canvas-0 border-ink-200 rounded-2xl border px-4 py-1"
+    >
       <div className="flex items-center gap-3">
         <h2 className={clsx(SECTION_HEADING_CLASS, 'min-w-0 flex-1')}>
           <button
@@ -73,42 +64,22 @@ export function GetStarted(props: {
             aria-expanded={expanded}
             aria-controls={listId}
             onClick={() => onFold(expanded)}
-            className="flex min-h-11 w-full min-w-0 items-center gap-x-2 text-left"
+            className="flex min-h-11 w-full min-w-0 flex-wrap items-center gap-x-2 py-1 text-left"
           >
             <span id="get-started-title" className="shrink-0">
               Club initiation
             </span>
-            {/* The card's punches, in a row: done ones filled. */}
-            <span aria-hidden className="flex shrink-0 gap-1">
-              {steps.map((step) => (
-                <span
-                  key={step.key}
-                  className={clsx(
-                    'h-2.5 w-2.5 rounded-full border-2',
-                    step.done ? 'bg-primary-700 border-primary-700' : 'border-ink-400'
-                  )}
-                />
-              ))}
-            </span>
-            <span className="sr-only">
+            <span className="text-ink-600 text-sm font-normal">
               {done} of {steps.length} done
             </span>
-            {folded !== false && next && (
-              <span
-                className={clsx(
-                  'text-ink-600 min-w-0 truncate text-sm font-normal',
-                  byWidth && 'sm:hidden'
-                )}
-              >
+            {folded && next && (
+              <span className="text-ink-600 min-w-0 text-sm font-normal">
                 · Next: {STEPS[next.key].title.toLowerCase()}
               </span>
             )}
             <ChevronDownIcon
               aria-hidden
-              className={clsx(
-                'text-ink-600 ml-auto h-5 w-5 shrink-0',
-                byWidth ? 'sm:rotate-180' : !folded && 'rotate-180'
-              )}
+              className={clsx('text-ink-600 ml-auto h-5 w-5 shrink-0', expanded && 'rotate-180')}
             />
           </button>
         </h2>
@@ -117,10 +88,7 @@ export function GetStarted(props: {
             type="button"
             onClick={onDismiss}
             aria-label="Dismiss club initiation"
-            className={clsx(
-              'text-primary-700 min-h-11 shrink-0 text-sm font-semibold',
-              byWidth && 'max-sm:hidden'
-            )}
+            className="text-primary-700 min-h-11 shrink-0 text-sm font-semibold"
           >
             Dismiss
           </button>
@@ -128,8 +96,8 @@ export function GetStarted(props: {
       </div>
       <ol
         id={listId}
-        hidden={folded === true}
-        className={clsx('grid gap-x-6 pb-2 sm:grid-cols-2', byWidth && 'max-sm:hidden')}
+        hidden={folded}
+        className={clsx('gap-x-6 pb-2', folded ? 'hidden' : 'grid sm:grid-cols-2')}
       >
         {steps.map(({ key, done }) => {
           const { title, hint, href, stamp } = STEPS[key]
@@ -173,23 +141,6 @@ export function GetStarted(props: {
 }
 
 const NO_STEPS: StepKey[] = []
-
-// Tailwind's `sm`: from here up an unchosen checklist shows open.
-const WIDE_QUERY = '(min-width: 640px)'
-
-/** Whether the screen is `sm` or wider, once hydrated; undefined before. */
-function useIsWide(enabled: boolean) {
-  const [wide, setWide] = useState<boolean>()
-  useEffect(() => {
-    if (!enabled) return
-    const query = window.matchMedia(WIDE_QUERY)
-    const update = () => setWide(query.matches)
-    update()
-    query.addEventListener?.('change', update)
-    return () => query.removeEventListener?.('change', update)
-  }, [enabled])
-  return wide
-}
 
 /**
  * Which done steps are fresh: done since this browser last showed the

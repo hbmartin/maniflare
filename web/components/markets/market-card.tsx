@@ -78,16 +78,15 @@ export const MarketCard = memo(function MarketCard(props: {
   const choices = market.value.kind === 'choices' ? market.value : undefined
   const traders = market.uniqueBettorCount ?? 0
   const closed = useHasPassed(market.closeTime ?? Number.MAX_SAFE_INTEGER)
-  // The page picks the Hot market as it renders; one that closes meanwhile
-  // drops the tag at once.
-  const hot = props.hot && !closed
   const isNew = !!details && !details.seen && !market.isResolved && !closed
   const position = details?.position
-  const swing =
+  const showMove =
     market.value.kind === 'chance' &&
     !market.isResolved &&
-    Math.abs(market.value.change) >= BIG_SWING_POINTS &&
+    !closed &&
+    !!market.value.change &&
     (initialRenderTime ?? Date.now()) - market.createdTime >= DAY_MS
+  const hot = props.hot && !closed && !showMove
   const titleClass = clsx(
     // Stretched over the card, so the whole card opens the market.
     "font-display text-ink-1000 group-hover:text-primary-700 block text-left text-[18px] font-bold leading-[1.18] tracking-[-0.02em] wrap-anywhere after:absolute after:inset-0 after:rounded-[18px] after:content-[''] focus-visible:outline-hidden focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-primary-500 sm:text-xl",
@@ -113,23 +112,10 @@ export const MarketCard = memo(function MarketCard(props: {
       data-market-id={market.id}
       data-variant={variant}
       className={clsx(
-        // A sticker: it lifts under the pointer and sinks into its shadow
-        // when pressed (club-motion.css). Tight on a phone, so four cards
-        // fit on its first screen.
-        'sticker sticker-press group relative flex min-h-[100px] items-center gap-2.5 px-3.5 py-3 sm:gap-5 sm:px-5 sm:py-4',
+        'bg-canvas-0 border-ink-200 hover:border-primary-300 group relative flex min-h-[96px] min-w-0 items-start gap-2.5 rounded-2xl border px-3.5 py-3 sm:items-center sm:gap-4 sm:px-5 sm:py-4',
         selected && 'bg-primary-100!'
       )}
     >
-      {(swing || hot) && (
-        <span aria-hidden className="absolute -top-3 right-4 z-10 flex gap-1.5">
-          {hot && (
-            <span className="club-tag" data-tone="hot">
-              🔥 Hot
-            </span>
-          )}
-          {swing && <span className="club-tag">Big swing</span>}
-        </span>
-      )}
       <Cover market={market} />
       <div className="min-w-0 flex-1">
         {onSelect ? (
@@ -189,12 +175,15 @@ export const MarketCard = memo(function MarketCard(props: {
             </Meta>
           )}
           {market.visibility !== 'public' && <Meta>Unlisted</Meta>}
+          {hot && (
+            <Meta>
+              <span className="text-scarlet-700 font-semibold">
+                <span aria-hidden>🔥 Hot</span>
+                <span className="sr-only">Most traded today</span>
+              </span>
+            </Meta>
+          )}
         </div>
-        {(swing || hot) && (
-          <span className="sr-only">
-            {[hot && 'Most traded today.', swing && 'A big swing today.'].filter(Boolean).join(' ')}
-          </span>
-        )}
         {variant === 'resolved' ? (
           <MarketResult market={market} details={details} className="mt-1.5" />
         ) : position ? (
@@ -210,7 +199,7 @@ export const MarketCard = memo(function MarketCard(props: {
           )
         )}
       </div>
-      {!choices && <MarketValue market={market} initialRenderTime={initialRenderTime} />}
+      {!choices && <MarketValue market={market} showMove={showMove} />}
       {actions && (
         // Above the stretched link, so its buttons are pressed, not the card.
         <div className="relative z-10 flex shrink-0 items-center gap-2">{actions}</div>
@@ -350,13 +339,7 @@ function Choices({ choices, more = 0 }: { choices: CardChoice[]; more?: number }
   )
 }
 
-function MarketValue({
-  market,
-  initialRenderTime,
-}: {
-  market: CardMarket
-  initialRenderTime?: number
-}) {
+function MarketValue({ market, showMove }: { market: CardMarket; showMove: boolean }) {
   const { value } = market
   if (value.kind === 'label')
     return market.isResolved ? (
@@ -368,34 +351,24 @@ function MarketValue({
   const { probability, change } = value
   const text = formatPercent(probability)
   return (
-    <div className="flex w-[66px] shrink-0 flex-col items-center sm:w-[78px]">
-      {/* The Chance on a scoreboard. Positioned, so it sits over the card's
-            link: clicks go through to the link. */}
-      <div
-        className={clsx(
-          'market-chance scoreboard pointer-events-none h-[54px] w-[66px] sm:h-[60px] sm:w-[76px]',
-          text.length > 4 ? 'text-lg' : 'text-[26px] sm:text-[28px]'
-        )}
-      >
-        <span className="sr-only">Chance of Yes </span>
-        {/* A new key per value, so a new Chance flips in. */}
-        <span key={text} className="scoreboard-flip relative z-10">
+    <div className="flex w-16 shrink-0 flex-col items-center self-start sm:w-[76px] sm:self-center">
+      <div className="bg-primary-50 text-ink-1000 flex w-full flex-col items-center justify-center rounded-xl px-1.5 py-1.5 leading-tight">
+        <span className="font-display text-[22px] font-extrabold tabular-nums sm:text-[26px]">
           {text}
         </span>
+        <span className="text-ink-700 text-xs font-semibold">Yes chance</span>
       </div>
-      {!market.isResolved &&
-        !!change &&
-        (initialRenderTime ?? Date.now()) - market.createdTime >= DAY_MS && (
-          <span
-            className={clsx(
-              'mt-1 rounded-full px-1.5 text-xs font-bold tabular-nums',
-              change > 0 ? 'bg-teal-100 text-teal-800' : 'bg-scarlet-100 text-scarlet-800'
-            )}
-          >
-            {change > 0 ? '▲' : '▼'}
-            {Math.abs(change)} pts <span className="sr-only">over </span>24h
-          </span>
-        )}
+      {showMove && (
+        <span
+          className={clsx(
+            'mt-1 text-center text-xs font-semibold tabular-nums',
+            change > 0 ? 'text-teal-700' : 'text-scarlet-700'
+          )}
+        >
+          {change > 0 ? '+' : '−'}
+          {Math.abs(change)} pts <span className="sr-only">over </span>24h
+        </span>
+      )}
     </div>
   )
 }
@@ -434,7 +407,7 @@ function Cover({ market }: { market: CardMarket }) {
   return (
     <span
       aria-hidden
-      className="bg-highlight-100 dark:bg-highlight-900/40 border-ink-1000 dark:border-ink-300 relative grid h-10 w-10 shrink-0 place-items-center self-start overflow-hidden rounded-xl border-2 text-[22px] sm:h-14 sm:w-14 sm:text-[30px]"
+      className="bg-highlight-100 dark:bg-highlight-900/40 border-ink-1000 dark:border-ink-300 relative hidden h-9 w-9 shrink-0 place-items-center self-start overflow-hidden rounded-lg border text-xl min-[360px]:grid sm:h-12 sm:w-12 sm:text-[26px]"
     >
       {photo ? (
         // eslint-disable-next-line @next/next/no-img-element -- a small, uploaded cover
@@ -453,9 +426,6 @@ function Cover({ market }: { market: CardMarket }) {
     </span>
   )
 }
-
-/** A move this many points in a day earns a card its Big swing tag. */
-const BIG_SWING_POINTS = 10
 
 /** The outcome, or what kind of market it is. Yes and No in their colours, at equal weight. */
 function Label({ text, side }: { text: string; side?: 'YES' | 'NO' }) {

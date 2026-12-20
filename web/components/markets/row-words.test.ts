@@ -6,20 +6,23 @@ import { positionWords, resultWords } from './row-words'
 test('a yes/no Position reads as its value, side and profit', () => {
   assert.equal(
     positionWords({ value: 36.4, profit: 6.2, outcome: 'YES' }),
-    'You hold Ṁ36 YES · +Ṁ6'
+    'YES position · worth Ṁ36 · up Ṁ6'
   )
-  assert.equal(positionWords({ value: 12, profit: -3.5, outcome: 'NO' }), 'You hold Ṁ12 NO · −Ṁ4')
-  assert.equal(positionWords({ value: 10, profit: 0 }), 'You hold Ṁ10 · Ṁ0')
+  assert.equal(
+    positionWords({ value: 12, profit: -3.5, outcome: 'NO' }),
+    'NO position · worth Ṁ12 · down Ṁ4'
+  )
+  assert.equal(positionWords({ value: 10, profit: 0 }), 'Position · worth Ṁ10 · even')
 })
 
 test('a multiple-choice Position names its one answer, or counts several', () => {
   assert.equal(
     positionWords({ value: 20, profit: 5, outcome: 'YES', answer: 'Otters' }),
-    'You hold Ṁ20 YES on Otters · +Ṁ5'
+    'YES position on Otters · worth Ṁ20 · up Ṁ5'
   )
   assert.equal(
     positionWords({ value: 1040, profit: -7, answerCount: 2 }),
-    'You hold Ṁ1,040 on 2 answers · −Ṁ7'
+    'Position on 2 answers · worth Ṁ1,040 · down Ṁ7'
   )
 })
 

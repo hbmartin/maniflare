@@ -13,8 +13,7 @@ type Activity = APIResponse<'get-site-activity'>
 type Params = ReturnType<typeof latestActivityParams>
 type Read = { after: Activity | undefined; data: Activity }
 
-// Bets, comments, new markets and results: what Home's ticker and Latest in
-// the club show. An updated market counts only when it resolved.
+// An updated market counts as activity only when its resolution changes.
 const TOPICS = [
   'global/new-bet',
   'global/new-comment',
@@ -25,9 +24,9 @@ const TOPICS = [
 const SETTLE_MS = 1500
 
 /**
- * The Club's latest Activity on Home, for the ticker and Latest in the club
- * alike. The page renders with it, fresh on each visit and filtered for the
- * Member. It's read again once the Member's blocks have loaded (until then,
+ * The Club's latest Activity on Home. The page renders with it, fresh on
+ * each visit and filtered for the Member. It's read again once the Member's
+ * blocks have loaded (until then,
  * what the server left out stands), when the page is shown again, after the
  * socket reconnects, and a moment after moves.
  */

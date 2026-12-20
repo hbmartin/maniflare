@@ -50,54 +50,6 @@
   box-shadow: var(--sticker-shadow-sm);
 }
 
-/* The ticker's line, clipped while it runs (club-motion.css). Held still,
-   paused or with reduced motion, each move shows once, without the copy
-   that closes the loop, and the line scrolls by hand: swipe, scroll or Tab. */
-.club-ticker {
-  overflow: hidden;
-}
-.club-ticker[data-paused] {
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-.club-ticker[data-paused] [data-copy] {
-  display: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .club-ticker {
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
-  .club-ticker [data-copy] {
-    display: none;
-  }
-}
-
-/* A small label stuck on at an angle: Big swing, Hot, Called it. */
-.club-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.05rem 0.5rem;
-  border: 2px solid rgb(var(--sticker-line));
-  border-radius: 999px;
-  background: rgb(var(--color-highlight-400));
-  color: rgb(17 17 17);
-  font-family: var(--font-display), var(--font-main), sans-serif;
-  font-size: 0.75rem;
-  font-weight: 800;
-  line-height: 1.25rem;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  transform: rotate(-3deg);
-}
-.club-tag[data-tone='hot'] {
-  /* rose-700: white on it reads at about 6:1. */
-  background: rgb(var(--color-no-solid));
-  color: white;
-}
-
 /* The Chance as a scoreboard: light digits on an ink tile, split across
    the middle like a flip board. */
 .scoreboard {
@@ -226,11 +178,6 @@
 }
 
 /* Get started as a membership card, punched as steps get done. */
-.punch-card {
-  background:
-    radial-gradient(circle at 100% 0, rgb(var(--color-highlight-300) / 0.55), transparent 45%),
-    rgb(var(--color-canvas-0));
-}
 .punch {
   display: grid;
   place-items: center;
@@ -244,17 +191,6 @@
   border: 2px solid rgb(var(--color-primary-700));
   background: rgb(var(--color-primary-100));
   transform: rotate(-8deg);
-}
-
-/* The live ticker under the header: one line that scrolls by. */
-.club-ticker {
-  mask-image: linear-gradient(
-    90deg,
-    transparent,
-    #000 1.25rem,
-    #000 calc(100% - 2rem),
-    transparent
-  );
 }
 
 /* A badge worn on an avatar: the crown, the spoon, a party hat. */

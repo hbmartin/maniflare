@@ -1,22 +1,19 @@
 import type { RowPosition } from 'common/api/market-row'
 import { formatMoney, formatMoneyChange } from 'common/util/format'
 
-/**
- * The Member's open Position, in words: "You hold Ṁ36 YES · +Ṁ6", "… YES on
- * Otters …" for one answer, or "… on 2 answers …" for several.
- */
+/** The held side or answer, current value, and change relative to the amount spent. */
 export function positionWords(position: RowPosition) {
   const { value, profit, outcome, answer, answerCount } = position
   const held = [
-    'You hold',
-    formatMoney(value),
-    outcome,
+    outcome ? outcome + ' position' : 'Position',
     answer !== undefined && 'on ' + answer,
     answerCount !== undefined && `on ${answerCount} answers`,
   ]
     .filter(Boolean)
     .join(' ')
-  return `${held} · ${formatMoneyChange(profit)}`
+  const change =
+    profit > 0 ? 'up ' + formatMoney(profit) : profit < 0 ? 'down ' + formatMoney(-profit) : 'even'
+  return `${held} · worth ${formatMoney(value)} · ${change}`
 }
 
 /** What a resolved Market came to for the Member: "Your result +Ṁ20". */

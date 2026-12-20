@@ -1039,7 +1039,7 @@ test('preserves Browse topic focus across delayed search results', async ({ page
   }
 })
 
-test('keeps the Balance live in the phone header, the sidebar and Home', async ({ page }) => {
+test('keeps the Balance live in the phone header and sidebar', async ({ page }) => {
   await signIn(page, 'home')
   const { username } = await join(page, 'home')
   const { id: marketId } = await createMarket(page, 'Will the Home balance change after a bet?')
@@ -1053,11 +1053,8 @@ test('keeps the Balance live in the phone header, the sidebar and Home', async (
   await page.setViewportSize({ width: 320, height: 844 })
   await page.goto('/')
   const header = page.locator('header a[href="/me/bets"]')
-  const line = page.getByRole('region', { name: 'Your mana' })
   const before = await formattedBalance()
   await expect(header).toContainText(before)
-  await expect(line.getByText('Net worth', { exact: true })).toBeVisible()
-  await expect(line).not.toContainText(/NaN|Infinity/)
   // The header fits a narrow phone without pushing the page sideways.
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
 
@@ -1077,7 +1074,6 @@ test('keeps the Balance live in the phone header, the sidebar and Home', async (
   await expect(sidebar).toContainText(after)
   await page.setViewportSize({ width: 320, height: 844 })
   await expect(header).toContainText(after)
-  await expect(line).not.toContainText(/NaN|Infinity/)
 })
 test('aligns Inbox and Invitations page headers', async ({ page }) => {
   await signIn(page, 'headers')

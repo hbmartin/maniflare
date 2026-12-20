@@ -76,7 +76,7 @@ test('an open row gives the deadline, latest bettors, comments and the Position 
   assert.match(text(html), /Closes in 3 days/)
   assert.match(text(html), /Latest: Bob \(Yes\), Cy \(No\)\. 2 traders/)
   assert.match(text(html), /1 comment/)
-  assert.match(text(html), /You hold Ṁ36 YES · \+Ṁ6/)
+  assert.match(text(html), /YES position · worth Ṁ36 · up Ṁ6/)
   assert.match(html, /ring-teal-600/)
   assert.match(html, /ring-scarlet-600/)
   assert.equal(html.match(/<a /g)?.length, 1)

@@ -1,11 +1,10 @@
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { useEvent } from 'client-common/hooks/use-event'
 import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
-import { cardMarket } from 'common/api/market-card'
 import type { MarketRowDetails } from 'common/api/market-row'
 import { groupPath } from 'common/group'
 import type { APIResponse } from 'common/api/schema'
@@ -14,8 +13,6 @@ import type { User } from 'common/user'
 import { buildArray } from 'common/util/array'
 import { SEO } from 'web/components/SEO'
 import { HomeQuestions } from 'web/components/home/home-questions'
-import { ClubGreeting } from 'web/components/home/club-greeting'
-import { ClubTicker } from 'web/components/home/club-ticker'
 import { HomeSections } from 'web/components/home/home-sections'
 import { LatestInClub } from 'web/components/home/latest-in-club'
 import { useClubActivity } from 'web/components/home/use-club-activity'
@@ -32,8 +29,7 @@ import { LoadMoreUntilNotVisible } from 'web/components/widgets/visibility-obser
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import type { HomePageProps } from 'web/lib/api/server-api'
 import type { HomeChoices } from 'web/lib/home-cookies'
-import { DateContext } from 'web/lib/member-timezone'
-import { ChanceTip, MarketControls, MarketsHeading } from './market-controls'
+import { MarketControls, MarketsHeading } from './market-controls'
 import { MarketCard } from './market-card'
 import { MemberAvatar } from './member-avatar'
 import { useHotMarket } from './use-hot-market'
@@ -57,14 +53,7 @@ type HomeData = {
   choices?: HomeChoices
 }
 
-// Latest in the club follows this many markets, or the list if it's shorter.
-const LATEST_AFTER = 5
-
-// One list, with Latest in the club in it after the fifth card, so a card
-// never changes parent as a live refresh moves it past that point: React
-// would rebuild it, losing focus and the reader's place. Each card is a
-// sticker of its own, with room between.
-const LIST_CLASS = 'flex flex-col gap-3 px-3 pt-2 sm:px-0 sm:pt-3'
+const LIST_CLASS = 'flex flex-col gap-2.5 px-4 pt-2 sm:px-0 sm:pt-3'
 
 export function MarketsPage(props: HomeData) {
   const { initialMarkets, rowDetails, needsYou, summary, latest, choices } = props
@@ -129,7 +118,7 @@ function Markets(props: HomeData & { user: User }) {
   // The market a refresh keeps in place, by id: found again once it commits.
   const anchor = useRef<{ id: string; top: number } | 'restart' | undefined>(undefined)
   const directory = params.t === 'Topics'
-  // Home's ticker and Latest in the club share it; the Topics directory shows neither.
+  // Club activity is separate from the market search results.
   const activity = useClubActivity(latest, !directory)
   const following = params.t === 'Following'
   // Members are listed on the Club's Leaderboard now.
@@ -270,14 +259,6 @@ function Markets(props: HomeData & { user: User }) {
     scrollToTop()
   }
   const hotId = useHotMarket(contracts, initialRenderTime ?? Date.now())
-  // The greeting speaks of the markets the page came with, so the server
-  // and the browser say the same.
-  const [greetingMarkets] = useState(() =>
-    pilot?.initial
-      ? pilot.initial.cards.map((c) => c.market)
-      : (initialPage?.contracts ?? []).map((c) => cardMarket(c))
-  )
-  const { renderedAt: greetingTime } = useContext(DateContext)
   const card = (contract: NonNullable<typeof contracts>[number]) => (
     <MarketCard
       key={'market' in contract ? contract.market.id : contract.id}
@@ -327,36 +308,17 @@ function Markets(props: HomeData & { user: User }) {
       )}
       {!searchError && !shouldLoadMore && contracts.length > 0 && (
         <p className="text-ink-600 py-6 text-center text-sm">
-          That’s every market. Start some trouble:{' '}
+          You’ve reached the end.{' '}
           <Link href="/create" prefetch={false} className="text-primary-700 font-semibold">
-            ask the club something
+            Create a market
           </Link>
-          .
         </p>
       )}
     </>
   )
   return (
     <>
-      {directory ? (
-        <MarketsHeading title={title} directory={directory} />
-      ) : (
-        <>
-          <ClubTicker activity={activity} />
-          <ClubGreeting
-            name={user.username}
-            needsYou={needsYou}
-            markets={greetingMarkets}
-            renderedAt={greetingTime}
-            tip={<ChanceTip />}
-          />
-        </>
-      )}
-      {/* Hidden rather than gone while searching or in the Topics view, so
-          typing doesn't reload them and Back to markets finds them as left. */}
-      <div hidden={!!params.q || directory}>
-        <HomeSections user={user} needsYou={needsYou} summary={summary} choices={choices} />
-      </div>
+      <MarketsHeading title={title} directory={directory} />
       <div ref={listStart} />
       <div ref={controls} className="max-sm:contents sm:sticky sm:top-(--sticky-top) sm:z-10">
         <MarketControls
@@ -433,25 +395,19 @@ function Markets(props: HomeData & { user: User }) {
             {count === 0 && listEnd}
           </>
         )}
-        {/* Latest in the club stays whether or not the markets have loaded:
-            its activity is read on its own. */}
-        {(!!contracts?.length || !directory) && (
+        {!!contracts?.length && (
           <ul aria-label="Market results" className={LIST_CLASS}>
-            {[
-              ...(contracts ?? []).slice(0, LATEST_AFTER).map(card),
-              ...(directory
-                ? []
-                : [
-                    <li key="latest" data-latest hidden={!!params.q} className="py-1 empty:hidden">
-                      <LatestInClub activity={activity} />
-                    </li>,
-                  ]),
-              ...(contracts ?? []).slice(LATEST_AFTER).map(card),
-            ]}
+            {contracts.map(card)}
           </ul>
         )}
         {contracts && count > 0 && listEnd}
       </div>
+      <aside aria-label="Your club" hidden={!!params.q || directory}>
+        <HomeSections user={user} needsYou={needsYou} summary={summary} choices={choices} />
+        <div className="px-4 pb-4 sm:px-0">
+          <LatestInClub activity={activity} />
+        </div>
+      </aside>
     </>
   )
 }
@@ -466,7 +422,10 @@ function MarketSkeleton() {
   return (
     <div aria-hidden className="flex flex-col gap-3.5 px-3 pt-3 sm:px-0">
       {[1, 2, 3, 4, 5].map((n) => (
-        <div key={n} className="sticker flex h-[106px] items-center gap-4 px-4 sm:px-6">
+        <div
+          key={n}
+          className="bg-canvas-0 border-ink-200 flex h-[106px] items-center gap-4 rounded-2xl border px-4 sm:px-6"
+        >
           <div className="flex-1">
             <div className="bg-ink-100 h-4 w-5/6 rounded-sm" />
             <div className="bg-ink-100 mt-3 h-3 w-1/2 rounded-sm" />

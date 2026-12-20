@@ -12,7 +12,7 @@ export type HomeChoices = {
   getStartedDismissed?: boolean
   /**
    * Get started shows as one row (true) or open (false), as the Member chose.
-   * Unset, it's folded on a phone and open on wider screens.
+   * Unset, it starts folded.
    */
   getStartedFolded?: boolean
   /** Needs you shows every row, not just the first two. */

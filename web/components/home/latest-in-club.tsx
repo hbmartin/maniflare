@@ -7,18 +7,16 @@ import { SectionHeading } from 'web/components/layout/section-heading'
 import { MemberAvatar } from 'web/components/markets/member-avatar'
 import { TimeText } from 'web/components/widgets/date-text'
 import { useDisplayUserById } from 'web/hooks/use-users'
-import { LATEST_COUNT, latestItems, resultVerb, resolverOf, type LatestItem } from './latest-items'
+import { latestItems, resultVerb, resolverOf, type LatestItem } from './latest-items'
 import { LatestSkeleton } from './latest-skeleton'
 
 /**
- * Latest in the club, after Home's fifth market: the three newest Activity
- * items, and a link to the rest at /club. Hidden when the Club has none. Its
- * activity is Home's (useClubActivity), shared with the ticker.
+ * One readable activity item below the market list, with a link to Club.
  */
 export function LatestInClub(props: { activity: APIResponse<'get-site-activity'> | undefined }) {
   const { activity } = props
   if (!activity) return <LatestSkeleton />
-  const items = latestItems(activity, LATEST_COUNT)
+  const items = latestItems(activity, 1)
   if (!items.length) return null
   return (
     <section

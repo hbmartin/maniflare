@@ -69,20 +69,13 @@ test('Home shows your line and what needs you above the markets, and the club’
     const rows = page.locator('li[data-market-id]')
     const row = (market: { question: string }) => rows.filter({ hasText: market.question })
 
-    await test.step('your line and the checklist', async () => {
-      const line = page.getByRole('region', { name: 'Your mana' })
-      for (const label of ['Net worth', 'Today', 'This week']) {
-        await expect(line.getByText(label, { exact: true })).toBeVisible()
-      }
-      await expect(line.getByRole('link', { name: /^Ṁ/ })).toHaveAttribute('href', '/me/bets')
+    await test.step('markets come first and the checklist stays as left', async () => {
       const checklist = page.getByRole('region', { name: 'Club initiation' })
       await expect(checklist).toContainText('Place a bet, done')
       await expect(checklist).toContainText('Create a market, to do')
       await expect(checklist).toContainText('quest bonus')
 
-      // On a phone it starts folded, one row naming the next step, so the
-      // first market shows above the bottom navigation with nothing folded
-      // by hand.
+      // The list comes first and onboarding starts folded.
       const toggle = checklist.getByRole('button', { name: /^Club initiation/ })
       await page.setViewportSize({ width: 390, height: 664 })
       await expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -127,30 +120,29 @@ test('Home shows your line and what needs you above the markets, and the club’
       await checklist.getByRole('button', { name: 'Dismiss club initiation' }).click()
       await expect(checklist).toBeHidden()
       await page.reload()
-      await expect(line.getByText('Net worth', { exact: true })).toBeVisible()
       await expect(page.getByRole('region', { name: 'Club initiation' })).toHaveCount(0)
     })
 
-    await test.step('needs you lists your positions closing this week', async () => {
-      const needsYou = page.getByRole('region', { name: 'Your move' })
+    await test.step('closing soon lists your positions closing this week', async () => {
+      const needsYou = page.getByRole('region', { name: 'Your bets closing soon' })
       await expect(needsYou.getByRole('link', { name: soon.question })).toHaveAttribute(
         'href',
         soon.path
       )
-      await expect(needsYou).toContainText(/Closes in .* · You hold Ṁ\d+ NO/)
+      await expect(needsYou).toContainText(/Closes in .* · NO position · worth Ṁ\d+/)
       await expect(needsYou.getByRole('link', { name: /^Resolve/ })).toHaveCount(0)
     })
 
-    await test.step('the club’s latest follows the fifth market and links to the rest', async () => {
+    await test.step('one club update follows all market results', async () => {
       const latest = page.getByRole('region', { name: 'Latest in the club' })
-      await expect(latest.getByRole('listitem')).toHaveCount(3)
+      await expect(latest.getByRole('listitem')).toHaveCount(1)
       const above = await latest.evaluate(
         (section) =>
           Array.from(document.querySelectorAll('li[data-market-id]')).filter(
             (row) => row.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING
           ).length
       )
-      expect(above).toBe(Math.min(5, await rows.count()))
+      expect(above).toBe(await rows.count())
       await expect(latest.getByRole('link', { name: 'See all club activity' })).toHaveAttribute(
         'href',
         '/club'
@@ -160,7 +152,7 @@ test('Home shows your line and what needs you above the markets, and the club’
     await test.step('rows show traders’ faces, comments, positions and what’s new', async () => {
       await expect(row(soon)).toContainText(/Latest: \S+/)
       await expect(row(soon)).toContainText('1 comment')
-      await expect(row(soon)).toContainText(/You hold Ṁ\d+ NO · \S*Ṁ\d+/)
+      await expect(row(soon)).toContainText(/NO position · worth Ṁ\d+ · (up Ṁ\d+|down Ṁ\d+|even)/)
       await expect(row(soon)).toContainText(/Closes in/)
       await expect(row(unseen).locator('[data-new-to-you]')).toHaveCount(1)
       await expect(row(unseen)).toContainText('New to you')
@@ -168,29 +160,28 @@ test('Home shows your line and what needs you above the markets, and the club’
       for (const item of await rows.all()) await expect(item.getByRole('link')).toHaveCount(1)
     })
 
-    await test.step('a phone gives the tabs the row and sorts in More filters', async () => {
-      // All four tabs fit, with nothing beside them.
-      for (const name of ['Open', 'Closing soon', 'Following', 'Resolved'])
-        await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
-      await expect(page.getByRole('combobox', { name: 'Sort by' })).toHaveCount(0)
-
-      await page.getByRole('button', { name: 'More filters' }).click()
-      const dialog = page.getByRole('dialog', { name: 'More filters' })
-      const sort = dialog.getByRole('combobox', { name: 'Sort by' })
+    await test.step('the sort and filters are available on a phone', async () => {
+      await page.evaluate(() => window.scrollTo(0, 0))
+      const status = page.getByRole('group', { name: 'Market status' })
+      for (const name of ['Open', 'Closing soon', 'Resolved'])
+        await expect(status.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
+      await expect(status.getByRole('button', { name: 'Following' })).toHaveCount(0)
+      const sort = page.getByRole('combobox', { name: 'Sort by' })
       await expect(sort).toHaveValue('newest')
       await sort.selectOption('most-popular')
-      await dialog.getByRole('button', { name: 'Apply filters' }).click()
       await expect(page).toHaveURL((url) => url.searchParams.get('s') === 'most-popular')
-      await expect(page.getByRole('button', { name: 'Open', exact: true })).toHaveAttribute(
+      await expect(status.getByRole('button', { name: 'Open', exact: true })).toHaveAttribute(
         'aria-pressed',
         'true'
       )
-      // The sort the Member chose shows with the filters, and can go.
-      const chosen = page.getByRole('button', { name: 'Remove sort Most traders' })
-      await expect(chosen).toBeVisible()
-      await chosen.click()
-      await expect(page).toHaveURL((url) => (url.searchParams.get('s') ?? 'newest') === 'newest')
-      await expect(chosen).toHaveCount(0)
+      await sort.selectOption('newest')
+
+      const filters = page.getByRole('button', { name: 'More filters' })
+      await filters.click()
+      const dialog = page.getByRole('dialog', { name: 'More filters' })
+      await expect(dialog.getByRole('checkbox', { name: 'Recently viewed markets' })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(filters).toBeFocused()
 
       // Scrolled to the end, only the tabs stay in view. The new results
       // bring the list's start back into view when they land, so scroll
@@ -304,7 +295,7 @@ test('on a phone, Home keeps what a Member chose, where they were, and their foc
     const rows = page.locator('li[data-market-id]')
 
     await test.step('“N more” moves focus to the first row it shows', async () => {
-      const needsYou = page.getByRole('region', { name: 'Your move' })
+      const needsYou = page.getByRole('region', { name: 'Your bets closing soon' })
       await needsYou.getByRole('button', { name: /^\d+ more$/ }).click()
       await expect(needsYou.getByRole('listitem').nth(2).getByRole('link').first()).toBeFocused()
     })
@@ -329,7 +320,7 @@ test('on a phone, Home keeps what a Member chose, where they were, and their foc
     })
 
     await test.step('a new market keeps the focused card focused and in place', async () => {
-      // The fifth card, which a new market moves past Latest in the club.
+      // The fifth card will move down when a new market appears.
       const fifth = rows.nth(4)
       const id = await fifth.getAttribute('data-market-id')
       const card = page.locator(`li[data-market-id="${id}"]`)
@@ -350,46 +341,4 @@ test('on a phone, Home keeps what a Member chose, where they were, and their foc
   } finally {
     await maker.close()
   }
-})
-
-test('the ticker pauses until played again, and holds still with reduced motion', async ({
-  page,
-}) => {
-  await signIn(page, 'ticker-member')
-  await join(page, 'ticker-member')
-  const market = await create(page, 'Will the sledging hill stay open all week?', 4)
-  await post(page, '/api/v0/bet', { contractId: market.id, outcome: 'YES', amount: 10 })
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await page.goto('/')
-  const ticker = page.getByRole('region', { name: 'Live in the club' })
-  const line = ticker.locator('.club-ticker')
-  const track = ticker.locator('.club-ticker-track')
-  const copies = ticker.locator('[data-copy]')
-  const pause = ticker.getByRole('button', { name: 'Pause the ticker' })
-
-  await test.step('Pause holds it still, each move once, scrolled by hand', async () => {
-    await expect(track).toHaveCSS('animation-name', 'club-ticker')
-    await pause.click()
-    await expect(pause).toHaveAttribute('aria-pressed', 'true')
-    await expect(track).toHaveCSS('animation-name', 'none')
-    await expect(line).toHaveCSS('overflow-x', 'auto')
-    await expect(copies.first()).toBeHidden()
-  })
-
-  await test.step('it stays paused until played again', async () => {
-    await page.reload()
-    await expect(pause).toHaveAttribute('aria-pressed', 'true')
-    await expect(track).toHaveCSS('animation-name', 'none')
-    await pause.click()
-    await expect(pause).toHaveAttribute('aria-pressed', 'false')
-    await expect(track).toHaveCSS('animation-name', 'club-ticker')
-  })
-
-  await test.step('with reduced motion it never moves, and scrolls by hand', async () => {
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await expect(track).toHaveCSS('animation-name', 'none')
-    await expect(line).toHaveCSS('overflow-x', 'auto')
-    await expect(copies.first()).toBeHidden()
-    await expect(pause).toBeHidden()
-  })
 })

@@ -16,12 +16,10 @@ import { CONTRACT_TYPES, FILTERS, SearchParams } from 'web/components/search/sea
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import {
   activeView,
-  chosenSort,
   clearFilters,
   hasStatusFilter,
   MARKET_VIEWS,
   sortOptions,
-  startingSort,
   viewChange,
 } from './market-views'
 
@@ -89,9 +87,6 @@ export function MarketControls({
     params.li && formatMoney(Number(params.li)) + '+',
   ].filter(Boolean)
   const filterActive = !following && (!!applied.length || !!topic)
-  // On a phone the sort sits in More filters, so one the Member chose shows
-  // with the filters.
-  const sort = chosenSort(params)
   const close = () => {
     setOpen(false)
     filters.current?.focus({ preventScroll: true })
@@ -137,11 +132,7 @@ export function MarketControls({
                   'flex h-11 min-w-11 items-center justify-center gap-2 rounded-xl border px-3 font-semibold',
                   filterActive
                     ? 'text-primary-700 border-primary-500 bg-primary-50'
-                    : clsx(
-                        'text-ink-800 border-ink-200 hover:bg-ink-100',
-                        sort &&
-                          'max-sm:text-primary-700 max-sm:border-primary-500 max-sm:bg-primary-50'
-                      )
+                    : 'text-ink-800 border-ink-200 hover:bg-ink-100'
                 )}
               >
                 <AdjustmentsVerticalIcon aria-hidden className="h-5 w-5" />
@@ -157,14 +148,19 @@ export function MarketControls({
           data-pinned
           className="bg-canvas-0 sticky top-(--sticky-top) z-10 min-w-0 px-4 sm:static sm:z-auto sm:px-0"
         >
-          <div className="flex items-center justify-between gap-2 sm:mb-3">
-            <div className="-mx-1 flex min-w-0 gap-1 overflow-x-auto sm:gap-6">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 sm:mb-2">
+            <div
+              role="group"
+              aria-label="Market status"
+              className="flex flex-wrap gap-x-2 sm:gap-x-4"
+            >
               {MARKET_VIEWS.map((view) => (
                 <button
                   key={view}
+                  type="button"
                   aria-pressed={active === view}
                   className={clsx(
-                    'min-h-11 shrink-0 whitespace-nowrap border-b-[3px] px-1 text-[16px] font-semibold transition-colors',
+                    'min-h-11 whitespace-nowrap border-b-[3px] px-1 text-base font-semibold',
                     active === view
                       ? 'text-primary-700 border-primary-500'
                       : 'text-ink-600 hover:text-ink-1000 border-transparent'
@@ -175,30 +171,29 @@ export function MarketControls({
                 </button>
               ))}
             </div>
-            {!following && <SortSelect params={params} update={update} />}
+            <div className="flex min-w-0 items-center gap-1.5">
+              <button
+                type="button"
+                aria-pressed={following}
+                onClick={() => update(viewChange(following ? 'Open' : 'Following'))}
+                className={clsx(
+                  'min-h-11 rounded-lg px-2.5 text-sm font-semibold',
+                  following ? 'bg-primary-100 text-primary-700' : 'text-ink-700 hover:bg-ink-100'
+                )}
+              >
+                Following
+              </button>
+              {!following && <SortSelect params={params} update={update} />}
+            </div>
           </div>
         </fieldset>
       )}
       <fieldset disabled={disabled} className="bg-canvas-0 min-w-0 px-4 sm:px-0">
-        {!directory && !following && (filterActive || sort) && (
-          <div
-            className={clsx(
-              'border-ink-200 flex flex-wrap items-center gap-x-3 border-t py-1 text-sm',
-              !filterActive && 'sm:hidden'
-            )}
-          >
-            {sort && (
-              <button
-                aria-label={'Remove sort ' + sort}
-                className="text-primary-700 inline-flex min-h-10 items-center gap-1 font-semibold sm:hidden"
-                onClick={() => update(startingSort(params))}
-              >
-                {sort} <XMarkIcon aria-hidden className="h-4 w-4" />
-              </button>
-            )}
+        {!directory && !following && filterActive && (
+          <div className="border-ink-200 flex flex-wrap items-center gap-x-3 border-t py-1 text-sm">
             {topic && (
               <button
-                aria-label={'Remove topic ' + topic}
+                aria-label={'Remove filter ' + topic}
                 className="text-primary-700 inline-flex min-h-10 items-center gap-1 font-semibold wrap-anywhere"
                 onClick={() => {
                   update({ gids: '', tf: '' })
@@ -235,16 +230,16 @@ export function MarketControls({
   )
 }
 
-/** The list's order, shown as its name: "Newest ▾". Phones have it in More filters. */
+/** The list’s order, visible beside Following at every width. */
 function SortSelect({ params, update }: Controls) {
   const options = sortOptions(params)
   return (
-    <label className="text-ink-800 hover:text-ink-1000 relative hidden min-h-11 shrink-0 items-center font-semibold sm:inline-flex">
+    <label className="text-ink-800 hover:text-ink-1000 relative inline-flex min-h-11 min-w-0 items-center font-semibold">
       <span className="sr-only">Sort by</span>
       <select
         value={params.s}
         onChange={(e) => update({ s: e.target.value as SearchParams['s'] })}
-        className="cursor-pointer appearance-none border-0 bg-transparent bg-none py-0 pl-1 pr-6 text-[15px] font-semibold focus:ring-2"
+        className="min-h-11 min-w-0 cursor-pointer appearance-none border-0 bg-transparent bg-none py-0 pl-1 pr-6 text-base font-semibold focus:ring-2"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -315,15 +310,6 @@ function Filters({
         </div>
         <div className="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            {/* Wider screens show the sort beside the tabs. */}
-            <div className="sm:hidden">
-              <Select
-                label="Sort by"
-                options={sortOptions(draft)}
-                value={draft.s}
-                change={(s) => setDraft({ ...draft, s })}
-              />
-            </div>
             <Select
               label="Status"
               options={FILTERS}
@@ -348,17 +334,28 @@ function Filters({
             />
             <Select
               label="Topic"
-              value={draft.gids ? 'selected' : draft.tf}
+              disabled={draft.tf === 'recent'}
+              value={draft.gids ? 'selected' : draft.tf === 'recent' ? '' : draft.tf}
               change={(tf) => setDraft({ ...draft, tf, gids: '' })}
               options={[
                 { value: '', label: 'All topics' },
                 { value: 'followed', label: 'Followed topics' },
-                { value: 'recent', label: 'Recently viewed' },
                 ...(draft.gids ? [{ value: 'selected', label: 'Selected topics' }] : []),
                 ...groups.map((g) => ({ label: g.name, value: g.slug })),
               ]}
             />
           </div>
+          <label className="flex min-h-10 items-center gap-2 font-semibold">
+            <input
+              type="checkbox"
+              className="text-primary-500 h-5 w-5 rounded-sm"
+              checked={draft.tf === 'recent'}
+              onChange={(e) =>
+                setDraft({ ...draft, tf: e.target.checked ? 'recent' : '', gids: '' })
+              }
+            />
+            Recently viewed markets
+          </label>
           <label className="flex min-h-10 items-center gap-2 font-semibold">
             <input
               type="checkbox"
@@ -400,12 +397,14 @@ function Select<T extends string>({
   value,
   options,
   change,
+  disabled,
 }: {
   label: string
   hint?: string
   value: T
   options: readonly { value: string; label: string }[]
   change: (value: T) => void
+  disabled?: boolean
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1 font-semibold">
@@ -419,6 +418,7 @@ function Select<T extends string>({
       </div>
       <select
         aria-label={label}
+        disabled={disabled}
         className="border-ink-200 bg-canvas-50 h-11 w-full rounded-lg border pl-3 text-base font-normal"
         value={value}
         onChange={(e) => change(e.target.value as T)}

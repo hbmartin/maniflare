@@ -124,7 +124,7 @@ test('Markets separates deadlines and personal follows and opens one link per ro
       await expect(item.getByRole('link')).toContainText(market.question)
       await expect(item.getByRole('button')).toHaveCount(0)
     }
-    await expect(row(held)).toContainText(/You hold Ṁ\d+ YES/)
+    await expect(row(held)).toContainText(/YES position · worth Ṁ\d+/)
     page.off('request', recordRequest)
     expect(startupRequests.filter((path) => path === '/api/market-row-snapshots')).toHaveLength(1)
     expect(startupRequests).not.toContain('/api/search-markets-full')

@@ -12,9 +12,6 @@ export type LatestItem =
   | { kind: 'market'; id: string; time: number; contract: Contract }
   | { kind: 'result'; id: string; time: number; contract: Contract; outcome: string }
 
-/** How many items Home's Latest in the club shows. */
-export const LATEST_COUNT = 3
-
 // How many of each kind Home asks for: more than it shows, so the newest
 // three of all four kinds are there to choose from, with room to spare.
 const LATEST_FETCH = 10
