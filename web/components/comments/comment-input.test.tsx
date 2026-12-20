@@ -27,8 +27,9 @@ vi.mock('web/lib/service/analytics', () => ({ track: async () => {} }))
 vi.mock('web/lib/icons/comment-curve.svg', () => ({ default: () => null }))
 vi.mock('web/lib/api/api', () => ({
   APIError: class extends Error {},
-  api: async (_path: string, props: unknown) => {
-    sent.push(props)
+  api: async (path: string, props: unknown) => {
+    // Only the comments posted: avatars read the club's badges too.
+    if (path !== 'club-badges') sent.push(props)
     return { id: 'c9' }
   },
 }))

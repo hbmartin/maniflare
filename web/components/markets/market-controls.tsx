@@ -35,26 +35,25 @@ type Reset = { reset?: () => void }
 /** The page's heading, with what a chance means beside it on Markets. */
 export function MarketsHeading({ title, directory }: { title: string; directory: boolean }) {
   return (
-    <PageHeader
-      title={title}
-      className="px-4 pb-0 sm:px-0"
-      tip={
-        !directory && (
-          <InfoTip title="Reading a chance">
-            A 70% chance means you’d expect Yes about 7 times out of 10 in similar situations. Bets
-            can move that estimate. A rise from 70% to 75% is 5 percentage points. For markets with
-            several answers, the bars show the two leaders.
-            <Link
-              href="/how-it-works#chance"
-              prefetch={false}
-              className="text-primary-700 mt-1 flex min-h-11 items-center font-semibold hover:underline"
-            >
-              Learn more<span className="sr-only"> about chances</span>
-            </Link>
-          </InfoTip>
-        )
-      }
-    />
+    <PageHeader title={title} className="px-4 pb-0 sm:px-0" tip={!directory && <ChanceTip />} />
+  )
+}
+
+/** How to read a Chance, beside the Markets title. */
+export function ChanceTip() {
+  return (
+    <InfoTip title="Reading a chance">
+      A 70% chance means you’d expect Yes about 7 times out of 10 in similar situations. Bets can
+      move that estimate. A rise from 70% to 75% is 5 percentage points. For markets with several
+      answers, the bars show the two leaders.
+      <Link
+        href="/how-it-works#chance"
+        prefetch={false}
+        className="text-primary-700 mt-1 flex min-h-11 items-center font-semibold hover:underline"
+      >
+        Learn more<span className="sr-only"> about chances</span>
+      </Link>
+    </InfoTip>
   )
 }
 

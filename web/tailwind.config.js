@@ -10,6 +10,8 @@ module.exports = {
       { ...defaultTheme.fontFamily },
       {
         main: ['icomoon', 'var(--font-main)', 'emoji', 'sans-serif'],
+        // Headings, figures and the Chance: the Club's display face.
+        display: ['icomoon', 'var(--font-display)', 'var(--font-main)', 'emoji', 'sans-serif'],
         'grenze-gotisch': ['var(--font-match-cards)', 'cursive'], // just for match card game
       }
     ),
@@ -390,6 +392,19 @@ module.exports = {
         shake: 'shake 0.5s ease-in-out',
       },
       colors: {
+        // Marigold, the Club's second colour (web/styles/club.css).
+        highlight: {
+          50: 'rgb(var(--color-highlight-50) / <alpha-value>)',
+          100: 'rgb(var(--color-highlight-100) / <alpha-value>)',
+          200: 'rgb(var(--color-highlight-200) / <alpha-value>)',
+          300: 'rgb(var(--color-highlight-300) / <alpha-value>)',
+          400: 'rgb(var(--color-highlight-400) / <alpha-value>)',
+          500: 'rgb(var(--color-highlight-500) / <alpha-value>)',
+          600: 'rgb(var(--color-highlight-600) / <alpha-value>)',
+          700: 'rgb(var(--color-highlight-700) / <alpha-value>)',
+          800: 'rgb(var(--color-highlight-800) / <alpha-value>)',
+          900: 'rgb(var(--color-highlight-900) / <alpha-value>)',
+        },
         ink: {
           0: 'rgb(var(--color-ink-0) / <alpha-value>)',
           50: 'rgb(var(--color-ink-50) / <alpha-value>)',

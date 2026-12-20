@@ -13,8 +13,8 @@ export const RelatedContracts = memo(function RelatedContracts(props: {
 
   return (
     <section className="pt-6">
-      <h2 className="mb-2 text-xl font-bold">Related markets</h2>
-      <ul className="divide-ink-200 divide-y">
+      <h2 className="font-display mb-2 text-xl font-extrabold tracking-tight">Related markets</h2>
+      <ul className="flex flex-col gap-3.5 py-2">
         {contracts.map((contract) => (
           <MarketRow key={contract.id} contract={contract} />
         ))}

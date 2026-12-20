@@ -4,6 +4,7 @@ import { memo, MouseEvent, useState } from 'react'
 import Image from 'next/image'
 
 import { DEFAULT_AVATAR_URL } from 'common/user'
+import { AvatarBadge, useWearsBadge } from 'web/components/club-style/club-badges'
 
 export type AvatarSizeType = '2xs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'
 
@@ -68,6 +69,7 @@ export const Avatar = memo(
     const { preventDefault } = props
     // A photo that fails to load (a 403 from its host, say) falls back to initials.
     const [failed, setFailed] = useState<string>()
+    const wearsBadge = useWearsBadge(userId ?? username)
     const { px, box } = SIZES[size]
     const label = name ?? username
 
@@ -81,8 +83,10 @@ export const Avatar = memo(
       }
     }
 
+    const member = userId ?? username
+    const badge = <AvatarBadge member={member} />
     if (isPhoto(avatarUrl) && avatarUrl !== failed) {
-      return (
+      const photo = (
         <Image
           width={px}
           height={px}
@@ -98,6 +102,15 @@ export const Avatar = memo(
           onError={() => setFailed(avatarUrl)}
         />
       )
+      // A photo can't hold its badge: a box around it does, for those wearing one.
+      return wearsBadge ? (
+        <span className="relative inline-flex shrink-0">
+          {photo}
+          {badge}
+        </span>
+      ) : (
+        photo
+      )
     }
     return (
       // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- the name beside it is the link
@@ -105,7 +118,7 @@ export const Avatar = memo(
         role="img"
         aria-label={`${username ?? 'Unknown member'} avatar`}
         className={clsx(
-          'flex shrink-0 select-none items-center justify-center rounded-full font-semibold leading-none',
+          'relative flex shrink-0 select-none items-center justify-center rounded-full font-semibold leading-none',
           box,
           label ? avatarPastel(userId ?? username ?? label) : 'bg-ink-200 text-ink-600',
           !noLink && username && 'cursor-pointer',
@@ -114,6 +127,7 @@ export const Avatar = memo(
         onClick={onClick}
       >
         {label ? avatarInitials(label).slice(0, size === '2xs' ? 1 : 2) : '?'}
+        {badge}
       </span>
     )
   }

@@ -5,6 +5,7 @@ import { isMultiCpmm, MULTI_CPMM_MECHANISMS_SQL } from 'common/contract'
 import type { ContractMetric } from 'common/contract-metric'
 import { convertAnswer, convertContract, convertContractMetric } from 'common/db/convert'
 import {
+  HISTORY_DAYS,
   type HomeSummary,
   NEEDS_YOU_CLOSING_DAYS,
   NEEDS_YOU_LIMIT,
@@ -20,7 +21,7 @@ import { getQuestWeekStart } from 'common/quest'
 import { startOfDayMs } from 'common/streak-snapshot'
 import { type BanType, getBanTypesForAction } from 'common/ban-utils'
 import { DAY_MS } from 'common/util/time'
-import { getMembersMoney } from 'shared/member-money'
+import { getMembersMoney, getRankedMembersMoney } from 'shared/member-money'
 import { NOW_MS } from 'shared/db/sql'
 import { WAITING_HOLDER_CONDITION } from 'shared/supabase/contracts'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
@@ -123,9 +124,15 @@ export const getHomeSummary: APIHandler<'home-summary'> = async ({ timeZone }, a
     order by ts desc
     limit 1`
   const exists = (sql: string) => `select exists (${sql}) as done`
+  // Your line's sparkline: Net worth as each of the last days ended.
+  const ends = Array.from(
+    { length: HISTORY_DAYS },
+    (_, i) => dayStart - (HISTORY_DAYS - 1 - i) * DAY_MS
+  )
   const pg = createSupabaseDirectClient()
-  const [money, results] = await Promise.all([
+  const [money, ranked, results] = await Promise.all([
     getMembersMoney(pg, [auth.uid]),
+    getRankedMembersMoney(pg),
     pg.multi(
       [
         profitAt('$2'),
@@ -141,14 +148,30 @@ export const getHomeSummary: APIHandler<'home-summary'> = async ({ timeZone }, a
         // Active bans, as throwIfBannedFromAction reads them.
         `select ban_type from user_bans
         where user_id = $1 and ended_at is null and (end_time is null or end_time > ${NOW_MS})`,
+        `select balance + investment_value as net_worth from user_portfolio_history
+        where user_id = $1 and ts <= $4 order by ts desc limit 1`,
+        `select ts, balance + investment_value as net_worth from user_portfolio_history
+        where user_id = $1 and ts > $4 and ts <= $5 order by ts`,
       ].join(';\n'),
-      [auth.uid, dayStart, weekStart]
+      [auth.uid, dayStart, weekStart, ends[0], ends[ends.length - 1]]
     ),
   ])
   const [atDay, atWeek, users, ...rest] = results
   const [bet, comment, create, invite] = rest.slice(0, 4).map((rows) => !!rows[0]?.done)
   const settings = rest[4][0] as { policy: InvitationPolicy } | undefined
   const bans = new Set((rest[5] as { ban_type: BanType }[]).map((ban) => ban.ban_type))
+  const netWorth = money[auth.uid]?.netWorth ?? 0
+  const history = netWorthHistory(
+    ends,
+    (rest[6][0] as { net_worth: number } | undefined)?.net_worth,
+    rest[7] as { ts: number; net_worth: number }[],
+    netWorth
+  )
+  // Ranked by Net worth, as the Leaderboard's money is read.
+  const standings = Object.entries(ranked).sort(
+    ([a, x], [b, y]) => y.netWorth - x.netWorth || a.localeCompare(b)
+  )
+  const place = standings.findIndex(([id]) => id === auth.uid)
   // A step the Member is banned from isn't offered.
   const unlessBanned = (action: string, done: boolean | null) =>
     getBanTypesForAction(action).some((type) => bans.has(type)) ? null : done
@@ -157,7 +180,7 @@ export const getHomeSummary: APIHandler<'home-summary'> = async ({ timeZone }, a
   const streak = user?.streak ?? 0
   const policy = settings?.policy ?? DEFAULT_INVITATION_SETTINGS.policy
   return {
-    netWorth: money[auth.uid]?.netWorth ?? 0,
+    netWorth,
     today: profit - (atDay[0]?.profit ?? 0),
     thisWeek: profit - (atWeek[0]?.profit ?? 0),
     streak,
@@ -169,5 +192,27 @@ export const getHomeSummary: APIHandler<'home-summary'> = async ({ timeZone }, a
       create: unlessBanned('createMarket', create),
       invite: unlessBanned('invite', inviteModeFor(auth.role, policy) === null ? null : invite),
     },
+    ...(place >= 0 && { rank: place + 1, members: standings.length }),
+    history,
   } satisfies HomeSummary
+}
+
+/**
+ * Net worth as each of `ends` passed, from the snapshot standing then (the
+ * last at or before it), then `now`. Before the first snapshot the Member
+ * had what their first one says.
+ */
+export function netWorthHistory(
+  ends: number[],
+  before: number | undefined,
+  snapshots: { ts: number; net_worth: number }[],
+  now: number
+) {
+  let i = 0
+  let value = before ?? snapshots[0]?.net_worth ?? now
+  const points = ends.map((end) => {
+    while (i < snapshots.length && snapshots[i].ts <= end) value = snapshots[i++].net_worth
+    return Math.round(value)
+  })
+  return [...points, Math.round(now)]
 }

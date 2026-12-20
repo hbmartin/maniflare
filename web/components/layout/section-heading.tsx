@@ -2,7 +2,8 @@ import clsx from 'clsx'
 import type { ReactNode } from 'react'
 
 /** The one look of a section's heading on a page (decision Q28). */
-export const SECTION_HEADING_CLASS = 'text-ink-1000 text-lg font-bold leading-snug'
+export const SECTION_HEADING_CLASS =
+  'font-display text-ink-1000 text-lg font-extrabold leading-snug tracking-[-0.02em]'
 
 /** A section's h2, in sentence case, with what sits at the end of its line. */
 export function SectionHeading(props: {

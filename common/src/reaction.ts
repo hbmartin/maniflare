@@ -11,7 +11,15 @@ export type Reaction = {
   created_time: number
 }
 
-export type ReactionContentTypes = 'contract' | 'comment'
-export type ReactionType = 'like' | 'dislike'
+export type ReactionContentTypes = 'contract' | 'comment' | 'bet'
+export type ReactionType = 'like' | 'dislike' | BetReactionType
 
-// export type ReactionTypes = 'like'
+/** The reactions a Member can leave on someone's bet: one each, at most. */
+export const BET_REACTIONS = {
+  fire: '🔥',
+  clown: '🤡',
+  brain: '🧠',
+  salute: '🫡',
+} as const
+export type BetReactionType = keyof typeof BET_REACTIONS
+export const BET_REACTION_TYPES = Object.keys(BET_REACTIONS) as BetReactionType[]

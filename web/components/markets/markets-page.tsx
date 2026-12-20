@@ -1,11 +1,13 @@
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 
 import { useEvent } from 'client-common/hooks/use-event'
 import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
+import { cardMarket, type CardMarket } from 'common/api/market-card'
 import type { MarketRowDetails } from 'common/api/market-row'
+import type { Contract } from 'common/contract'
 import { groupPath } from 'common/group'
 import type { APIResponse } from 'common/api/schema'
 import type { HomeSummary, NeedsYou } from 'common/home'
@@ -13,6 +15,8 @@ import type { User } from 'common/user'
 import { buildArray } from 'common/util/array'
 import { SEO } from 'web/components/SEO'
 import { HomeQuestions } from 'web/components/home/home-questions'
+import { ClubGreeting } from 'web/components/home/club-greeting'
+import { ClubTicker } from 'web/components/home/club-ticker'
 import { HomeSections } from 'web/components/home/home-sections'
 import { LatestInClub } from 'web/components/home/latest-in-club'
 import { Page } from 'web/components/layout/page'
@@ -28,7 +32,8 @@ import { LoadMoreUntilNotVisible } from 'web/components/widgets/visibility-obser
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import type { HomePageProps } from 'web/lib/api/server-api'
 import type { HomeChoices } from 'web/lib/home-cookies'
-import { MarketControls, MarketsHeading } from './market-controls'
+import { DateContext } from 'web/lib/member-timezone'
+import { ChanceTip, MarketControls, MarketsHeading } from './market-controls'
 import { MarketCard } from './market-card'
 import { MemberAvatar } from './member-avatar'
 import { useMarketCards } from './use-market-cards'
@@ -56,23 +61,9 @@ const LATEST_AFTER = 5
 
 // One list, with Latest in the club in it after the fifth card, so a card
 // never changes parent as a live refresh moves it past that point: React
-// would rebuild it, losing focus and the reader's place. The cards before
-// and after Latest read as two groups, each bordered and rounded at its ends.
-// Written out whole, as Tailwind finds classes in the source text.
-const LIST_CLASS = [
-  'flex flex-col',
-  '[&>[data-market-id]]:border-ink-200 [&>[data-market-id]]:border-t sm:[&>[data-market-id]]:border-x',
-  // A group's last card: before Latest in the club, when it shows or ends the
-  // list (a short list, shown or not), or the list's.
-  '[&>[data-market-id]:has(+[data-latest]:not([hidden]):not(:empty))]:border-b',
-  'sm:[&>[data-market-id]:has(+[data-latest]:not([hidden]):not(:empty))]:rounded-b-2xl',
-  '[&>[data-market-id]:has(+[data-latest]:last-child)]:border-b',
-  'sm:[&>[data-market-id]:has(+[data-latest]:last-child)]:rounded-b-2xl',
-  '[&>[data-market-id]:last-child]:border-b sm:[&>[data-market-id]:last-child]:rounded-b-2xl',
-  // And its first.
-  'sm:[&>[data-market-id]:first-child]:rounded-t-2xl',
-  'sm:[&>[data-latest]:not([hidden]):not(:empty)+[data-market-id]]:rounded-t-2xl',
-].join(' ')
+// would rebuild it, losing focus and the reader's place. Each card is a
+// sticker of its own, with room between.
+const LIST_CLASS = 'flex flex-col gap-3 px-3 pt-2 sm:px-0 sm:pt-3'
 
 export function MarketsPage(props: HomeData) {
   const { initialMarkets, rowDetails, needsYou, summary, latest, choices } = props
@@ -275,12 +266,22 @@ function Markets(props: HomeData & { user: User }) {
     update(changes)
     scrollToTop()
   }
+  const hotId = hottest(contracts)
+  // The greeting speaks of the markets the page came with, so the server
+  // and the browser say the same.
+  const [greetingMarkets] = useState(() =>
+    pilot?.initial
+      ? pilot.initial.cards.map((c) => c.market)
+      : (initialPage?.contracts ?? []).map((c) => cardMarket(c))
+  )
+  const { renderedAt: greetingTime } = useContext(DateContext)
   const card = (contract: NonNullable<typeof contracts>[number]) => (
     <MarketCard
       key={'market' in contract ? contract.market.id : contract.id}
       {...('market' in contract ? contract : withDetails(getMarketRow(contract), initialDetails))}
       initialRenderTime={initialRenderTime}
       onFocus={warmMarketOnFocus}
+      hot={hotId === ('market' in contract ? contract.market.id : contract.id)}
     />
   )
   // What follows the list: loading more, the empty states, and its end.
@@ -322,13 +323,32 @@ function Markets(props: HomeData & { user: User }) {
         </div>
       )}
       {!searchError && !shouldLoadMore && contracts.length > 0 && (
-        <p className="text-ink-600 py-5 text-center text-sm">You’re all caught up</p>
+        <p className="text-ink-600 py-6 text-center text-sm">
+          That’s every market. Start some trouble:{' '}
+          <Link href="/create" prefetch={false} className="text-primary-700 font-semibold">
+            ask the club something
+          </Link>
+          .
+        </p>
       )}
     </>
   )
   return (
     <>
-      <MarketsHeading title={title} directory={directory} />
+      {directory ? (
+        <MarketsHeading title={title} directory={directory} />
+      ) : (
+        <>
+          <ClubTicker rendered={latest} />
+          <ClubGreeting
+            name={user.username}
+            needsYou={needsYou}
+            markets={greetingMarkets}
+            renderedAt={greetingTime}
+            tip={<ChanceTip />}
+          />
+        </>
+      )}
       {/* Hidden rather than gone while searching or in the Topics view, so
           typing doesn't reload them and Back to markets finds them as left. */}
       <div hidden={!!params.q || directory}>
@@ -419,12 +439,7 @@ function Markets(props: HomeData & { user: User }) {
               ...(directory
                 ? []
                 : [
-                    <li
-                      key="latest"
-                      data-latest
-                      hidden={!!params.q}
-                      className="px-4 py-4 empty:hidden sm:px-0"
-                    >
+                    <li key="latest" data-latest hidden={!!params.q} className="py-1 empty:hidden">
                       <LatestInClub rendered={latest} />
                     </li>,
                   ]),
@@ -438,6 +453,18 @@ function Markets(props: HomeData & { user: User }) {
   )
 }
 
+// The listed open market with the most traded today, if any was: it wears
+// the Hot tag.
+function hottest(contracts: ({ market: CardMarket } | Contract)[] | undefined) {
+  let hot: { id: string; volume: number } | undefined
+  for (const item of contracts ?? []) {
+    const market = 'market' in item ? item.market : item
+    const volume = market.volume24Hours ?? 0
+    if (!market.isResolved && volume > (hot?.volume ?? 0)) hot = { id: market.id, volume }
+  }
+  return hot?.id
+}
+
 // A row's details from the page, until the browser reads its own.
 const withDetails = <R extends { market: { id: string }; details?: MarketRowDetails }>(
   row: R,
@@ -446,14 +473,14 @@ const withDetails = <R extends { market: { id: string }; details?: MarketRowDeta
 
 function MarketSkeleton() {
   return (
-    <div aria-hidden className="bg-canvas-0 divide-ink-100 divide-y sm:rounded-2xl">
+    <div aria-hidden className="flex flex-col gap-3.5 px-3 pt-3 sm:px-0">
       {[1, 2, 3, 4, 5].map((n) => (
-        <div key={n} className="flex h-[106px] items-center gap-4 px-4 sm:px-6">
+        <div key={n} className="sticker flex h-[106px] items-center gap-4 px-4 sm:px-6">
           <div className="flex-1">
             <div className="bg-ink-100 h-4 w-5/6 rounded-sm" />
             <div className="bg-ink-100 mt-3 h-3 w-1/2 rounded-sm" />
           </div>
-          <div className="border-ink-100 h-14 w-14 rounded-full border-4" />
+          <div className="bg-ink-100 h-[54px] w-[66px] rounded-xl" />
         </div>
       ))}
     </div>

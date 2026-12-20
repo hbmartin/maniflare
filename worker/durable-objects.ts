@@ -124,4 +124,8 @@ export class Realtime extends DurableObject<Env> {
   disconnectUser(uid: string, authGeneration: number) {
     this.hub.disconnectUser(uid, authGeneration)
   }
+
+  onlineMembers() {
+    return this.hub.onlineMembers()
+  }
 }

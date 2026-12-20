@@ -1,0 +1,58 @@
+import clsx from 'clsx'
+
+import { COVER_EMOJI_CHOICES } from 'common/util/cover-emoji-choices'
+import { coverEmojiFor } from 'common/util/cover-emoji'
+
+/**
+ * The market's cover emoji, shown big on its card. Until the creator picks
+ * one it is guessed from the title; picking the guess again keeps it
+ * guessed.
+ */
+export function CoverEmojiPicker(props: {
+  question: string
+  value: string | undefined
+  onChange: (emoji: string | undefined) => void
+}) {
+  const { question, value, onChange } = props
+  const guess = coverEmojiFor({ question })
+  const shown = value ?? guess
+  return (
+    <fieldset>
+      <legend className="text-ink-1000 text-lg font-semibold">Cover</legend>
+      <p className="text-ink-600 mb-2 text-sm">
+        Shown big on the market’s card. Until you pick one, it’s chosen from the title.
+      </p>
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden
+          className="bg-highlight-100 border-ink-1000 dark:border-ink-300 grid h-14 w-14 shrink-0 place-items-center rounded-xl border-2 text-[30px]"
+        >
+          {shown}
+        </span>
+        <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Cover emoji">
+          {COVER_EMOJI_CHOICES.map((emoji) => {
+            const picked = value === emoji || (value === undefined && emoji === guess)
+            return (
+              <button
+                key={emoji}
+                type="button"
+                role="radio"
+                aria-checked={picked}
+                aria-label={emoji}
+                onClick={() => onChange(emoji === guess ? undefined : emoji)}
+                className={clsx(
+                  'grid h-10 w-10 place-items-center rounded-lg border-2 text-xl',
+                  picked
+                    ? 'border-primary-700 bg-primary-100'
+                    : 'hover:bg-ink-100 border-transparent'
+                )}
+              >
+                {emoji}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    </fieldset>
+  )
+}

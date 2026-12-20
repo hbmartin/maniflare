@@ -38,3 +38,12 @@ it('gives answers read from their table the revision of the market read with the
   expect(market).not.toHaveProperty('answersCopyRevision')
   expect(market.answers.map((a) => a.id)).toEqual(['first', 'second'])
 })
+
+// Pages show the cover without the guesses in their scripts: a read brings it.
+it("gives a market its creator's cover, or one guessed from its question", () => {
+  expect(convertContract(stored({ question: 'Snow on Christmas?' })).coverEmoji).toBe('🎄')
+  expect(
+    convertContract(stored({ question: 'Snow on Christmas?', coverEmoji: '⚡' })).coverEmoji
+  ).toBe('⚡')
+  expect(convertContract(stored({ question: 'Who wins?' })).coverEmoji).toBe('🏆')
+})

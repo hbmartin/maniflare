@@ -48,6 +48,7 @@ import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { useShowOrderBook } from 'web/hooks/use-show-order-book'
 import { useUser } from 'web/hooks/use-user'
 import { api, APIError } from 'web/lib/api/api'
+import { playClubSound } from 'web/lib/club-sounds'
 import { goToSignIn } from 'web/lib/auth/client'
 import { track, withTracking } from 'web/lib/service/analytics'
 import { isAndroid, isIOS } from 'web/lib/util/device'
@@ -532,6 +533,7 @@ const BuyPanelBody = (
       // Partial fills have already traded too. Record the API confirmation
       // before waiting for expiry, since the dialog may close during that wait.
       recordBetPlaced(fullBet)
+      playClubSound('bet')
       if (bet.isFilled) {
         if (slippageProtection) {
           toast.success(

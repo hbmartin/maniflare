@@ -1,0 +1,257 @@
+/* The Club's look: cream paper, ink-outlined stickers, scoreboard chances,
+   tickets and rubber stamps. Colours come from the theme's variables, so an
+   instance accent (INSTANCE_ACCENT_COLOR) recolours all of it. Motion lives
+   in web/components/motion/club-motion.css. */
+
+:root {
+  /* Marigold, the Club's second colour: fills behind ink (badges, stubs,
+     the crown), never text on paper below 700. */
+  --color-highlight-50: 255 248 225;
+  --color-highlight-100: 255 239 194;
+  --color-highlight-200: 255 225 140;
+  --color-highlight-300: 255 208 87;
+  --color-highlight-400: 255 191 45;
+  --color-highlight-500: 245 166 10;
+  --color-highlight-600: 214 131 0;
+  --color-highlight-700: 161 98 7;
+  --color-highlight-800: 128 77 10;
+  --color-highlight-900: 99 60 12;
+  /* The outline and hard shadow of a sticker. */
+  --sticker-line: var(--color-ink-1000);
+  --sticker-shadow: 4px 4px 0 rgb(var(--color-ink-1000));
+  --sticker-shadow-sm: 3px 3px 0 rgb(var(--color-ink-1000));
+  /* A faint paper grain: SVG noise, a few hundred bytes. */
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.27 0 0 0 0 0.15 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.dark {
+  --sticker-line: var(--color-ink-300);
+  --sticker-shadow: 4px 4px 0 rgb(0 0 0 / 0.55);
+  --sticker-shadow-sm: 3px 3px 0 rgb(0 0 0 / 0.55);
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.club-paper {
+  background-color: rgb(var(--color-canvas-50));
+  background-image: var(--paper-grain);
+}
+
+/* A card: paper on paper, outlined in ink, with a hard shadow it sinks
+   into when pressed (club-motion.css). */
+.sticker {
+  background-color: rgb(var(--color-canvas-0));
+  border: 2px solid rgb(var(--sticker-line));
+  border-radius: 1.25rem;
+  box-shadow: var(--sticker-shadow);
+}
+.sticker-sm {
+  background-color: rgb(var(--color-canvas-0));
+  border: 2px solid rgb(var(--sticker-line));
+  border-radius: 0.875rem;
+  box-shadow: var(--sticker-shadow-sm);
+}
+
+/* A small label stuck on at an angle: Big swing, Hot, Called it. */
+.club-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.05rem 0.5rem;
+  border: 2px solid rgb(var(--sticker-line));
+  border-radius: 999px;
+  background: rgb(var(--color-highlight-400));
+  color: rgb(17 17 17);
+  font-family: var(--font-display), var(--font-main), sans-serif;
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.25rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: rotate(-3deg);
+}
+.club-tag[data-tone='hot'] {
+  background: rgb(var(--color-no-500));
+  color: white;
+}
+
+/* The Chance as a scoreboard: light digits on an ink tile, split across
+   the middle like a flip board. */
+.scoreboard {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 0.75rem;
+  background: rgb(17 20 38);
+  color: rgb(var(--color-highlight-300));
+  font-family: var(--font-display), var(--font-main), sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  box-shadow:
+    inset 0 -3px 0 rgb(0 0 0 / 0.35),
+    var(--sticker-shadow-sm);
+  border: 2px solid rgb(var(--sticker-line));
+  overflow: hidden;
+}
+.scoreboard::after {
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 2px;
+  content: '';
+  background: rgb(0 0 0 / 0.55);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.08);
+}
+
+/* A thick answer bar with the answer and its chance written on it. */
+.answer-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2rem;
+  padding: 0 0.75rem;
+  border: 2px solid rgb(var(--sticker-line));
+  border-radius: 0.625rem;
+  background: rgb(var(--color-canvas-0));
+  overflow: hidden;
+  isolation: isolate;
+}
+.answer-bar > .answer-fill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform-origin: left;
+  background: color-mix(in srgb, var(--answer) 32%, transparent);
+  border-right: 2px solid var(--answer);
+}
+.answer-bar[data-leader] > .answer-fill {
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--answer) 42%, transparent) 0 8px,
+    color-mix(in srgb, var(--answer) 26%, transparent) 8px 16px
+  );
+}
+
+/* A Position, as a betting slip: notched at its fold, a marigold stub. */
+.club-ticket {
+  --notch: 10px;
+  position: relative;
+  border: 2px solid rgb(var(--sticker-line));
+  border-radius: 1rem;
+  background: rgb(var(--color-canvas-0));
+  box-shadow: var(--sticker-shadow);
+}
+.club-ticket-stub {
+  border-bottom: 2px dashed rgb(var(--sticker-line) / 0.6);
+  border-radius: 0.875rem 0.875rem 0 0;
+  background: rgb(var(--color-highlight-300));
+  color: rgb(17 17 17);
+}
+.club-ticket-stub::before,
+.club-ticket-stub::after {
+  position: absolute;
+  top: calc(var(--stub-height, 2.75rem) - var(--notch));
+  width: calc(var(--notch) * 2);
+  height: calc(var(--notch) * 2);
+  content: '';
+  border: 2px solid rgb(var(--sticker-line));
+  border-radius: 50%;
+  background: rgb(var(--color-canvas-50));
+}
+.club-ticket-stub::before {
+  left: calc(var(--notch) * -1 - 2px);
+  clip-path: inset(0 0 0 50%);
+}
+.club-ticket-stub::after {
+  right: calc(var(--notch) * -1 - 2px);
+  clip-path: inset(0 50% 0 0);
+}
+
+/* A rubber stamp: inked letters in a box, at an angle, a little worn. */
+.club-stamp {
+  display: inline-block;
+  padding: 0.1em 0.45em;
+  border: 0.14em solid currentColor;
+  border-radius: 0.3em;
+  font-family: var(--font-display), var(--font-main), sans-serif;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  text-transform: uppercase;
+  transform: rotate(-7deg);
+  mask-image: var(--paper-grain), linear-gradient(#000, #000);
+  mask-composite: exclude;
+  -webkit-mask-composite: xor;
+  opacity: 0.92;
+}
+.club-stamp[data-side='YES'] {
+  color: rgb(var(--color-yes-700));
+}
+.club-stamp[data-side='NO'] {
+  color: rgb(var(--color-no-700));
+}
+.club-stamp[data-side='CALLED'] {
+  color: rgb(var(--color-primary-700));
+}
+
+/* Get started as a membership card, punched as steps get done. */
+.punch-card {
+  background:
+    radial-gradient(circle at 100% 0, rgb(var(--color-highlight-300) / 0.55), transparent 45%),
+    rgb(var(--color-canvas-0));
+}
+.punch {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 2px dashed rgb(var(--color-ink-400));
+  border-radius: 50%;
+  font-size: 1.25rem;
+}
+.punch[data-done] {
+  border: 2px solid rgb(var(--color-primary-700));
+  background: rgb(var(--color-primary-100));
+  transform: rotate(-8deg);
+}
+
+/* The live ticker under the header: one line that scrolls by. */
+.club-ticker {
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 1.25rem,
+    #000 calc(100% - 2rem),
+    transparent
+  );
+}
+
+/* A badge worn on an avatar: the crown, the spoon, a party hat. */
+.avatar-badge {
+  position: absolute;
+  top: -0.55em;
+  right: -0.35em;
+  font-size: max(0.7em, 11px);
+  line-height: 1;
+  transform: rotate(18deg);
+  filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.25));
+  pointer-events: none;
+}
+
+/* December: a few flakes drifting down the header. */
+.club-snow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.club-snow i {
+  position: absolute;
+  top: -8px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgb(var(--color-ink-300));
+  opacity: 0;
+}

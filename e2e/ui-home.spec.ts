@@ -75,7 +75,7 @@ test('Home shows your line and what needs you above the markets, and the club’
         await expect(line.getByText(label, { exact: true })).toBeVisible()
       }
       await expect(line.getByRole('link', { name: /^Ṁ/ })).toHaveAttribute('href', '/me/bets')
-      const checklist = page.getByRole('region', { name: 'Get started' })
+      const checklist = page.getByRole('region', { name: 'Club initiation' })
       await expect(checklist).toContainText('Place a bet, done')
       await expect(checklist).toContainText('Create a market, to do')
       await expect(checklist).toContainText('quest bonus')
@@ -83,7 +83,7 @@ test('Home shows your line and what needs you above the markets, and the club’
       // On a phone it starts folded, one row naming the next step, so the
       // first market shows above the bottom navigation with nothing folded
       // by hand.
-      const toggle = checklist.getByRole('button', { name: /^Get started/ })
+      const toggle = checklist.getByRole('button', { name: /^Club initiation/ })
       await page.setViewportSize({ width: 390, height: 664 })
       await expect(toggle).toHaveAttribute('aria-expanded', 'false')
       await expect(toggle).toContainText('Next: create a market')
@@ -112,7 +112,7 @@ test('Home shows your line and what needs you above the markets, and the club’
       try {
         const document = await rendered.newPage()
         await document.goto('/')
-        const served = document.getByRole('button', { name: /^Get started/ })
+        const served = document.getByRole('button', { name: /^Club initiation/ })
         await expect(served).toHaveAttribute('aria-expanded', 'false')
         await expect(served).toContainText('Next: create a market')
       } finally {
@@ -124,15 +124,15 @@ test('Home shows your line and what needs you above the markets, and the club’
       await page.setViewportSize({ width: 390, height: 844 })
       await toggle.click()
       await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-      await checklist.getByRole('button', { name: 'Dismiss get started' }).click()
+      await checklist.getByRole('button', { name: 'Dismiss club initiation' }).click()
       await expect(checklist).toBeHidden()
       await page.reload()
       await expect(line.getByText('Net worth', { exact: true })).toBeVisible()
-      await expect(page.getByRole('region', { name: 'Get started' })).toHaveCount(0)
+      await expect(page.getByRole('region', { name: 'Club initiation' })).toHaveCount(0)
     })
 
     await test.step('needs you lists your positions closing this week', async () => {
-      const needsYou = page.getByRole('region', { name: 'Needs you' })
+      const needsYou = page.getByRole('region', { name: 'Your move' })
       await expect(needsYou.getByRole('link', { name: soon.question })).toHaveAttribute(
         'href',
         soon.path
@@ -244,7 +244,7 @@ test('Home shows your line and what needs you above the markets, and the club’
     await test.step('Resolve opens the resolver on the creator’s closed market', async () => {
       await creatorPage.setViewportSize({ width: 390, height: 844 })
       await creatorPage.goto('/')
-      const needsYou = creatorPage.getByRole('region', { name: 'Needs you' })
+      const needsYou = creatorPage.getByRole('region', { name: 'Your move' })
       await expect(needsYou).toContainText('1 member is waiting')
       const resolve = needsYou.getByRole('link', { name: 'Resolve ' + waiting.question })
       await expect(resolve).toHaveAttribute('href', waiting.path + '#resolve')
@@ -304,15 +304,15 @@ test('on a phone, Home keeps what a Member chose, where they were, and their foc
     const rows = page.locator('li[data-market-id]')
 
     await test.step('“N more” moves focus to the first row it shows', async () => {
-      const needsYou = page.getByRole('region', { name: 'Needs you' })
+      const needsYou = page.getByRole('region', { name: 'Your move' })
       await needsYou.getByRole('button', { name: /^\d+ more$/ }).click()
       await expect(needsYou.getByRole('listitem').nth(2).getByRole('link').first()).toBeFocused()
     })
 
-    await test.step('Get started stays as left, to Topics and back', async () => {
+    await test.step('Club initiation stays as left, to Topics and back', async () => {
       const toggle = page
-        .getByRole('region', { name: 'Get started' })
-        .getByRole('button', { name: /^Get started/ })
+        .getByRole('region', { name: 'Club initiation' })
+        .getByRole('button', { name: /^Club initiation/ })
       await expect(toggle).toHaveAttribute('aria-expanded', 'false')
       await toggle.click()
       await expect(toggle).toHaveAttribute('aria-expanded', 'true')

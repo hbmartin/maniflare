@@ -387,11 +387,14 @@ function BinaryOverview(props: BinaryOverviewProps) {
           {contract.isResolved ? (
             <BinaryResolutionOrChance contract={contract} />
           ) : (
-            <Row className="flex-wrap items-baseline gap-x-2">
-              <ChanceRoll
-                prob={getDisplayProbability(contract)}
-                className="text-primary-700 text-[2.75rem] font-bold leading-none tracking-tight tabular-nums sm:text-5xl"
-              />
+            <Row className="flex-wrap items-center gap-x-3 gap-y-1">
+              {/* The Chance on the Club's scoreboard. */}
+              <span className="scoreboard h-[64px] px-4 sm:h-[72px]">
+                <ChanceRoll
+                  prob={getDisplayProbability(contract)}
+                  className="relative z-10 text-[2.6rem] leading-none sm:text-5xl"
+                />
+              </span>
               <span className="text-ink-700 inline-flex items-center gap-1 text-lg font-semibold">
                 {totalBets ? 'chance of Yes' : 'starting chance of Yes'}
                 <InfoTip title="Chance">

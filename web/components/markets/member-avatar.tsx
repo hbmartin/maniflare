@@ -3,6 +3,7 @@ import Image from 'next/image'
 import { useState } from 'react'
 
 import { DEFAULT_AVATAR_URL } from 'common/user'
+import { AvatarBadge } from 'web/components/club-style/club-badges'
 import { avatarInitials, avatarPastel } from 'web/components/widgets/avatar'
 
 // Always paired with the member's name. Keep the same footprint if a photo
@@ -20,11 +21,12 @@ export function MemberAvatar(props: {
     <span
       aria-hidden
       className={clsx(
-        'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-bold leading-none',
+        'relative inline-flex shrink-0 items-center justify-center rounded-full font-bold leading-none',
         avatarPastel(id ?? name),
         className
       )}
     >
+      <AvatarBadge member={id ?? name} />
       {url && url !== DEFAULT_AVATAR_URL && url !== failed && !/\.gif(\?|$)/i.test(url) ? (
         <Image
           alt=""
@@ -32,7 +34,7 @@ export function MemberAvatar(props: {
           src={url}
           width={48}
           height={48}
-          className="h-full w-full object-cover"
+          className="h-full w-full rounded-full object-cover"
           onError={() => setFailed(url)}
         />
       ) : (

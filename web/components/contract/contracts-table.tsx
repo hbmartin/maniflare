@@ -12,7 +12,7 @@ export function ContractsTable(props: {
   const { contracts, actions } = props
   const details = useMarketCardDetails(contracts.map((c) => c.id))
   return (
-    <ul aria-label="Markets" className="divide-ink-200 divide-y">
+    <ul aria-label="Markets" className="flex flex-col gap-3.5 py-2">
       {contracts.map((contract) => (
         <MarketRow
           key={contract.id}

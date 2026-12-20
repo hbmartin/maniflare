@@ -70,6 +70,12 @@ export type Contract<T extends AnyContractType = AnyContractType> = {
   featuredLabel?: string
 
   coverImageUrl?: string
+  /**
+   * The market's cover, shown on its card and page. Stored, it's the
+   * creator's pick; a read (convertContract) fills in a guess from the
+   * question when there's none (common/util/cover-emoji).
+   */
+  coverEmoji?: string
   isRanked?: boolean
 
   creatorBannedFromBetting?: boolean

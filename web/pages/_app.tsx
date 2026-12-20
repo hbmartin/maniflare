@@ -1,6 +1,6 @@
 import type { AppContext, AppProps } from 'next/app'
 import App from 'next/app'
-import { Source_Sans_3 } from 'next/font/google'
+import { Bricolage_Grotesque, Source_Sans_3 } from 'next/font/google'
 import Head from 'next/head'
 import { NuqsAdapter } from 'nuqs/adapters/next/pages'
 import { useMemo } from 'react'
@@ -31,6 +31,13 @@ import '../styles/globals.css'
 const mainFont = Source_Sans_3({
   weight: 'variable',
   variable: '--font-main',
+  subsets: ['latin'],
+})
+
+// The Club's display face: page titles, questions, figures and the Chance.
+const displayFont = Bricolage_Grotesque({
+  weight: 'variable',
+  variable: '--font-display',
   subsets: ['latin'],
 })
 
@@ -82,10 +89,11 @@ function MyApp({
           <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
           {/* set safari overscroll/address bar to canvas-0. TODO: change based on site theme preference */}
           <meta name="theme-color" content="#101e32" media="(prefers-color-scheme: dark)" />
-          <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+          <meta name="theme-color" content="#f9f3e5" media="(prefers-color-scheme: light)" />
           <style key="font-main">
             {`html {
           --font-main: ${mainFont.style.fontFamily};
+          --font-display: ${displayFont.style.fontFamily};
         }`}
           </style>
           {instance.accentColor && (

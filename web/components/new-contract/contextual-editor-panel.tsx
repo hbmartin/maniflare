@@ -21,6 +21,8 @@ export type FormState = {
   selectedGroups: Group[]
   visibility: 'public' | 'unlisted'
   liquidityTier: number
+  // The cover emoji the creator picked; unset, the card guesses one.
+  coverEmoji?: string
   shouldAnswersSumToOne?: boolean
   addAnswersMode?: 'DISABLED' | 'ONLY_CREATOR' | 'ANYONE'
   // Starting probability of each answer, in percent. Undefined means an even split.

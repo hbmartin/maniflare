@@ -664,14 +664,16 @@ test('Browse finds new markets while open and when returning to the page', async
       'aria-pressed',
       'true'
     )
-    await expect(page.getByText(first, { exact: true })).toBeVisible()
+    // The list's row: the live ticker above it names new markets too.
+    const results = page.getByRole('list', { name: 'Market results' })
+    await expect(results.getByText(first, { exact: true })).toBeVisible()
     await expect.poll(() => subscribed).toBe(true)
     const liveRefresh = page.waitForRequest((request) => searchEndpoint(new URL(request.url())))
     await createMarket(writer, second)
     await liveRefresh
     await expect(page.locator('[data-market-id]').first()).toContainText(second)
 
-    await page.getByText(first, { exact: true }).click()
+    await results.getByText(first, { exact: true }).click()
     await expect(page).toHaveURL(/will-browse-show-this-existing/)
     await createMarket(writer, third)
     const returnRefresh = page.waitForRequest((request) => {
@@ -731,7 +733,7 @@ test('Browse finds new markets while open and when returning to the page', async
 
     // At the end of the list, markets created meanwhile go on top: none
     // drops off the bottom, and the end stays the end.
-    const end = page.getByText('You’re all caught up', { exact: false })
+    const end = page.getByText('That’s every market', { exact: false })
     await page.locator('[data-market-id="scroll-39"]').scrollIntoViewIfNeeded()
     await expect(page.locator('[data-market-id="scroll-44"]')).toHaveCount(1)
     await page.locator('[data-market-id="scroll-44"]').scrollIntoViewIfNeeded()
@@ -785,7 +787,7 @@ test('Browse resumes visible pagination after a live refresh', async ({ page }) 
     page.evaluate(() => {
       window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
     })
-  const end = page.getByText('You’re all caught up', { exact: false })
+  const end = page.getByText('That’s every market', { exact: false })
   const empty = page.getByText('No matching markets')
   await page.goto('/?f=open')
   await expect(page.locator(`[data-market-id="${id}"]`)).toBeVisible()

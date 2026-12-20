@@ -2,7 +2,7 @@ import Link from 'next/link'
 import clsx from 'clsx'
 
 import { isAprilFools } from 'common/util/time'
-import { LogoIcon } from 'web/components/icons/logo-icon'
+import { ClubCrest } from 'web/components/club-style/club-crest'
 import { instanceWordmark, useInstance } from 'web/lib/instance'
 import { InstanceLogoImage } from './instance-logo-image'
 
@@ -35,7 +35,7 @@ export function ManifoldLogo(props: { className?: string }) {
       href="/"
       prefetch={false}
       className={clsx(
-        'text-primary-700 flex min-h-11 min-w-0 items-center gap-2 rounded-lg',
+        'text-ink-1000 group flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg',
         props.className
       )}
     >
@@ -45,14 +45,18 @@ export function ManifoldLogo(props: { className?: string }) {
           isAprilFools() ? (
             <JesterHatLogoSvg className="h-9 w-9 shrink-0" />
           ) : (
-            <span className="bg-primary-500 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white">
-              <LogoIcon className="h-8 w-8" strokeWidth="1.15" aria-hidden />
-            </span>
+            <ClubCrest
+              name={name}
+              className="transition-transform group-hover:-rotate-12 motion-reduce:transition-none"
+            />
           )
         }
       />
-      <span className="break-anywhere line-clamp-2 text-xl font-bold leading-tight tracking-tight">
-        {instanceWordmark(name)}
+      {/* The wordmark, marked with a marigold highlighter. */}
+      <span className="font-display break-anywhere line-clamp-2 text-[22px] font-extrabold leading-tight tracking-[-0.035em]">
+        <span className="decoration-highlight-300 underline decoration-[0.3em] underline-offset-[-0.12em] [text-decoration-skip-ink:none]">
+          {instanceWordmark(name)}
+        </span>
       </span>
     </Link>
   )

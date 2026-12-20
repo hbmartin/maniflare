@@ -1,0 +1,139 @@
+/* The Club's livelier moments, kept to motion.css's rules: transform and
+   opacity only, every animation and transition under no-preference, so
+   with reduced motion each change is instant and nothing drifts. */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A sticker lifts under the pointer and sinks into its shadow when
+     pressed: the shadow itself changes at once. */
+  .sticker-press {
+    transition: transform 0.16s ease-out;
+  }
+  @media (hover: hover) {
+    .sticker-press:hover:not(:active) {
+      transform: translate(-2px, -2px);
+    }
+  }
+  .sticker-press:active {
+    transform: translate(3px, 3px);
+    transition-duration: 60ms;
+  }
+
+  /* A tag sticks on with a wiggle, once. */
+  .club-tag {
+    animation: club-wiggle 0.6s 0.3s ease-in-out both;
+  }
+
+  /* The scoreboard flips to a new Chance. */
+  .scoreboard-flip {
+    animation: club-flip 0.45s ease-out;
+  }
+
+  /* A new ticket prints down out of the slot. */
+  .club-print {
+    animation: club-print 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  }
+
+  /* A stamp slams down. */
+  .club-slam {
+    animation: club-slam 0.42s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  }
+
+  /* The reveal: the envelope shakes through the drumroll, then the result
+     rises out of it. */
+  .club-drumroll {
+    animation: club-shake 0.18s linear infinite;
+  }
+  .club-rise {
+    animation: club-rise 0.5s ease-out both;
+  }
+
+  /* A loss gets a little rain. */
+  .club-rain i {
+    animation: club-drop 0.9s linear infinite;
+  }
+  .club-rain i:nth-child(2) {
+    animation-delay: 0.3s;
+  }
+  .club-rain i:nth-child(3) {
+    animation-delay: 0.6s;
+  }
+
+  /* The ticker scrolls its line by, and stops under the pointer. */
+  .club-ticker-track {
+    animation: club-ticker var(--ticker-seconds, 40s) linear infinite;
+  }
+  .club-ticker:hover .club-ticker-track,
+  .club-ticker:focus-within .club-ticker-track {
+    animation-play-state: paused;
+  }
+
+  /* December's flakes. */
+  .club-snow i {
+    animation: club-fall var(--fall, 7s) var(--delay, 0s) linear infinite;
+  }
+}
+
+@keyframes club-wiggle {
+  30% {
+    transform: rotate(4deg) scale(1.08);
+  }
+  60% {
+    transform: rotate(-6deg);
+  }
+}
+@keyframes club-flip {
+  from {
+    transform: perspective(300px) rotateX(-80deg);
+    opacity: 0.4;
+  }
+}
+@keyframes club-print {
+  from {
+    transform: translateY(-14px) scaleY(0.6);
+    opacity: 0;
+  }
+}
+@keyframes club-slam {
+  from {
+    transform: rotate(-7deg) scale(2.4);
+    opacity: 0;
+  }
+}
+@keyframes club-shake {
+  25% {
+    transform: rotate(-4deg);
+  }
+  75% {
+    transform: rotate(4deg);
+  }
+}
+@keyframes club-rise {
+  from {
+    transform: translateY(24px) scale(0.92);
+    opacity: 0;
+  }
+}
+@keyframes club-drop {
+  from {
+    transform: translateY(0);
+    opacity: 0.9;
+  }
+  to {
+    transform: translateY(26px);
+    opacity: 0;
+  }
+}
+@keyframes club-ticker {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes club-fall {
+  10% {
+    opacity: 0.8;
+  }
+  to {
+    transform: translate(var(--drift, 12px), 72px);
+    opacity: 0;
+  }
+}

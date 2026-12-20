@@ -3,11 +3,14 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { MarketCardPage } from 'common/api/market-card'
 import type { MarketRowDetails } from 'common/api/market-row'
+import type { ClubBadges } from 'common/club-badges'
 import type { HomeSummary, NeedsYou } from 'common/home'
+import { instanceTimezone } from 'common/instance-timezone'
 import { getQuestWeekStart } from 'common/quest'
 import { startOfDayMs } from 'common/streak-snapshot'
 import type { User } from 'common/user'
 import type { Welcome } from 'common/welcome'
+import { monthDay } from 'api/club-badges'
 import { creatorOf, DAY_MS, HOUR_MS, seedBet, seedMarket, seedMetric } from './fixtures'
 import { apiCall, captureLogs, json, member, operatorMember, seed, type Member } from './helpers'
 
@@ -250,6 +253,22 @@ describe('home', () => {
     } finally {
       await env.DB.prepare('delete from user_bans where user_id = ?').bind(bob.id).run()
     }
+  })
+
+  it('crowns the week’s top earner and names today’s birthdays', async () => {
+    const today = monthDay(new Date(), instanceTimezone())
+    await json(await apiCall(carol, 'me/update', { birthday: today }))
+    await json(await apiCall(dan, 'me/update', { birthday: today === '01-01' ? '01-02' : '01-01' }))
+    await json(await apiCall(dan, 'me/update', { birthday: 'tomorrow' }), 400)
+    const badges = await json<ClubBadges>(await apiCall(alice, 'club-badges', {}))
+    expect(badges.birthdays).toEqual([{ id: carol.id, username: carol.username }])
+    if (badges.crown) expect(badges.crown.profit).toBeGreaterThan(0)
+    if (badges.spoon) expect(badges.spoon.profit).toBeLessThan(0)
+    expect(badges.crown?.id).not.toBe(badges.spoon?.id ?? '')
+  })
+
+  it('names the Members here now: none, with no socket open', async () => {
+    expect(await json(await apiCall(alice, 'club-presence', {}))).toEqual({ userIds: [] })
   })
 })
 

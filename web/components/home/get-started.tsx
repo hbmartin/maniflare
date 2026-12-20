@@ -12,20 +12,36 @@ import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { useUser } from 'web/hooks/use-user'
 import type { Step, StepKey } from './get-started-steps'
 
-const STEPS: Record<StepKey, { title: string; hint: string; href?: string }> = {
-  bet: { title: 'Place a bet', hint: 'Pick a market below and choose Yes or No.' },
-  comment: { title: 'Comment on a market', hint: 'Say why you bet the way you did.' },
-  create: { title: 'Create a market', hint: 'Ask the club a question.', href: '/create' },
-  photo: { title: 'Add a photo', hint: 'So members know who you are.', href: '/settings' },
+const STEPS: Record<StepKey, { title: string; hint: string; href?: string; stamp: string }> = {
+  bet: { title: 'Place a bet', hint: 'Pick a market below and choose Yes or No.', stamp: '🎲' },
+  comment: {
+    title: 'Comment on a market',
+    hint: 'Say why you bet the way you did. Trash talk welcome.',
+    stamp: '💬',
+  },
+  create: {
+    title: 'Create a market',
+    hint: 'Ask the club a question.',
+    href: '/create',
+    stamp: '✍️',
+  },
+  photo: {
+    title: 'Add a photo',
+    hint: 'So members know who to blame.',
+    href: '/settings',
+    stamp: '📸',
+  },
   invite: {
     title: 'Invite someone',
     hint: 'Bring a friend into the club.',
     href: '/me/invitations',
+    stamp: '💌',
   },
 }
 
 /**
- * The Get started checklist: a new Member's first steps, with the quest
+ * Club initiation, the Get started checklist as a membership card: a new
+ * Member's first steps, each punched with its stamp once done, with the quest
  * bonus for creating a market. Until every step is done it shows open on
  * wider screens and folded to one row, naming the next step, on a phone,
  * where the markets below come first. The Member can fold or open it, which
@@ -49,10 +65,7 @@ export function GetStarted(props: {
   const wide = useIsWide(byWidth)
   const expanded = byWidth ? !!wide : !folded
   return (
-    <section
-      aria-labelledby="get-started-title"
-      className="bg-canvas-0 border-ink-200 rounded-2xl border px-4 py-1"
-    >
+    <section aria-labelledby="get-started-title" className="sticker punch-card px-4 py-1">
       <div className="flex items-center gap-3">
         <h2 className={clsx(SECTION_HEADING_CLASS, 'min-w-0 flex-1')}>
           <button
@@ -63,9 +76,21 @@ export function GetStarted(props: {
             className="flex min-h-11 w-full min-w-0 items-center gap-x-2 text-left"
           >
             <span id="get-started-title" className="shrink-0">
-              Get started
+              Club initiation
             </span>
-            <span className="text-ink-600 shrink-0 text-sm font-normal tabular-nums">
+            {/* The card's punches, in a row: done ones filled. */}
+            <span aria-hidden className="flex shrink-0 gap-1">
+              {steps.map((step) => (
+                <span
+                  key={step.key}
+                  className={clsx(
+                    'h-2.5 w-2.5 rounded-full border-2',
+                    step.done ? 'bg-primary-700 border-primary-700' : 'border-ink-400'
+                  )}
+                />
+              ))}
+            </span>
+            <span className="sr-only">
               {done} of {steps.length} done
             </span>
             {folded !== false && next && (
@@ -91,7 +116,7 @@ export function GetStarted(props: {
           <button
             type="button"
             onClick={onDismiss}
-            aria-label="Dismiss get started"
+            aria-label="Dismiss club initiation"
             className={clsx(
               'text-primary-700 min-h-11 shrink-0 text-sm font-semibold',
               byWidth && 'max-sm:hidden'
@@ -107,17 +132,15 @@ export function GetStarted(props: {
         className={clsx('grid gap-x-6 pb-2 sm:grid-cols-2', byWidth && 'max-sm:hidden')}
       >
         {steps.map(({ key, done }) => {
-          const { title, hint, href } = STEPS[key]
+          const { title, hint, href, stamp } = STEPS[key]
           return (
-            <li key={key} className="flex items-start gap-2.5 py-1.5">
-              {done ? (
-                <DrawnCheck fresh={fresh(key)} className="mt-0.5 h-5 w-5 shrink-0" />
-              ) : (
-                <span
-                  aria-hidden
-                  className="border-ink-300 mt-0.5 h-5 w-5 shrink-0 rounded-full border-2"
-                />
-              )}
+            <li key={key} className="flex items-start gap-3 py-1.5">
+              <span aria-hidden className="punch relative shrink-0" data-done={done || undefined}>
+                {done ? stamp : null}
+                {done && (
+                  <DrawnCheck fresh={fresh(key)} className="absolute -bottom-1 -right-1 h-4 w-4" />
+                )}
+              </span>
               <div className="min-w-0">
                 <p className={clsx('font-semibold', done ? 'text-ink-600' : 'text-ink-1000')}>
                   {href && !done ? (

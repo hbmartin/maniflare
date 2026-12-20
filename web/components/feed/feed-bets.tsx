@@ -1,3 +1,4 @@
+import dynamic from 'next/dynamic'
 import { ApiMark } from 'web/components/widgets/api-mark'
 import clsx from 'clsx'
 import { DisplayUser } from 'common/api/user-types'
@@ -37,6 +38,20 @@ import { MoneyDisplay } from '../bet/money-display'
 import { ShareBetModal } from '../contract/market-dialogs'
 import { getPseudonym } from 'web/components/charts/contract/answer-colors'
 import { UserHovercard } from '../user/user-hovercard'
+
+// Loaded when a bet first shows with its actions: the market page's first
+// load leaves it out.
+// The trade's text starts past its avatar and the gap after it (gap-2.5,
+// sm:gap-3): the reactions under the row line up with it.
+const REACTIONS_INDENT: Partial<Record<AvatarSizeType, string>> = {
+  xs: 'pl-[34px] sm:pl-9',
+  sm: 'pl-[42px] sm:pl-11',
+}
+
+const BetReactions = dynamic(
+  () => import('web/components/club-style/bet-reactions').then((m) => m.BetReactions),
+  { ssr: false }
+)
 
 const MAX_FILLS_TO_SHOW = 10
 
@@ -341,12 +356,7 @@ export const FeedBet = memo(function FeedBet(props: {
   const showUser = dayjs(createdTime).isAfter('2022-06-01')
 
   return (
-    <div
-      className={clsx(
-        'group/trade bg-canvas-0 hover:bg-canvas-50 border-ink-200 w-full rounded-lg border px-3 py-2.5 transition-colors sm:px-4 sm:py-3',
-        className
-      )}
-    >
+    <div className={clsx('group/trade sticker-sm w-full px-3 py-2.5 sm:px-4 sm:py-3', className)}>
       <Row className="items-start justify-between gap-2">
         <Row className="min-w-0 flex-1 items-start gap-2.5 sm:gap-3">
           {showUser ? (
@@ -378,6 +388,13 @@ export const FeedBet = memo(function FeedBet(props: {
         </Row>
         {!hideActions && <BetActions onReply={onReply} bet={bet} contract={contract} />}
       </Row>
+      {!hideActions && (
+        <BetReactions
+          bet={bet}
+          contract={contract}
+          className={REACTIONS_INDENT[avatarSize ?? 'sm']}
+        />
+      )}
     </div>
   )
 })
@@ -397,12 +414,7 @@ export const FeedBetWithGraphAction = memo(function FeedBetWithGraphAction(props
   const showUser = dayjs(createdTime).isAfter('2022-06-01')
 
   return (
-    <div
-      className={clsx(
-        'group/trade bg-canvas-0 hover:bg-canvas-50 border-ink-200 w-full rounded-lg border px-3 py-2.5 transition-colors sm:px-4 sm:py-3',
-        className
-      )}
-    >
+    <div className={clsx('group/trade sticker-sm w-full px-3 py-2.5 sm:px-4 sm:py-3', className)}>
       <Row className="items-start justify-between gap-2">
         <Row className="min-w-0 flex-1 items-start gap-2.5 sm:gap-3">
           {showUser ? (
@@ -441,6 +453,11 @@ export const FeedBetWithGraphAction = memo(function FeedBetWithGraphAction(props
           setHideGraph={setHideGraph}
         />
       </Row>
+      <BetReactions
+        bet={bet}
+        contract={contract}
+        className={REACTIONS_INDENT[avatarSize ?? 'sm']}
+      />
     </div>
   )
 })

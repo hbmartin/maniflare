@@ -35,10 +35,7 @@ export function CombinedResults(props: CombinedResultsProps) {
   if (!contracts.length) return null
 
   return (
-    <ul
-      aria-label="Markets"
-      className="divide-ink-200 border-ink-200 bg-canvas-0 divide-y overflow-hidden border-y sm:rounded-2xl sm:border"
-    >
+    <ul aria-label="Markets" className="flex flex-col gap-3.5 px-3 py-2 sm:px-0">
       {contracts.map((contract) => (
         <MarketRow
           key={contract.id}

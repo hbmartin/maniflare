@@ -65,6 +65,7 @@ import {
 } from './utils/linked-market-state'
 
 import { NewQuestionParams } from './contract-types'
+import { CoverEmojiPicker } from 'web/components/club-style/cover-emoji-picker'
 export type { NewQuestionParams } from './contract-types'
 
 // Each opens on a click, so each loads then, not with /create.
@@ -513,6 +514,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
         groupIds: formState.selectedGroups.map((g) => g.id),
         liquidityTier: formState.liquidityTier,
         utcOffset: new Date().getTimezoneOffset(),
+        coverEmoji: formState.coverEmoji,
       }
       if (formState.linkedToContractId) {
         payload.linkedToContractId = formState.linkedToContractId
@@ -797,6 +799,11 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
               }}
             />
           </div>
+          <CoverEmojiPicker
+            question={formState.question}
+            value={formState.coverEmoji}
+            onChange={(emoji) => updateField('coverEmoji', emoji)}
+          />
           <hr className="border-ink-200" />
           <div className="grid items-center gap-2 sm:grid-cols-[1fr_auto]">
             <label htmlFor="market-audience" className="text-ink-1000 text-lg font-semibold">

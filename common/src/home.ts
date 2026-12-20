@@ -23,6 +23,9 @@ export type NeedsYou = { toResolve: NeedsYouMarket[]; closingSoon: NeedsYouMarke
 
 export const NEEDS_YOU_CLOSING_DAYS = 7
 
+/** Your line's sparkline covers this many days. */
+export const HISTORY_DAYS = 14
+
 /** Each list of Needs you shows at most this many Markets. */
 export const NEEDS_YOU_LIMIT = 10
 
@@ -37,6 +40,11 @@ export type HomeSummary = {
   /** Days in a row with a bet, and whether today's bet is in. */
   streak: number
   streakToday: boolean
+  /** Where the Member's Net worth ranks in the Club (1 is the top), of `members`. */
+  rank?: number
+  members?: number
+  /** Net worth at the end of each of the last HISTORY_DAYS days, oldest first, then now. */
+  history?: number[]
   /**
    * Whether each step is done; null for a step the Member can't take: one
    * an active ban blocks, or Invite when the Invitation policy doesn't let

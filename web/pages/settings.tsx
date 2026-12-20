@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 
 import type { User } from 'common/user'
 import { Button } from 'web/components/buttons/button'
+import { BirthdaySetting, SoundsSetting } from 'web/components/club-style/club-settings'
 import { Page } from 'web/components/layout/page'
 import { PageHeader } from 'web/components/layout/page-header'
 import { SectionHeading } from 'web/components/layout/section-heading'
@@ -66,6 +67,7 @@ export default function SettingsPage(props: Props) {
       <div className="flex max-w-2xl flex-col gap-8">
         <Section id="profile" title="Profile">
           <EditProfile user={user} />
+          <BirthdaySetting user={user} />
         </Section>
 
         <Section id="email" title="Sign-in email">
@@ -84,6 +86,7 @@ export default function SettingsPage(props: Props) {
 
         <Section id="betting" title="Betting">
           <BetWarningsSetting user={user} />
+          <SoundsSetting />
         </Section>
 
         <Section id="notifications" title="Notifications">

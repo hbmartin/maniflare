@@ -29,7 +29,7 @@ export const ReactButton = memo(function ReactButton(props: {
   contentId: string
   contentCreatorId: string
   user: User | null | undefined
-  contentType: ReactionContentTypes
+  contentType: Exclude<ReactionContentTypes, 'bet'>
   contentText: string
   trackingLocation: string
   className?: string
@@ -254,7 +254,7 @@ function useReactedDisplayList(reacts: Reaction[] = [], self?: User | null, prep
 }
 
 function UserReactedFullList(props: {
-  contentType: ReactionContentTypes
+  contentType: Exclude<ReactionContentTypes, 'bet'>
   contentId: string
   user?: User | null
   userReacted?: boolean
@@ -292,7 +292,7 @@ function UserReactedFullList(props: {
 }
 
 function UserReactedPopup(props: {
-  contentType: ReactionContentTypes
+  contentType: Exclude<ReactionContentTypes, 'bet'>
   contentId: string
   onRequestModal: () => void
   user?: User | null
