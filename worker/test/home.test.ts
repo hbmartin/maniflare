@@ -287,7 +287,11 @@ describe('home', () => {
     const badges = await json<ClubBadges>(await apiCall(alice, 'club-badges', {}))
     expect(badges.birthdays).toEqual([{ id: carol.id, username: carol.username }])
     // The day it counted, for the page to tell when the badges are a day old.
-    expect(badges.day).toBe(calendarDay(Date.now(), instanceTimezone()))
+    // The day it counted ends within a day, and the next one begins then.
+    const zone = instanceTimezone()
+    expect(badges.dayEndsIn).toBeGreaterThan(0)
+    expect(badges.dayEndsIn).toBeLessThanOrEqual(25 * 3_600_000)
+    expect(calendarDay(Date.now() + badges.dayEndsIn, zone)).not.toBe(calendarDay(Date.now(), zone))
     if (badges.crown) expect(badges.crown.profit).toBeGreaterThan(0)
     if (badges.spoon) expect(badges.spoon.profit).toBeLessThan(0)
     expect(badges.crown?.id).not.toBe(badges.spoon?.id ?? '')

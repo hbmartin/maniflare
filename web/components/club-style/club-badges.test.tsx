@@ -3,62 +3,90 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 
-const server = vi.hoisted(() => ({ reads: 0, day: undefined as string | undefined }))
+import type { ClubBadges } from 'common/club-badges'
+
+const HOUR = 3_600_000
+// What the server answers next, and how long it takes to.
+const server = vi.hoisted(() => ({
+  reads: 0,
+  answers: [] as (Partial<ClubBadges> | 'fail')[],
+  takes: 50,
+}))
 vi.mock('web/lib/api/api', () => ({
   api: async () => {
     server.reads++
-    return { birthdays: [], ...(server.day !== undefined && { day: server.day }) }
+    const answer = server.answers.shift() ?? 'fail'
+    await new Promise((resolve) => setTimeout(resolve, server.takes))
+    if (answer === 'fail') throw new Error('offline')
+    return { birthdays: [], dayEndsIn: 12 * HOUR, ...answer }
   },
 }))
-vi.mock('common/instance-timezone', () => ({ instanceTimezone: () => 'UTC' }))
+
+const ada = { id: 'ada', username: 'ada' }
 
 // The store keeps its read for the page: each test starts a fresh page.
 beforeEach(() => {
   vi.resetModules()
-  server.reads = 0
-  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.useFakeTimers()
+  Object.assign(server, { reads: 0, answers: [], takes: 50 })
 })
 afterEach(() => vi.useRealTimers())
 
-async function avatars() {
+// One avatar, for Ada, left on the screen; whether it wears the party hat.
+async function show() {
   const { AvatarBadge } = await import('./club-badges')
-  return async () => {
-    const host = document.createElement('div')
-    const root = createRoot(host)
-    await act(async () => root.render(<AvatarBadge member="u1" />))
-    onTestFinished(() => act(() => root.unmount()))
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  await act(async () => root.render(<AvatarBadge member="ada" />))
+  let mounted = true
+  const hide = () => {
+    if (mounted) act(() => root.unmount())
+    mounted = false
   }
+  onTestFinished(hide)
+  return { hat: () => host.querySelector('.avatar-badge') !== null, hide }
 }
+const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 
-test('a read the server counted on yesterday is read again after midnight', async () => {
-  const show = await avatars()
-  vi.setSystemTime(new Date('2026-12-21T00:00:01Z'))
-  // Read just before midnight, it lands just after.
-  server.day = '2026-12-20'
-  await show()
+test('a page left open reads the badges again as the day ends', async () => {
+  server.answers = [{ birthdays: [ada], dayEndsIn: HOUR }, { birthdays: [] }]
+  const avatar = await show()
+  await pass(100)
+  expect(avatar.hat()).toBe(true)
+  await pass(HOUR - 100)
   expect(server.reads).toBe(1)
-  server.day = '2026-12-21'
-  await show()
+  // Just after the day's end, with no other mount or visit.
+  await pass(1100)
   expect(server.reads).toBe(2)
-  await show()
-  expect(server.reads).toBe(2)
+  expect(avatar.hat()).toBe(false)
 })
 
-test('a server a moment ahead, already on tomorrow, isn’t read again and again', async () => {
-  const show = await avatars()
-  vi.setSystemTime(new Date('2026-12-20T23:59:59Z'))
-  server.day = '2026-12-21'
-  await show()
-  await show()
-  await show()
+test('an answer whose day ended on the way isn’t shown, and is read again', async () => {
+  server.takes = 400
+  server.answers = [
+    { birthdays: [ada], dayEndsIn: 300 },
+    { birthdays: [], dayEndsIn: 24 * HOUR },
+  ]
+  const avatar = await show()
+  await pass(400)
+  // Yesterday's party hat never shows.
+  expect(avatar.hat()).toBe(false)
+  await pass(1000 + 400)
+  expect(server.reads).toBe(2)
+  expect(avatar.hat()).toBe(false)
+})
+
+test('with no avatar shown, the day’s end reads nothing', async () => {
+  server.answers = [{ birthdays: [ada], dayEndsIn: HOUR }]
+  const avatar = await show()
+  await pass(100)
+  avatar.hide()
+  await pass(2 * HOUR)
   expect(server.reads).toBe(1)
 })
 
-test('a server that doesn’t say its day counts as today here', async () => {
-  const show = await avatars()
-  vi.setSystemTime(new Date('2026-12-20T12:00:00Z'))
-  server.day = undefined
+test('a failing read is tried again a few times, then waits for the page to be shown', async () => {
   await show()
-  await show()
-  expect(server.reads).toBe(1)
+  await pass(24 * HOUR)
+  expect(server.reads).toBe(6)
 })

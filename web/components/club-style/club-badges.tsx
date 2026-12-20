@@ -1,51 +1,78 @@
 import { useSyncExternalStore } from 'react'
 
 import { badgesFor, type ClubBadge, type ClubBadges } from 'common/club-badges'
-import { instanceTimezone } from 'common/instance-timezone'
-import { calendarDay } from 'common/util/dates'
 import { formatMoneyChange } from 'common/util/format'
 import { api } from 'web/lib/api/api'
 
 // The Club's badges, shared by every avatar on the page. The server renders
-// avatars without them; they appear once read. They're read again when the
-// page is shown after the Instance's day turned or ten minutes went by (a
-// birthday ends, the week's crown moves), and after a birthday is saved.
+// avatars without them; they appear once read. While avatars are shown,
+// they're read again as the Instance's day ends, as the server counted it
+// (a birthday ends; at the week's turn, the crown moves). They're read
+// again too when the page is shown after that or after ten minutes, and
+// after a birthday is saved.
 
 const STALE_MS = 10 * 60_000
-// A failed read is tried again no sooner than this.
+// A failed read is tried again this long after while avatars are shown, at
+// most RETRIES times in a row; the page shown again tries once more.
 const RETRY_MS = 30_000
+const RETRIES = 5
+// How long after the day ends it's read again: the server has surely turned.
+const DAY_SLACK_MS = 1000
 
 let badges: ClubBadges | undefined
 let readAt = 0
-let readDay: string | undefined
+// When the day the last read counted ends, on this browser's clock.
+let dayEndsAt = Infinity
 let triedAt = 0
+let failures = 0
 let reading = false
 // Only the newest read lands, so an older answer can't replace a newer one.
 let generation = 0
+let timer: ReturnType<typeof setTimeout> | undefined
 const listeners = new Set<() => void>()
 
-// The Instance's day, as the badges count it.
-const instanceDay = (time: number) => calendarDay(time, instanceTimezone())
+// Runs `run` in `ms`, in place of anything waiting, while avatars are shown.
+function later(ms: number, run: () => void) {
+  clearTimeout(timer)
+  timer = undefined
+  if (!listeners.size || !Number.isFinite(ms)) return
+  timer = setTimeout(() => {
+    timer = undefined
+    if (listeners.size) run()
+  }, ms)
+}
+
+function retry(ms: number) {
+  if (++failures <= RETRIES) later(ms, read)
+}
 
 function read() {
   const mine = ++generation
   reading = true
-  triedAt = Date.now()
+  const sent = (triedAt = Date.now())
   api('club-badges', {}).then(
     (next) => {
       if (mine !== generation) return
       reading = false
       // Kept only if it's the answer expected, not an error page's.
-      if (!Array.isArray(next?.birthdays)) return
+      if (!Array.isArray(next?.birthdays)) return retry(RETRY_MS)
+      const landed = Date.now()
+      const left = typeof next.dayEndsIn === 'number' ? next.dayEndsIn : Infinity
+      // Counted so near the day's end that it may have ended on the way:
+      // perhaps yesterday's birthdays. Read again rather than show them.
+      if (left <= landed - sent) return retry(DAY_SLACK_MS)
       badges = next
-      readAt = Date.now()
-      // The day the server counted: a read across midnight is yesterday's.
-      // (A server from before it said so: the day here.)
-      readDay = typeof next.day === 'string' ? next.day : instanceDay(readAt)
+      readAt = landed
+      // The latest the day can end: the server counted before it answered.
+      dayEndsAt = landed + left
+      failures = 0
+      later(left + DAY_SLACK_MS, readIfStale)
       for (const l of listeners) l()
     },
     () => {
-      if (mine === generation) reading = false
+      if (mine !== generation) return
+      reading = false
+      retry(RETRY_MS)
     }
   )
 }
@@ -53,9 +80,7 @@ function read() {
 function readIfStale() {
   if (reading) return
   const now = Date.now()
-  // Days as YYYY-MM-DD sort in order: a server a moment ahead, already on
-  // tomorrow, isn't stale.
-  const stale = !readAt || now - readAt > STALE_MS || (readDay ?? '') < instanceDay(now)
+  const stale = !readAt || now - readAt > STALE_MS || now >= dayEndsAt
   // After a failed read (tried since the last one landed), wait a little.
   const failed = triedAt > readAt
   if (stale && (!failed || now - triedAt >= RETRY_MS)) read()
@@ -66,12 +91,20 @@ const onVisibility = () => {
 }
 
 function subscribe(listener: () => void) {
-  if (!listeners.size) document.addEventListener('visibilitychange', onVisibility)
+  const first = !listeners.size
   listeners.add(listener)
+  if (first) {
+    document.addEventListener('visibilitychange', onVisibility)
+    // Shown again: the read waits for the day's end once more.
+    if (readAt) later(dayEndsAt - Date.now() + DAY_SLACK_MS, readIfStale)
+  }
   readIfStale()
   return () => {
     listeners.delete(listener)
-    if (!listeners.size) document.removeEventListener('visibilitychange', onVisibility)
+    if (listeners.size) return
+    document.removeEventListener('visibilitychange', onVisibility)
+    clearTimeout(timer)
+    timer = undefined
   }
 }
 
