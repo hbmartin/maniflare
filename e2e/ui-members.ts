@@ -105,6 +105,8 @@ const visitorAddresses = {
   'reveal-author': '10.0.23.1',
   'reveal-bettor': '10.0.23.2',
   'ticker-member': '10.0.23.3',
+  // Review fixes for #220: Cover emoji that couldn't load, on a phone (ui-market.spec.ts).
+  'cover-retry': '10.0.24.1',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {

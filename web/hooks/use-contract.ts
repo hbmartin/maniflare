@@ -80,7 +80,13 @@ export function useLiveContractWithStatus<C extends Contract = Contract>(initial
   // read that failed for good, retries and all, brought none of them, so the
   // next update naming one asks again.
   const askedFor = useRef(new Set<string>())
-  const forgetAsked = useEvent(() => askedFor.current.clear())
+  // A read failed for good, retries and all: until one lands, a caller
+  // waiting for the market as it is now can offer to try again.
+  const [failed, setFailed] = useState(false)
+  const onFailed = useEvent(() => {
+    askedFor.current.clear()
+    setFailed(true)
+  })
   // ian: Batching is helpful on pages like /browse
   const [contract, setContract, hasLoaded, refresh] = useBatchedGetter<C>(
     queryHandlers,
@@ -89,7 +95,7 @@ export function useLiveContractWithStatus<C extends Contract = Contract>(initial
     initial,
     isPageVisible,
     undefined,
-    { startRead, retries: 3, isOlder: isOlderMarketRead, onFailed: forgetAsked }
+    { startRead, retries: 3, isOlder: isOlderMarketRead, onFailed }
   )
 
   const onHeard = useEvent((message: ServerMessage<'broadcast'>) => {
@@ -110,5 +116,9 @@ export function useLiveContractWithStatus<C extends Contract = Contract>(initial
   // connection is back: a reopened answer, or one added, would otherwise
   // wait for the next update of it.
   useContractUpdates(initial, setContract, { onFollowing: refresh, onHeard })
-  return { contract: contract ?? initial, hasLoaded }
+  const retry = useEvent(() => {
+    setFailed(false)
+    refresh()
+  })
+  return { contract: contract ?? initial, hasLoaded, failed: failed && !hasLoaded, retry }
 }

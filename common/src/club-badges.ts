@@ -13,8 +13,12 @@ export type ClubBadges = {
   spoon?: ClubBadgeHolder
   /** The Members whose birthday it is today, in the Instance timezone. */
   birthdays: ClubBadgeMember[]
-  /** Today as the server counted it, YYYY-MM-DD in the Instance timezone. */
-  day: string
+  /**
+   * How long the day the server counted has left, in ms, in the Instance
+   * timezone: the birthdays (and at the week's turn, the crown) change
+   * then. A span, not a time, so the browser's clock needn't agree.
+   */
+  dayEndsIn: number
 }
 
 export type ClubBadge = 'crown' | 'spoon' | 'birthday'

@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
-import { useEvent } from 'client-common/hooks/use-event'
+import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
 import type { APIResponse } from 'common/api/schema'
 import { useIsPageVisible, usePageShownCount } from 'web/hooks/use-page-visible'
 import { usePrivateUser } from 'web/hooks/use-user'
@@ -11,6 +11,7 @@ import { latestActivityParams } from './latest-items'
 
 type Activity = APIResponse<'get-site-activity'>
 type Params = ReturnType<typeof latestActivityParams>
+type Read = { after: Activity | undefined; data: Activity }
 
 // Bets, comments, new markets and results: what Home's ticker and Latest in
 // the club show. An updated market counts only when it resolved.
@@ -34,15 +35,22 @@ export function useClubActivity(rendered: Activity | undefined, enabled: boolean
   const privateUser = usePrivateUser()
   const shown = usePageShownCount()
   const visible = useIsPageVisible()
-  // A read, and the page's activity it followed: a new visit's activity,
-  // already filtered, replaces it until the next read.
-  const [read, setRead] = useState<{ after: Activity | undefined; data: Activity }>()
+  // A read, and the page's activity it began under: a new visit's activity,
+  // already filtered, replaces it until the next read, and a read begun
+  // before the visit (still out as it came) never shows over it.
+  const [read, setRead] = useState<Read>()
   const activity = read && read.after === rendered ? read.data : rendered
-  const apply = useEvent((data: Activity) => setRead({ after: rendered, data }))
+  const visit = useRef(rendered)
+  useSafeLayoutEffect(() => {
+    visit.current = rendered
+  }, [rendered])
   const [refresher] = useState(() =>
-    createActivityRefresher<Params, Activity>({
-      read: (params) => api('get-site-activity', params),
-      apply: (data) => apply(data),
+    createActivityRefresher<Params, Read>({
+      read: (params) => {
+        const after = visit.current
+        return api('get-site-activity', params).then((data) => ({ after, data }))
+      },
+      apply: setRead,
       onError: (error) => console.error('Could not load the club’s latest', error),
       settleMs: SETTLE_MS,
     })
