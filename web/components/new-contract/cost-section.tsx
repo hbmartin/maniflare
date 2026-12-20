@@ -61,24 +61,11 @@ export function CostSection(props: {
           </span>
         </div>
       )}
-      <p id="cost-summary" className="text-ink-700 text-sm">
-        {balance < cost ? (
-          <span className="text-error font-semibold">
-            You have {formatMoney(balance)} and need {formatMoney(cost - balance)} more to publish.
-          </span>
-        ) : (
-          <>
-            {isFreeMarket
-              ? 'No charge.'
-              : 'Balance ' +
-                formatMoney(balance) +
-                ' · ' +
-                formatMoney(balance - cost) +
-                ' left after publishing.'}
-          </>
-        )}
-        {!poll && <> You can earn {formatMoney(bonus)} for each new member who bets.</>}
-      </p>
+      {!poll && (
+        <p className="text-ink-700 text-sm">
+          You can earn {formatMoney(bonus)} for each new member who bets.
+        </p>
+      )}
     </section>
   )
 }

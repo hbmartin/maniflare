@@ -198,6 +198,12 @@ export function MarketRules(props: {
             ? 'Optional. Give members context before they vote.'
             : 'You’ll choose the result. Include the source you’ll check and what happens if it’s unclear.'}
         </p>
+        {!poll && (
+          <p className="text-ink-700 pb-1 text-sm">
+            Example: Resolve Yes if the weather station records rain on Saturday. Cancel if its
+            report is unavailable by Monday.
+          </p>
+        )}
         <div id="rule-editor">
           <PlainTextInput
             composer={composer}

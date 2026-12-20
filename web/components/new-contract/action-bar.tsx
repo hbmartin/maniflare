@@ -1,3 +1,5 @@
+import { formatMoney } from 'common/util/format'
+
 import { Button } from '../buttons/button'
 import { getMarketType } from './create-contract-types'
 import type { FormState } from './contextual-editor-panel'
@@ -8,6 +10,8 @@ export function ActionBar(props: {
   onSubmit: () => void
   isSubmitting: boolean
   submitButtonText: string
+  balance: number
+  publishingCost: number
   submitError?: string
   onSaveDraft: () => void
   isSavingDraft: boolean
@@ -18,6 +22,8 @@ export function ActionBar(props: {
     onSubmit,
     isSubmitting,
     submitButtonText,
+    balance,
+    publishingCost,
     submitError,
     onSaveDraft,
     isSavingDraft,
@@ -48,6 +54,13 @@ export function ActionBar(props: {
           {submitError}
         </p>
       )}
+      <p id="cost-summary" className="text-ink-700 text-sm tabular-nums">
+        {publishingCost === 0
+          ? 'No charge to publish.'
+          : balance >= publishingCost
+            ? `Balance ${formatMoney(balance)} · ${formatMoney(balance - publishingCost)} left after publishing.`
+            : `You need ${formatMoney(publishingCost - balance)} more to publish at this liquidity.`}
+      </p>
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button
           color="gray-outline"

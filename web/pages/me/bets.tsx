@@ -282,7 +282,7 @@ function BetList(props: {
         <div className="flex items-center">
           <span role="status">{totalsLine(filtered, view, now)}</span>
           {positions && (
-            <InfoTip title="Betting profit">
+            <InfoTip title="Profit on these positions">
               Each position’s profit is what it’s worth now, plus anything you sold, minus what you
               spent. Open positions are valued at today’s chances, and selling can move the chance.
               A cancelled market counts as zero.

@@ -249,7 +249,7 @@ export function totalsLine(rows: BetRow[], view: BetView, now: number) {
     parts.push(count(held.length, view === 'open' ? 'open position' : 'settled position'))
     if (held.length) {
       if (view === 'open') parts.push('Value now ' + formatMoney(sumBy(held, 'payout')))
-      parts.push('Betting profit ' + formatMoneyChange(sumBy(held, 'profit')))
+      parts.push('Profit on these positions ' + formatMoneyChange(sumBy(held, 'profit')))
     }
   } else if (view === 'orders') {
     const waiting = rows.filter((row): row is Order => row.type === 'order')

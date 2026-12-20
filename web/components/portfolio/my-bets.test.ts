@@ -190,7 +190,7 @@ describe('My bets', () => {
     const [held] = positions({ contracts: [binary], metricsByContract: { c: [holding] } })
     const other = { ...held, key: 'd', payout: 30, profit: -8 }
     expect(totalsLine([held, other], 'open', 0)).toBe(
-      '2 open positions · Value now Ṁ36 · Betting profit \u2212Ṁ8'
+      '2 open positions · Value now Ṁ36 · Profit on these positions \u2212Ṁ8'
     )
     expect(totalsLine([], 'settled', 0)).toBe('0 settled positions')
     const [order] = orders({

@@ -708,6 +708,17 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
   // The template stays chosen while its answer format does.
   const activeTemplate = pickedTemplate?.outcomeType === outcomeType ? pickedTemplate : undefined
 
+  const contextualEditor = (
+    <ContextualEditorPanel
+      state={formState}
+      errors={fieldErrors}
+      update={updateField}
+      setAddMode={handleAddAnswersModeChange}
+      toggleSumToOne={toggleSumToOne}
+      generateRanges={generateRanges}
+    />
+  )
+
   return (
     <div className="text-ink-900 w-full px-4 pb-8 lg:px-8">
       <header className="flex items-center justify-between gap-2 pb-3 pt-4 lg:pt-8">
@@ -750,14 +761,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
             setDismissedSimilarContractTitles={setDismissedSimilarContractTitles}
           />
           <ProminentTypeSelector currentType={outcomeType} onSelectType={handleTypeChange} />
-          <ContextualEditorPanel
-            state={formState}
-            errors={fieldErrors}
-            update={updateField}
-            setAddMode={handleAddAnswersModeChange}
-            toggleSumToOne={toggleSumToOne}
-            generateRanges={generateRanges}
-          />
+          {outcomeType !== 'BINARY' && contextualEditor}
           {(outcomeType === 'MULTIPLE_CHOICE' || poll || isRangeMarket) && (
             <AnswerFields
               state={formState}
@@ -779,54 +783,62 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
             inherited={!!formState.linkedToContractId && !hasManualCloseTime(formState)}
             onOpenCloseDateModal={() => setIsCloseDateModalOpen(true)}
           />
-          <div>
-            <MarketTopics
-              groups={formState.selectedGroups}
-              update={(groups) => updateField('selectedGroups', groups)}
-            />
-            <LinkedMarketField
-              contractId={formState.linkedToContractId}
-              relation={formState.linkRelation}
-              closeTimeState={formState}
-              onChange={(link) => {
-                setFormState((prev) => selectLinkedMarket(prev, link))
-                clearError('closeDate')
-              }}
-              onParentLoaded={(parent) => {
-                if (applyLinkedMarketCloseTime(formState, parent) === formState) return
-                setFormState((prev) => applyLinkedMarketCloseTime(prev, parent))
-                clearError('closeDate')
-              }}
-            />
-          </div>
-          <CoverEmojiPicker
-            question={formState.question}
-            value={formState.coverEmoji}
-            onChange={(emoji) => updateField('coverEmoji', emoji)}
-          />
-          <hr className="border-ink-200" />
-          <div className="grid items-center gap-2 sm:grid-cols-[1fr_auto]">
-            <label htmlFor="market-audience" className="text-ink-1000 text-lg font-semibold">
-              Who can see it?
-            </label>
-            <select
-              id="market-audience"
-              className={inputStyle + ' pr-9!'}
-              value={formState.visibility}
-              onChange={(e) => updateField('visibility', e.target.value)}
-            >
-              <option value="public">Listed in the club</option>
-              <option value="unlisted">Unlisted · members with the link</option>
-            </select>
-          </div>
-          <CostSection
-            balance={creator.balance}
-            outcomeType={outcomeType ?? 'BINARY'}
-            liquidityTier={formState.liquidityTier}
-            setLiquidityTier={(tier) => updateField('liquidityTier', tier)}
-            numAnswers={numAnswers || undefined}
-            isFreeMarket={isFreeMarket}
-          />
+          <details className="border-ink-200 border-t pt-2">
+            <summary className="text-primary-700 min-h-11 cursor-pointer py-2 font-semibold">
+              Market settings
+            </summary>
+            <div className="space-y-5 pt-2">
+              {outcomeType === 'BINARY' && contextualEditor}
+              <div>
+                <MarketTopics
+                  groups={formState.selectedGroups}
+                  update={(groups) => updateField('selectedGroups', groups)}
+                />
+                <LinkedMarketField
+                  contractId={formState.linkedToContractId}
+                  relation={formState.linkRelation}
+                  closeTimeState={formState}
+                  onChange={(link) => {
+                    setFormState((prev) => selectLinkedMarket(prev, link))
+                    clearError('closeDate')
+                  }}
+                  onParentLoaded={(parent) => {
+                    if (applyLinkedMarketCloseTime(formState, parent) === formState) return
+                    setFormState((prev) => applyLinkedMarketCloseTime(prev, parent))
+                    clearError('closeDate')
+                  }}
+                />
+              </div>
+              <CoverEmojiPicker
+                question={formState.question}
+                value={formState.coverEmoji}
+                onChange={(emoji) => updateField('coverEmoji', emoji)}
+              />
+              <hr className="border-ink-200" />
+              <div className="grid items-center gap-2 sm:grid-cols-[1fr_auto]">
+                <label htmlFor="market-audience" className="text-ink-1000 text-lg font-semibold">
+                  Who can see it?
+                </label>
+                <select
+                  id="market-audience"
+                  className={inputStyle + ' pr-9!'}
+                  value={formState.visibility}
+                  onChange={(e) => updateField('visibility', e.target.value)}
+                >
+                  <option value="public">Listed in the club</option>
+                  <option value="unlisted">Unlisted · members with the link</option>
+                </select>
+              </div>
+              <CostSection
+                balance={creator.balance}
+                outcomeType={outcomeType ?? 'BINARY'}
+                liquidityTier={formState.liquidityTier}
+                setLiquidityTier={(tier) => updateField('liquidityTier', tier)}
+                numAnswers={numAnswers || undefined}
+                isFreeMarket={isFreeMarket}
+              />
+            </div>
+          </details>
         </fieldset>
         {errorCount > 0 && (
           <p className="text-error font-semibold" role="alert">
@@ -841,6 +853,8 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
           onSubmit={() => handleSubmit()}
           isSubmitting={isSubmitting}
           submitButtonText={getSubmitButtonText()}
+          balance={creator.balance}
+          publishingCost={isFreeMarket ? 0 : cost}
           submitError={submitError}
           onSaveDraft={saveDraftToDb}
           isSavingDraft={isSavingDraft}

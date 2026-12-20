@@ -198,6 +198,7 @@ test('with no topics in the Club, Create offers to make the first', async ({ pag
     (route) => route.fulfill({ json: { full: [], lite: [] } })
   )
   await page.goto('/create')
+  await page.getByText('Market settings', { exact: true }).click()
   await expect(page.getByText('No topics yet', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Add topics' })).toHaveCount(0)
 

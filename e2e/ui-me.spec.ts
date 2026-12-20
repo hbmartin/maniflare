@@ -74,6 +74,12 @@ test('My bets shows the portfolio, each tab with its totals, and the History', a
   // The old way to the portfolio and the footer links are gone.
   await expect(page.getByRole('link', { name: /Balance & net worth|Portfolio/ })).toHaveCount(0)
 
+  const history = money.getByText('Net worth history and club stats')
+  await expect(money.getByRole('figure')).toBeHidden()
+  await history.click()
+  await expect(money.getByRole('figure')).toBeVisible()
+  await history.click()
+
   const views = page.getByRole('navigation', { name: 'Bet views' })
   await expect(views.getByRole('link')).toHaveText([
     'Open',

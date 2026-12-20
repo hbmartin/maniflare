@@ -58,10 +58,8 @@ export function ContextualEditorPanel(props: {
     state
   if (outcomeType === 'BINARY')
     return (
-      <details className="text-ink-700">
-        <summary className="text-primary-700 min-h-11 cursor-pointer py-2 font-semibold">
-          Starting chance · {probability ?? 50}% Yes
-        </summary>
+      <div className="text-ink-700">
+        <h2 className="text-ink-1000 font-semibold">Starting chance</h2>
         <p className="text-sm">
           Leave this at 50% if you’re unsure. The chance changes as members bet.
         </p>
@@ -84,7 +82,7 @@ export function ContextualEditorPanel(props: {
             {probability ?? 50}%
           </output>
         </div>
-      </details>
+      </div>
     )
   if (outcomeType === 'MULTIPLE_CHOICE')
     return (
