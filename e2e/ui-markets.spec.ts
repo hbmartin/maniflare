@@ -242,6 +242,13 @@ test('Markets separates deadlines and personal follows and opens one link per ro
     await expect(stake).toBeFocused()
     await ticket.getByRole('textbox', { name: 'Bet amount' }).fill('10')
     await expect(ticket.getByRole('button', { name: /^Bet .*10 on YES/i })).toBeEnabled()
+    for (const label of ['Profit if right', 'Loss if wrong', 'Total payout if right']) {
+      await expect(ticket.getByText(label, { exact: true })).toBeVisible()
+    }
+    const advanced = ticket.getByText('Chance and payout tools', { exact: true })
+    await expect(ticket.getByRole('button', { name: 'Edit payout' })).toBeHidden()
+    await advanced.click()
+    await expect(ticket.getByRole('button', { name: 'Edit payout' })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(ticket).toBeHidden()
     await expect(yes).toBeFocused()

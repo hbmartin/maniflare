@@ -382,7 +382,7 @@ function BinaryOverview(props: BinaryOverviewProps) {
   const chance = formatPercent(getDisplayProbability(contract))
   return (
     <>
-      <div ref={setInline} className="grid min-w-0 items-center gap-3 pt-1 sm:grid-cols-2 sm:gap-6">
+      <div ref={setInline} className="flex min-w-0 flex-col gap-3 pt-1">
         <div>
           {contract.isResolved ? (
             <BinaryResolutionOrChance contract={contract} />
@@ -419,6 +419,7 @@ function BinaryOverview(props: BinaryOverviewProps) {
           )}
           {resolutionRating}
         </div>
+        {props.rules}
         {canBet && (
           <Row className="gap-3">
             <button
@@ -459,7 +460,7 @@ function BinaryOverview(props: BinaryOverviewProps) {
         chance={
           <>
             <span className="text-primary-700 text-2xl font-bold tabular-nums">{chance}</span>{' '}
-            <span className="text-ink-700">chance</span>
+            <span className="text-ink-700">Yes chance</span>
           </>
         }
         options={[
@@ -480,7 +481,6 @@ function BinaryOverview(props: BinaryOverviewProps) {
         ]}
       />
       <NextMarketPrompt contract={contract} placement="panel" />
-      {props.rules}
       <PositionSlot>{props.positionCard}</PositionSlot>
       {chart}
     </>
@@ -650,6 +650,7 @@ const ChoiceOverview = (
       {!showResolver && !showUnresolver && (
         <>
           {resolutionRating}
+          {!contract.isResolved && props.rules}
           <AnswersPanel
             selectedAnswerIds={selectedAnswerIds}
             contract={contract}
@@ -664,7 +665,7 @@ const ChoiceOverview = (
           />
         </>
       )}
-      {props.rules}
+      {(contract.isResolved || showResolver || showUnresolver) && props.rules}
       <PositionSlot>{props.positionCard}</PositionSlot>
       {!results && (
         <>

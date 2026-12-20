@@ -105,7 +105,7 @@ export function BetDialog(props: {
               <span className="text-ink-500 text-sm">
                 {sideProb
                   ? `Chance of ${pseudonym[selectedOutcome ?? 'YES'].pseudonymName}`
-                  : 'Chance of Yes'}
+                  : 'Yes chance'}
               </span>
               <span className="text-2xl">
                 {formatPercent(

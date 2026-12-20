@@ -1,5 +1,6 @@
 import {
   BanknotesIcon,
+  ChartBarIcon,
   ChatBubbleOvalLeftEllipsisIcon,
   ChevronDownIcon,
   EllipsisVerticalIcon,
@@ -726,13 +727,7 @@ function AnswerComparison(props: {
     >
       <div className="flex min-w-28 flex-1 items-center gap-1.5">
         {creator}
-        <button
-          type="button"
-          className="text-ink-900 hover:text-primary-700 flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-2 rounded-md text-left font-semibold leading-tight"
-          onClick={() => onClick(answer)}
-          aria-label={`Chart ${answer.text}`}
-          aria-pressed={selected}
-        >
+        <div className="text-ink-900 flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-2 font-semibold leading-tight">
           <span className="flex w-full items-center gap-2">
             <span
               aria-hidden
@@ -749,7 +744,7 @@ function AnswerComparison(props: {
               style={{ width: prob * 100 + '%' }}
             />
           </span>
-        </button>
+        </div>
         {answer.isOther && <InfoTooltip text={OTHER_TOOLTIP_TEXT} />}
       </div>
       {open ? (
@@ -759,7 +754,21 @@ function AnswerComparison(props: {
       ) : (
         <AnswerStatus contract={contract} answer={answer} />
       )}
-      <div className="ml-auto min-w-0">{controls}</div>
+      <div className="ml-auto flex min-w-0 items-center gap-1">
+        <button
+          type="button"
+          className={clsx(
+            'text-ink-600 hover:text-primary-700 hover:bg-primary-100 grid size-11 shrink-0 place-items-center rounded-lg',
+            selected && 'bg-primary-100 text-primary-700'
+          )}
+          onClick={() => onClick(answer)}
+          aria-label={`Chart ${answer.text}`}
+          aria-pressed={selected}
+        >
+          <ChartBarIcon className="size-5" aria-hidden />
+        </button>
+        {controls}
+      </div>
     </div>
   )
 }

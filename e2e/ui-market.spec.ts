@@ -242,7 +242,7 @@ test('a resolved market shows its results in place of the bet buttons', async ({
 
     const yours = results.locator('[data-result]')
     await expect(yours).toHaveAttribute('data-result', 'won')
-    await expect(yours.getByText(/^You won Ṁ\d+/)).toBeVisible()
+    await expect(yours.getByText(/^Profit \+Ṁ\d+/)).toBeVisible()
     // The results card takes the place of the position card.
     await expect(page.getByRole('region', { name: 'Your position' })).toHaveCount(0)
   } finally {

@@ -344,7 +344,7 @@ export function ContractPageContent(
         </Row>
       )}
       <TakeOtherSideProvider contract={liveContract}>
-        <article className="w-full min-w-0 pb-6">
+        <article className="w-full min-w-0 px-4 pb-6 lg:px-8">
           {coverImageUrl && !imageError && (
             <div className="relative h-32 sm:h-48">
               <Image
@@ -369,7 +369,7 @@ export function ContractPageContent(
             // The sticky bet bar measures where the stuck headers end from it.
             data-market-toolbar
             className={clsx(
-              'sticky top-[var(--sticky-top,0px)] z-20 h-14 w-full items-center justify-between px-2 sm:px-5',
+              'sticky top-[var(--sticky-top,0px)] z-20 min-h-14 w-full flex-wrap items-center justify-between gap-x-1',
               headerStuck
                 ? 'border-ink-200 bg-canvas-0/95 border-b backdrop-blur-xs'
                 : 'bg-canvas-0 sm:rounded-t-2xl',
@@ -402,7 +402,7 @@ export function ContractPageContent(
               }}
             />
           </Row>
-          <Col className="min-w-0 px-4 pt-2 sm:px-0">
+          <Col className="min-w-0 pt-2">
             <Col className="w-full gap-3 lg:gap-4">
               <Col>
                 <div ref={titleRef}>

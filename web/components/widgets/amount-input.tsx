@@ -145,6 +145,7 @@ export function BuyAmountInput(props: {
   parentClassName?: string
   binaryOutcome?: 'YES' | 'NO'
   showSlider?: boolean
+  discloseTools?: boolean
   showSliderMarks?: boolean
   className?: string
   inputClassName?: string
@@ -167,6 +168,7 @@ export function BuyAmountInput(props: {
     binaryOutcome,
     showBalance,
     showSlider,
+    discloseTools,
     showSliderMarks,
     parentClassName,
     className,
@@ -227,6 +229,44 @@ export function BuyAmountInput(props: {
   const values = buildArray(-incrementValues[0], incrementValues[0], incrementValues[1])
   const incrementButtonsClassName =
     'hover:bg-ink-200 bg-canvas-100 rounded-md px-2 sm:px-3 py-1.5 text-sm'
+  const shortcuts = !disableQuickButtons && (
+    <Row
+      className={clsx(
+        'gap-1.5 sm:gap-2',
+        !discloseTools && (compact ? 'absolute right-2 top-2' : 'absolute right-2 top-3.5')
+      )}
+    >
+      {values.map((v) => (
+        <button
+          type="button"
+          aria-label={
+            v > 0
+              ? `Increase ${fieldLabel.toLowerCase()} by ${v}`
+              : `Decrease ${fieldLabel.toLowerCase()} by ${Math.abs(v)}`
+          }
+          className={incrementButtonsClassName}
+          key={v}
+          onClick={() => incrementBy(v)}
+        >
+          {v > 0 ? `+${v}` : v}
+        </button>
+      ))}
+    </Row>
+  )
+  const slider = showSlider && (
+    <BetSlider
+      className={compact ? 'mt-2' : 'mt-3'}
+      amount={amount}
+      onAmountChange={onChange}
+      binaryOutcome={binaryOutcome}
+      disabled={disabled}
+      smallAmounts={!hasLotsOfMoney}
+      token={token}
+      sliderColor={sliderColor}
+      ariaLabel={fieldLabel}
+      showMarks={showSliderMarks}
+    />
+  )
   return (
     <>
       <Col className={clsx('relative w-full max-w-[350px]', parentClassName)}>
@@ -243,41 +283,22 @@ export function BuyAmountInput(props: {
           allowFloat={false}
           disabled={disabled}
           inputRef={inputRef}
-          disableClearButton={!disableQuickButtons}
+          disableClearButton={!disableQuickButtons && !discloseTools}
           ariaLabel={fieldLabel}
         />
-        {!disableQuickButtons && (
-          <Row className={clsx('absolute right-2 gap-1.5 sm:gap-2', compact ? 'top-2' : 'top-3.5')}>
-            {values.map((v) => (
-              <button
-                type="button"
-                aria-label={
-                  v > 0
-                    ? `Increase ${fieldLabel.toLowerCase()} by ${v}`
-                    : `Decrease ${fieldLabel.toLowerCase()} by ${Math.abs(v)}`
-                }
-                className={incrementButtonsClassName}
-                key={v}
-                onClick={() => incrementBy(v)}
-              >
-                {v > 0 ? `+${v}` : v}
-              </button>
-            ))}
-          </Row>
-        )}
-        {showSlider && (
-          <BetSlider
-            className={compact ? 'mt-2' : 'mt-3'}
-            amount={amount}
-            onAmountChange={onChange}
-            binaryOutcome={binaryOutcome}
-            disabled={disabled}
-            smallAmounts={!hasLotsOfMoney}
-            token={token}
-            sliderColor={sliderColor}
-            ariaLabel={fieldLabel}
-            showMarks={showSliderMarks}
-          />
+        {discloseTools && (shortcuts || slider) ? (
+          <details>
+            <summary className="text-primary-700 min-h-10 cursor-pointer py-2 text-sm font-semibold">
+              Amount shortcuts
+            </summary>
+            {shortcuts}
+            {slider}
+          </details>
+        ) : (
+          <>
+            {shortcuts}
+            {slider}
+          </>
         )}
         {error ? (
           <div className="text-error mt-2 flex-wrap text-sm" role="alert">

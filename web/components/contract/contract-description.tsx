@@ -29,13 +29,21 @@ export function ContractDescription(props: {
   const empty = !description?.trim()
   const hasCriteria = outcomeType === 'BINARY' || outcomeType === 'MULTIPLE_CHOICE'
   const canEdit = isCreator || isModOrAdmin
+  const missingRules = hasCriteria && empty && !contract.isResolved && !editing
 
   if (!hasCriteria && !canEdit && empty && !creatorBannedFromBetting) return null
 
   return (
-    <section className="border-primary-300 bg-primary-50 text-ink-800 rounded-r-xl border-l-[3px] px-4 py-3 [&_p]:my-0">
+    <section
+      className={clsx(
+        'text-ink-800 min-w-0 rounded-xl border px-4 py-3 [&_p]:my-0',
+        missingRules
+          ? 'border-amber-500/60 bg-amber-50 dark:bg-amber-950/35'
+          : 'bg-canvas-0 border-ink-200'
+      )}
+    >
       <Row className="mb-1 min-w-0 items-center gap-1">
-        <h2 className="text-primary-800 font-semibold">
+        <h2 className="text-ink-1000 font-bold">
           {hasCriteria ? 'How this resolves' : 'Description'}
         </h2>
         {hasCriteria && (
@@ -70,7 +78,7 @@ export function ContractDescription(props: {
         </Row>
       ) : empty ? (
         <p className="text-ink-700">
-          {hasCriteria ? 'No rules yet' : 'No description yet.'}
+          {hasCriteria ? <strong>No rules yet</strong> : 'No description yet.'}
           {hasCriteria && !isCreator && !contract.isResolved && (
             <>
               {' · '}
@@ -124,7 +132,7 @@ function RulesText(props: { content: string }) {
         ref={box}
         className={clsx(
           'text-md leading-relaxed',
-          !expanded && 'max-h-[2lh] overflow-hidden sm:max-h-[4lh]'
+          !expanded && 'max-h-[3lh] overflow-hidden sm:max-h-[4lh]'
         )}
         // A link or video clipped out of sight can still take focus by Tab:
         // show the rest, so the focused control is in view.
@@ -148,7 +156,7 @@ function RulesText(props: { content: string }) {
               : // Over the end of the last line shown: More is only known once
                 // the page has measured the rules, so it takes no room and
                 // nothing moves when it appears. Its target is 44px tall.
-                'bg-primary-50 absolute bottom-0 right-0 pl-1 before:absolute before:inset-x-0 before:-inset-y-[9px]'
+                'bg-canvas-0 absolute bottom-0 right-0 pl-1 before:absolute before:inset-x-0 before:-inset-y-[9px]'
           )}
           onClick={() => setExpanded((open) => !open)}
         >

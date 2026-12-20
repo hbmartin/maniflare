@@ -27,7 +27,7 @@ function JesterHatLogoSvg({ className }: { className?: string }) {
   )
 }
 
-export function ManifoldLogo(props: { className?: string }) {
+export function ManifoldLogo(props: { className?: string; compact?: boolean }) {
   const { name } = useInstance()
 
   return (
@@ -36,6 +36,7 @@ export function ManifoldLogo(props: { className?: string }) {
       prefetch={false}
       className={clsx(
         'text-ink-1000 group flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg',
+        props.compact && 'shrink gap-1.5 sm:gap-2.5',
         props.className
       )}
     >
@@ -53,7 +54,14 @@ export function ManifoldLogo(props: { className?: string }) {
         }
       />
       {/* The wordmark, marked with a marigold highlighter. */}
-      <span className="font-display break-anywhere line-clamp-2 text-[22px] font-extrabold leading-tight tracking-[-0.035em]">
+      <span
+        className={clsx(
+          'font-display min-w-0 font-extrabold leading-tight tracking-[-0.035em]',
+          props.compact
+            ? 'truncate text-lg sm:text-[22px]'
+            : 'line-clamp-2 text-[22px] break-anywhere'
+        )}
+      >
         <span className="decoration-highlight-300 underline decoration-[0.3em] underline-offset-[-0.12em] [text-decoration-skip-ink:none]">
           {instanceWordmark(name)}
         </span>

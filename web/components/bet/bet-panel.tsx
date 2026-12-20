@@ -726,6 +726,10 @@ const BuyPanelBody = (
     }
   }, [cancelDismissTimerRef, cancelDismissTimerFn])
 
+  const showEstimate = !isStonk && !isPseudoNumeric && !!betAmount && !calculationError
+  const filledAmount = partialFill ? estimatedCost : (betAmount ?? 0)
+  const payout = partialFill ? estimatedPayout : currentPayout
+  const moveTradeTypeBelow = compact && !isStonk && betType === 'Market' && !onClose
   const betTypeControls = (
     <Row className="ml-auto shrink-0 items-center justify-end gap-2">
       {!isStonk && (
@@ -780,6 +784,136 @@ const BuyPanelBody = (
         pseudonym={isBinaryMC ? getPseudonym(contract) : props.pseudonym}
         onOrderClick={handleOrderClick}
       />
+    </>
+  )
+
+  const tradeDetails = betType === 'Market' && (
+    <>
+      <Row className="w-full flex-wrap items-baseline justify-between">
+        <span className="text-ink-600 mr-2 min-w-[120px] whitespace-nowrap">
+          {isPseudoNumeric
+            ? 'Estimated value'
+            : isStonk
+              ? 'New stock price'
+              : showsSideProb
+                ? 'New chance'
+                : 'Yes chance after this bet'}
+          {!isStonk && !isPseudoNumeric && (
+            <InfoTip title="Chance movement" className="-my-1">
+              This is how your bet could change the chance. Bigger bets usually move it more. The
+              lock limits the movement to 10 percentage points, so only part of your bet may go
+              through.
+            </InfoTip>
+          )}
+        </span>
+        <Row className="items-baseline gap-1">
+          <span className="text-lg font-semibold">
+            {!probStayedSame && !isPseudoNumeric && (
+              <>{getFormattedMappedValue(contract, probBefore)} → </>
+            )}
+            {getFormattedMappedValue(contract, probStayedSame ? probBefore : probAfter)}
+          </span>
+          {!probStayedSame && !isPseudoNumeric && (
+            <>
+              <span className={clsx('ml-1', 'text-ink-600')}>
+                {floatingEqual(probAfter, maxProb)
+                  ? ' (max)'
+                  : floatingEqual(probAfter, minProb)
+                    ? ' (min)'
+                    : ''}
+              </span>
+
+              <button
+                aria-label="Limit chance movement to ten percentage points"
+                aria-pressed={slippageProtection}
+                onClick={() => {
+                  toast.success(
+                    `Slippage protection ${!slippageProtection ? 'enabled' : 'disabled'}`
+                  )
+                  setSlippageProtection(!slippageProtection)
+                }}
+                className="self-center"
+              >
+                <Tooltip
+                  autoHideDuration={isMobile ? 3000 : undefined}
+                  text={
+                    slippageProtection
+                      ? `Your bets won't move the chance more than 10 percentage points from the one shown.`
+                      : 'Slippage protection is off.'
+                  }
+                >
+                  {slippageProtection ? (
+                    <LockClosedIcon className="h-4 w-4 text-indigo-300 hover:text-indigo-400" />
+                  ) : (
+                    <LockOpenIcon className="text-ink-500 hover:text-ink-600 h-4 w-4" />
+                  )}
+                </Tooltip>
+              </button>
+            </>
+          )}
+        </Row>
+      </Row>
+      <Row className="min-w-0 flex-wrap items-baseline justify-between">
+        <div className="text-ink-600 mr-2 min-w-[120px] flex-nowrap whitespace-nowrap">
+          {isPseudoNumeric || isStonk
+            ? 'Shares'
+            : partialFill
+              ? 'Payout if fully filled'
+              : 'Total payout if right'}
+          <InfoTip title="Shares and payout" className="-my-1">
+            {isStonk || isPseudoNumeric
+              ? 'Your bet buys shares. Their value changes as the market moves. Selling closes part or all of your position.'
+              : 'Each winning share pays Ṁ1. If you spend Ṁ10 for 16 shares and win, you receive Ṁ16 in total. Your profit is Ṁ6. If you lose, the shares pay nothing.'}
+          </InfoTip>
+        </div>
+        <Row className="items-baseline">
+          <span className="mr-1 whitespace-nowrap text-lg">
+            {isStonk ? (
+              getStonkDisplayShares(contract, currentPayout, 2)
+            ) : isPseudoNumeric ? (
+              Math.floor(currentPayout)
+            ) : (
+              <>
+                {isEditingPayout ? (
+                  <AmountInput
+                    inputClassName="w-32"
+                    onBlur={handlePayoutEdited}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        handlePayoutEdited()
+                      } else if (e.key === 'Escape') {
+                        setIsEditingPayout(false)
+                      }
+                    }}
+                    // Focus follows the click on the payout.
+                    // eslint-disable-next-line jsx-a11y/no-autofocus
+                    autoFocus
+                    min={1}
+                    step={1}
+                    amount={editablePayout}
+                    onChangeAmount={setEditablePayout}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    aria-label="Edit payout"
+                    className="cursor-pointer hover:underline"
+                    onClick={() => {
+                      setEditablePayout(Math.floor(currentPayout))
+                      setIsEditingPayout(true)
+                    }}
+                  >
+                    {formatWithToken({
+                      amount: currentPayout,
+                      token: 'M$',
+                    })}
+                  </button>
+                )}
+              </>
+            )}
+          </span>
+        </Row>
+      </Row>
     </>
   )
 
@@ -855,7 +989,7 @@ const BuyPanelBody = (
               </Row>
             ))
           )}
-          {betTypeControls}
+          {!moveTradeTypeBelow && betTypeControls}
         </Row>
         {betType === 'Market' ? (
           <>
@@ -880,157 +1014,52 @@ const BuyPanelBody = (
                 setError={setError}
                 disabled={isSubmitting}
                 inputRef={inputRef}
-                showSlider={true}
+                showSlider
+                discloseTools={compact}
                 token="M$"
                 sliderColor={pseudonymColor}
                 quickButtonAmountSize={quickAddButtonSize}
               />
 
-              <Col className="w-full gap-1">
-                <Row className="w-full flex-wrap items-baseline justify-between">
-                  <span className="text-ink-600 mr-2 min-w-[120px] whitespace-nowrap">
-                    {isPseudoNumeric
-                      ? 'Estimated value'
-                      : isStonk
-                        ? 'New stock price'
-                        : showsSideProb
-                          ? 'New chance'
-                          : 'New Yes chance'}
-                    {!isStonk && !isPseudoNumeric && (
-                      <InfoTip title="Chance movement" className="-my-1">
-                        This is how your bet could change the chance. Bigger bets usually move it
-                        more. The lock limits the movement to 10 percentage points, so only part of
-                        your bet may go through.
-                      </InfoTip>
-                    )}
-                  </span>
-                  <Row className="items-baseline gap-1">
-                    <span className="text-lg font-semibold">
-                      {!probStayedSame && !isPseudoNumeric && (
-                        <>{getFormattedMappedValue(contract, probBefore)} → </>
-                      )}
-                      {getFormattedMappedValue(contract, probStayedSame ? probBefore : probAfter)}
-                    </span>
-                    {!probStayedSame && !isPseudoNumeric && (
-                      <>
-                        <span className={clsx('ml-1', 'text-ink-600')}>
-                          {floatingEqual(probAfter, maxProb)
-                            ? ' (max)'
-                            : floatingEqual(probAfter, minProb)
-                              ? ' (min)'
-                              : ''}
-                        </span>
-
-                        <button
-                          aria-label="Limit chance movement to ten percentage points"
-                          aria-pressed={slippageProtection}
-                          onClick={() => {
-                            toast.success(
-                              `Slippage protection ${!slippageProtection ? 'enabled' : 'disabled'}`
-                            )
-                            setSlippageProtection(!slippageProtection)
-                          }}
-                          className="self-center"
-                        >
-                          <Tooltip
-                            autoHideDuration={isMobile ? 3000 : undefined}
-                            text={
-                              slippageProtection
-                                ? `Your bets won't move the chance more than 10 percentage points from the one shown.`
-                                : 'Slippage protection is off.'
-                            }
-                          >
-                            {slippageProtection ? (
-                              <LockClosedIcon className="h-4 w-4 text-indigo-300 hover:text-indigo-400" />
-                            ) : (
-                              <LockOpenIcon className="text-ink-500 hover:text-ink-600 h-4 w-4" />
-                            )}
-                          </Tooltip>
-                        </button>
-                      </>
-                    )}
-                  </Row>
-                </Row>
-                <Row className="min-w-0 flex-wrap items-baseline justify-between">
-                  <div className="text-ink-600 mr-2 min-w-[120px] flex-nowrap whitespace-nowrap">
-                    {isPseudoNumeric || isStonk
-                      ? 'Shares'
-                      : partialFill
-                        ? 'If fully filled'
-                        : 'Payout if right'}
-                    <InfoTip title="Shares and payout" className="-my-1">
-                      {isStonk || isPseudoNumeric
-                        ? 'Your bet buys shares. Their value changes as the market moves. Selling closes part or all of your position.'
-                        : 'Each winning share pays Ṁ1. If you spend Ṁ10 for 16 shares and win, you receive Ṁ16 in total. Your profit is Ṁ6. If you lose, the shares pay nothing.'}
-                    </InfoTip>
-                  </div>
-                  <Row className="items-baseline">
-                    <span className="mr-1 whitespace-nowrap text-lg">
-                      {isStonk ? (
-                        getStonkDisplayShares(contract, currentPayout, 2)
-                      ) : isPseudoNumeric ? (
-                        Math.floor(currentPayout)
-                      ) : (
-                        <>
-                          {isEditingPayout ? (
-                            <AmountInput
-                              inputClassName="w-32"
-                              onBlur={handlePayoutEdited}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  handlePayoutEdited()
-                                } else if (e.key === 'Escape') {
-                                  setIsEditingPayout(false)
-                                }
-                              }}
-                              // Focus follows the click on the payout.
-                              // eslint-disable-next-line jsx-a11y/no-autofocus
-                              autoFocus
-                              min={1}
-                              step={1}
-                              amount={editablePayout}
-                              onChangeAmount={setEditablePayout}
-                            />
-                          ) : (
-                            <button
-                              type="button"
-                              aria-label="Edit payout"
-                              className="cursor-pointer hover:underline"
-                              onClick={() => {
-                                setEditablePayout(Math.floor(currentPayout))
-                                setIsEditingPayout(true)
-                              }}
-                            >
-                              {formatWithToken({
-                                amount: currentPayout,
-                                token: 'M$',
-                              })}
-                            </button>
-                          )}
-                        </>
-                      )}
-                    </span>
-                  </Row>
-                </Row>
-                {!isStonk && !isPseudoNumeric && !!betAmount && !calculationError && (
-                  <div className="text-ink-700 bg-canvas-50 rounded-lg px-3 py-2 text-sm">
-                    {partialFill && (
-                      <p>
-                        Estimated immediate fill {formatMoney(estimatedCost)} of{' '}
-                        {formatMoney(betAmount)}. The remainder expires after one second.
-                      </p>
-                    )}
-                    <p>
-                      Estimated profit if right{' '}
-                      {formatMoney(
-                        partialFill ? estimatedPayout - estimatedCost : currentPayout - betAmount
-                      )}
-                      . If wrong, lose {formatMoney(partialFill ? estimatedCost : betAmount)}.
-                    </p>
-                    <p className="text-ink-600">Payout includes the amount you bet.</p>
-                  </div>
-                )}
-              </Col>
+              {showEstimate && (
+                <div className="bg-canvas-50 border-ink-200 w-full rounded-xl border p-3">
+                  <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm sm:grid-cols-3">
+                    <div>
+                      <dt className="text-ink-700">Profit if right</dt>
+                      <dd className="text-teal-700 text-lg font-bold tabular-nums">
+                        {formatMoney(payout - filledAmount)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-ink-700">Loss if wrong</dt>
+                      <dd className="text-scarlet-700 text-lg font-bold tabular-nums">
+                        {formatMoney(filledAmount)}
+                      </dd>
+                    </div>
+                    <div className="col-span-2 sm:col-span-1">
+                      <dt className="text-ink-700">Total payout if right</dt>
+                      <dd className="text-ink-1000 font-semibold tabular-nums">
+                        {formatMoney(payout)}
+                      </dd>
+                    </div>
+                  </dl>
+                  <p className="text-ink-600 mt-2 text-sm">
+                    {partialFill
+                      ? `Estimated immediate fill ${formatMoney(filledAmount)} of ${formatMoney(betAmount)}. The rest expires after one second.`
+                      : 'Estimates in mana. Total payout includes your stake.'}
+                  </p>
+                </div>
+              )}
+              {compact && showEstimate ? (
+                <details className="w-full">
+                  <summary className="text-primary-700 min-h-10 cursor-pointer py-2 text-sm font-semibold">
+                    Chance and payout tools
+                  </summary>
+                  <Col className="gap-1">{tradeDetails}</Col>
+                </details>
+              ) : (
+                <Col className="w-full gap-1">{tradeDetails}</Col>
+              )}
             </Row>
           </>
         ) : (
@@ -1124,6 +1153,15 @@ const BuyPanelBody = (
             ) : null}
           </Col>
         )}
+        {moveTradeTypeBelow && (
+          <button
+            type="button"
+            onClick={() => setBetTypeSetting('Limit')}
+            className="text-primary-700 hover:underline mt-1 min-h-10 self-start text-sm font-semibold"
+          >
+            Place a limit order
+          </button>
+        )}
         {lastBetDetails && (
           <Row className="bg-canvas-50 border-ink-200 mt-2 items-center justify-between rounded-lg border px-3 py-2">
             <Row className="items-center gap-2">
@@ -1211,7 +1249,7 @@ const BuyPanelBody = (
                   if (!showOrders) setRevealOrders((n) => n + 1)
                   setShowOrders(!showOrders)
                 }}
-                className="text-primary-700 hover:bg-primary-50 -mr-2 ml-auto flex shrink-0 items-center gap-1 rounded-md px-2 py-1 font-medium"
+                className="text-primary-700 hover:bg-primary-50 -mr-2 ml-auto flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 py-1 font-medium"
               >
                 Limit orders ({activeOrderCount})
                 <ChevronDownIcon
