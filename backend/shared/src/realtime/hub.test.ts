@@ -5,6 +5,7 @@ import { emptySqlite, sqliteAvailable, type SqliteDb } from 'shared/test/d1'
 import {
   CLOSE_DEACTIVATED,
   CLOSE_STALE,
+  ONLINE_MS,
   RealtimeHub,
   STALE_MS,
   socketTags,
@@ -204,6 +205,21 @@ describeSqlite('RealtimeHub', () => {
     ;(hub as any).state.getWebSockets = looked
     hub.broadcast([{ topics: ['global'], data: {} }])
     expect(looked).not.toHaveBeenCalled()
+  })
+
+  it('keeps who’s online for a while, and drops a Deactivated Member at once', () => {
+    const now = Date.now()
+    connect('s1', 'ann', now)
+    connect('s2', 'ann', now)
+    connect('s3', 'bob', now)
+    expect(hub.onlineMembers(now)).toEqual(['ann', 'bob'])
+    const looked = vi.spyOn(sockets[0], 'deserializeAttachment')
+    connect('s4', 'cy', now)
+    expect(hub.onlineMembers(now + ONLINE_MS - 1)).toEqual(['ann', 'bob'])
+    expect(looked).not.toHaveBeenCalled()
+    expect(hub.onlineMembers(now + ONLINE_MS)).toEqual(['ann', 'bob', 'cy'])
+    hub.disconnectUser('bob', 1)
+    expect(hub.onlineMembers(now + ONLINE_MS)).toEqual(['ann', 'cy'])
   })
 
   it("closes a Deactivated User's sockets, and only theirs", () => {
