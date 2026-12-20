@@ -59,13 +59,13 @@ export function ClubTicker(props: { rendered?: APIResponse<'get-site-activity'> 
   return (
     <section
       aria-label="Live in the club"
-      className="sticker-sm club-ticker mx-3 mt-3 flex items-center overflow-hidden sm:mx-0 lg:mt-6"
+      className="sticker-sm mx-3 mt-2 flex items-center overflow-hidden sm:mx-0 lg:mt-6"
     >
-      <span className="bg-no-600 font-display z-10 flex h-9 shrink-0 items-center gap-1.5 self-stretch px-2.5 text-xs font-extrabold uppercase tracking-wider text-white">
+      <span className="bg-scarlet-solid font-display flex shrink-0 items-center gap-1.5 self-stretch px-2.5 text-xs font-extrabold uppercase tracking-wider text-white">
         <span aria-hidden className="h-2 w-2 rounded-full bg-white" />
         Live
       </span>
-      <div className="min-w-0 flex-1 overflow-hidden">
+      <div className="club-ticker min-w-0 flex-1 overflow-hidden">
         {/* Twice over, so the line loops without a gap. */}
         <ul
           className="club-ticker-track flex w-max"
@@ -75,7 +75,7 @@ export function ClubTicker(props: { rendered?: APIResponse<'get-site-activity'> 
             <li
               key={item.id + '-' + i}
               aria-hidden={i >= items.length || undefined}
-              className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-sm"
+              className="flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-sm sm:h-8"
             >
               <TickerItem item={item} focusable={i < items.length} />
               <span aria-hidden className="text-ink-400 pl-3">
@@ -130,7 +130,7 @@ function TickerItem(props: { item: LatestItem; focusable: boolean }) {
         <span
           className={
             'font-display font-extrabold tabular-nums ' +
-            (move >= 0 ? 'text-yes-700' : 'text-no-700')
+            (move >= 0 ? 'text-teal-700' : 'text-scarlet-700')
           }
         >
           {move >= 0 ? '▲' : '▼'}

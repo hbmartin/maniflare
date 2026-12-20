@@ -251,6 +251,49 @@ describe('comments', () => {
       ).toEqual({ f: 1 })
     })
 
+    it('keeps one emoji per Member on a bet, never on their own', async () => {
+      const bet = await seedBet(bob, 'mkt')
+      const onBet = (who: Member, reactionType: string, remove?: boolean) =>
+        apiCall(who, 'react', { contentId: bet.id, contentType: 'bet', reactionType, remove })
+      await json(await onBet(carol, 'fire'))
+      await json(await onBet(carol, 'clown'))
+      await json(await onBet(alice, 'brain'))
+      const read = async () =>
+        (
+          await json(
+            await apiCall(bob, 'comment-reactions', { contentIds: [bet.id], contentType: 'bet' })
+          )
+        )
+          .map((r: { user_id: string; reaction_type: string }) => [r.user_id, r.reaction_type])
+          .sort()
+      expect(await read()).toEqual(
+        [
+          [carol.id, 'clown'],
+          [alice.id, 'brain'],
+        ].sort()
+      )
+      expect(
+        await all(
+          `select distinct content_owner_id from user_reactions where content_id = ?`,
+          bet.id
+        )
+      ).toEqual([{ content_owner_id: bob.id }])
+
+      await json(await onBet(carol, 'clown', true))
+      expect(await read()).toEqual([[alice.id, 'brain']])
+      // A like is for comments and Markets; the bettor can't react to their own bet.
+      await json(await onBet(carol, 'like'), 400)
+      await json(await onBet(bob, 'fire'), 403)
+      await json(
+        await apiCall(carol, 'react', {
+          contentId: 'mkt',
+          contentType: 'contract',
+          reactionType: 'fire',
+        }),
+        400
+      )
+    })
+
     it('likes Markets', async () => {
       await react(bob, { contentId: 'mkt', contentType: 'contract' })
       expect(

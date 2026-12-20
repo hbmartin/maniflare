@@ -6,7 +6,6 @@ import type { Answer } from 'common/answer'
 import type { MarketRowDetails, RowFace } from 'common/api/market-row'
 import { cardMarket, type CardChoice, type CardMarket } from 'common/api/market-card'
 import { type Contract, contractPath } from 'common/contract'
-import { coverEmojiFor } from 'common/util/cover-emoji'
 import { formatMoneyChange, formatPercent } from 'common/util/format'
 import { DAY_MS } from 'common/util/time'
 import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
@@ -382,7 +381,7 @@ function MarketValue({
           <span
             className={clsx(
               'mt-1 rounded-full px-1.5 text-xs font-bold tabular-nums',
-              change > 0 ? 'bg-yes-100 text-yes-800' : 'bg-no-100 text-no-800'
+              change > 0 ? 'bg-teal-100 text-teal-800' : 'bg-scarlet-100 text-scarlet-800'
             )}
           >
             {change > 0 ? '▲' : '▼'}
@@ -423,7 +422,7 @@ function Cover({ market }: { market: CardMarket }) {
         // eslint-disable-next-line @next/next/no-img-element -- a small, uploaded cover
         <img alt="" src={market.coverImageUrl} className="h-full w-full object-cover" />
       ) : (
-        coverEmojiFor(market)
+        (market.coverEmoji ?? '🎲')
       )}
     </span>
   )

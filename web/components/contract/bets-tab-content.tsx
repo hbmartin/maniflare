@@ -433,7 +433,7 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
         )}
       </Row>
 
-      <Col className="mb-4 gap-2">
+      <Col data-club-trades className="mb-4 gap-2.5">
         {allItems.length === 0 && !shouldLoadMore && (
           <div className="text-ink-500 py-8 text-center text-sm">
             No bets found with the selected filters.

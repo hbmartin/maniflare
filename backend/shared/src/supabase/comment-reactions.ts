@@ -38,6 +38,9 @@ export async function writeReaction(
       404,
       `Failed to find ${isBet ? 'bet' : contentType === 'comment' ? 'comment' : 'market'}`
     )
+  // Reactions on a bet are the club's, not the bettor's own.
+  if (isBet && ownerId === userId && !remove)
+    throw new APIError(403, 'You can’t react to your own bet')
 
   const exclusive = isBet ? BET_REACTION_TYPES : ['like', 'dislike']
   const values = { contentType, contentId, userId, type, ownerId, exclusive }

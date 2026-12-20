@@ -158,6 +158,8 @@ export const API_ROUTES = {
   'get-site-activity': { method: 'GET', public: true },
   'get-user-contract-metrics-with-contracts': { method: 'GET', public: true },
   'comment-reactions': { method: 'GET', public: true },
+  'club-badges': { method: 'GET', public: false },
+  'club-presence': { method: 'GET', public: false },
   'mark-all-notifications-new': { method: 'POST', public: true },
   'get-contract-voters': { method: 'GET', public: true },
   'get-contract-option-voters': { method: 'GET', public: true },

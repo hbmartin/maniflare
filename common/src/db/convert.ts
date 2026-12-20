@@ -11,6 +11,7 @@ import type { LiquidityProvision } from 'common/liquidity-provision'
 import type { PortfolioMetrics } from 'common/portfolio-metrics'
 import type { Txn } from 'common/txn'
 import type { PrivateUser, User } from 'common/user'
+import { coverEmojiFor } from 'common/util/cover-emoji'
 import { removeNullOrUndefinedProps, removeUndefinedProps } from 'common/util/object'
 
 import type { Column, Row, TableName } from './types'
@@ -111,6 +112,8 @@ export const convertContract = <T extends Contract>(
 ) =>
   removeUndefinedProps({
     ...(c.data as T),
+    // Guessed here, on the server, so pages don't carry the guesses.
+    coverEmoji: coverEmojiFor(c.data as T),
     importanceScore: c.importance_score ?? undefined,
     homePageScoreAdjustment: c.home_page_score_adjustment ?? undefined,
     homePageScoreAdjustmentExpiresAt: c.home_page_score_adjustment_expires_at ?? undefined,

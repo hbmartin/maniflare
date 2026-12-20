@@ -16,9 +16,23 @@ export const EditableQuestionTitle = (props: {
   return isEditing ? (
     <QuestionEditor contract={contract} setEditing={setEditing} prefix={prefix} />
   ) : (
-    <div className="text-[1.65rem] font-bold leading-[1.12] tracking-tight wrap-anywhere sm:text-[2.125rem]">
-      {prefix && <span className="mr-2 inline-flex align-baseline">{prefix}</span>}
-      <h1 className="inline">{contract.question}</h1>
+    <div className="font-display flex items-start gap-3 text-[1.65rem] font-extrabold leading-[1.1] tracking-[-0.03em] wrap-anywhere sm:text-[2.125rem]">
+      {/* The market's cover, as on its card. */}
+      <span
+        aria-hidden
+        className="bg-highlight-100 dark:bg-highlight-900/40 border-ink-1000 dark:border-ink-300 mt-0.5 grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl border-2 text-[28px] leading-none sm:h-14 sm:w-14 sm:text-[32px]"
+      >
+        {contract.coverImageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a small, uploaded cover
+          <img alt="" src={contract.coverImageUrl} className="h-full w-full object-cover" />
+        ) : (
+          (contract.coverEmoji ?? '🎲')
+        )}
+      </span>
+      <span className="min-w-0">
+        {prefix && <span className="mr-2 inline-flex align-baseline">{prefix}</span>}
+        <h1 className="inline">{contract.question}</h1>
+      </span>
     </div>
   )
 }

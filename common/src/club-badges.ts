@@ -2,7 +2,9 @@
 // top earner wears the crown, its biggest loser the wooden spoon, and a
 // Member whose birthday it is wears a party hat.
 
-export type ClubBadgeHolder = { id: string; profit: number }
+/** A Member, by id and username: avatars know one or the other. */
+export type ClubBadgeMember = { id: string; username: string }
+export type ClubBadgeHolder = ClubBadgeMember & { profit: number }
 
 export type ClubBadges = {
   /** The week's biggest Betting profit, if anyone made one. */
@@ -10,18 +12,20 @@ export type ClubBadges = {
   /** The week's biggest loss, if anyone lost. */
   spoon?: ClubBadgeHolder
   /** The Members whose birthday it is today, in the Instance timezone. */
-  birthdays: string[]
+  birthdays: ClubBadgeMember[]
 }
 
 export type ClubBadge = 'crown' | 'spoon' | 'birthday'
 
-/** The badges one Member wears. */
-export function badgesFor(badges: ClubBadges | undefined, userId: string | undefined) {
+/** The badges one Member wears, found by their id or their username. */
+export function badgesFor(badges: ClubBadges | undefined, idOrUsername: string | undefined) {
   const worn: ClubBadge[] = []
-  if (!badges || !userId) return worn
-  if (badges.crown?.id === userId) worn.push('crown')
-  if (badges.spoon?.id === userId) worn.push('spoon')
-  if (badges.birthdays.includes(userId)) worn.push('birthday')
+  if (!badges || !idOrUsername) return worn
+  const is = (m: ClubBadgeMember | undefined) =>
+    !!m && (m.id === idOrUsername || m.username === idOrUsername)
+  if (badges.birthdays.some(is)) worn.push('birthday')
+  if (is(badges.crown)) worn.push('crown')
+  if (is(badges.spoon)) worn.push('spoon')
   return worn
 }
 

@@ -14,7 +14,7 @@ export const getClubBadges: APIHandler<'club-badges'> = async () => {
   const zone = instanceTimezone()
   const now = new Date()
   const pg = createSupabaseDirectClient()
-  const [money, atWeek, birthdays] = await Promise.all([
+  const [money, atWeek, birthdays, names] = await Promise.all([
     getRankedMembersMoney(pg),
     // Each ranked Member's Betting profit as the week began: their last
     // snapshot at or before its start.
@@ -29,21 +29,30 @@ export const getClubBadges: APIHandler<'club-badges'> = async () => {
         )`,
       [getQuestWeekStart(now, zone)]
     ),
-    pg.manyOrNone<{ id: string }>(
-      `select id from users where ${rankedMembersSql()} and data ->> '$.birthday' = $1`,
+    pg.manyOrNone<{ id: string; username: string }>(
+      `select id, username from users
+      where ${rankedMembersSql()} and data ->> '$.birthday' = $1`,
       [monthDay(now, zone)]
+    ),
+    pg.manyOrNone<{ id: string; username: string }>(
+      `select id, username from users where ${rankedMembersSql()}`
     ),
   ])
   const start = new Map(atWeek.map((row) => [row.user_id, row.profit]))
+  const usernames = new Map(names.map((row) => [row.id, row.username]))
   const week = Object.entries(money)
-    .map(([id, m]) => ({ id, profit: Math.round(m.bettingProfit - (start.get(id) ?? 0)) }))
+    .map(([id, m]) => ({
+      id,
+      username: usernames.get(id) ?? '',
+      profit: Math.round(m.bettingProfit - (start.get(id) ?? 0)),
+    }))
     .sort((a, b) => b.profit - a.profit || a.id.localeCompare(b.id))
   const top = week[0]
   const bottom = week[week.length - 1]
   return {
     crown: top && top.profit > 0 ? top : undefined,
     spoon: bottom && bottom.profit < 0 && bottom.id !== top?.id ? bottom : undefined,
-    birthdays: birthdays.map((row) => row.id),
+    birthdays,
   } satisfies ClubBadges
 }
 

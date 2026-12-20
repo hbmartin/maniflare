@@ -21,17 +21,24 @@ export function ClubGreeting(props: {
   const { name, needsYou, markets, renderedAt, tip } = props
   const { hour } = useClubClock()
   return (
-    <header className="px-4 pb-1 pt-4 sm:px-0 lg:pt-8">
-      <div className="flex items-center gap-1">
-        <h1 className="font-display text-primary-700 text-xs font-extrabold uppercase tracking-[0.2em]">
-          Markets
-        </h1>
-        {tip}
+    <header className="px-4 pt-2 sm:px-0 sm:pt-3 lg:pt-6">
+      {/* The page's name sits at the end of the greeting's row, out of its
+          way. One row, always: a long name is cut short rather than pushing
+          the page's name, and the markets, down a line. */}
+      <div className="flex items-center justify-between gap-x-3">
+        <div className="order-last flex shrink-0 items-center gap-0.5">
+          <h1 className="font-display text-primary-700 text-xs font-extrabold uppercase tracking-[0.2em]">
+            Markets
+          </h1>
+          {tip}
+        </div>
+        <p className="font-display text-ink-1000 min-w-0 truncate text-2xl font-extrabold leading-tight tracking-[-0.035em] sm:text-[34px]">
+          {salutation(hour)}, {name}.
+        </p>
       </div>
-      <p className="font-display text-ink-1000 text-[28px] font-extrabold leading-tight tracking-[-0.035em] sm:text-[34px]">
-        {salutation(hour)}, {name}.
-      </p>
-      <p className="text-ink-700 mt-0.5 leading-snug">
+      {/* On a phone the ticker says what's happening, and Your move what's
+          waiting, so the first market still shows on the first screen. */}
+      <p className="text-ink-700 leading-snug max-sm:hidden">
         {clubLine({ needsYou, markets, now: renderedAt })}
       </p>
     </header>

@@ -218,7 +218,13 @@
 
 /* The live ticker under the header: one line that scrolls by. */
 .club-ticker {
-  mask-image: linear-gradient(90deg, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 1.25rem,
+    #000 calc(100% - 2rem),
+    transparent
+  );
 }
 
 /* A badge worn on an avatar: the crown, the spoon, a party hat. */

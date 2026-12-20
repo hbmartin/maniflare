@@ -37,6 +37,7 @@ import { removeUndefinedProps } from 'common/util/object'
 import { formatMoney, formatMoneyPrecise } from 'common/util/format'
 import { randomString } from 'common/util/random'
 import { slugify } from 'common/util/slugify'
+import { coverEmojiFor } from 'common/util/cover-emoji'
 import { camelCase, first } from 'lodash'
 import {
   canInheritLinkedCloseTime,
@@ -86,7 +87,8 @@ export const createMarket: APIHandler<'market'> = onlyUsersWhoCanPerformAction(
     return {
       result: toLiteMarket(market),
       continue: async () => {
-        broadcastNewContract(market, user)
+        // With its cover, as a read gives it (convertContract).
+        broadcastNewContract({ ...market, coverEmoji: coverEmojiFor(market) }, user)
         if ('answers' in market) {
           // A new market's page reads its answers: these go with no revision.
           market.answers.forEach((answer) => broadcastNewAnswer(answer, undefined))

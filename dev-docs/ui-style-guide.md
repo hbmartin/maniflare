@@ -29,6 +29,19 @@ How martins.club writes what Members read. The words themselves are defined in `
 - No exclamation marks in interface text.
 - An empty state says why it is empty and gives one next step. "Clear your filters" appears only when filters are set.
 
+## Voice
+
+The Club talks like a member at the table: short, warm, a little cheeky, never cruel. It names what's happening ("Your move", "Quiet", "Ouch. −Ṁ30. Next one’s yours.") rather than describing the interface. A joke goes where nothing is at stake (an empty list, the end of the list, a checklist hint), never in an error, a money figure or a resolution's rules. The glossary's terms still apply: a voice line says Net worth, not "stack".
+
+## Look
+
+- **Paper and ink.** The page is cream paper with a faint grain (`club-paper`); cards are a lighter paper outlined in ink with a hard offset shadow (`sticker`, `sticker-sm`), and sink into it when pressed. The phone header and bottom navigation keep a 2px ink line.
+- **Two colours.** Ultramarine is the accent (the instance accent, `INSTANCE_ACCENT_COLOR`, replaces it); marigold (`highlight-*`) fills things stuck on: the Balance chip, tags, ticket stubs, the wordmark's highlighter, Create in the bottom navigation. Text on marigold is always near-black, in both themes. Yes and No keep teal and rose.
+- **Type.** Bricolage Grotesque (`font-display`) sets page titles, section headings, questions, money figures and every Chance; Source Sans 3 sets everything else.
+- **Objects.** A Chance shows on a scoreboard tile; multiple-choice answers are thick bars with their text on them, the leader striped; a Position is a ticket; a result is a rubber stamp; a win that paid at least double is stamped Called it. A market wears Big swing for a move of 10 points or more in a day, and the list's most traded market today wears Hot. Every market has a cover: its photo, the emoji its creator picked, or one guessed from the question.
+- **Badges.** The week's top earner wears a crown on their avatar everywhere, its biggest loser the wooden spoon, and a Member a party hat on their birthday.
+- **Seasons.** In December snow drifts in the phone header and the crest wears a Santa hat; on April Fools the jester hat stays.
+
 ## Layout
 
 - On a 390×664 phone, a page's main content and its main action show on the first screen: Home's markets, a market's **Chance** and Bet buttons. Summaries, onboarding and activity fold or follow them. Home's Needs you shows two rows, then the rest on request; Get started starts folded to one line below 640px, and opens if a Member opens it; Latest in the Club comes after the fifth market, in the same list.
@@ -41,8 +54,10 @@ How martins.club writes what Members read. The words themselves are defined in `
 ## Motion
 
 - Motion marks a change a Member made or is watching: the **Chance** rolls to its new value, the **Balance** counts, the Bet buttons press in, a new **Position** card slides in, a tab's underline slides. It never delays content: a chart shows its data at once, with no draw-in.
-- Keyframes live in `web/components/motion/motion.css`. They animate `transform` and `opacity` only, sit under `prefers-reduced-motion: no-preference` (with reduced motion everything is instant), and stay under 5 KB in all. No JavaScript animation library.
+- Keyframes live in `web/components/motion/motion.css`, and the Club's livelier moments (stickers pressing, tags wiggling on, the scoreboard flip, a ticket printing, a stamp slamming, the reveal, the ticker, snow) in `club-motion.css` beside it. Both animate `transform` and `opacity` only, sit under `prefers-reduced-motion: no-preference` (with reduced motion everything is instant), and stay under 5 KB each. No JavaScript animation library.
+- The first time a Member who bet opens a resolved market, its outcome is revealed: a short drumroll, then the stamp, their result, and confetti for a win or a little rain for a loss. With reduced motion the result simply shows.
 - Confetti is for a win, once, and nowhere else.
+- Sounds and buzzes are off until a Member turns them on in Settings, per browser: chips for a bet, a drumroll and a cha-ching or a womp for a reveal. They're made by Web Audio, loaded when one first plays.
 - Shaders are for celebration and ambience only (a win, the welcome page): written by hand, loaded after the page, paused off-screen or in a hidden tab, with a still background without WebGL or with reduced motion.
 - Loading content shows a shimmer in its own shape, not a spinner.
 

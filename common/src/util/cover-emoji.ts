@@ -1,45 +1,6 @@
 // A Market's cover emoji: the creator's pick, or one guessed from its
 // question, so every card has a face before anyone picks.
 
-/** The emoji a creator can pick from, in the Create form and the Manage menu. */
-export const COVER_EMOJI_CHOICES = [
-  '🎄',
-  '🦃',
-  '🍽️',
-  '👶',
-  '🎂',
-  '🎉',
-  '🏈',
-  '🏀',
-  '⚾',
-  '⚽',
-  '🏆',
-  '🗳️',
-  '🌨️',
-  '☀️',
-  '✈️',
-  '🚗',
-  '🏠',
-  '🔨',
-  '🐶',
-  '🎲',
-  '💍',
-  '🎓',
-  '💼',
-  '📈',
-] as const
-
-const MAX_COVER_EMOJI_LENGTH = 16
-
-/** A pick is one or two emoji, nothing else. */
-export function isCoverEmoji(value: string) {
-  return (
-    value.length > 0 &&
-    value.length <= MAX_COVER_EMOJI_LENGTH &&
-    /^(?:\p{Extended_Pictographic}|\p{Emoji_Component}|\u200d|\ufe0f)+$/u.test(value)
-  )
-}
-
 // Checked in order: the first rule whose word appears wins.
 const GUESSES: [RegExp, string][] = [
   [/\b(baby|born|due date|pregnan)/i, '👶'],

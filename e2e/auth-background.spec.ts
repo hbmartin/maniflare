@@ -27,7 +27,8 @@ test('keeps the themed sign-in background when WebGL is unavailable', async ({ p
     background.evaluate((element) =>
       getComputedStyle(element, '::after').getPropertyValue('background-image')
     )
-  expect(await topFade()).toContain('rgb(244, 248, 253)')
+  // The page's paper (canvas-50), cream in the Club's style.
+  expect(await topFade()).toContain('rgb(249, 243, 229)')
   await page.emulateMedia({ colorScheme: 'dark' })
   await expect.poll(topFade).toContain('rgb(11, 23, 41)')
 

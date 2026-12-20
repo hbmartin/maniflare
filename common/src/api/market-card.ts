@@ -38,10 +38,12 @@ const fields = [
   'volume24Hours',
 ] as const
 
-export type CardMarket = Pick<Contract, (typeof fields)[number]> & {
-  revision: number
-  value: CardValue
-}
+export type CardMarket = Omit<Pick<Contract, (typeof fields)[number]>, 'volume24Hours'> &
+  // Cards stored before it was copied have none: they aren't Hot.
+  Partial<Pick<Contract, 'volume24Hours'>> & {
+    revision: number
+    value: CardValue
+  }
 
 export type MarketCardView = {
   market: CardMarket

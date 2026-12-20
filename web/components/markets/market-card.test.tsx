@@ -161,19 +161,18 @@ test('picking a market, the question is a toggle button instead of a link', () =
   assert.match(html, /bg-primary-100/)
 })
 
-test('a resolved NO shows its outcome in the No colour, at the weight of Yes', () => {
+test('a resolved NO is stamped in the No colour, at the weight of Yes', () => {
   const no = render(
     <MarketCard market={market({ isResolved: true, resolution: 'NO' })} holding={false} />
   )
   const yes = render(
     <MarketCard market={market({ isResolved: true, resolution: 'YES' })} holding={false} />
   )
-  assert.match(no, /text-scarlet-700">NO</)
-  assert.match(yes, /text-teal-700">YES</)
-  assert.equal(
-    no.match(/font-\w+[^"]*text-scarlet-700/)?.[0].match(/font-\w+/)?.[0],
-    yes.match(/font-\w+[^"]*text-teal-700/)?.[0].match(/font-\w+/)?.[0]
-  )
+  // The stamp's colour comes from its side (club.css); everything else is the same.
+  const stamp = (html: string, side: string) =>
+    html.match(new RegExp(`class="(club-stamp[^"]*)" data-side="${side}">${side}<`))?.[1]
+  assert.ok(stamp(no, 'NO'))
+  assert.equal(stamp(no, 'NO'), stamp(yes, 'YES'))
 })
 
 test('the compact result line names the Member’s result and the biggest winner', () => {

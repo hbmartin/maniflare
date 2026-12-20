@@ -63,7 +63,7 @@ const LATEST_AFTER = 5
 // never changes parent as a live refresh moves it past that point: React
 // would rebuild it, losing focus and the reader's place. Each card is a
 // sticker of its own, with room between.
-const LIST_CLASS = 'flex flex-col gap-3.5 px-3 pt-3 sm:px-0'
+const LIST_CLASS = 'flex flex-col gap-3 px-3 pt-2 sm:px-0 sm:pt-3'
 
 export function MarketsPage(props: HomeData) {
   const { initialMarkets, rowDetails, needsYou, summary, latest, choices } = props

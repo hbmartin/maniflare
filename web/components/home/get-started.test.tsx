@@ -24,7 +24,8 @@ async function show(list: Step[]) {
   const drawn = () =>
     [...container.querySelectorAll('li')]
       .filter((li) => li.querySelector('[data-draw]'))
-      .map((li) => li.textContent?.replace(/, (done|to do)$/, ''))
+      // The step's title: its punch's stamp beside it is decoration.
+      .map((li) => li.querySelector('p')?.textContent?.replace(/, (done|to do)$/, ''))
   const checks = () => container.querySelectorAll('.motion-check').length
   return { root, drawn, checks }
 }
@@ -60,10 +61,10 @@ test('folded, the checklist is one row naming the next step, and opens again', a
   await render(true)
   const toggle = container.querySelector('h2 button') as HTMLButtonElement
   assert.equal(toggle.getAttribute('aria-expanded'), 'false')
-  assert.match(toggle.textContent ?? '', /Get started1 of 4 done· Next: comment on a market/)
+  assert.match(toggle.textContent ?? '', /Club initiation1 of 4 done· Next: comment on a market/)
   assert.equal((container.querySelector('ol') as HTMLOListElement).hidden, true)
   // Dismiss is in the open checklist only.
-  assert.equal(container.querySelector('[aria-label="Dismiss get started"]'), null)
+  assert.equal(container.querySelector('[aria-label="Dismiss club initiation"]'), null)
   await act(async () => toggle.click())
   assert.deepEqual(fold.mock.calls, [[false]])
 
@@ -71,7 +72,7 @@ test('folded, the checklist is one row naming the next step, and opens again', a
   assert.equal(toggle.getAttribute('aria-expanded'), 'true')
   assert.doesNotMatch(toggle.textContent ?? '', /Next/)
   assert.equal((container.querySelector('ol') as HTMLOListElement).hidden, false)
-  assert.ok(container.querySelector('[aria-label="Dismiss get started"]'))
+  assert.ok(container.querySelector('[aria-label="Dismiss club initiation"]'))
   await act(async () => toggle.click())
   assert.deepEqual(fold.mock.calls, [[false], [true]])
   act(() => root.unmount())

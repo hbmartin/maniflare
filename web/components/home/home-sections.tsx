@@ -57,7 +57,7 @@ export function HomeSections(props: {
   const steps = summary && checklistSteps(summary.checklist, hasPhoto(user))
   const showChecklist = !dismissed && !!steps?.some((step) => !step.done)
   return (
-    <div className="flex flex-col gap-4 px-4 pb-4 pt-3 sm:px-0">
+    <div className="flex flex-col gap-2.5 px-4 pb-2.5 pt-2 sm:gap-4 sm:px-0 sm:pb-4 sm:pt-3">
       <YourLine summary={summary} />
       {needsYou && (
         <NeedsYouSection
@@ -82,12 +82,12 @@ function YourLine({ summary }: { summary: HomeSummary | undefined }) {
   const streak = summary?.streak ?? 0
   const quiet = !!summary && summary.today === 0 && !summary.streakToday
   return (
-    <section aria-label="Your mana" className="sticker px-4 py-3">
+    <section aria-label="Your mana" className="sticker px-4 py-2.5 sm:py-3">
       <dl className="grid grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] gap-2 sm:gap-4">
         <Figure
           label={
             <>
-              Net worth
+              <span>Net worth</span>
               {summary?.rank !== undefined && summary.members !== undefined && (
                 <span className="text-ink-1000 bg-highlight-300 ml-1.5 rounded-full px-1.5 font-bold dark:text-[#15161f]">
                   #{summary.rank}
@@ -167,9 +167,10 @@ function Figure(props: { label: ReactNode; children: ReactNode; big?: boolean })
  * rose: faint behind the figure on a phone, beside it from 640px up.
  */
 function Sparkline({ points }: { points: number[] }) {
-  if (points.length < 2) return null
   const min = Math.min(...points)
   const max = Math.max(...points)
+  // Flat, it would read as an underline.
+  if (points.length < 2 || min === max) return null
   const span = max - min || 1
   const w = 52
   const h = 18
@@ -187,7 +188,7 @@ function Sparkline({ points }: { points: number[] }) {
       preserveAspectRatio="none"
       className={clsx(
         'max-sm:absolute max-sm:inset-0 max-sm:h-full max-sm:w-full max-sm:opacity-30 sm:order-last sm:h-[18px] sm:w-[52px] sm:shrink-0',
-        up ? 'text-yes-600' : 'text-no-600'
+        up ? 'text-teal-600' : 'text-scarlet-600'
       )}
       fill="none"
       stroke="currentColor"
@@ -232,8 +233,10 @@ function NeedsYouSection(props: {
   const shown = (index: number) => open || index < NEEDS_YOU_ROWS
   const more = total - NEEDS_YOU_ROWS
   return (
-    <section aria-labelledby="needs-you-title" className="sticker px-4 py-3">
-      <SectionHeading id="needs-you-title">Your move</SectionHeading>
+    <section aria-labelledby="needs-you-title" className="sticker px-4 pb-1.5 pt-2.5 sm:py-3">
+      <SectionHeading id="needs-you-title" className="max-sm:text-lg">
+        Your move
+      </SectionHeading>
       <ul id={listId} ref={list} className="divide-ink-100 divide-y">
         {toResolve.map(
           (market, i) =>
@@ -249,7 +252,7 @@ function NeedsYouSection(props: {
                   href={contractPath(market) + '#resolve'}
                   prefetch={false}
                   aria-label={'Resolve ' + market.question}
-                  className="bg-primary-700 hover:bg-primary-solid-hover border-ink-1000 dark:border-ink-300 font-display sticker-press inline-flex min-h-11 shrink-0 items-center rounded-xl border-2 px-4 font-extrabold text-white shadow-[3px_3px_0_rgb(var(--color-ink-1000))]"
+                  className="bg-primary-700 dark:bg-primary-500 hover:bg-primary-solid-hover border-ink-1000 dark:border-ink-300 font-display sticker-press inline-flex min-h-11 shrink-0 items-center rounded-xl border-2 px-4 font-extrabold text-white shadow-[3px_3px_0_rgb(var(--color-ink-1000))]"
                 >
                   Resolve
                 </Link>

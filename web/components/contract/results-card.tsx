@@ -1,3 +1,4 @@
+import dynamic from 'next/dynamic'
 import clsx from 'clsx'
 import { ReactNode, useId, useState } from 'react'
 
@@ -8,6 +9,7 @@ import { ContractMetric } from 'common/contract-metric'
 import { User } from 'common/user'
 import { formatMoney, formatMoneyChange } from 'common/util/format'
 import { Button } from 'web/components/buttons/button'
+import type { RevealResult } from 'web/components/club-style/resolution-reveal'
 import { Col } from 'web/components/layout/col'
 import { WinCelebration } from 'web/components/motion/win-celebration'
 import { Row } from 'web/components/layout/row'
@@ -17,6 +19,12 @@ import { Skeleton } from 'web/components/widgets/skeleton'
 import { UserLink } from 'web/components/widgets/user-link'
 import { firstCallerText, marketOutcome, yourResult } from './market-results'
 import { YourBetsList } from './your-position-card'
+
+// Loaded only for a Member who bet on a resolved market.
+const ResolutionReveal = dynamic(
+  () => import('web/components/club-style/resolution-reveal').then((m) => m.ResolutionReveal),
+  { ssr: false }
+)
 
 /**
  * A resolved market's results, in place of its bet buttons: the outcome and
@@ -44,24 +52,36 @@ export function ResultsCard(props: {
   const outcome = marketOutcome(contract)
   const result = user && metricState === 'ready' ? yourResult(contract, metric) : undefined
   const { firstCaller, biggestWinner } = details ?? {}
+  // A win's confetti waits for the reveal to land.
+  const [revealed, setRevealed] = useState(false)
+  const reveal: RevealResult | undefined =
+    result?.kind === 'won'
+      ? { kind: 'won', text: `You called it. +${formatMoney(metric?.profit ?? 0)}` }
+      : result?.kind === 'lost'
+        ? { kind: 'lost', text: `Ouch. ${result.profit}. Next one’s yours.` }
+        : result?.kind === 'even'
+          ? { kind: 'other', text: 'You broke even.' }
+          : undefined
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className="border-ink-200 bg-canvas-0 flex flex-col gap-5 rounded-xl border p-4 sm:p-5"
-    >
+    <section aria-labelledby={headingId} className="sticker flex flex-col gap-5 p-4 sm:p-5">
       <Col className="gap-1">
-        <h2 id={headingId} className="flex flex-wrap items-baseline gap-x-2">
+        {user && reveal && (
+          <ResolutionReveal
+            marketId={contract.id}
+            userId={user.id}
+            question={contract.question}
+            outcome={outcome}
+            result={reveal}
+            onRevealed={() => setRevealed(true)}
+          />
+        )}
+        <h2 id={headingId} className="flex flex-wrap items-center gap-x-3">
           <span className="text-ink-700 text-base font-semibold">Resolved</span>
+          {/* The outcome, stamped. */}
           <span
-            className={clsx(
-              'text-4xl font-bold tracking-tight',
-              outcome.side === 'YES'
-                ? 'text-teal-700'
-                : outcome.side === 'NO'
-                  ? 'text-scarlet-700'
-                  : 'text-ink-900'
-            )}
+            className={clsx('club-stamp club-slam my-1 text-4xl', !outcome.side && 'text-ink-900')}
+            data-side={outcome.side}
           >
             {outcome.text}
           </span>
@@ -91,7 +111,9 @@ export function ResultsCard(props: {
             data-result={metricState === 'ready' ? (result?.kind ?? 'none') : metricState}
             aria-busy={metricState === 'loading'}
           >
-            {result?.kind === 'won' && <WinCelebration marketId={contract.id} userId={user.id} />}
+            {result?.kind === 'won' && revealed && (
+              <WinCelebration marketId={contract.id} userId={user.id} />
+            )}
             <h3 className="text-ink-600 text-sm">Your result</h3>
             {metricState === 'loading' ? (
               <div role="status">
@@ -116,7 +138,7 @@ export function ResultsCard(props: {
             ) : (
               <>
                 {result.kind === 'won' ? (
-                  <p className="text-lg font-semibold text-teal-700 tabular-nums">
+                  <p className="font-display text-xl font-extrabold text-teal-700 tabular-nums">
                     You won {formatMoney(metric?.profit ?? 0)}
                   </p>
                 ) : (

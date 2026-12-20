@@ -137,8 +137,8 @@ export function GetStarted(props: {
             <li key={key} className="flex items-start gap-3 py-1.5">
               <span aria-hidden className="punch relative shrink-0" data-done={done || undefined}>
                 {done ? stamp : null}
-                {done && fresh(key) && (
-                  <DrawnCheck fresh className="absolute -bottom-1 -right-1 h-4 w-4" />
+                {done && (
+                  <DrawnCheck fresh={fresh(key)} className="absolute -bottom-1 -right-1 h-4 w-4" />
                 )}
               </span>
               <div className="min-w-0">
