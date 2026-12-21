@@ -11,7 +11,7 @@ import { DbError } from 'shared/db/client'
 import { throwErrorIfNotAdmin } from 'shared/helpers/auth'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { updateUser } from 'shared/supabase/users'
-import { FieldVal, updateData } from 'shared/supabase/utils'
+import { FieldVal, updateDataReturning } from 'shared/supabase/utils'
 import { getUser } from 'shared/utils'
 import { broadcastUpdatedUser } from 'shared/websockets/helpers'
 import { APIError, APIHandler } from './helpers/endpoint'
@@ -61,17 +61,26 @@ export const updateMe: APIHandler<'me/update'> = async (props, auth) => {
   }
 
   const pg = createSupabaseDirectClient()
+  let savedBirthday: Pick<User, 'birthday' | 'birthdayRevision'> | undefined
 
   try {
     await pg.tx(async (tx) => {
       const { birthday, ...rest } = update
       if (Object.keys(rest).length) await updateUser(tx, userId, removeUndefinedProps(rest))
-      if (birthday !== undefined)
-        await updateData(tx, 'users', 'id', {
+      if (birthday !== undefined) {
+        const written = updateDataReturning(tx, 'users', 'id', {
           id: userId,
           birthday,
           birthdayRevision: FieldVal.incrementFromZero(1),
         })
+        // A page orders both the response and the broadcast by the revision,
+        // since either can arrive late.
+        tx.afterCommit(() => {
+          const { birthday, birthdayRevision } = written.rows[0].data as User
+          savedBirthday = { birthday, birthdayRevision }
+          broadcastUpdatedUser({ id: userId, ...savedBirthday })
+        })
+      }
       if (update.avatarUrl !== undefined) {
         const contractUpdate: Partial<Contract> = {
           creatorAvatarUrl: update.avatarUrl,
@@ -107,17 +116,5 @@ export const updateMe: APIHandler<'me/update'> = async (props, auth) => {
     })
   }
 
-  if (update.birthday === undefined) return toUserAPIResponse({ ...user, ...update })
-
-  // The birthday as committed, with its revision: this save's, or that of a
-  // newer one from another tab. A page orders both the response and the
-  // broadcast by the revision, since either can arrive late.
-  const saved = await pg.one<Pick<User, 'birthday' | 'birthdayRevision'>>(
-    `select data ->> '$.birthday' as birthday,
-       data ->> '$.birthdayRevision' as "birthdayRevision"
-     from users where id = $1`,
-    [userId]
-  )
-  broadcastUpdatedUser({ id: userId, ...saved })
-  return toUserAPIResponse({ ...user, ...update, ...saved })
+  return toUserAPIResponse({ ...user, ...update, ...savedBirthday })
 }

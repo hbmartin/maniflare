@@ -197,6 +197,24 @@ describeSqlite('Db over D1', () => {
       expect(balanceOf('b')).toBe(0)
     })
 
+    it('gives a staged write’s returning rows once committed, from the one batch', async () => {
+      calls.length = 0
+      let atCommit: unknown[] = []
+      const written = await db.tx(async (tx) => {
+        await tx.none(`insert into users (id, name) values ('r1', 'Rae')`)
+        const staged = tx.stageReturning<{ name: string }>(
+          `update users set name = name || $1 where id = 'r1' returning name`,
+          ['!']
+        )
+        expect(staged.rows).toEqual([])
+        tx.afterCommit(() => (atCommit = staged.rows))
+        return staged
+      })
+      expect(written.rows).toEqual([{ name: 'Rae!' }])
+      expect(atCommit).toEqual(written.rows)
+      expect(calls).toHaveLength(1)
+    })
+
     it('joins nested transactions to the outer batch', async () => {
       await db.tx(async (tx) => {
         await tx.none(`update users set balance = 1 where id = 'a'`)

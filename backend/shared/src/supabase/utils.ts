@@ -1,5 +1,5 @@
 import type { Column, DataFor, Insert, Row, TableName } from 'common/db/types'
-import type { Queryable } from 'shared/db/client'
+import type { Queryable, Tx } from 'shared/db/client'
 import {
   bulkUpdateDataSql,
   bulkUpdateSql,
@@ -156,4 +156,14 @@ export async function updateData<T extends TableName>(
 ) {
   refuseAnswersCopy(table, [data as Values])
   await db.runStatements([updateDataSql(table, idField, data as Values, { returning: false })])
+}
+
+/** updateData in a transaction, for the row it makes: in `rows` once committed. */
+export function updateDataReturning<T extends TableName>(
+  tx: Tx,
+  table: T,
+  idField: Column<T>,
+  data: DataUpdate<T>
+) {
+  return tx.stageReturning<Row<T>>(updateDataQuery(table, idField, data))
 }
