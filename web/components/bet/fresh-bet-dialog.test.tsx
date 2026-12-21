@@ -30,6 +30,10 @@ vi.mock('./lazy-bet-dialog', () => ({
       <button type="button" onClick={() => props.setOpen(false)}>
         Close
       </button>
+      {/* As BetDialog does once a bet is placed. */}
+      <button type="button" onClick={() => setTimeout(() => props.setOpen(false), 500)}>
+        Bet
+      </button>
     </div>
   ),
   preloadBetDialogProps: {},
@@ -92,7 +96,7 @@ test('a feed’s Take the other side quotes the market as it is now, not as the 
   read.failed = false
   read.contracts.m = market('m', 0.8)
   render()
-  expect(tickets()).toEqual(['quoting m at 0.8Close'])
+  expect(tickets()).toEqual(['quoting m at 0.8CloseBet'])
 })
 
 test('a newer click, or closing the ticket, drops a ticket still waiting for its market', () => {
@@ -105,8 +109,30 @@ test('a newer click, or closing the ticket, drops a ticket still waiting for its
   render()
   read.contracts.a = market('a', 0.5)
   render()
-  expect(tickets()).toEqual(['quoting b at 0.4Close'])
+  expect(tickets()).toEqual(['quoting b at 0.4CloseBet'])
   click('Close')
   expect(tickets()).toEqual([])
   expect(document.body.textContent).not.toContain('Loading…')
+})
+
+test('a ticket closing itself after its bet leaves a newer one open', () => {
+  vi.useFakeTimers()
+  onTestFinished(() => void vi.useRealTimers())
+  const contracts = { a: market('a', 0.5) } as typeof read.contracts
+  Object.assign(read, { contracts, failed: false, retries: 0 })
+  const { render, click, tickets } = feed([market('a', 0.2), market('b', 0.3)])
+  click('Take the other side on a')
+  click('Bet')
+  // Closed by hand first, and B's ticket opened, still reading its market.
+  click('Close')
+  click('Take the other side on b')
+  act(() => vi.advanceTimersByTime(500))
+  expect(document.body.textContent).toContain('Loading…')
+  contracts.b = market('b', 0.4)
+  render()
+  expect(tickets()).toEqual(['quoting b at 0.4CloseBet'])
+  // On its own bet, B's closes itself.
+  click('Bet')
+  act(() => vi.advanceTimersByTime(500))
+  expect(tickets()).toEqual([])
 })
