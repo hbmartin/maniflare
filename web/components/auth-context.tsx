@@ -1,11 +1,13 @@
 'use client'
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { isEqual } from 'lodash'
 import toast from 'react-hot-toast'
 
 import { trackUserChanges } from 'client-common/hooks/use-websocket-user'
 import { APIError, isEndedSessionError, isOnboardingError } from 'common/api/utils'
 import { isAuthPage } from 'common/auth/auth-pages'
 import { safeJsonParse } from 'common/util/json'
+import { withNewestBirthday } from 'common/util/user-update'
 import { type PrivateUser, type User, type UserAndPrivateUser } from 'common/user'
 import { useEffectCheckEquality } from 'web/hooks/use-effect-check-equality'
 import { useStateCheckEquality } from 'web/hooks/use-state-check-equality'
@@ -22,7 +24,14 @@ import { AuthUser, AuthContext } from 'web/lib/auth/auth-context'
 export function AuthProvider(props: { children: ReactNode; serverUser?: User | null }) {
   const { children, serverUser } = props
 
-  const [loadedUser, setUser] = useStateCheckEquality(serverUser)
+  const [loadedUser, setLoadedUser] = useState(serverUser)
+  // Takes a whole read of the User: the first load's or the realtime hook's.
+  // They run side by side, so the one that lands last may have read first.
+  const setUser = (next: User | null) =>
+    setLoadedUser((held) => {
+      const newest = next && held ? withNewestBirthday(next, held) : next
+      return isEqual(held, newest) ? held : newest
+    })
   const [privateUser, setPrivateUser] = useStateCheckEquality<PrivateUser | undefined>(undefined)
   const [authLoaded, setAuthLoaded] = useState(!!serverUser)
   const [profileLoadFailed, setProfileLoadFailed] = useState(false)
