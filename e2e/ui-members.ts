@@ -107,6 +107,8 @@ const visitorAddresses = {
   'ticker-member': '10.0.23.3',
   // Review fixes for #220: Cover emoji that couldn't load, on a phone (ui-market.spec.ts).
   'cover-retry': '10.0.24.1',
+  // Review fixes for #222: Share that couldn't load, inside a bet ticket (ui-market.spec.ts).
+  'share-retry': '10.0.25.1',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {

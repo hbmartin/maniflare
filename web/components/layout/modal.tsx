@@ -3,6 +3,7 @@ import { XMarkIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
 import { CSSProperties, ReactNode, useEffect, useRef } from 'react'
 import { useVisualViewport } from 'web/hooks/use-visual-viewport'
+import { InDialogContext } from './in-dialog'
 
 export const MODAL_CLASS = // card color and spacing
   'items-center gap-4 rounded-md bg-canvas-0 sm:px-8 px-4 py-6 text-ink-1000'
@@ -121,7 +122,7 @@ export function Modal(props: {
               className
             )}
           >
-            {children}
+            <InDialogContext.Provider value>{children}</InDialogContext.Provider>
 
             {setOpen && !hideCloseButton && (
               <button

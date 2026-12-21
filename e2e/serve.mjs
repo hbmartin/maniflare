@@ -149,6 +149,8 @@ const vars = {
     'me-birthday@e2e.test',
     // Review fixes for #220 (e2e/ui-market.spec.ts).
     'ui-cover-retry@e2e.test',
+    // Review fixes for #222 (e2e/ui-market.spec.ts).
+    'ui-share-retry@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
   ANALYTICS_SQL_DISABLED: 'true',

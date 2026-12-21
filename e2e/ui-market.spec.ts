@@ -688,6 +688,41 @@ test('on a phone, Cover emoji that couldn’t load offers to try again, clear of
   ).toBeVisible()
 })
 
+test('in a bet ticket, Share that couldn’t load offers to try again, in reach of the keyboard', async ({
+  page,
+}) => {
+  await signIn(page, 'share-retry')
+  await join(page, 'share-retry')
+  const market = await create(page, 'Will the orchard sell out of cider by New Year?')
+  await page.setViewportSize({ width: 390, height: 664 })
+  await page.goto(market.path)
+  await page.getByRole('tab', { name: /^Comments/ }).scrollIntoViewIfNeeded()
+  await page.mouse.wheel(0, 600)
+  const bar = page.getByRole('region', { name: 'Bet on this market' })
+  await bar.getByRole('button', { name: 'Bet YES', exact: true }).click()
+  const ticket = page.getByRole('dialog', { name: /^Bet on / })
+  await ticket.getByRole('textbox', { name: 'Bet amount' }).fill('10')
+  await ticket.getByRole('button', { name: /^Bet .*10 on YES$/ }).click()
+  await expect(ticket.getByText('Bet placed')).toBeVisible()
+  // Share's code doesn't arrive.
+  const chunks = '**/_next/static/chunks/**'
+  await page.route(chunks, (route) => route.abort())
+  await ticket.getByRole('button', { name: 'Share', exact: true }).click()
+  const retry = page.getByRole('button', { name: 'Couldn’t load. Try again' })
+  await expect(retry).toBeVisible()
+  // The ticket keeps the keyboard inside it: Try again is in there too.
+  await expect(ticket.getByRole('button', { name: 'Couldn’t load. Try again' })).toBeVisible()
+  let reached = false
+  for (let i = 0; i < 12 && !reached; i++) {
+    await page.keyboard.press('Tab')
+    reached = await retry.evaluate((button) => button === document.activeElement)
+  }
+  expect(reached).toBe(true)
+  await page.unroute(chunks)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'Copy image' })).toBeVisible()
+})
+
 test('on a phone, the pinned toolbar leaves the question room, and the bar its focus', async ({
   page,
   browser,

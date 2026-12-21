@@ -1,11 +1,16 @@
+import { useContext } from 'react'
 import { createPortal } from 'react-dom'
+
+import { InDialogContext } from 'web/components/layout/in-dialog'
 
 /**
  * What a lazily loaded part shows while its code loads, or if it couldn't:
  * a way to try again. `floating` puts it at the top of the screen, for a
- * dialog: on the page itself, above its header and clear of a phone's
- * notch, wherever the part that opened it sits (the market toolbar is its
- * own layer, under the header).
+ * dialog, clear of a phone's notch. Opened from the page, it renders on
+ * the page itself, above its header, wherever the part that opened it
+ * sits (the market toolbar is its own layer, under the header). Opened
+ * from inside a dialog (Share in a bet ticket), it stays in that dialog,
+ * whose focus trap would keep the keyboard from it anywhere else.
  */
 export function LoadingContent({
   error,
@@ -18,6 +23,7 @@ export function LoadingContent({
   pastDelay?: boolean
   floating?: boolean
 }) {
+  const inDialog = useContext(InDialogContext)
   if (!error && !pastDelay) return null
   const content = (
     <span
@@ -38,7 +44,7 @@ export function LoadingContent({
     </span>
   )
   // Only ever shown once a Member opens something, so never on the server.
-  return floating && typeof document !== 'undefined'
+  return floating && !inDialog && typeof document !== 'undefined'
     ? createPortal(content, document.body)
     : content
 }
