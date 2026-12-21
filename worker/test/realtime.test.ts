@@ -141,6 +141,18 @@ describe('realtime', () => {
     expect(broadcastsOn(other!, publicTopic)).toEqual([])
   })
 
+  it('sends a saved birthday with its revision, once', async () => {
+    const { client } = await connect(bob)
+    const topic = `user/${bob.id}`
+    await client!.request({ type: 'subscribe', topics: [topic] })
+    const saved = await json(await apiCall(bob, 'me/update', { birthday: '04-05' }))
+    await client!.next((m) => m.type === 'broadcast' && m.topic === topic)
+    await quiet()
+    expect(broadcastsOn(client!, topic).map((m) => m.data.user)).toEqual([
+      { id: bob.id, birthday: '04-05', birthdayRevision: saved.birthdayRevision },
+    ])
+  })
+
   it('sends a new bet to the sockets following its Market, once committed', async () => {
     const { client } = await connect(ann)
     expect(
