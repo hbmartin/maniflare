@@ -16,10 +16,14 @@ type Listed = { market: CardMarket } | Contract
 export function useHotMarket(contracts: Listed[] | undefined, renderTime: number) {
   const [asOf, setAsOf] = useState(renderTime)
   const hot = hottest(contracts, asOf)
-  const closed = useHasPassed(hot?.closeTime ?? Number.MAX_SAFE_INTEGER)
+  const deadline = hot?.closeTime ?? Number.MAX_SAFE_INTEGER
+  const closed = useHasPassed(deadline)
+  // Checked for each market picked, against the clock: `closed` can stay
+  // true from the one before while the next is picked, and that one may
+  // already have closed too.
   useEffect(() => {
-    if (closed) setAsOf(Date.now())
-  }, [closed])
+    if (closed && deadline <= Date.now()) setAsOf(Date.now())
+  }, [closed, deadline])
   return hot?.id
 }
 

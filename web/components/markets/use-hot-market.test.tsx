@@ -69,3 +69,45 @@ test('Hot moves to the next market when the one wearing it closes, on a page lef
   expect(hotCard()).toEqual(['steady'])
   act(() => root.unmount())
 })
+
+test('Hot moves past a market that closed just as it was picked', async () => {
+  const renderedAt = Date.now()
+  // The busiest closes in an hour, the next a moment after: it closes
+  // between being picked and its close being checked. The third trades on.
+  const markets = [
+    market('busy', 500, renderedAt + HOUR),
+    market('brief', 300, renderedAt + HOUR + 1),
+    market('steady', 200, renderedAt + 9 * HOUR),
+  ]
+  let slipped = false
+  function List() {
+    const hot = useHotMarket(markets, renderedAt)
+    if (hot === 'brief' && !slipped) {
+      slipped = true
+      vi.setSystemTime(Date.now() + 2)
+    }
+    return markets.map((m) => (
+      <MarketCard key={m.id} market={m} holding={false} hot={hot === m.id} />
+    ))
+  }
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  await act(async () =>
+    root.render(
+      <DateContext.Provider
+        value={{ timeZone: 'UTC', renderedAt, chosen: true, chooseTimezone: () => {} }}
+      >
+        <List />
+      </DateContext.Provider>
+    )
+  )
+  const hotCard = () =>
+    [...host.querySelectorAll('[data-market-id]')]
+      .filter((card) => card.textContent?.includes('🔥 Hot'))
+      .map((card) => card.getAttribute('data-market-id'))
+  expect(hotCard()).toEqual(['busy'])
+  await act(() => vi.advanceTimersByTimeAsync(HOUR))
+  expect(slipped).toBe(true)
+  expect(hotCard()).toEqual(['steady'])
+  act(() => root.unmount())
+})
