@@ -47,6 +47,8 @@ function alarm(run: () => void) {
     if (at === Infinity || !listeners.size) return
     timer = setTimeout(
       () => {
+        // A timer can run a moment early by this clock.
+        if (Date.now() < at) return start()
         at = Infinity
         run()
       },
@@ -60,26 +62,28 @@ function alarm(run: () => void) {
   return { set, start, pause }
 }
 
-const retryAlarm = alarm(() => read())
-// The day's birthdays come off (see shownBadges) and the next day's are
-// read. Only an answer moves it, never a read's start or failure, and its
-// retries start over, however the day's last ones went.
+// A retry, or the new day's first read.
+const readAlarm = alarm(() => read())
+// The day's birthdays come off (see shownBadges) as it ends, and the next
+// day's are read a moment later. Only an answer moves it, never a read's
+// start or failure, and the new day's retries start over, however the day's
+// last ones went.
 const dayEndAlarm = alarm(() => {
   notify()
   failures = 0
-  if (!reading) read()
+  if (!reading) readAlarm.set(DAY_SLACK_MS)
 })
-const alarms = [retryAlarm, dayEndAlarm]
+const alarms = [readAlarm, dayEndAlarm]
 
 function retry(ms: number) {
-  if (++failures <= RETRIES) retryAlarm.set(ms)
+  if (++failures <= RETRIES) readAlarm.set(ms)
 }
 
 function read() {
   const mine = ++generation
   reading = true
   // In place of a retry waiting: its answer decides whether there's another.
-  retryAlarm.set(Infinity)
+  readAlarm.set(Infinity)
   const sent = (triedAt = Date.now())
   api('club-badges', {}).then(
     (next) => {
@@ -97,7 +101,7 @@ function read() {
       // The latest the day can end: the server counted before it answered.
       dayEndsAt = landed + left
       failures = 0
-      dayEndAlarm.set(left + DAY_SLACK_MS)
+      dayEndAlarm.set(left)
       notify()
     },
     () => {
