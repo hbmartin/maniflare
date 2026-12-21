@@ -7,9 +7,10 @@ import { api } from 'web/lib/api/api'
 // The Club's badges, shared by every avatar on the page. The server renders
 // avatars without them; they appear once read. While avatars are shown,
 // they're read again as the Instance's day ends, as the server counted it
-// (a birthday ends; at the week's turn, the crown moves). They're read
-// again too when the page is shown after that or after ten minutes, and
-// after a birthday is saved.
+// (a birthday ends; at the week's turn, the crown moves). The day's
+// birthdays come off as it ends, even if the next day's read fails. They're
+// read again too when the page is shown after that or after ten minutes,
+// and after a birthday is saved.
 
 const STALE_MS = 10 * 60_000
 // A failed read is tried again this long after while avatars are shown, at
@@ -28,18 +29,36 @@ let failures = 0
 let reading = false
 // Only the newest read lands, so an older answer can't replace a newer one.
 let generation = 0
+// What runs next (a retry, the day's end), and when, on this browser's
+// clock. It waits only while avatars are shown: the first one shown again
+// sets it going for what's left of its wait.
+let due: { at: number; run: () => void } | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
 const listeners = new Set<() => void>()
 
-// Runs `run` in `ms`, in place of anything waiting, while avatars are shown.
-function later(ms: number, run: () => void) {
+const notify = () => {
+  for (const l of listeners) l()
+}
+
+function arm() {
   clearTimeout(timer)
   timer = undefined
-  if (!listeners.size || !Number.isFinite(ms)) return
-  timer = setTimeout(() => {
-    timer = undefined
-    if (listeners.size) run()
-  }, ms)
+  if (!due || !listeners.size) return
+  const { at, run } = due
+  timer = setTimeout(
+    () => {
+      timer = undefined
+      due = undefined
+      run()
+    },
+    Math.max(0, at - Date.now())
+  )
+}
+
+// Runs `run` in `ms`, in place of anything waiting.
+function later(ms: number, run: () => void) {
+  due = Number.isFinite(ms) ? { at: Date.now() + ms, run } : undefined
+  arm()
 }
 
 function retry(ms: number) {
@@ -49,6 +68,9 @@ function retry(ms: number) {
 function read() {
   const mine = ++generation
   reading = true
+  // Its answer decides what runs next.
+  due = undefined
+  arm()
   const sent = (triedAt = Date.now())
   api('club-badges', {}).then(
     (next) => {
@@ -66,8 +88,8 @@ function read() {
       // The latest the day can end: the server counted before it answered.
       dayEndsAt = landed + left
       failures = 0
-      later(left + DAY_SLACK_MS, readIfStale)
-      for (const l of listeners) l()
+      later(left, dayEnded)
+      notify()
     },
     () => {
       if (mine !== generation) return
@@ -75,6 +97,13 @@ function read() {
       retry(RETRY_MS)
     }
   )
+}
+
+// The day's birthdays come off (see shownBadges); the next day's are read
+// once the server has surely turned.
+function dayEnded() {
+  notify()
+  later(DAY_SLACK_MS, readIfStale)
 }
 
 function readIfStale() {
@@ -87,7 +116,10 @@ function readIfStale() {
 }
 
 const onVisibility = () => {
-  if (!document.hidden) readIfStale()
+  if (document.hidden) return
+  // A day that ended while the tab slept: its birthdays come off now.
+  if (Date.now() >= dayEndsAt) notify()
+  readIfStale()
 }
 
 function subscribe(listener: () => void) {
@@ -95,17 +127,29 @@ function subscribe(listener: () => void) {
   listeners.add(listener)
   if (first) {
     document.addEventListener('visibilitychange', onVisibility)
-    // Shown again: the read waits for the day's end once more.
-    if (readAt) later(dayEndsAt - Date.now() + DAY_SLACK_MS, readIfStale)
+    arm()
   }
   readIfStale()
   return () => {
     listeners.delete(listener)
     if (listeners.size) return
     document.removeEventListener('visibilitychange', onVisibility)
+    // What was due stays due, for the next avatar shown.
     clearTimeout(timer)
     timer = undefined
   }
+}
+
+// What avatars show: the last read, less its birthdays once their day has
+// ended. The same object while neither changes, for useSyncExternalStore.
+let shown: { of?: ClubBadges; ended: boolean; badges?: ClubBadges } = { ended: false }
+function shownBadges() {
+  const ended = Date.now() >= dayEndsAt
+  if (shown.of !== badges || shown.ended !== ended) {
+    const expired = ended && badges?.birthdays.length ? { ...badges, birthdays: [] } : badges
+    shown = { of: badges, ended, badges: expired }
+  }
+  return shown.badges
 }
 
 /** Reads the badges again now: after the Member's birthday changed. */
@@ -114,12 +158,7 @@ export function refreshClubBadges() {
 }
 
 const NONE = undefined
-const useClubBadges = () =>
-  useSyncExternalStore(
-    subscribe,
-    () => badges,
-    () => NONE
-  )
+const useClubBadges = () => useSyncExternalStore(subscribe, shownBadges, () => NONE)
 
 const EMOJI: Record<ClubBadge, string> = { birthday: '🎉', crown: '👑', spoon: '🥄' }
 

@@ -15,7 +15,8 @@ function harness() {
   }[] = []
   let time = 1_000_000
   let flush: (() => void) | undefined
-  const retries: { run: () => void; ms: number }[] = []
+  // Retries the store set: run() does nothing once it's cancelled.
+  const retries: { run: () => void; ms: number; cancelled: boolean }[] = []
   const store = createBetReactionStore({
     read: (ids) =>
       new Promise((resolve, reject) => reads.push({ ids, resolve, reject: () => reject() })),
@@ -27,7 +28,13 @@ function harness() {
     batch: (run) => {
       flush = run
     },
-    later: (run, ms) => retries.push({ run, ms }),
+    later: (run, ms) => {
+      const retry = { run: () => void (retry.cancelled || run()), ms, cancelled: false }
+      retries.push(retry)
+      return () => {
+        retry.cancelled = true
+      }
+    },
   })
   return {
     store,
@@ -185,7 +192,6 @@ describe('reactions on bets', () => {
 
   it('try the check after a lost answer again until it lands, then send what waits', async () => {
     const { store, reads, writes, retries, flush } = harness()
-    store.subscribe(() => {})
     store.request('b1', 'me')
     flush()
     reads[0].resolve([])
@@ -216,7 +222,6 @@ describe('reactions on bets', () => {
 
   it('check once at a time however often the Member taps, and keep their last choice', async () => {
     const { store, reads, writes, retries, flush } = harness()
-    store.subscribe(() => {})
     store.request('b1', 'me')
     flush()
     reads[0].resolve([])
@@ -246,32 +251,75 @@ describe('reactions on bets', () => {
     expect(retries).toHaveLength(1)
   })
 
+  // A failed write, and its check failing too: a retry waits.
+  async function retryWaiting(h: ReturnType<typeof harness>, betId = 'b1') {
+    const { store, reads, writes, retries, flush } = h
+    const release = store.request(betId, 'me')
+    flush()
+    reads[reads.length - 1].resolve([])
+    await settle()
+    store.toggle(betId, 'fire')
+    store.toggle(betId, 'brain')
+    writes[writes.length - 1].reject()
+    await settle()
+    flush()
+    reads[reads.length - 1].reject()
+    await settle()
+    expect(retries.filter((r) => !r.cancelled)).toHaveLength(1)
+    return release
+  }
+
   it('stop checking once no bet is shown, and check again when it is', async () => {
-    const { store, reads, writes, retries, flush } = harness()
-    const leave = store.subscribe(() => {})
-    store.request('b1', 'me')
-    flush()
-    reads[0].resolve([])
-    await settle()
-    store.toggle('b1', 'fire')
-    store.toggle('b1', 'brain')
-    writes[0].reject()
-    await settle()
-    flush()
-    reads[1].reject()
-    await settle()
+    const h = harness()
+    const { store, reads, writes, retries, flush } = h
+    const leave = await retryWaiting(h)
     // The Member leaves before the retry.
     leave()
     retries[0].run()
     flush()
     expect(reads).toHaveLength(2)
     // Back on the page: the bet is checked at once, though read just now.
-    store.subscribe(() => {})
     store.request('b1', 'me')
     flush()
     expect(reads).toHaveLength(3)
     reads[2].resolve([row('b1', 'me', 'fire')])
     await settle()
     expect(writes[1].args).toEqual(['b1', 'brain', false])
+  })
+
+  it('stop checking a bet no row shows, though another bet stays shown', async () => {
+    const h = harness()
+    const { store, reads, retries, flush } = h
+    const other = store.request('b2', 'me')
+    const leave = await retryWaiting(h)
+    leave()
+    expect(retries[0].cancelled).toBe(true)
+    retries[0].run()
+    flush()
+    expect(reads.flatMap((r) => r.ids).filter((id) => id === 'b1')).toHaveLength(2)
+    other()
+  })
+
+  it('check at once when the bet is shown again before its retry', async () => {
+    const h = harness()
+    const { store, reads, flush } = h
+    const leave = await retryWaiting(h)
+    leave()
+    // Shown again before the retry was due.
+    store.request('b1', 'me')
+    flush()
+    expect(reads).toHaveLength(3)
+    expect(reads[2].ids).toEqual(['b1'])
+  })
+
+  it('keep checking while another row still shows the bet', async () => {
+    const h = harness()
+    const { store, retries } = h
+    const second = store.request('b1', 'me')
+    const first = await retryWaiting(h)
+    first()
+    expect(retries[0].cancelled).toBe(false)
+    second()
+    expect(retries[0].cancelled).toBe(true)
   })
 })

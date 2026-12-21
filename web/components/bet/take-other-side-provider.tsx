@@ -1,4 +1,4 @@
-import { type ComponentType, type ReactNode, useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 
 import type { BinaryContract, Contract } from 'common/contract'
 import { TakeOtherSideContext } from 'web/components/club-style/take-other-side'
@@ -12,17 +12,10 @@ export type TakeOtherSideDialogProps = {
 
 /**
  * Lets the trades list under a yes/no market open its bet dialog the other
- * way (Take the other side). Other kinds of market provide nothing. A list
- * whose market may be old (a feed's) passes `dialog` to open it on the
- * market as it is now (FreshBetDialog).
+ * way (Take the other side). Other kinds of market provide nothing.
  */
-export function TakeOtherSideProvider(props: {
-  contract: Contract
-  dialog?: ComponentType<TakeOtherSideDialogProps>
-  children: ReactNode
-}) {
+export function TakeOtherSideProvider(props: { contract: Contract; children: ReactNode }) {
   const { contract, children } = props
-  const Dialog = props.dialog ?? TakeOtherSideDialog
   const [outcome, setOutcome] = useState<'YES' | 'NO'>()
   const binary = contract.outcomeType === 'BINARY'
   const value = useMemo(
@@ -33,7 +26,7 @@ export function TakeOtherSideProvider(props: {
     <TakeOtherSideContext.Provider value={value}>
       {children}
       {binary && outcome && (
-        <Dialog
+        <TakeOtherSideDialog
           contract={contract as BinaryContract}
           outcome={outcome}
           close={() => setOutcome(undefined)}

@@ -90,3 +90,42 @@ test('a failing read is tried again a few times, then waits for the page to be s
   await pass(24 * HOUR)
   expect(server.reads).toBe(6)
 })
+
+test('a failed read at the day’s end still takes yesterday’s party hat off', async () => {
+  server.answers = [{ birthdays: [ada], dayEndsIn: HOUR }, 'fail']
+  const avatar = await show()
+  await pass(100)
+  expect(avatar.hat()).toBe(true)
+  await pass(HOUR + 1000)
+  // The next day's read failed.
+  expect(server.reads).toBe(2)
+  expect(avatar.hat()).toBe(false)
+})
+
+test('an avatar shown after the day ended never wears its party hat', async () => {
+  server.answers = [{ birthdays: [ada], dayEndsIn: HOUR }]
+  const first = await show()
+  await pass(100)
+  expect(first.hat()).toBe(true)
+  first.hide()
+  await pass(2 * HOUR)
+  // The next day's read is on its way, and fails.
+  const again = await show()
+  expect(again.hat()).toBe(false)
+  await pass(100)
+  expect(again.hat()).toBe(false)
+})
+
+test('a failed first read is tried again for an avatar shown within its wait', async () => {
+  server.answers = ['fail', { birthdays: [ada] }]
+  const first = await show()
+  await pass(10_000)
+  expect(server.reads).toBe(1)
+  // Away from the club's avatars for a moment, then back before the retry.
+  first.hide()
+  await pass(10_000)
+  const again = await show()
+  await pass(10_100)
+  expect(server.reads).toBe(2)
+  expect(again.hat()).toBe(true)
+})

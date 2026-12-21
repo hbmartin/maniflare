@@ -45,7 +45,8 @@ export function BetReactions(props: {
   const user = useUser()
   const tally = useTally(bet.id)
   const take = useContext(TakeOtherSideContext)
-  // Read on showing, and again when the page is shown after a while.
+  // Read on showing, and again when the page is shown after a while. A
+  // failed write's checks are retried only while a row shows the bet.
   const shown = usePageShownCount()
   useEffect(() => store.request(bet.id, user?.id), [bet.id, user?.id, shown])
   const yours = user?.id === bet.userId

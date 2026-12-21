@@ -11,8 +11,9 @@ import { BET_REACTIONS, type BetReactionType } from 'common/reaction'
 // what the Member just did. Nor can a read older than one already applied.
 // A failed write may still have landed, so the bet is checked (read) before
 // anything more is sent: one check at a time, read again after a failure,
-// waiting longer each time, while the bet is shown. The Member's latest
-// choice waits for it.
+// waiting longer each time, while the bet is shown (`request`, until its
+// last row calls what it returns). The Member's latest choice waits for
+// it, and showing the bet again checks at once.
 
 type Tally = { counts: Partial<Record<BetReactionType, number>>; mine?: BetReactionType }
 type Row = { content_id: string; user_id: string; reaction_type: string }
@@ -44,8 +45,8 @@ type Entry = {
   retries: number
   /** The clock when a check was asked for, while it's out; 0 for none. */
   checking: number
-  /** A failed check will be tried again. */
-  retrying: boolean
+  /** A failed check will be tried again: cancels that. */
+  retry?: () => void
   /** When the last read applied began, in ms. */
   readAtMs?: number
 }
@@ -63,12 +64,20 @@ export function createBetReactionStore(deps: {
   write: (betId: string, type: BetReactionType, remove: boolean) => Promise<unknown>
   now?: () => number
   batch?: (run: () => void) => void
-  later?: (run: () => void, ms: number) => void
+  /** Runs `run` in `ms`; what it returns cancels that. */
+  later?: (run: () => void, ms: number) => () => void
 }) {
   const now = deps.now ?? (() => Date.now())
   const batch = deps.batch ?? ((run) => void setTimeout(run, BATCH_MS))
-  const later = deps.later ?? ((run, ms) => void setTimeout(run, ms))
+  const later =
+    deps.later ??
+    ((run, ms) => {
+      const timer = setTimeout(run, ms)
+      return () => clearTimeout(timer)
+    })
   const entries = new Map<string, Entry>()
+  // How many rows show each bet.
+  const shown = new Map<string, number>()
   const listeners = new Set<() => void>()
   let queued = new Set<string>()
   let scheduled = false
@@ -92,7 +101,6 @@ export function createBetReactionStore(deps: {
         unsure: false,
         retries: 0,
         checking: 0,
-        retrying: false,
       }
       entries.set(betId, e)
     }
@@ -153,15 +161,14 @@ export function createBetReactionStore(deps: {
         settled()
         // What a failed write left is still unknown: check again, so a choice
         // waiting on it goes out once the connection is back. One retry at a
-        // time, and none once no bet is shown: showing it checks again.
+        // time, and none once the bet isn't shown: showing it checks again.
         for (const id of ids) {
           const e = entries.get(id)
-          if (!e?.unsure || e.checking || e.retrying || !listeners.size) continue
-          e.retrying = true
+          if (!e?.unsure || e.checking || e.retry || !shown.get(id)) continue
           const wait = Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** e.retries++)
-          later(() => {
-            e.retrying = false
-            if (entries.get(id) === e && e.unsure && listeners.size) check(id, e)
+          e.retry = later(() => {
+            e.retry = undefined
+            if (entries.get(id) === e && e.unsure && shown.get(id)) check(id, e)
           }, wait)
         }
       }
@@ -171,7 +178,7 @@ export function createBetReactionStore(deps: {
   // Reads the bet to learn what a failed write left, unless a check is
   // already out or waiting to be tried again.
   function check(betId: string, e: Entry) {
-    if (e.checking || e.retrying) return
+    if (e.checking || e.retry) return
     e.checking = ++clock
     read(betId, true)
   }
@@ -235,18 +242,35 @@ export function createBetReactionStore(deps: {
     version: () => version,
     /** What a bet shows: the server's tally with the Member's choice. */
     tally,
-    /** Reads a bet's reactions, unless they were read in the last STALE_MS. */
+    /**
+     * A row shows the bet: reads its reactions, unless they were read in the
+     * last STALE_MS. Call what it returns once the row no longer shows it.
+     */
     request(betId: string, userId: string | undefined) {
       if (userId !== me) {
         // Whose emoji is whose changes with the Member.
         me = userId
+        for (const e of entries.values()) e.retry?.()
         entries.clear()
         notify()
       }
+      shown.set(betId, (shown.get(betId) ?? 0) + 1)
       const e = entries.get(betId)
       // Shown again with what a failed write left unknown: check now.
       if (e?.unsure) check(betId, e)
       else read(betId, false)
+      let shows = true
+      return () => {
+        if (!shows) return
+        shows = false
+        const rows = (shown.get(betId) ?? 1) - 1
+        if (rows) return void shown.set(betId, rows)
+        shown.delete(betId)
+        // No row shows it: no more retries, and showing it checks at once.
+        const left = entries.get(betId)
+        left?.retry?.()
+        if (left) left.retry = undefined
+      }
     },
     /** Sets the Member's emoji on a bet, or clears it if it's the one they have. */
     toggle(betId: string, type: BetReactionType) {
