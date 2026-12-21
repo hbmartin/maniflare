@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { badgesFor, type ClubBadge, type ClubBadges } from 'common/club-badges'
 import { formatMoneyChange } from 'common/util/format'
 import { api } from 'web/lib/api/api'
+import { pageClock } from 'web/lib/util/page-clock'
 
 // The Club's badges, shared by every avatar on the page. The server renders
 // avatars without them; they appear once read. While avatars are shown,
@@ -22,7 +23,8 @@ const DAY_SLACK_MS = 1000
 
 let badges: ClubBadges | undefined
 let readAt = 0
-// When the day the last read counted ends, on this browser's clock.
+// When the day the last read counted ends. Times here are the page clock's,
+// so a correction to the computer's clock can't put it off.
 let dayEndsAt = Infinity
 let triedAt = 0
 let failures = 0
@@ -48,50 +50,49 @@ function alarm(run: () => void) {
     timer = setTimeout(
       () => {
         // A timer can run a moment early by this clock.
-        if (Date.now() < at) return start()
+        if (pageClock() < at) return start()
         at = Infinity
         run()
       },
-      Math.max(0, at - Date.now())
+      Math.max(0, at - pageClock())
     )
   }
   const set = (ms: number) => {
-    at = Date.now() + ms
+    at = pageClock() + ms
     start()
   }
   return { set, start, pause }
 }
 
-// A retry, or the new day's first read.
-const readAlarm = alarm(() => read())
-// The day's birthdays come off (see shownBadges) as it ends, and the next
-// day's are read a moment later. Only an answer moves it, never a read's
-// start or failure, and the new day's retries start over, however the day's
-// last ones went.
-const dayEndAlarm = alarm(() => {
-  notify()
+const retryAlarm = alarm(() => read())
+// Only an answer moves these two, never a read's start or failure. The day's
+// birthdays come off (see shownBadges) as it ends.
+const dayEndAlarm = alarm(notify)
+// The next day's are read a moment later, unless a read is out by then. Its
+// retries start over, however the day's last ones went.
+const newDayAlarm = alarm(() => {
   failures = 0
-  if (!reading) readAlarm.set(DAY_SLACK_MS)
+  if (!reading) read()
 })
-const alarms = [readAlarm, dayEndAlarm]
+const alarms = [retryAlarm, dayEndAlarm, newDayAlarm]
 
 function retry(ms: number) {
-  if (++failures <= RETRIES) readAlarm.set(ms)
+  if (++failures <= RETRIES) retryAlarm.set(ms)
 }
 
 function read() {
   const mine = ++generation
   reading = true
   // In place of a retry waiting: its answer decides whether there's another.
-  readAlarm.set(Infinity)
-  const sent = (triedAt = Date.now())
+  retryAlarm.set(Infinity)
+  const sent = (triedAt = pageClock())
   api('club-badges', {}).then(
     (next) => {
       if (mine !== generation) return
       reading = false
       // Kept only if it's the answer expected, not an error page's.
       if (!Array.isArray(next?.birthdays)) return retry(RETRY_MS)
-      const landed = Date.now()
+      const landed = pageClock()
       const left = typeof next.dayEndsIn === 'number' ? next.dayEndsIn : Infinity
       // Counted so near the day's end that it may have ended on the way:
       // perhaps yesterday's birthdays. Read again rather than show them.
@@ -102,6 +103,7 @@ function read() {
       dayEndsAt = landed + left
       failures = 0
       dayEndAlarm.set(left)
+      newDayAlarm.set(left + DAY_SLACK_MS)
       notify()
     },
     () => {
@@ -114,7 +116,7 @@ function read() {
 
 function readIfStale() {
   if (reading) return
-  const now = Date.now()
+  const now = pageClock()
   const stale = !readAt || now - readAt > STALE_MS || now >= dayEndsAt
   // After a failed read (tried since the last one landed), wait a little.
   const failed = triedAt > readAt
@@ -124,7 +126,7 @@ function readIfStale() {
 const onVisibility = () => {
   if (document.hidden) return
   // A day that ended while the tab slept: its birthdays come off now.
-  if (Date.now() >= dayEndsAt) notify()
+  if (pageClock() >= dayEndsAt) notify()
   readIfStale()
 }
 
@@ -148,7 +150,7 @@ function subscribe(listener: () => void) {
 // ended. The same object while neither changes, for useSyncExternalStore.
 let shown: { of?: ClubBadges; ended: boolean; badges?: ClubBadges } = { ended: false }
 function shownBadges() {
-  const ended = Date.now() >= dayEndsAt
+  const ended = pageClock() >= dayEndsAt
   if (shown.of !== badges || shown.ended !== ended) {
     const expired = ended && badges?.birthdays.length ? { ...badges, birthdays: [] } : badges
     shown = { of: badges, ended, badges: expired }

@@ -69,14 +69,44 @@ test('a page left open reads the badges again as the day ends', async () => {
 
 test('a timer that runs a moment early still takes the party hat off', async () => {
   server.answers = [{ birthdays: [ada], dayEndsIn: HOUR }, { birthdays: [] }]
+  // The timer set for the day's end runs 2 ms before it.
+  const { setTimeout } = globalThis
+  const early = vi.spyOn(globalThis, 'setTimeout')
+  early.mockImplementation((run, ms) => setTimeout(run, ms === HOUR ? HOUR - 2 : ms))
+  onTestFinished(() => early.mockRestore())
   const avatar = await show()
   await pass(100)
-  // By this clock, the timer set for the day's end now runs 2 ms before it.
-  vi.setSystemTime(Date.now() - 2)
-  await pass(HOUR - 50)
+  await pass(HOUR - 52)
   expect(avatar.hat()).toBe(true)
   await pass(2)
   expect(avatar.hat()).toBe(false)
+})
+
+test('a clock set back doesn’t keep yesterday’s party hat on', async () => {
+  server.answers = [{ birthdays: [ada], dayEndsIn: HOUR }, { birthdays: [] }]
+  const avatar = await show()
+  await pass(HOUR - 1000)
+  expect(avatar.hat()).toBe(true)
+  // The computer corrects its clock by five minutes just before midnight.
+  vi.setSystemTime(Date.now() - 5 * 60_000)
+  await pass(1000 + 50)
+  expect(avatar.hat()).toBe(false)
+  expect(server.reads).toBe(1)
+  await pass(1000)
+  expect(server.reads).toBe(2)
+  expect(avatar.hat()).toBe(false)
+})
+
+test('a day that ended while the computer slept takes its party hat off', async () => {
+  server.answers = [{ birthdays: [ada], dayEndsIn: HOUR }, 'fail']
+  const avatar = await show()
+  await pass(100)
+  expect(avatar.hat()).toBe(true)
+  // Asleep, the clock moves on, but the page's timers don't.
+  vi.setSystemTime(Date.now() + HOUR)
+  act(() => void document.dispatchEvent(new Event('visibilitychange')))
+  expect(avatar.hat()).toBe(false)
+  expect(server.reads).toBe(2)
 })
 
 test('an answer whose day ended on the way isn’t shown, and is read again', async () => {
@@ -165,6 +195,25 @@ test('a read out as the day ends, which fails, still takes the party hat off', a
   await pass(3000 + 30_000 + 5000)
   expect(server.reads).toBe(3)
   expect(avatar.hat()).toBe(false)
+})
+
+test('a read out as the day ends, which fails at once, doesn’t delay the new day’s', async () => {
+  server.answers = [{ birthdays: [], dayEndsIn: HOUR }, 'fail', { birthdays: [ada] }]
+  const avatar = await show()
+  // The day ends 50 ms into the hour. Read again 100 ms before, failing after.
+  await pass(HOUR - 50)
+  server.takes = 600
+  const { refreshClubBadges } = await import('./club-badges')
+  await act(async () => refreshClubBadges())
+  await pass(650)
+  expect(server.reads).toBe(2)
+  // The new day is read a second after the last ended, not at the retry.
+  await pass(400)
+  expect(server.reads).toBe(2)
+  await pass(100)
+  expect(server.reads).toBe(3)
+  await pass(600)
+  expect(avatar.hat()).toBe(true)
 })
 
 test('the day’s end is read though a refresh before it ran out of retries', async () => {
