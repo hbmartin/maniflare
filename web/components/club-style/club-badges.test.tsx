@@ -53,11 +53,29 @@ test('a page left open reads the badges again as the day ends', async () => {
   const avatar = await show()
   await pass(100)
   expect(avatar.hat()).toBe(true)
+  // The answer landed at 50 ms, so its day ends 50 ms after this.
   await pass(HOUR - 100)
+  expect(avatar.hat()).toBe(true)
+  // The hat comes off as the day ends, with no other mount or visit, and the
+  // new day is read a second later.
+  await pass(50)
+  expect(avatar.hat()).toBe(false)
+  await pass(900)
   expect(server.reads).toBe(1)
-  // Just after the day's end, with no other mount or visit.
-  await pass(1100)
+  await pass(150)
   expect(server.reads).toBe(2)
+  expect(avatar.hat()).toBe(false)
+})
+
+test('a timer that runs a moment early still takes the party hat off', async () => {
+  server.answers = [{ birthdays: [ada], dayEndsIn: HOUR }, { birthdays: [] }]
+  const avatar = await show()
+  await pass(100)
+  // By this clock, the timer set for the day's end now runs 2 ms before it.
+  vi.setSystemTime(Date.now() - 2)
+  await pass(HOUR - 50)
+  expect(avatar.hat()).toBe(true)
+  await pass(2)
   expect(avatar.hat()).toBe(false)
 })
 

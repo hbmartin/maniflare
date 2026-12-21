@@ -1,15 +1,17 @@
 import type { User } from 'common/user'
 
-/**
- * The User with an update over them. Two saves' broadcasts can arrive out of
- * order, or after a read that has them both: a birthday saved before the one
- * held (User.birthdayRevision) is left out.
- *
- * Every page loads this, so it does without lodash's omit (2 KiB).
- */
+// Broadcasts and reads of a User can arrive out of order, so a birthday saved
+// before the one held (User.birthdayRevision) never replaces it. Every page
+// loads these, so they do without lodash's omit (2 KiB).
+
+/** `next`, a read of the User to replace `held`, with the newer of their birthdays. */
+export function withNewestBirthday<T extends User>(next: T, held: User): T {
+  const { id, birthday, birthdayRevision = 0 } = held
+  if (next.id !== id || birthdayRevision <= (next.birthdayRevision ?? 0)) return next
+  return { ...next, birthday, birthdayRevision }
+}
+
+/** The User with an update over them, less a birthday older than theirs. */
 export function withUserUpdate<T extends User>(user: T, update: Partial<User>): T {
-  const { birthday, birthdayRevision } = user
-  const late =
-    update.birthdayRevision !== undefined && update.birthdayRevision < (birthdayRevision ?? 0)
-  return { ...user, ...update, ...(late && { birthday, birthdayRevision }) }
+  return withNewestBirthday({ ...user, ...update }, user)
 }

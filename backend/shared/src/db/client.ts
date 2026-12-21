@@ -197,14 +197,17 @@ export class Db extends Queryable {
   }
 }
 
+/** A staged statement. Its rows are there once the transaction commits. */
+type Staged<T = D1Row> = { readonly sql: string; rows: T[] }
+
 export class Tx extends Queryable {
-  private staged: string[] = []
+  private staged: Staged[] = []
   private onCommit: (() => void)[] = []
 
   protected async run(statements: string[], needsResult: boolean) {
     const writes = statements.some(isWrite)
     if (writes && !needsResult) {
-      this.staged.push(...statements)
+      for (const sql of statements) this.staged.push({ sql, rows: [] })
       return statements.map(() => ({ rows: [], changes: 0 }))
     }
     const strict = (this.opts.txMode ?? 'strict') === 'strict'
@@ -238,9 +241,20 @@ export class Tx extends Queryable {
 
   /** Stages a check that aborts the whole batch if `violation` returns a row. */
   assert(violation: string, values?: unknown) {
-    this.staged.push(
-      `insert into _assertions (ok) select 0 where exists (${format(violation, values)})`
-    )
+    const sql = `insert into _assertions (ok) select 0 where exists (${format(violation, values)})`
+    this.staged.push({ sql, rows: [] })
+  }
+
+  /**
+   * Stages one write with `returning`, for a result needed only once it's
+   * committed, as for a response or a broadcast: its `rows` are filled in as
+   * the transaction commits. They come from the batch itself, so no read
+   * after it can fail and make a committed change look like it didn't happen.
+   */
+  stageReturning<T = any>(query: string, values?: unknown): { readonly rows: T[] } {
+    const staged: Staged<any> = { sql: format(query, values), rows: [] }
+    this.staged.push(staged)
+    return staged
   }
 
   /**
@@ -254,7 +268,8 @@ export class Tx extends Queryable {
   async commit() {
     const staged = this.staged
     this.staged = []
-    await this.execute(staged)
+    const results = await this.execute(staged.map((s) => s.sql))
+    staged.forEach((s, i) => (s.rows = results[i].rows))
   }
 
   /** Runs the afterCommit callbacks, once the outermost commit is done. */

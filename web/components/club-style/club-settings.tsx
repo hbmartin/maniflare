@@ -51,16 +51,20 @@ const MONTHS = [
 
 /** The Member's birthday, month and day: the club puts a party hat on them that day. */
 export function BirthdaySetting(props: { user: User }) {
-  // Until the Member changes it here, the form shows their newest birthday:
-  // one still being saved (from a Settings page closed meanwhile), or the
-  // newer of the last one saved and the profile's.
+  // Except while a change made here isn't saved (draft), the form shows the
+  // Member's newest birthday: one still being saved (from a Settings page
+  // closed meanwhile), or the newer of the last one saved and the profile's.
   const newest = useNewestBirthday(props.user)
   const shown = isBirthday(newest) ? newest : ''
   const [draft, setDraft] = useState<{ month: string; day: string }>()
   const month = draft ? draft.month : shown.slice(0, 2)
   const day = draft ? draft.day : shown.slice(3, 5)
   const [status, setStatus] = useState<BirthdayStatus>()
-  const { change } = useBirthdaySaver(props.user.id, setStatus)
+  const { change } = useBirthdaySaver(props.user.id, (next) => {
+    setStatus(next)
+    // From here another tab's change shows, and the next one builds on it.
+    if (next === 'saved') setDraft(undefined)
+  })
   const pick = (nextMonth: string, nextDay: string) => {
     setDraft({ month: nextMonth, day: nextDay })
     change(nextMonth, nextDay)
