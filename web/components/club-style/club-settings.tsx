@@ -1,8 +1,12 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { isBirthday } from 'common/club-badges'
 import type { User } from 'common/user'
-import { saveBirthday, usePendingBirthday } from 'web/components/club-style/birthday-saves'
+import {
+  saveBirthday,
+  settleBirthday,
+  useShownBirthday,
+} from 'web/components/club-style/birthday-saves'
 import { Row } from 'web/components/layout/row'
 import ShortToggle from 'web/components/widgets/short-toggle'
 import { useHasLoaded } from 'web/hooks/use-has-loaded'
@@ -53,10 +57,14 @@ const MONTHS = [
 export function BirthdaySetting(props: { user: User }) {
   const saved = props.user.birthday && isBirthday(props.user.birthday) ? props.user.birthday : ''
   // Until the Member changes it here, the form shows the birthday a save is
-  // still sending (from a Settings page closed meanwhile), else the profile's
-  // as it is now.
-  const pending = usePendingBirthday(props.user.id)
-  const shown = pending ?? saved
+  // still sending (from a Settings page closed meanwhile), or has saved but
+  // the profile doesn't have yet; else the profile's as it is now.
+  const saving = useShownBirthday(props.user.id)
+  const shown = saving?.birthday ?? saved
+  // Once the profile has it, the profile's shows, with changes from elsewhere.
+  useEffect(() => {
+    if (saving?.saved && saving.birthday === saved) settleBirthday(props.user.id, saved)
+  }, [props.user.id, saving?.saved, saving?.birthday, saved])
   const [draft, setDraft] = useState<{ month: string; day: string }>()
   const month = draft ? draft.month : shown.slice(0, 2)
   const day = draft ? draft.day : shown.slice(3, 5)

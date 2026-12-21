@@ -59,6 +59,37 @@ test('Settings opened while a save is on its way shows it, and builds on it', as
   await act(async () => writes[1].resolve())
 })
 
+test('a save that lands before the profile has it still shows, and the next change builds on it', async () => {
+  writes.length = 0
+  const first = open(member('nora', '03-05'))
+  first.pick('month', '04')
+  await act(async () => {})
+  first.close()
+  const again = open(member('nora', '03-05'))
+  // The save lands; the live profile still says March 5.
+  await act(async () => writes[0].resolve())
+  expect(again.date()).toEqual(['04', '05'])
+  again.pick('day', '07')
+  await act(async () => {})
+  expect(writes.map((w) => w.birthday)).toEqual(['04-05', '04-07'])
+  await act(async () => writes[1].resolve())
+})
+
+test('once the profile has the saved birthday, its later changes show', async () => {
+  writes.length = 0
+  const first = open(member('otto', '03-05'))
+  first.pick('month', '04')
+  await act(async () => {})
+  first.close()
+  const again = open(member('otto', '03-05'))
+  await act(async () => writes[0].resolve())
+  expect(again.date()).toEqual(['04', '05'])
+  again.show(member('otto', '04-05'))
+  // Changed in another tab.
+  again.show(member('otto', '06-10'))
+  expect(again.date()).toEqual(['06', '10'])
+})
+
 test('an untouched form follows the profile as it changes', () => {
   const form = open(member('frank', '03-05'))
   form.show(member('frank', '06-10'))

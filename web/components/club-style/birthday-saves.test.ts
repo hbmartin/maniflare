@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { applyLocalUserUpdate, trackUserChanges } from 'client-common/hooks/use-websocket-user'
 import { createBirthdaySaves } from './birthday-saves'
 
 vi.mock('web/lib/api/api', () => ({ api: vi.fn() }))
@@ -85,6 +86,56 @@ describe('createBirthdaySaves', () => {
     await settle()
     expect(done).toHaveBeenCalledWith(false)
     expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives a saved birthday to the profile when its broadcast didn’t come', async () => {
+    const profile = trackUserChanges('u')
+    const saves = createBirthdaySaves({ write: () => Promise.resolve(), refresh: () => {} })
+    const page = saves.subscribe('u', () => {})
+    saves.saveBirthday('u', '04-05', () => {})
+    expect(saves.shown('u')).toEqual({ birthday: '04-05', saved: false })
+    await settle()
+    expect(profile.updates).toEqual([{ id: 'u', birthday: '04-05' }])
+    // Shown until the profile has it.
+    expect(saves.shown('u')).toEqual({ birthday: '04-05', saved: true })
+    saves.settle('u', '03-05')
+    expect(saves.shown('u')).toEqual({ birthday: '04-05', saved: true })
+    saves.settle('u', '04-05')
+    expect(saves.shown('u')).toBeUndefined()
+    page()
+    profile.stop()
+  })
+
+  it('shows the profile once a different birthday arrived while saving', async () => {
+    const sent = deferred()
+    const saves = createBirthdaySaves({ write: () => sent.promise, refresh: () => {} })
+    const page = saves.subscribe('v', () => {})
+    saves.saveBirthday('v', '04-05', () => {})
+    await settle()
+    // Another tab's change, broadcast while this one is sent.
+    applyLocalUserUpdate({ id: 'v', birthday: '06-10' })
+    const profile = trackUserChanges('v')
+    sent.resolve()
+    await settle()
+    expect(saves.shown('v')).toBeUndefined()
+    // It's not put back over the newer one either.
+    expect(profile.updates).toEqual([])
+    page()
+    profile.stop()
+  })
+
+  it('lets the profile show once no Settings page is open', async () => {
+    const sent = deferred()
+    const saves = createBirthdaySaves({ write: () => sent.promise, refresh: () => {} })
+    const page = saves.subscribe('w', () => {})
+    saves.saveBirthday('w', '04-05', () => {})
+    await settle()
+    sent.resolve()
+    await settle()
+    expect(saves.shown('w')).toEqual({ birthday: '04-05', saved: true })
+    page()
+    await settle()
+    expect(saves.shown('w')).toBeUndefined()
   })
 
   it('keeps each Member’s saves apart', async () => {
