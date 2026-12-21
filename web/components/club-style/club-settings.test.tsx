@@ -10,14 +10,20 @@ import { BirthdaySetting } from './club-settings'
 
 // Each save as the server answers it: the birthday it holds, with its revision.
 const writes = vi.hoisted(
-  () => [] as { birthday: string; resolve: (birthday: string, revision: number) => void }[]
+  () =>
+    [] as {
+      birthday: string
+      resolve: (birthday: string, revision: number) => void
+      fail: () => void
+    }[]
 )
 vi.mock('web/lib/api/api', () => ({
   api: (_: string, props: { birthday: string }) =>
-    new Promise((resolve) =>
+    new Promise((resolve, reject) =>
       writes.push({
         birthday: props.birthday,
         resolve: (birthday, birthdayRevision) => resolve({ birthday, birthdayRevision }),
+        fail: () => reject(new Error('offline')),
       })
     ),
 }))
@@ -180,4 +186,36 @@ test('broadcasts out of order leave the newest birthday', async () => {
   await act(async () => page.broadcast('06-10', 3))
   await act(async () => page.broadcast('04-05', 2))
   expect(page.date()).toEqual(['06', '10'])
+})
+
+test('a form left open after its save follows a newer birthday, and builds on it', async () => {
+  writes.length = 0
+  const page = livePage('will', member('will', '03-05', 1))
+  await page.set({})
+  page.pick('month', '04')
+  await act(async () => {})
+  await act(async () => writes[0].resolve('04-05', 2))
+  expect(page.date()).toEqual(['04', '05'])
+  // Another tab saves June 10, with Settings open here throughout.
+  await act(async () => page.broadcast('06-10', 3))
+  expect(page.date()).toEqual(['06', '10'])
+  page.pick('day', '11')
+  await act(async () => {})
+  expect(writes.map((w) => w.birthday)).toEqual(['04-05', '06-11'])
+})
+
+test('a save landing leaves a newer change being made, and a failed one stays to try again', async () => {
+  writes.length = 0
+  const page = livePage('vera', member('vera', '03-05', 1))
+  await page.set({})
+  page.pick('month', '04')
+  await act(async () => {})
+  // Being cleared: no day yet, so not saved.
+  page.pick('day', '')
+  await act(async () => writes[0].resolve('04-05', 2))
+  expect(page.date()).toEqual(['04', ''])
+  page.pick('day', '09')
+  await act(async () => {})
+  await act(async () => writes[1].fail())
+  expect(page.date()).toEqual(['04', '09'])
 })
