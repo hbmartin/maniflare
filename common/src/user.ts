@@ -44,6 +44,11 @@ export type User = {
   twitterHandle?: string
   /** Month and day, MM-DD: the Club puts a party hat on their avatar that day. */
   birthday?: string
+  /**
+   * How many times the birthday has been saved. Of two views of a Member,
+   * the one with the higher revision has the newer birthday.
+   */
+  birthdayRevision?: number
 
   balance: number // M$
   totalDeposits: number

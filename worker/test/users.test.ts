@@ -244,6 +244,25 @@ describe('users', () => {
       })
     })
 
+    it('orders birthdays saved at once by their revision', async () => {
+      const save = async (birthday: string) => json(await apiCall(alice, 'me/update', { birthday }))
+      expect(await save('03-05')).toMatchObject({ birthday: '03-05', birthdayRevision: 1 })
+      const answers = await Promise.all(['04-05', '06-10', '07-11'].map(save))
+      const me = await json(await apiCall(alice, 'me'))
+      expect(me.birthdayRevision).toBe(4)
+      // Of the answers, the highest revision has the birthday that stuck.
+      const newest = answers.reduce((a, b) => (b.birthdayRevision > a.birthdayRevision ? b : a))
+      expect(newest).toMatchObject({ birthday: me.birthday, birthdayRevision: 4 })
+      // Other edits leave the revision alone, and a caller can't set it.
+      await json(await apiCall(alice, 'me/update', { bio: 'Hello', birthdayRevision: 99 }))
+      expect(await json(await apiCall(alice, 'me'))).toMatchObject({
+        bio: 'Hello',
+        birthday: me.birthday,
+        birthdayRevision: 4,
+      })
+      expect(await save('')).toMatchObject({ birthday: '', birthdayRevision: 5 })
+    })
+
     it("refuses a username that's taken, or a page's path", async () => {
       await json(await apiCall(alice, 'me/update', { username: 'bob' }), 403)
       for (const username of ['admin', 'Onboarding', 'linkaccount', 'MEDIA'])
