@@ -129,3 +129,42 @@ test('a failed first read is tried again for an avatar shown within its wait', a
   expect(server.reads).toBe(2)
   expect(again.hat()).toBe(true)
 })
+
+test('a read out as the day ends, which fails, still takes the party hat off', async () => {
+  server.answers = [{ birthdays: [ada], dayEndsIn: HOUR }, 'fail', { birthdays: [] }]
+  const avatar = await show()
+  await pass(HOUR - 1000)
+  expect(avatar.hat()).toBe(true)
+  // Read again just before midnight, and slow to fail.
+  server.takes = 5000
+  const { refreshClubBadges } = await import('./club-badges')
+  await act(async () => refreshClubBadges())
+  await pass(2100)
+  // Past midnight, with the read still out.
+  expect(server.reads).toBe(2)
+  expect(avatar.hat()).toBe(false)
+  // It fails, and the new day is read at the usual retry.
+  await pass(3000 + 30_000 + 5000)
+  expect(server.reads).toBe(3)
+  expect(avatar.hat()).toBe(false)
+})
+
+test('the day’s end is read though a refresh before it ran out of retries', async () => {
+  const MINUTE = 60_000
+  server.answers = [{ birthdays: [ada], dayEndsIn: 9 * MINUTE }]
+  const first = await show()
+  // A refresh before midnight, and all its retries, fail.
+  await pass(MINUTE)
+  const { refreshClubBadges } = await import('./club-badges')
+  await act(async () => refreshClubBadges())
+  await pass(4 * MINUTE)
+  expect(server.reads).toBe(7)
+  // Away and back, with the last answer still fresh, and the API is back.
+  first.hide()
+  const again = await show()
+  expect(again.hat()).toBe(true)
+  server.answers = [{ birthdays: [] }]
+  await pass(4 * MINUTE + 1200)
+  expect(server.reads).toBe(8)
+  expect(again.hat()).toBe(false)
+})
