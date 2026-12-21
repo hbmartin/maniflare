@@ -197,6 +197,25 @@ test('a read out as the day ends, which fails, still takes the party hat off', a
   expect(avatar.hat()).toBe(false)
 })
 
+test('a read out as the day ends, which fails at once, doesn’t delay the new day’s', async () => {
+  server.answers = [{ birthdays: [], dayEndsIn: HOUR }, 'fail', { birthdays: [ada] }]
+  const avatar = await show()
+  // The day ends 50 ms into the hour. Read again 100 ms before, failing after.
+  await pass(HOUR - 50)
+  server.takes = 600
+  const { refreshClubBadges } = await import('./club-badges')
+  await act(async () => refreshClubBadges())
+  await pass(650)
+  expect(server.reads).toBe(2)
+  // The new day is read a second after the last ended, not at the retry.
+  await pass(400)
+  expect(server.reads).toBe(2)
+  await pass(100)
+  expect(server.reads).toBe(3)
+  await pass(600)
+  expect(avatar.hat()).toBe(true)
+})
+
 test('the day’s end is read though a refresh before it ran out of retries', async () => {
   const MINUTE = 60_000
   server.answers = [{ birthdays: [ada], dayEndsIn: 9 * MINUTE }]
