@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 
@@ -27,7 +28,8 @@ const FeedTicketContext = createContext<
  * in a TakeOtherSideFeedMarket: one ticket at a time, opened with `dialog`
  * (FreshBetDialog, for a feed's markets, which may be old). A newer click,
  * or closing the ticket, drops one still waiting to open, so a slow one
- * can't open over or after it.
+ * can't open over or after it. A ticket closes only itself: a bet dialog
+ * closes a moment after the bet, by when a newer ticket may be open.
  */
 export function TakeOtherSideFeed(props: {
   dialog: ComponentType<TakeOtherSideDialogProps>
@@ -35,9 +37,11 @@ export function TakeOtherSideFeed(props: {
 }) {
   const { dialog: Dialog, children } = props
   const [ticket, setTicket] = useState<Ticket>()
+  // Never reused, so each ticket's dialog starts afresh.
+  const opened = useRef(0)
   const open = useCallback(
     (contract: BinaryContract, outcome: 'YES' | 'NO') =>
-      setTicket((current) => ({ contract, outcome, id: (current?.id ?? 0) + 1 })),
+      setTicket({ contract, outcome, id: ++opened.current }),
     []
   )
   return (
@@ -48,7 +52,7 @@ export function TakeOtherSideFeed(props: {
           key={ticket.id}
           contract={ticket.contract}
           outcome={ticket.outcome}
-          close={() => setTicket(undefined)}
+          close={() => setTicket((current) => (current === ticket ? undefined : current))}
         />
       )}
     </FeedTicketContext.Provider>

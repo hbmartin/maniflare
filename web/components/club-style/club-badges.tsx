@@ -29,48 +29,57 @@ let failures = 0
 let reading = false
 // Only the newest read lands, so an older answer can't replace a newer one.
 let generation = 0
-// What runs next (a retry, the day's end), and when, on this browser's
-// clock. It waits only while avatars are shown: the first one shown again
-// sets it going for what's left of its wait.
-let due: { at: number; run: () => void } | undefined
-let timer: ReturnType<typeof setTimeout> | undefined
 const listeners = new Set<() => void>()
 
 const notify = () => {
   for (const l of listeners) l()
 }
 
-function arm() {
-  clearTimeout(timer)
-  timer = undefined
-  if (!due || !listeners.size) return
-  const { at, run } = due
-  timer = setTimeout(
-    () => {
-      timer = undefined
-      due = undefined
-      run()
-    },
-    Math.max(0, at - Date.now())
-  )
+// Runs `run` once, `set` ms from now, in place of its last time. It waits
+// only while avatars are shown: `pause` as the last one goes, and `start`,
+// for what's left of the wait, as the first one is shown again.
+function alarm(run: () => void) {
+  let at = Infinity
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const pause = () => clearTimeout(timer)
+  const start = () => {
+    pause()
+    if (at === Infinity || !listeners.size) return
+    timer = setTimeout(
+      () => {
+        at = Infinity
+        run()
+      },
+      Math.max(0, at - Date.now())
+    )
+  }
+  const set = (ms: number) => {
+    at = Date.now() + ms
+    start()
+  }
+  return { set, start, pause }
 }
 
-// Runs `run` in `ms`, in place of anything waiting.
-function later(ms: number, run: () => void) {
-  due = Number.isFinite(ms) ? { at: Date.now() + ms, run } : undefined
-  arm()
-}
+const retryAlarm = alarm(() => read())
+// The day's birthdays come off (see shownBadges) and the next day's are
+// read. Only an answer moves it, never a read's start or failure, and its
+// retries start over, however the day's last ones went.
+const dayEndAlarm = alarm(() => {
+  notify()
+  failures = 0
+  if (!reading) read()
+})
+const alarms = [retryAlarm, dayEndAlarm]
 
 function retry(ms: number) {
-  if (++failures <= RETRIES) later(ms, read)
+  if (++failures <= RETRIES) retryAlarm.set(ms)
 }
 
 function read() {
   const mine = ++generation
   reading = true
-  // Its answer decides what runs next.
-  due = undefined
-  arm()
+  // In place of a retry waiting: its answer decides whether there's another.
+  retryAlarm.set(Infinity)
   const sent = (triedAt = Date.now())
   api('club-badges', {}).then(
     (next) => {
@@ -88,7 +97,7 @@ function read() {
       // The latest the day can end: the server counted before it answered.
       dayEndsAt = landed + left
       failures = 0
-      later(left, dayEnded)
+      dayEndAlarm.set(left + DAY_SLACK_MS)
       notify()
     },
     () => {
@@ -97,13 +106,6 @@ function read() {
       retry(RETRY_MS)
     }
   )
-}
-
-// The day's birthdays come off (see shownBadges); the next day's are read
-// once the server has surely turned.
-function dayEnded() {
-  notify()
-  later(DAY_SLACK_MS, readIfStale)
 }
 
 function readIfStale() {
@@ -127,16 +129,14 @@ function subscribe(listener: () => void) {
   listeners.add(listener)
   if (first) {
     document.addEventListener('visibilitychange', onVisibility)
-    arm()
+    for (const a of alarms) a.start()
   }
   readIfStale()
   return () => {
     listeners.delete(listener)
     if (listeners.size) return
     document.removeEventListener('visibilitychange', onVisibility)
-    // What was due stays due, for the next avatar shown.
-    clearTimeout(timer)
-    timer = undefined
+    for (const a of alarms) a.pause()
   }
 }
 

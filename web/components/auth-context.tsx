@@ -88,8 +88,7 @@ export function AuthProvider(props: { children: ReactNode; serverUser?: User | n
           setUser(null)
           setPrivateUser(undefined)
         } else {
-          const since = changes && changes.userId === loaded.user.id ? changes.since : {}
-          setUser({ ...loaded.user, ...since })
+          setUser(changes?.userId === loaded.user.id ? changes.applyTo(loaded.user) : loaded.user)
           setPrivateUser(loaded.privateUser)
         }
         setAuthLoaded(true)

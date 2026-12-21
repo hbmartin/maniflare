@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { applyLocalUserUpdate, trackUserChanges } from 'client-common/hooks/use-websocket-user'
-import { createBirthdaySaves } from './birthday-saves'
+import { createBirthdaySaves, newestBirthday } from './birthday-saves'
 
 vi.mock('web/lib/api/api', () => ({ api: vi.fn() }))
 vi.mock('./club-badges', () => ({ refreshClubBadges: vi.fn() }))
@@ -26,7 +25,10 @@ describe('createBirthdaySaves', () => {
       write: (birthday) => {
         const done = deferred()
         writes.push({ birthday, done })
-        return done.promise.then(() => void committed.push(birthday))
+        return done.promise.then(() => {
+          committed.push(birthday)
+          return { birthday }
+        })
       },
       refresh,
     })
@@ -55,7 +57,7 @@ describe('createBirthdaySaves', () => {
     const { saveBirthday: save } = createBirthdaySaves({
       write: (birthday) => {
         sent.push(birthday)
-        return sent.length === 1 ? first.promise : Promise.resolve()
+        return (sent.length === 1 ? first.promise : Promise.resolve()).then(() => ({ birthday }))
       },
       refresh: () => {},
     })
@@ -74,7 +76,10 @@ describe('createBirthdaySaves', () => {
     const refresh = vi.fn()
     let calls = 0
     const { saveBirthday: save } = createBirthdaySaves({
-      write: () => (++calls === 1 ? first.promise : Promise.reject(new Error('offline'))),
+      write: (birthday) =>
+        ++calls === 1
+          ? first.promise.then(() => ({ birthday }))
+          : Promise.reject(new Error('offline')),
       refresh,
     })
     const done = vi.fn()
@@ -88,54 +93,25 @@ describe('createBirthdaySaves', () => {
     expect(refresh).toHaveBeenCalledTimes(1)
   })
 
-  it('gives a saved birthday to the profile when its broadcast didn’t come', async () => {
-    const profile = trackUserChanges('u')
-    const saves = createBirthdaySaves({ write: () => Promise.resolve(), refresh: () => {} })
-    const page = saves.subscribe('u', () => {})
-    saves.saveBirthday('u', '04-05', () => {})
-    expect(saves.shown('u')).toEqual({ birthday: '04-05', saved: false })
+  it('keeps an earlier save’s birthday when the newest one fails', async () => {
+    const first = deferred()
+    const { saveBirthday, save } = createBirthdaySaves({
+      write: (birthday) =>
+        birthday === '04-05'
+          ? first.promise.then(() => ({ birthday, birthdayRevision: 2 }))
+          : Promise.reject(new Error('offline')),
+      refresh: () => {},
+    })
+    const profile = { birthday: '03-05', birthdayRevision: 1 }
+    saveBirthday('u', '04-05', () => {})
     await settle()
-    expect(profile.updates).toEqual([{ id: 'u', birthday: '04-05' }])
-    // Shown until the profile has it.
-    expect(saves.shown('u')).toEqual({ birthday: '04-05', saved: true })
-    saves.settle('u', '03-05')
-    expect(saves.shown('u')).toEqual({ birthday: '04-05', saved: true })
-    saves.settle('u', '04-05')
-    expect(saves.shown('u')).toBeUndefined()
-    page()
-    profile.stop()
-  })
-
-  it('shows the profile once a different birthday arrived while saving', async () => {
-    const sent = deferred()
-    const saves = createBirthdaySaves({ write: () => sent.promise, refresh: () => {} })
-    const page = saves.subscribe('v', () => {})
-    saves.saveBirthday('v', '04-05', () => {})
+    saveBirthday('u', '04-07', () => {})
+    expect(newestBirthday(profile, save('u'))).toBe('04-07')
+    first.resolve()
     await settle()
-    // Another tab's change, broadcast while this one is sent.
-    applyLocalUserUpdate({ id: 'v', birthday: '06-10' })
-    const profile = trackUserChanges('v')
-    sent.resolve()
     await settle()
-    expect(saves.shown('v')).toBeUndefined()
-    // It's not put back over the newer one either.
-    expect(profile.updates).toEqual([])
-    page()
-    profile.stop()
-  })
-
-  it('lets the profile show once no Settings page is open', async () => {
-    const sent = deferred()
-    const saves = createBirthdaySaves({ write: () => sent.promise, refresh: () => {} })
-    const page = saves.subscribe('w', () => {})
-    saves.saveBirthday('w', '04-05', () => {})
-    await settle()
-    sent.resolve()
-    await settle()
-    expect(saves.shown('w')).toEqual({ birthday: '04-05', saved: true })
-    page()
-    await settle()
-    expect(saves.shown('w')).toBeUndefined()
+    // The profile hasn't heard of the first save yet.
+    expect(newestBirthday(profile, save('u'))).toBe('04-05')
   })
 
   it('keeps each Member’s saves apart', async () => {
@@ -144,7 +120,7 @@ describe('createBirthdaySaves', () => {
     const { saveBirthday: save } = createBirthdaySaves({
       write: (birthday) => {
         sent.push(birthday)
-        return birthday === 'a' ? held.promise : Promise.resolve()
+        return (birthday === 'a' ? held.promise : Promise.resolve()).then(() => ({ birthday }))
       },
       refresh: () => {},
     })
@@ -152,5 +128,30 @@ describe('createBirthdaySaves', () => {
     save('two', 'b', () => {})
     await settle()
     expect(sent).toEqual(['a', 'b'])
+  })
+})
+
+describe('newestBirthday', () => {
+  const profile = { birthday: '06-10', birthdayRevision: 3 }
+  const saved = (birthday: string, birthdayRevision: number) => ({
+    saved: { birthday, birthdayRevision },
+  })
+
+  it('is the one on its way, even to clear it', () => {
+    expect(newestBirthday(profile, { ...saved('04-05', 9), sending: '05-05' })).toBe('05-05')
+    expect(newestBirthday(profile, { sending: '' })).toBe('')
+  })
+
+  it('is the newer of the one saved here and the profile’s', () => {
+    expect(newestBirthday(profile, saved('04-05', 4))).toBe('04-05')
+    expect(newestBirthday(profile, saved('', 4))).toBe('')
+    expect(newestBirthday(profile, saved('04-05', 2))).toBe('06-10')
+    expect(newestBirthday(profile, saved('06-10', 3))).toBe('06-10')
+  })
+
+  it('is the profile’s, or none, with nothing saved here', () => {
+    expect(newestBirthday(profile, undefined)).toBe('06-10')
+    expect(newestBirthday({}, {})).toBe('')
+    expect(newestBirthday({ birthday: '03-05' }, saved('04-05', 1))).toBe('04-05')
   })
 })

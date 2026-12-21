@@ -4,6 +4,7 @@ import { User } from 'common/user'
 import { useState } from 'react'
 import { FullUser } from 'common/api/user-types'
 import { PrivateUser } from 'common/user'
+import { withUserUpdate } from 'common/util/user-update'
 
 type UserUpdate = Partial<User> & { id: string }
 
@@ -11,25 +12,22 @@ type UserUpdate = Partial<User> & { id: string }
 const trackers = new Set<{
   userId: string
   updates: UserUpdate[]
-  since: Partial<User>
 }>()
 const recordChange = (update: UserUpdate) => {
   trackers.forEach((tracker) => {
-    if (tracker.userId !== update.id) return
-    tracker.updates.push(update)
-    tracker.since = { ...tracker.since, ...update }
+    if (tracker.userId === update.id) tracker.updates.push(update)
   })
 }
 
 // Records the changes made to a user, by broadcasts and local updates, until
-// stop() is called: in order (updates), and merged (since). A fetch made
-// meanwhile may have read the user before them, so they should be applied
-// again on top of its result.
+// stop() is called, in order. A fetch made meanwhile may have read the user
+// before them, so they should be applied again on top of its result
+// (applyTo).
 export const trackUserChanges = (userId: string) => {
   const tracker = {
     userId,
     updates: [] as UserUpdate[],
-    since: {} as Partial<User>,
+    applyTo: <T extends User>(user: T): T => tracker.updates.reduce(withUserUpdate, user) as T,
     stop: () => {
       trackers.delete(tracker)
     },
@@ -55,7 +53,9 @@ export const useWebsocketUser = (
   const [user, setUser] = useState<User | null | undefined>()
 
   const applyUpdate = (update: UserUpdate) => {
-    setUser((prevUser) => (prevUser?.id === update.id ? { ...prevUser, ...update } : prevUser))
+    setUser((prevUser) =>
+      prevUser?.id === update.id ? withUserUpdate(prevUser, update) : prevUser
+    )
   }
 
   useApiSubscription({
@@ -78,7 +78,7 @@ export const useWebsocketUser = (
       const result = await getFullUserById(id)
       // Only the latest fetch counts, so an earlier one landing late can't
       // overwrite it.
-      if (fetchId === latestFetch.current) setUser({ ...result, ...changes.since })
+      if (fetchId === latestFetch.current) setUser(changes.applyTo(result))
     } finally {
       changes.stop()
     }

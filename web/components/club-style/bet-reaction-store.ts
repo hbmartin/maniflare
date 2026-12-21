@@ -11,9 +11,9 @@ import { BET_REACTIONS, type BetReactionType } from 'common/reaction'
 // what the Member just did. Nor can a read older than one already applied.
 // A failed write may still have landed, so the bet is checked (read) before
 // anything more is sent: one check at a time, read again after a failure,
-// waiting longer each time, while the bet is shown (`request`, until its
-// last row calls what it returns). The Member's latest choice waits for
-// it, and showing the bet again checks at once.
+// waiting longer each time, while the bet is shown (`show`, until its last
+// row calls what it returns). The Member's latest choice waits for it, and
+// showing the bet again checks at once.
 
 type Tally = { counts: Partial<Record<BetReactionType, number>>; mine?: BetReactionType }
 type Row = { content_id: string; user_id: string; reaction_type: string }
@@ -231,6 +231,14 @@ export function createBetReactionStore(deps: {
     return choose(e.server ?? { counts: {} }, e.desired)
   }
 
+  // Reads the bet if it was last read a while ago, or if a failed write left
+  // it unknown and no check is out or waiting.
+  function refresh(betId: string) {
+    const e = entries.get(betId)
+    if (e?.unsure) check(betId, e)
+    else read(betId, false)
+  }
+
   return {
     subscribe(listener: () => void) {
       listeners.add(listener)
@@ -242,11 +250,13 @@ export function createBetReactionStore(deps: {
     version: () => version,
     /** What a bet shows: the server's tally with the Member's choice. */
     tally,
+    /** Reads a bet's reactions, unless they were read in the last STALE_MS. */
+    refresh,
     /**
-     * A row shows the bet: reads its reactions, unless they were read in the
-     * last STALE_MS. Call what it returns once the row no longer shows it.
+     * A row shows the bet: reads its reactions as `refresh` does. Call what
+     * it returns once the row no longer shows it.
      */
-    request(betId: string, userId: string | undefined) {
+    show(betId: string, userId: string | undefined) {
       if (userId !== me) {
         // Whose emoji is whose changes with the Member.
         me = userId
@@ -255,10 +265,7 @@ export function createBetReactionStore(deps: {
         notify()
       }
       shown.set(betId, (shown.get(betId) ?? 0) + 1)
-      const e = entries.get(betId)
-      // Shown again with what a failed write left unknown: check now.
-      if (e?.unsure) check(betId, e)
-      else read(betId, false)
+      refresh(betId)
       let shows = true
       return () => {
         if (!shows) return
