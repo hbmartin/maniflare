@@ -1,0 +1,50 @@
+.otp {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.otpGroup {
+  display: flex;
+  flex: 0 1 6.75rem;
+  min-width: 0;
+}
+
+.otpSeparator {
+  flex-shrink: 0;
+  font-size: 1.125rem;
+}
+
+.otpSlot {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 3rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(var(--color-ink-300));
+  background: rgb(var(--color-canvas-0));
+  color: rgb(var(--color-ink-900));
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.otpSlot + .otpSlot {
+  margin-left: -1px;
+}
+
+.otpSlot:first-child {
+  border-radius: 0.5rem 0 0 0.5rem;
+}
+
+.otpSlot:last-child {
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+
+.otpSlot[data-active='true'] {
+  z-index: 1;
+  border-color: rgb(var(--color-primary-500));
+  box-shadow: 0 0 0 2px rgb(var(--color-primary-500));
+}

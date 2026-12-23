@@ -12,6 +12,8 @@ import { withoutWebGL } from './webgl'
 
 const OPERATOR = 'operator@e2e.test'
 const MEMBER = 'member@e2e.test'
+// The accent (primary-500) without INSTANCE_ACCENT_COLOR: ultramarine.
+const STOCK_ACCENT = '94 104 230'
 const BRANDING_LOGO = 'img[src$="/media/branding/logo"]'
 const DESCRIPTION_EDITOR = '#rule-editor textarea'
 const PRIVATE_PROFILE = (url: URL) => url.pathname === '/api/v0/me/private'
@@ -42,6 +44,8 @@ test('renders instance branding before hydration', async ({ browser, baseURL, pa
   const branding = process.env.E2E_BRANDING ?? 'full'
   const full = branding === 'full'
   const name = full ? 'E2E Markets' : 'Maniflare'
+  // The bundled wordmark is uppercase.
+  const wordmark = full ? name : 'MANIFLARE'
   const description =
     branding === 'default'
       ? 'Maniflare, a prediction market for its members.'
@@ -51,10 +55,7 @@ test('renders instance branding before hydration', async ({ browser, baseURL, pa
     const signInPage = await noJs.newPage()
     await signInPage.goto('/sign-in')
     await expect(signInPage).toHaveTitle(`Sign in · ${name}`)
-    await expect(signInPage.getByText(name, { exact: true })).toBeVisible()
-    const background = signInPage.getByTestId('auth-background')
-    await expect(background).toHaveCSS('background-image', /radial-gradient/)
-    await expect(background.locator('canvas')).toHaveCount(0)
+    await expect(signInPage.getByText(wordmark, { exact: true })).toBeVisible()
     for (const meta of ['meta[name="description"]', 'meta[property="og:description"]'])
       await expect(signInPage.locator(meta)).toHaveAttribute('content', description)
     const icon = signInPage.locator('link[rel="icon"]')
@@ -67,7 +68,7 @@ test('renders instance branding before hydration', async ({ browser, baseURL, pa
       .locator('html')
       .evaluate((html) => getComputedStyle(html).getPropertyValue('--color-primary-500').trim())
     if (full) {
-      expect(shade).not.toBe('37 92 221')
+      expect(shade).not.toBe(STOCK_ACCENT)
       await expect(signInPage.locator(BRANDING_LOGO)).toHaveJSProperty('complete', true)
       expect(
         await signInPage
@@ -75,7 +76,7 @@ test('renders instance branding before hydration', async ({ browser, baseURL, pa
           .evaluate((img: HTMLImageElement) => img.naturalWidth)
       ).toBeGreaterThan(0)
     } else {
-      expect(shade).toBe('37 92 221')
+      expect(shade).toBe(STOCK_ACCENT)
     }
   } finally {
     await noJs.close()
@@ -104,31 +105,22 @@ test('renders instance branding before hydration', async ({ browser, baseURL, pa
       })
       expect(contrastRatio(outline, canvas)).toBeGreaterThanOrEqual(3)
 
-      await button.hover()
-      await expect(button.locator('canvas')).toBeVisible()
-      const [text, gradient, accent] = await button
-        .locator('[data-slot="sign-in-submit-face"]')
-        .evaluate((face) => {
-          const style = getComputedStyle(face)
-          // The accent's solid shades, as the browser resolves them.
-          const accent = ['from', 'via', 'to'].map((stop) => {
-            const probe = document.createElement('div')
-            probe.style.backgroundColor = `rgb(var(--color-primary-solid-${stop}))`
-            document.body.append(probe)
-            const color = getComputedStyle(probe).backgroundColor
-            probe.remove()
-            return color
-          })
-          return [style.color, style.backgroundImage, accent] as const
-        })
-      const colors = gradient.match(/rgb\([^)]+\)/g) ?? []
       // The button follows the instance's accent, not the default blue.
-      expect(colors).toEqual(accent)
-      expect(colors[0]).not.toBe('rgb(23, 67, 171)')
-      for (const color of colors) expect(contrastRatio(text, color)).toBeGreaterThanOrEqual(4.5)
-
-      await page.mouse.move(0, 0)
-      await expect(button.locator('canvas')).toHaveCount(0)
+      const [text, fill, accent] = await button.evaluate(
+        (el, shade) => {
+          const { color, backgroundColor } = getComputedStyle(el)
+          const probe = document.createElement('div')
+          probe.style.backgroundColor = `rgb(var(--color-primary-${shade}))`
+          document.body.append(probe)
+          const accent = getComputedStyle(probe).backgroundColor
+          probe.remove()
+          return [color, backgroundColor, accent] as const
+        },
+        colorScheme === 'dark' ? 500 : 700
+      )
+      expect(fill).toBe(accent)
+      expect(fill).not.toBe(colorScheme === 'dark' ? 'rgb(94, 104, 230)' : 'rgb(47, 59, 207)')
+      expect(contrastRatio(text, fill)).toBeGreaterThanOrEqual(4.5)
     }
   }
 })

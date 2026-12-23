@@ -1,7 +1,7 @@
 import { OTPInput, OTPInputContext, REGEXP_ONLY_DIGITS } from 'input-otp'
 import { Fragment, useContext } from 'react'
 
-import styles from './sign-in-controls.module.css'
+import styles from './sign-in-code-input.module.css'
 
 const codeGroups = [
   [0, 1, 2],
@@ -16,8 +16,10 @@ export function SignInCodeInput(props: {
   readOnly?: boolean
 }) {
   return (
-    <div className="text-ink-700 flex flex-col gap-1 text-sm">
-      <label htmlFor="sign-in-code">Code</label>
+    <div className="flex flex-col gap-1.5 text-sm">
+      <label htmlFor="sign-in-code" className="text-ink-900 font-medium">
+        Code
+      </label>
       <OTPInput
         id="sign-in-code"
         name="code"

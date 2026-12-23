@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs'
 
 import { instanceAccentStyles } from 'web/lib/instance-accent'
 
-const SOLID = ['hover', 'from', 'via', 'to'].map((name) => `--color-primary-solid-${name}`)
+const SOLID_HOVER = '--color-primary-solid-hover'
 // The accent shades that colour text: links, selected tabs, labels.
 const TEXT_SHADES = [600, 700, 800].map((shade) => `--color-primary-${shade}`)
 // Filled buttons put white text on these, in both themes.
-const FILLS = ['--color-primary-500', ...SOLID]
+const FILLS = ['--color-primary-500', SOLID_HOVER]
 
 // The rules of each block, by selector (the comment lines before a selector dropped).
 function blocks(css: string) {
@@ -129,8 +129,11 @@ test(`any valid accent keeps text and filled buttons readable in both themes (${
       const chip = contrast(value('--color-primary-700')!, value('--color-primary-50')!)
       assert.ok(chip >= 4.5, `${accent} ${name}: primary-700 on primary-50`)
     }
-    // Solid fills are not reversed in dark mode, so white text keeps its contrast there.
-    for (const name of SOLID) assert.equal(declared(dark, name), undefined)
+    // The outlined buttons (Resolve, Email me a code) fill with 700 in light mode.
+    const outlined = contrast(declared(light, '--color-primary-700')!, WHITE)
+    assert.ok(outlined >= 4.5, `${accent}: primary-700 with white is ${outlined.toFixed(2)}:1`)
+    // The hover fill is not reversed in dark mode, so white text keeps its contrast there.
+    assert.equal(declared(dark, SOLID_HOVER), undefined)
   }
 })
 

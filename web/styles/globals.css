@@ -183,11 +183,6 @@
     --color-primary-900: 34 42 149;
     --color-primary-950: 20 25 88;
     --color-primary-solid-hover: 64 76 226;
-    /* A gradient behind white text, the same in light and dark mode, so these
-       stay out of .dark. An instance accent sets its own (instance-accent.ts). */
-    --color-primary-solid-from: 39 49 171;
-    --color-primary-solid-via: 47 59 207;
-    --color-primary-solid-to: 64 76 226;
 
     /* The Bet YES and Bet NO fills behind white text: teal-700 and rose-700
        in both themes, so like the solid primary they stay out of .dark. */

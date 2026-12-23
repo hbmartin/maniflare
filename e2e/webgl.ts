@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test'
 
 /**
- * Makes WebGL 2 unavailable, so the auth pages show their static background.
- * Headless Chromium draws the animated one in software, which slows the page
- * to about 6 frames a second.
+ * Makes WebGL 2 unavailable, so the welcome page shows its still background.
+ * Headless Chromium draws the glow in software, which slows the page to about
+ * 6 frames a second.
  */
 export async function withoutWebGL(page: Page) {
   await page.addInitScript(() => {

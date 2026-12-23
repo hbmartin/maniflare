@@ -48,9 +48,8 @@ test(
       const requester = await context.newPage()
       const pending = await context.newPage()
       const member = await context.newPage()
-      // Headless Chromium draws all three tabs' backgrounds in software.
-      if (browserName === 'chromium')
-        await Promise.all([requester, pending, member].map(withoutWebGL))
+      // Headless Chromium draws the welcome page's glow in software.
+      if (browserName === 'chromium') await withoutWebGL(member)
       await requester.goto('/onboarding?next=' + encodeURIComponent(DESTINATION))
       await expect(requester).toHaveURL(
         (url) => url.pathname === '/sign-in' && url.searchParams.get('next') === DESTINATION
@@ -73,7 +72,8 @@ test(
       await expect(member).toHaveURL(
         (url) => url.pathname === '/onboarding' && url.searchParams.get('next') === DESTINATION
       )
-      await expect(member.getByTestId('auth-background')).toBeVisible()
+      const pickUsername = member.getByRole('heading', { name: 'Pick a username' })
+      await expect(pickUsername).toBeVisible()
 
       await test.step('a returning tab recognizes an invitee session', async () => {
         await returnToTab(pending)
@@ -132,7 +132,7 @@ test(
         await expect(member).toHaveURL('/welcome?next=' + encodeURIComponent(DESTINATION))
         await member.getByRole('link', { name: 'Skip', exact: true }).click()
         await expect(member).toHaveURL(DESTINATION)
-        await expect(member.getByTestId('auth-background')).toHaveCount(0)
+        await expect(pickUsername).toHaveCount(0)
 
         await returnToTab(requester)
         await expect(requester).toHaveURL(DESTINATION)

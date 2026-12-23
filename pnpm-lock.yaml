@@ -187,33 +187,9 @@ importers:
       '@react-spring/web':
         specifier: 9.7.1
         version: 9.7.1(react-dom@19.0.1(react@19.0.1))(react@19.0.1)
-      '@tsparticles/basic':
-        specifier: 4.6.0
-        version: 4.6.0
       '@tsparticles/confetti':
         specifier: 4.6.0
-        version: 4.6.0(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/engine':
-        specifier: 4.6.0
         version: 4.6.0
-      '@tsparticles/plugin-absorbers':
-        specifier: 4.6.0
-        version: 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/plugin-emitters':
-        specifier: 4.6.0
-        version: 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/plugin-emitters-shape-square':
-        specifier: 4.6.0
-        version: 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-emitters@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0)))
-      '@tsparticles/plugin-interactivity':
-        specifier: 4.6.0
-        version: 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/shape-star':
-        specifier: 4.6.0
-        version: 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/updater-rotate':
-        specifier: 4.6.0
-        version: 4.6.0(@tsparticles/engine@4.6.0)
       better-auth:
         specifier: 1.7.29
         version: 1.7.29(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261201.1)(kysely@0.29.9)(pg@8.10.0))(next@16.4.6(@playwright/test@1.65.2)(@types/node@22.20.7)(react-dom@19.0.1(react@19.0.1))(react@19.0.1))(pg@8.10.0)(react-dom@19.0.1(react@19.0.1))(react@19.0.1)(vitest@5.1.2(@types/node@22.20.7)(happy-dom@21.0.4)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.0)(tsx@4.23.15)(yaml@2.9.1)))
@@ -3626,25 +3602,10 @@ packages:
     peerDependencies:
       '@tsparticles/engine': 4.6.0
 
-  '@tsparticles/plugin-absorbers@4.6.0':
-    resolution: {integrity: sha512-MV8mDrC4fyrR0uj8S5Q4+H5zNv92dKSi+y5MegTdZi7e91NvstInNp/J8bnI5B8doFYi+hEOicXbJ2T0X7CqFg==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0
-    peerDependenciesMeta:
-      '@tsparticles/plugin-interactivity':
-        optional: true
-
   '@tsparticles/plugin-blend@4.6.0':
     resolution: {integrity: sha512-no1EBayoglSzd2+/t5+epV1Y4YYvPyxdXiNtXcO5QBImeyeQZbnxBQTxZcQFMZpwPXyHq9pn8g4k53AGsi93Iw==}
     peerDependencies:
       '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/plugin-emitters-shape-square@4.6.0':
-    resolution: {integrity: sha512-EuaNlenzM9vBRvp/fVokf+Y8ITtSfpTnABWWOeYKV3gONjj53+dndFPHCWiMpqP0sjGeTeEpFD5dJCY86Vl0XA==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-emitters': 4.6.0
 
   '@tsparticles/plugin-emitters@4.6.0':
     resolution: {integrity: sha512-QMILyAQK3GbJV5wafDsKv4oWK7/KG59r1ayZ35bpYyoC6qNMkf6Wp0VOjD2LnB0sS0YGnmFFRQ6iVckvwsV+fQ==}
@@ -3662,11 +3623,6 @@ packages:
 
   '@tsparticles/plugin-hsl-color@4.6.0':
     resolution: {integrity: sha512-IiGxj9M4jF5IiO2uBrk9Opekperwb//4ziO6g/eHHzNnUDbFygMiJaKEXgY90arJ6EV5HL3j811o7euPXF8Pew==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/plugin-interactivity@4.6.0':
-    resolution: {integrity: sha512-MHButhaJSOUwEQoofbvOHZ2TCH9CWdQGQE863AJKJLR5R1rlcqdfOpudUADWZ1Keo4zvLBnnS9NkihiHdbRg6g==}
     peerDependencies:
       '@tsparticles/engine': 4.6.0
 
@@ -10614,11 +10570,11 @@ snapshots:
     dependencies:
       '@tsparticles/engine': 4.6.0
 
-  '@tsparticles/confetti@4.6.0(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))':
+  '@tsparticles/confetti@4.6.0':
     dependencies:
       '@tsparticles/basic': 4.6.0
       '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-emitters': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
+      '@tsparticles/plugin-emitters': 4.6.0(@tsparticles/engine@4.6.0)
       '@tsparticles/plugin-motion': 4.6.0(@tsparticles/engine@4.6.0)
       '@tsparticles/shape-cards': 4.6.0(@tsparticles/engine@4.6.0)
       '@tsparticles/shape-emoji': 4.6.0(@tsparticles/engine@4.6.0)
@@ -10641,36 +10597,19 @@ snapshots:
     dependencies:
       '@tsparticles/engine': 4.6.0
 
-  '@tsparticles/plugin-absorbers@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-    optionalDependencies:
-      '@tsparticles/plugin-interactivity': 4.6.0(@tsparticles/engine@4.6.0)
-
   '@tsparticles/plugin-blend@4.6.0(@tsparticles/engine@4.6.0)':
     dependencies:
       '@tsparticles/engine': 4.6.0
 
-  '@tsparticles/plugin-emitters-shape-square@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-emitters@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0)))':
+  '@tsparticles/plugin-emitters@4.6.0(@tsparticles/engine@4.6.0)':
     dependencies:
       '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-emitters': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-
-  '@tsparticles/plugin-emitters@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-    optionalDependencies:
-      '@tsparticles/plugin-interactivity': 4.6.0(@tsparticles/engine@4.6.0)
 
   '@tsparticles/plugin-hex-color@4.6.0(@tsparticles/engine@4.6.0)':
     dependencies:
       '@tsparticles/engine': 4.6.0
 
   '@tsparticles/plugin-hsl-color@4.6.0(@tsparticles/engine@4.6.0)':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0)':
     dependencies:
       '@tsparticles/engine': 4.6.0
 

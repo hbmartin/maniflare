@@ -9,12 +9,11 @@ import {
   type InvitationSignInLink,
   type SignInLink,
 } from 'common/auth/sign-in-link'
+import { AuthButton } from 'web/components/auth/auth-button'
 import { AuthCard, errorMessage } from 'web/components/auth/auth-card'
 import { SIGN_IN_CODE_LENGTH, SignInCodeInput } from 'web/components/auth/sign-in-code-input'
-import { SignInEmailInput } from 'web/components/auth/sign-in-email-input'
-import { SignInSubmitButton } from 'web/components/auth/sign-in-submit-button'
-import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
+import { TextField } from 'web/components/widgets/text-field'
 import { signInPageProps, type SignInPageProps } from 'web/lib/api/server-api'
 import {
   destinationForLink,
@@ -304,8 +303,7 @@ export default function SignInPage(props: SignInPageProps) {
           You&apos;re signed in. Taking you on…
         </p>
       ) : signedInNext !== undefined || retryLink ? (
-        <Button
-          size="lg"
+        <AuthButton
           loading={busy}
           onClick={() => {
             if (retryLink) void run(() => followLink(retryLink))
@@ -313,7 +311,7 @@ export default function SignInPage(props: SignInPageProps) {
           }}
         >
           Continue
-        </Button>
+        </AuthButton>
       ) : checkingLink ? (
         <p className="text-ink-700 text-sm" role="status">
           Checking your session…
@@ -324,9 +322,9 @@ export default function SignInPage(props: SignInPageProps) {
         </p>
       ) : confirmation ? (
         <Col className="gap-4">
-          <Button size="lg" onClick={() => run(() => redeemLink(confirmation))}>
+          <AuthButton onClick={() => void run(() => redeemLink(confirmation))}>
             Sign in as {confirmation.email}
-          </Button>
+          </AuthButton>
           <button
             type="button"
             className="text-primary-600 text-sm hover:underline"
@@ -348,10 +346,20 @@ export default function SignInPage(props: SignInPageProps) {
               Predict with friends using play money. Enter the email address where you received your
               club invitation.
             </p>
-            <SignInEmailInput value={email} onChange={setEmail} />
-            <SignInSubmitButton loading={busy} disabled={!email}>
+            <TextField
+              label="Email"
+              type="email"
+              name="email"
+              autoComplete="email"
+              required
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- the form's one field
+              autoFocus
+              value={email}
+              onChange={setEmail}
+            />
+            <AuthButton loading={busy} disabled={!email}>
               Email me a code
-            </SignInSubmitButton>
+            </AuthButton>
           </Col>
         </form>
       ) : (
@@ -367,9 +375,9 @@ export default function SignInPage(props: SignInPageProps) {
               way. It works for 10 minutes.
             </p>
             <SignInCodeInput value={code} onChange={changeCode} readOnly={busy} />
-            <SignInSubmitButton loading={busy} disabled={code.length !== SIGN_IN_CODE_LENGTH}>
+            <AuthButton loading={busy} disabled={code.length !== SIGN_IN_CODE_LENGTH}>
               Sign in
-            </SignInSubmitButton>
+            </AuthButton>
             <button
               type="button"
               disabled={busy}

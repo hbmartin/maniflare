@@ -1,15 +1,16 @@
+import clsx from 'clsx'
 import Head from 'next/head'
 import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react'
 
-import { AuthBackground } from 'web/components/auth/auth-background'
 import { Col } from 'web/components/layout/col'
-import { InstanceLogoImage } from 'web/components/nav/instance-logo-image'
+import { PAGE_TITLE_CLASS } from 'web/components/layout/page-header'
+import { InstanceMark, InstanceWordmark } from 'web/components/nav/instance-mark'
 import { useVisualViewport } from 'web/hooks/use-visual-viewport'
 import { useInstance } from 'web/lib/instance'
 
 import styles from './auth-card.module.css'
 
-/** The sign-in and onboarding pages' frame with the instance's branding. */
+/** The sign-in and onboarding pages' frame: the instance's branding over one card, on the page's paper. */
 export function AuthCard(props: { title: string; children: ReactNode }) {
   const { title, children } = props
   const { name } = useInstance()
@@ -41,20 +42,21 @@ export function AuthCard(props: { title: string; children: ReactNode }) {
     <main
       id="main-content"
       tabIndex={-1}
-      className={`bg-canvas-50 ${styles.screen}`}
+      className={styles.screen}
       style={viewportStyle as CSSProperties | undefined}
     >
       <Head>
         <title>{`${title} · ${name}`}</title>
       </Head>
-      <AuthBackground />
-      <header className={`text-primary-700 ${styles.brand}`}>
-        <InstanceLogoImage className={styles.logo} />
-        <span>{name}</span>
+      <header className={clsx('font-display text-ink-1000 font-extrabold', styles.brand)}>
+        <InstanceMark className={styles.logo} />
+        <span>
+          <InstanceWordmark />
+        </span>
       </header>
       <div className={styles.formArea} ref={formArea}>
-        <Col className="bg-canvas-0 gap-5 rounded-lg p-6 shadow-md">
-          <h1 className="text-ink-900 text-xl font-medium">{title}</h1>
+        <Col className="sticker gap-4 p-5 sm:p-6">
+          <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
           {children}
         </Col>
       </div>

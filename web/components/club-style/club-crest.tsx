@@ -16,7 +16,7 @@ const SEAL = (() => {
 /**
  * The Club's crest: a seal in the Club's colour with its initial in
  * marigold, when the Operator hasn't uploaded a logo. In December it wears
- * a Santa hat.
+ * a Santa hat. All of it scales with the size `className` gives it.
  */
 export function ClubCrest(props: { name: string; className?: string }) {
   const { name, className } = props
@@ -25,14 +25,17 @@ export function ClubCrest(props: { name: string; className?: string }) {
   return (
     <span
       aria-hidden
-      className={clsx('relative inline-grid h-10 w-10 shrink-0 place-items-center', className)}
+      className={clsx(
+        '@container relative inline-grid h-10 w-10 shrink-0 place-items-center',
+        className
+      )}
     >
       <svg viewBox="0 0 40 40" className="absolute inset-0 h-full w-full">
         <path
           d={SEAL}
           strokeLinejoin="round"
           strokeWidth="2"
-          className="fill-primary-700 stroke-ink-1000 dark:stroke-ink-300"
+          className="fill-primary-700 dark:fill-primary-500 stroke-ink-1000 dark:stroke-ink-300"
         />
         <circle
           cx="20"
@@ -44,10 +47,12 @@ export function ClubCrest(props: { name: string; className?: string }) {
           className="stroke-highlight-300"
         />
       </svg>
-      <span className="font-display text-highlight-300 relative text-[19px] font-extrabold leading-none">
+      <span className="font-display text-highlight-300 relative text-[47.5cqw] font-extrabold leading-none">
         {initial}
       </span>
-      {december && <SantaHat className="absolute -right-2 -top-3.5 h-7 w-7 rotate-[22deg]" />}
+      {december && (
+        <SantaHat className="absolute -right-1/5 top-[-35%] h-[70%] w-[70%] rotate-[22deg]" />
+      )}
     </span>
   )
 }

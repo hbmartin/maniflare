@@ -32,7 +32,7 @@ async function member(page: Page, fixture: keyof typeof visitors) {
 }
 
 // The stock primary-500, which an instance without a valid accent keeps.
-const STOCK_PRIMARY = 'rgb(37, 92, 221)'
+const STOCK_PRIMARY = 'rgb(94, 104, 230)'
 
 test('the primary button wears the stock primary unless an accent is set', async ({ page }) => {
   await member(page, 'design-admin')

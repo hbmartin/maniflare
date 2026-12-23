@@ -35,7 +35,7 @@ The Club talks like a member at the table: short, warm, a little cheeky, never c
 
 ## Look
 
-- **Paper and ink.** The page is cream paper with a faint grain (`club-paper`); cards are a lighter paper outlined in ink with a hard offset shadow (`sticker`, `sticker-sm`), and sink into it when pressed. The phone header and bottom navigation keep a 2px ink line.
+- **Paper and ink.** The page is cream paper with a faint grain (`club-paper`); cards are a lighter paper outlined in ink with a hard offset shadow (`sticker`, `sticker-sm`), and sink into it when pressed. The phone header and bottom navigation keep a 2px ink line. Sign-in and picking a username are the same: the crest and wordmark over one card, with nothing moving.
 - **Two colours.** Ultramarine is the accent (the instance accent, `INSTANCE_ACCENT_COLOR`, replaces it); marigold (`highlight-*`) fills things stuck on: the Balance chip, tags, ticket stubs, the wordmark's highlighter, Create in the bottom navigation. Text on marigold is always near-black, in both themes. Yes and No keep teal and rose.
 - **Type.** Bricolage Grotesque (`font-display`) sets page titles, section headings, questions, money figures and every Chance; Source Sans 3 sets everything else.
 - **Objects.** A Chance shows on a scoreboard tile; multiple-choice answers are thick bars with their text on them, the leader striped; a Position is a ticket; a result is a rubber stamp; a win that paid at least double is stamped Called it. A market wears Big swing for a move of 10 points or more in a day, and the list's most traded market today wears Hot. Every market has a cover: its photo, the emoji its creator picked, or one guessed from the question.

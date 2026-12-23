@@ -1,8 +1,8 @@
 import { useRouter } from 'next/router'
 import { FormEvent, useState } from 'react'
 
+import { AuthButton } from 'web/components/auth/auth-button'
 import { AuthCard, errorMessage } from 'web/components/auth/auth-card'
-import { SignInSubmitButton } from 'web/components/auth/sign-in-submit-button'
 import { Col } from 'web/components/layout/col'
 import { TextField } from 'web/components/widgets/text-field'
 import { api } from 'web/lib/api/api'
@@ -66,9 +66,9 @@ export default function OnboardingPage() {
             {trimmedUsername ? `Members will see @${trimmedUsername} on your bets. ` : ''}
             You’ll bet with mana (Ṁ), the club’s play money.
           </p>
-          <SignInSubmitButton loading={busy} disabled={!trimmedUsername || signingOut}>
+          <AuthButton loading={busy} disabled={!trimmedUsername || signingOut}>
             Join
-          </SignInSubmitButton>
+          </AuthButton>
           <button
             type="button"
             disabled={busy || signingOut}

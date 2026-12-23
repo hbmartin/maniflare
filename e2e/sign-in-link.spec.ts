@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { codesSentTo, nextCode, nextLink } from './codes'
-import { withoutWebGL } from './webgl'
 
 const EMAIL = 'member@example.test'
 const CODE = '654321'
@@ -49,62 +48,10 @@ async function requestCode(page: Page) {
   return requestId
 }
 
-test('sparkles a sign-in button while the mouse is over it', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
-  // The animated background, drawn in software, would slow the sparkle.
-  await withoutWebGL(page)
-  // tsparticles draws on an OffscreenCanvas made from the <canvas>, which can
-  // no longer be read itself: keep each one, to read its pixels.
-  await page.addInitScript(() => {
-    const transfer = HTMLCanvasElement.prototype.transferControlToOffscreen
-    const offscreen = new WeakMap<HTMLCanvasElement, OffscreenCanvas>()
-    Object.assign(window, { offscreen })
-    HTMLCanvasElement.prototype.transferControlToOffscreen = function () {
-      const canvas = transfer.call(this)
-      offscreen.set(this, canvas)
-      return canvas
-    }
-  })
-  await page.goto('/sign-in')
-  const send = page.getByRole('button', { name: 'Email me a code' })
-  await expect(async () => {
-    await page.getByLabel('Email').fill(EMAIL)
-    await expect(send).toBeEnabled({ timeout: 1000 })
-  }).toPass()
-
-  await send.hover()
-  const canvas = send.locator('canvas')
-  await expect(canvas).toHaveCount(1)
-  // The effect loads only the plugins it uses, and one left out stops it
-  // without an error on the page: check that particles are drawn.
-  await expect
-    .poll(
-      () =>
-        canvas.evaluate((element: HTMLCanvasElement) => {
-          const { offscreen } = window as unknown as {
-            offscreen: WeakMap<HTMLCanvasElement, OffscreenCanvas>
-          }
-          const drawn = offscreen.get(element)
-          const context = drawn?.getContext('2d')
-          if (!drawn || !context) return 0
-          const { data } = context.getImageData(0, 0, drawn.width, drawn.height)
-          let painted = 0
-          for (let alpha = 3; alpha < data.length; alpha += 4) if (data[alpha] > 0) painted++
-          return painted
-        }),
-      { timeout: 10_000 }
-    )
-    .toBeGreaterThan(0)
-
-  await page.mouse.move(0, 0)
-  await expect(canvas).toHaveCount(0)
-})
-
 // Confetti is for a win on a market (decision Q34), not for signing in.
 test('sends and submits codes without confetti', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await withoutWebGL(page)
 
   let sends = 0
   let releaseSend = () => {}
@@ -210,8 +157,6 @@ test(
     expect(sends).toBe(0)
 
     await email.fill(EMAIL)
-    await send.hover()
-    await expect(send.locator('canvas')).toHaveCount(0)
     await email.press('Enter')
 
     const code = page.getByLabel('Code', { exact: true })
@@ -651,11 +596,8 @@ test('goes on as the same account and recovers from session changes', async ({
   const switchEmail = 'sign-in-switch@e2e.test'
   const next = '/?from=sign-in-link'
   const onboarding = '/onboarding?next=' + encodeURIComponent(next)
-  // This multi-tab test checks session handling. Stop the animated
-  // backgrounds from competing with the browser actions in CI.
   const current = await browser.newContext({
     baseURL,
-    reducedMotion: 'reduce',
     extraHTTPHeaders: { 'cf-connecting-ip': '10.0.2.1' },
   })
   try {
@@ -792,7 +734,6 @@ test('goes on as the same account and recovers from session changes', async ({
       await test.step(name, async () => {
         const requester = await browser.newContext({
           baseURL,
-          reducedMotion: 'reduce',
           extraHTTPHeaders: { 'cf-connecting-ip': ip },
         })
         try {
