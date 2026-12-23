@@ -36,6 +36,29 @@ async function post(page: Page, path: string, data: object) {
   expect(response.ok(), await response.text()).toBe(true)
 }
 
+/**
+ * Scrolls a card's Chance behind the pinned tabs, and says which of the two
+ * is on top there. Runs in the page.
+ */
+function paintedUnderControls(chance: HTMLElement | SVGElement) {
+  const tabs = document.querySelector('[data-pinned]')
+  if (!tabs) return 'no tabs'
+  const middle = (element: Element) => {
+    const { top, height } = element.getBoundingClientRect()
+    return top + height / 2
+  }
+  // From the end of the list, where the tabs are pinned, back up to the Chance.
+  window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })
+  window.scrollBy({ top: middle(chance) - middle(tabs), behavior: 'instant' })
+  if (Math.abs(middle(chance) - middle(tabs)) > 2) return 'not lined up'
+  // The Chance lets clicks through to its card's link, so ask for it.
+  chance.style.pointerEvents = 'auto'
+  const { left, width } = chance.getBoundingClientRect()
+  const top = document.elementFromPoint(left + width / 2, middle(chance))
+  chance.style.pointerEvents = ''
+  return top?.closest('li[data-market-id]') ? 'card' : 'controls'
+}
+
 test('Home shows your line and what needs you above the markets, and the club’s latest after five', async ({
   page,
   browser,
@@ -166,6 +189,29 @@ test('Home shows your line and what needs you above the markets, and the club’
       await expect(row(unseen)).toContainText('New to you')
       await expect(row(picks)).toContainText(/Bread\s*40%\s*Jam\s*30%\s*\+2 more/)
       for (const item of await rows.all()) await expect(item.getByRole('link')).toHaveCount(1)
+      // The faces keep clear of the trader count beside them.
+      const gap = await row(soon)
+        .getByText(/^Latest:/)
+        .evaluate((latest) => {
+          const lastFace = latest.previousElementSibling!.lastElementChild!
+          const count = document.createRange()
+          count.selectNode(latest.nextSibling!)
+          return count.getBoundingClientRect().left - lastFace.getBoundingClientRect().right
+        })
+      expect(gap).toBeGreaterThanOrEqual(4)
+    })
+
+    await test.step('the pinned controls cover a Chance that scrolls under them', async () => {
+      const chance = row(unseen).locator('.market-chance')
+      // Short, so the list has room to scroll.
+      for (const width of [390, 1024]) {
+        await page.setViewportSize({ width, height: 420 })
+        await expect(async () => {
+          expect(await chance.evaluate(paintedUnderControls)).toBe('controls')
+        }).toPass({ timeout: 15_000 })
+      }
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.setViewportSize({ width: 390, height: 844 })
     })
 
     await test.step('a phone gives the tabs the row and sorts in More filters', async () => {

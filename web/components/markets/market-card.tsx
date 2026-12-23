@@ -115,8 +115,9 @@ export const MarketCard = memo(function MarketCard(props: {
       className={clsx(
         // A sticker: it lifts under the pointer and sinks into its shadow
         // when pressed (club-motion.css). Tight on a phone, so four cards
-        // fit on its first screen.
-        'sticker sticker-press group relative flex min-h-[100px] items-center gap-2.5 px-3.5 py-3 sm:gap-5 sm:px-5 sm:py-4',
+        // fit on its first screen. Isolated, so what it raises over its own
+        // link stays under a page's pinned controls.
+        'sticker sticker-press group relative isolate flex min-h-[100px] items-center gap-2.5 px-3.5 py-3 sm:gap-5 sm:px-5 sm:py-4',
         selected && 'bg-primary-100!'
       )}
     >
@@ -292,22 +293,26 @@ function Dot() {
 /** The latest bettors, overlapping, each ringed in the side they hold. */
 function Faces({ faces }: { faces: RowFace[] }) {
   return (
-    <span className="mr-1.5 inline-flex -space-x-1.5">
-      {faces.map((face, i) => (
-        <MemberAvatar
-          key={i}
-          name={face.name}
-          url={face.avatarUrl}
-          className={clsx(
-            'h-5 w-5 text-[10px] ring-2',
-            face.side === 'YES'
-              ? 'ring-teal-600'
-              : face.side === 'NO'
-                ? 'ring-scarlet-600'
-                : 'ring-canvas-0'
-          )}
-        />
-      ))}
+    <>
+      <span className="mr-1.5 inline-flex -space-x-1.5">
+        {faces.map((face, i) => (
+          <MemberAvatar
+            key={i}
+            name={face.name}
+            url={face.avatarUrl}
+            className={clsx(
+              'h-5 w-5 text-[10px] ring-2',
+              face.side === 'YES'
+                ? 'ring-teal-600'
+                : face.side === 'NO'
+                  ? 'ring-scarlet-600'
+                  : 'ring-canvas-0'
+            )}
+          />
+        ))}
+      </span>
+      {/* Outside the overlapping row: as its last child, it would pull the
+          last avatar's overlap onto the trader count. */}
       <span className="sr-only">
         {'Latest: ' +
           faces
@@ -315,7 +320,7 @@ function Faces({ faces }: { faces: RowFace[] }) {
             .join(', ') +
           '. '}
       </span>
-    </span>
+    </>
   )
 }
 
