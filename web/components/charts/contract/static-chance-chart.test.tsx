@@ -13,10 +13,11 @@ import {
   clipChanceLines,
   getBinaryChanceChart,
   getChoiceChanceChart,
+  getLonePoint,
   getStepPath,
   withOpeningLines,
 } from './chance-lines'
-import { StaticMarketChart } from './static-chance-chart'
+import { StaticChanceLines, StaticMarketChart } from './static-chance-chart'
 
 const opened = Date.parse('2027-01-01T08:00:00Z')
 const renderedAt = Date.parse('2027-01-11T08:00:00Z')
@@ -194,6 +195,39 @@ test('before the first bet, an answer the page has no line for gets its opening 
     { x: renderedAt, y: getAnswerProbability(contract, 'c') },
   ])
   assert.ok(Number.isFinite(frame.lo) && Number.isFinite(frame.hi))
+})
+
+test('before the first bet, an answer added since the page was made shows as a dot', () => {
+  // The page keeps the time it was made at. An answer added after that starts
+  // where the chart ends: a line with no length.
+  const added = { ...answer('c', 2, 0.5), createdTime: renderedAt + 300_000 }
+  const answers = [answer('a', 0, 0.5), answer('b', 1, 0.5), added]
+  const contract = {
+    ...choice(answers),
+    shouldAnswersSumToOne: false,
+    lastBetTime: undefined,
+  } as unknown as CPMMMultiContract
+  const history = { a: [{ x: opened, y: 0.5 }], b: [{ x: opened, y: 0.5 }] }
+  const ids = ['a', 'b', 'c']
+  const chart = getChoiceChanceChart(
+    contract,
+    withOpeningLines(contract, history, ids),
+    ids,
+    renderedAt
+  )
+  assert.equal(chart.frame.end, added.createdTime)
+  const [a, , c] = chart.lines
+  assert.equal(getLonePoint(a.points, chart.frame), undefined)
+  assert.deepEqual(getLonePoint(c.points, chart.frame), { left: 1, top: 0.5 })
+
+  const marked = render(<StaticChanceLines chart={chart} lonePoints />)
+  assert.deepEqual(
+    [...marked.matchAll(/data-point="(\w+)"/g)].map((m) => m[1]),
+    ['c']
+  )
+  assert.match(marked, /data-point="c"[^>]*style="left:100%;top:50%;background-color:[^"]+"/)
+  // Only where it is asked for: a drawn chart taking over would draw no dot.
+  assert.doesNotMatch(render(<StaticChanceLines chart={chart} />), /data-point/)
 })
 
 test('an answer without a line yet is left for the drawn chart to fetch', () => {

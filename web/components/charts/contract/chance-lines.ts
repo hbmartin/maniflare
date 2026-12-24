@@ -174,6 +174,18 @@ export const getStepPath = (points: { x: number; y: number }[], frame: ChanceFra
   return points.map((p, i) => (i === 0 ? `M${x(p.x)} ${y(p.y)}` : `H${x(p.x)}V${y(p.y)}`)).join('')
 }
 
+// Where a line that spans no time sits, as fractions of the plot from its left
+// and its top. An answer added as the chart ends has only begun: there is no
+// length of line to draw, only where it stands. Undefined for any other line.
+export const getLonePoint = (points: { x: number; y: number }[], frame: ChanceFrame) => {
+  const last = points.at(-1)
+  if (!last) return undefined
+  const { x, y } = toView(frame)
+  const at = x(last.x)
+  if (points.some((p) => x(p.x) !== at)) return undefined
+  return { left: at / CHANCE_VIEW_SIZE, top: y(last.y) / CHANCE_VIEW_SIZE }
+}
+
 // The area under a line, down to the bottom of the square.
 export const getAreaPath = (points: { x: number; y: number }[], frame: ChanceFrame) => {
   if (!points.length) return ''
