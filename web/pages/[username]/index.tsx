@@ -171,7 +171,7 @@ function UserProfile(props: ProfileProps) {
 
       <Col className="relative">
         {/* The Member's name stays in view once the heading scrolls away. */}
-        <div className="bg-canvas-0/95 sticky top-(--sticky-top) z-20 flex h-12 w-full items-center gap-1 backdrop-blur-sm">
+        <div className="club-paper sticky top-(--sticky-top) z-20 flex h-12 w-full items-center gap-1">
           <BackButton className="min-h-11 px-4" />
           {headerStuck && (
             <button

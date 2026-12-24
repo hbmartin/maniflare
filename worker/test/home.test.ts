@@ -120,8 +120,8 @@ describe('home', () => {
 
     // The latest bettor first, ringed in the side they hold.
     expect(byId.soon.bettors).toEqual([
-      { name: 'homebob', side: 'YES' },
-      { name: 'homealice', side: 'NO' },
+      { id: bob.id, name: 'homebob', side: 'YES' },
+      { id: alice.id, name: 'homealice', side: 'NO' },
     ])
     expect(byId.soon.comments).toBe(1)
     expect(byId.soon.seen).toBe(false)
@@ -137,7 +137,7 @@ describe('home', () => {
       invested: 100,
       outcome: 'YES',
     })
-    expect(byId.settled.winner).toEqual({ name: 'homebob', profit: 50 })
+    expect(byId.settled.winner).toEqual({ id: bob.id, name: 'homebob', profit: 50 })
 
     // A creator has seen their own markets.
     const alices = await json<{ details: MarketRowDetails[] }>(

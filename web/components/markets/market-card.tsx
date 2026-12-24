@@ -255,7 +255,12 @@ export function MarketResult(props: {
         <span className="inline-flex items-center gap-1.5">
           {position && <Dot />}
           Biggest winner
-          <MemberAvatar name={winner.name} url={winner.avatarUrl} className="h-5 w-5 text-xs" />
+          <MemberAvatar
+            name={winner.name}
+            id={winner.id}
+            url={winner.avatarUrl}
+            className="h-5 w-5 text-xs"
+          />
           {winner.name} {formatMoneyChange(winner.profit)}
         </span>
       )}
@@ -299,6 +304,7 @@ function Faces({ faces }: { faces: RowFace[] }) {
           <MemberAvatar
             key={i}
             name={face.name}
+            id={face.id}
             url={face.avatarUrl}
             className={clsx(
               'h-5 w-5 text-[10px] ring-2',

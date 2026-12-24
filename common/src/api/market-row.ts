@@ -57,7 +57,7 @@ export function applyMarketRowData(contract: Contract, row: MarketRowData): Cont
 }
 
 /** A Member on a row: a face, ringed in the side they hold on a yes/no market. */
-export type RowFace = { name: string; avatarUrl?: string; side?: 'YES' | 'NO' }
+export type RowFace = { id: string; name: string; avatarUrl?: string; side?: 'YES' | 'NO' }
 
 /**
  * The caller's Position in a row's Market: its value at the current Chance

@@ -97,10 +97,13 @@ export function MarketControls({
     filters.current?.focus({ preventScroll: true })
   }
   // From 640px up the page pins all of this. On a phone the wrapper has no box
-  // of its own, so only the tabs row, marked data-pinned, stays in view.
+  // of its own, so only the tabs row, marked data-pinned, stays in view. What
+  // is pinned wears the page's own paper, so it hides the cards that scroll
+  // under it without showing as a box, and is a little wider than they are,
+  // to hide their shadows too.
   return (
-    <div className="bg-canvas-0 max-sm:contents">
-      <fieldset disabled={disabled} className="bg-canvas-0 min-w-0 px-4 pt-2 sm:px-0">
+    <div className="club-paper max-sm:contents sm:-mx-2 sm:px-2">
+      <fieldset disabled={disabled} className="min-w-0 px-4 pt-2 sm:px-0">
         <div className="flex flex-wrap items-center gap-3 pb-2 sm:gap-5 sm:pb-3">
           {directory && (
             <button
@@ -111,7 +114,7 @@ export function MarketControls({
             </button>
           )}
           <div className="flex w-full min-w-0 items-center gap-2 sm:flex-1">
-            <label className="bg-canvas-50 border-ink-200 focus-within:ring-primary-500 flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border px-3 focus-within:ring-2">
+            <label className="bg-canvas-0 border-ink-1000 dark:border-ink-300 focus-within:ring-primary-500 flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border-2 px-3 focus-within:ring-2">
               <MagnifyingGlassIcon aria-hidden className="text-ink-600 h-5 w-5 shrink-0" />
               <input
                 ref={search}
@@ -134,11 +137,11 @@ export function MarketControls({
                 aria-expanded={open}
                 onClick={() => setOpen(true)}
                 className={clsx(
-                  'flex h-11 min-w-11 items-center justify-center gap-2 rounded-xl border px-3 font-semibold',
+                  'flex h-11 min-w-11 items-center justify-center gap-2 rounded-xl border-2 px-3 font-semibold',
                   filterActive
                     ? 'text-primary-700 border-primary-500 bg-primary-50'
                     : clsx(
-                        'text-ink-800 border-ink-200 hover:bg-ink-100',
+                        'text-ink-800 border-ink-1000 dark:border-ink-300 bg-canvas-0 hover:bg-ink-100',
                         sort &&
                           'max-sm:text-primary-700 max-sm:border-primary-500 max-sm:bg-primary-50'
                       )
@@ -155,16 +158,16 @@ export function MarketControls({
         <fieldset
           disabled={disabled}
           data-pinned
-          className="bg-canvas-0 sticky top-(--sticky-top) z-10 min-w-0 px-4 sm:static sm:z-auto sm:px-0"
+          className="club-paper sticky top-(--sticky-top) z-10 min-w-0 px-4 sm:static sm:z-auto sm:px-0"
         >
           <div className="flex items-center justify-between gap-2 sm:mb-3">
-            <div className="-mx-1 flex min-w-0 gap-1 overflow-x-auto sm:gap-6">
+            <div className="flex min-w-0 gap-3 overflow-x-auto sm:gap-8">
               {MARKET_VIEWS.map((view) => (
                 <button
                   key={view}
                   aria-pressed={active === view}
                   className={clsx(
-                    'min-h-11 shrink-0 whitespace-nowrap border-b-[3px] px-1 text-[16px] font-semibold transition-colors',
+                    'min-h-11 shrink-0 whitespace-nowrap border-b-[3px] text-[16px] font-semibold transition-colors',
                     active === view
                       ? 'text-primary-700 border-primary-500'
                       : 'text-ink-600 hover:text-ink-1000 border-transparent'
@@ -179,7 +182,7 @@ export function MarketControls({
           </div>
         </fieldset>
       )}
-      <fieldset disabled={disabled} className="bg-canvas-0 min-w-0 px-4 sm:px-0">
+      <fieldset disabled={disabled} className="min-w-0 px-4 sm:px-0">
         {!directory && !following && (filterActive || sort) && (
           <div
             className={clsx(
@@ -235,16 +238,23 @@ export function MarketControls({
   )
 }
 
-/** The list's order, shown as its name: "Newest ▾". Phones have it in More filters. */
+/**
+ * The list's order, shown as its name: "Newest ▾". Phones have it in More
+ * filters. A select is as wide as its longest option, so it lies over a
+ * hidden copy of the one chosen, which keeps the arrow beside the name.
+ */
 function SortSelect({ params, update }: Controls) {
   const options = sortOptions(params)
   return (
-    <label className="text-ink-800 hover:text-ink-1000 relative hidden min-h-11 shrink-0 items-center font-semibold sm:inline-flex">
+    <label className="text-ink-800 hover:text-ink-1000 relative hidden min-h-11 shrink-0 items-center text-[15px] font-semibold sm:inline-flex">
       <span className="sr-only">Sort by</span>
+      <span aria-hidden className="invisible whitespace-nowrap pl-1 pr-6">
+        {options.find((o) => o.value === params.s)?.label}
+      </span>
       <select
         value={params.s}
         onChange={(e) => update({ s: e.target.value as SearchParams['s'] })}
-        className="cursor-pointer appearance-none border-0 bg-transparent bg-none py-0 pl-1 pr-6 text-[15px] font-semibold focus:ring-2"
+        className="absolute inset-0 w-full cursor-pointer appearance-none border-0 bg-transparent bg-none py-0 pl-1 pr-6 text-[15px] font-semibold focus:ring-2"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>

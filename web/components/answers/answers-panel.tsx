@@ -248,8 +248,8 @@ export const AnswersPanel = memo(function AnswersPanel(props: {
           text={query}
           setText={setQuery}
           className={clsx(
-            'bg-canvas-0 sticky z-10',
-            floatingSearchClassName ?? 'top-[calc(var(--sticky-top,0px)+3.5rem)]'
+            'sticky z-10',
+            floatingSearchClassName ?? 'club-paper top-[calc(var(--sticky-top,0px)+3.5rem)]'
           )}
           sort={sort}
           setSort={setSort}

@@ -338,7 +338,7 @@ export function ContractPageContent(
     <>
       {/* Mobile header for signed-out users */}
       {user === null && (
-        <Row className="bg-canvas-0 sticky top-0 z-50 flex items-center justify-between px-4 py-2 md:hidden">
+        <Row className="club-paper sticky top-0 z-50 flex items-center justify-between px-4 py-2 md:hidden">
           <ManifoldLogo />
           <SignInButton location="market page header" />
         </Row>
@@ -369,10 +369,8 @@ export function ContractPageContent(
             // The sticky bet bar measures where the stuck headers end from it.
             data-market-toolbar
             className={clsx(
-              'sticky top-[var(--sticky-top,0px)] z-20 h-14 w-full items-center justify-between px-2 sm:px-5',
-              headerStuck
-                ? 'border-ink-200 bg-canvas-0/95 border-b backdrop-blur-xs'
-                : 'bg-canvas-0 sm:rounded-t-2xl',
+              'club-paper sticky top-[var(--sticky-top,0px)] z-20 h-14 w-full items-center justify-between px-2 sm:px-5',
+              headerStuck && 'border-ink-200 border-b',
               user === null && 'hidden md:flex'
             )}
           >

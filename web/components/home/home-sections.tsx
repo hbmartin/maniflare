@@ -81,9 +81,18 @@ export function HomeSections(props: {
 function YourLine({ summary }: { summary: HomeSummary | undefined }) {
   const streak = summary?.streak ?? 0
   const quiet = !!summary && summary.today === 0 && !summary.streakToday
+  // Without a streak there's nothing to put in a fourth column.
+  const showStreak = !summary || streak > 0
   return (
     <section aria-label="Your mana" className="sticker px-4 py-2.5 sm:py-3">
-      <dl className="grid grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] gap-2 sm:gap-4">
+      <dl
+        className={clsx(
+          'grid gap-2 sm:gap-4',
+          showStreak
+            ? 'grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))]'
+            : 'grid-cols-[minmax(0,1.5fr)_repeat(2,minmax(0,1fr))]'
+        )}
+      >
         <Figure
           label={
             <>
@@ -118,7 +127,7 @@ function YourLine({ summary }: { summary: HomeSummary | undefined }) {
             ))}
         </Figure>
         <Figure label="This week">{summary && formatMoneyChange(summary.thisWeek)}</Figure>
-        {(!summary || streak > 0) && (
+        {showStreak && (
           <Figure label={!summary || summary.streakToday ? 'Streak' : 'Bet today'}>
             {summary && (
               <span

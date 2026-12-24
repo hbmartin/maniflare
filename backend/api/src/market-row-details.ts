@@ -25,7 +25,7 @@ const MAX_ROW_FACES = 3
  * (its last column, the rowid, breaks ties) and stops after a few rows.
  */
 export const LATEST_BETTORS_SQL = `select m.contract_id, m.total_shares_yes as yes,
-    m.total_shares_no as no, u.username,
+    m.total_shares_no as no, u.id as user_id, u.username,
     u.data ->> '$.name' as name, u.data ->> '$.avatarUrl' as avatar_url
   from contracts c
   join user_contract_metrics m on m.id in (
@@ -40,6 +40,7 @@ export const LATEST_BETTORS_SQL = `select m.contract_id, m.total_shares_yes as y
 
 type FaceRow = {
   contract_id: string
+  user_id: string
   name: string | null
   username: string
   avatar_url: string | null
@@ -87,7 +88,7 @@ export async function readMarketRows(
         `select contract_id from user_contract_views
         where user_id = $2 and contract_id in ($1:list) and page_views > 0`,
         // A resolved market's biggest winner: the Member whose Position made the most.
-        `select x.contract_id, x.profit, u.username,
+        `select x.contract_id, x.profit, u.id as user_id, u.username,
           u.data ->> '$.name' as name, u.data ->> '$.avatarUrl' as avatar_url
         from (
           select m.contract_id, m.user_id, m.profit,
@@ -142,7 +143,7 @@ export async function readMarketRows(
 
 function face(row: FaceRow): RowFace {
   const avatarUrl = row.avatar_url && row.avatar_url !== DEFAULT_AVATAR_URL ? row.avatar_url : null
-  return { name: row.name || row.username, ...(avatarUrl && { avatarUrl }) }
+  return { id: row.user_id, name: row.name || row.username, ...(avatarUrl && { avatarUrl }) }
 }
 
 const sideOf = (yes: number, no: number) =>
