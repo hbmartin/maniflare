@@ -190,7 +190,7 @@ export function SearchCreateAnswerPanel(props: {
                   >
                     <span className="">Add</span>
                     {text ? (
-                      <span className="text-ink-200 dark:text-ink-800 ml-1">
+                      <span className="ml-1">
                         <MoneyDisplay
                           amount={getAnswerCostFromLiquidity(
                             contract.totalLiquidity,

@@ -69,7 +69,7 @@ export function AdditionalFilterPill(props: {
       <button
         type="button"
         aria-label="Remove filter"
-        className="text-ink-200 dark:text-ink-800 cursor-pointer rounded-full transition-colors hover:text-white dark:hover:text-white"
+        className="cursor-pointer rounded-full opacity-80 transition-opacity hover:opacity-100"
         onClick={onXClick}
       >
         <XCircleIcon className="h-4 w-4 " />
