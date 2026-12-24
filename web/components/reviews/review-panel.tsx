@@ -111,7 +111,7 @@ export const ReviewPanel = (props: {
     <GradientContainer className={className}>
       <Col className="gap-4">
         <Col className="items-center gap-2">
-          <h2 className="text-primary-500 text-xl">
+          <h2 className="text-primary-600 text-xl">
             {existingReview ? 'Update your rating of' : 'Rate'} {author}
           </h2>
           <span className="text-sm italic">Did they honestly resolve the market?</span>

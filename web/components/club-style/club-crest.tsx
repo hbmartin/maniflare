@@ -14,7 +14,7 @@ const SEAL = (() => {
 })()
 
 /**
- * The Club's crest: a seal in the Club's colour with its initial in
+ * The Club's crest: a dark seal, or one in the instance's accent, with its initial in
  * marigold, when the Operator hasn't uploaded a logo. In December it wears
  * a Santa hat.
  */
@@ -32,7 +32,7 @@ export function ClubCrest(props: { name: string; className?: string }) {
           d={SEAL}
           strokeLinejoin="round"
           strokeWidth="2"
-          className="fill-primary-700 stroke-ink-1000 dark:stroke-ink-300"
+          className="fill-primary-seal stroke-ink-1000 dark:stroke-ink-300"
         />
         <circle
           cx="20"

@@ -73,7 +73,7 @@ export function SantaHat(props: { className?: string }) {
     <svg viewBox="0 0 32 32" aria-hidden className={props.className}>
       <path d="M5 24 C7 12 15 5 24 7 C26 12 27 17 28 22 Z" fill="#d42a2a" />
       <path d="M24 7 C27 8 29 11 29 14" stroke="#d42a2a" strokeWidth="4" fill="none" />
-      <circle cx="29" cy="16" r="3.2" fill="#fff" stroke="#11111a" strokeWidth="1.2" />
+      <circle cx="29" cy="16" r="3.2" fill="#fff" stroke="#1d1913" strokeWidth="1.2" />
       <rect
         x="3"
         y="21"
@@ -81,7 +81,7 @@ export function SantaHat(props: { className?: string }) {
         height="6"
         rx="3"
         fill="#fff"
-        stroke="#11111a"
+        stroke="#1d1913"
         strokeWidth="1.2"
       />
     </svg>

@@ -915,7 +915,7 @@ function MiniDepthChart({
           y1={0}
           x2={xScale(prob)}
           y2={height}
-          stroke="rgb(99 102 241)"
+          className="stroke-primary-600"
           strokeWidth={1}
           strokeDasharray="2 2"
         />

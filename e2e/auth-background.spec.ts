@@ -30,7 +30,7 @@ test('keeps the themed sign-in background when WebGL is unavailable', async ({ p
   // The page's paper (canvas-50), cream in the Club's style.
   expect(await topFade()).toContain('rgb(249, 243, 229)')
   await page.emulateMedia({ colorScheme: 'dark' })
-  await expect.poll(topFade).toContain('rgb(11, 23, 41)')
+  await expect.poll(topFade).toContain('rgb(26, 22, 17)')
 
   const email = page.getByLabel('Email', { exact: true })
   await email.click()

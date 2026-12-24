@@ -119,8 +119,8 @@ function Confetti() {
 function confettiColours() {
   const rgb = ([r, g, b]: number[]) => `rgb(${r}, ${g}, ${b})`
   return [
-    rgb(themeRgb('--color-primary-500', [37, 92, 221])),
-    rgb(themeRgb('--color-primary-300', [133, 189, 255])),
+    rgb(themeRgb('--color-primary-500', [176, 116, 8])),
+    rgb(themeRgb('--color-primary-300', [236, 195, 100])),
     rgb(themeRgb('--color-yes-500', [20, 184, 166])),
     rgb(themeRgb('--color-yes-300', [94, 234, 212])),
     '#fbbf24',

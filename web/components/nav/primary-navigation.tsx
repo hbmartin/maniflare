@@ -138,8 +138,8 @@ function NavigationControl(props: {
       : 'h-full flex-col justify-center gap-1 text-[13px] leading-none focus-visible:-outline-offset-2',
     featured && desktop
       ? [
-          'bg-primary-500 hover:bg-primary-solid-hover text-white dark:ring-primary-600 dark:ring-1',
-          active && 'ring-primary-200 ring-2 ring-offset-2 ring-offset-canvas-0',
+          'bg-highlight-400 border-ink-1000 dark:border-ink-300 text-[#1d1913] sticker-press border-2 shadow-[2px_2px_0_rgb(var(--color-ink-1000))]',
+          active && 'ring-primary-300 ring-2 ring-offset-4 ring-offset-canvas-0',
         ]
       : active
         ? [
@@ -157,7 +157,7 @@ function NavigationControl(props: {
           'flex h-7 items-center justify-center',
           featured &&
             !desktop &&
-            'bg-highlight-400 border-ink-1000 dark:border-ink-300 w-12 text-[#15161f] rounded-xl border-2 shadow-[2px_2px_0_rgb(var(--color-ink-1000))]'
+            'bg-highlight-400 border-ink-1000 dark:border-ink-300 w-12 text-[#1d1913] rounded-xl border-2 shadow-[2px_2px_0_rgb(var(--color-ink-1000))]'
         )}
       >
         {item === inbox ? (

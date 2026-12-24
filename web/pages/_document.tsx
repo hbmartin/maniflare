@@ -27,7 +27,7 @@ export default function Document() {
           {`@media (prefers-color-scheme: dark) {
             :root {
               color-scheme: dark;
-              background-color: rgb(16 30 50);
+              background-color: rgb(33 29 24);
               color: white;
             }
           }`}

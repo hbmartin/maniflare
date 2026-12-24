@@ -43,7 +43,7 @@ export function MarketTypeSuggestionBanner(props: {
         'relative rounded-lg border p-3 text-sm',
         suggestion.confidence === 'high'
           ? 'border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950'
-          : 'border-blue-300 bg-blue-50 dark:border-blue-800 dark:bg-blue-950'
+          : 'border-ink-300 bg-canvas-50'
       )}
     >
       <Row className="items-start gap-2">

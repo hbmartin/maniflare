@@ -644,7 +644,7 @@ function AdminHomePageScoreAdjustmentRows(props: { contract: Contract; canEdit: 
                 type="button"
                 disabled={isSaving || !canEdit}
                 onClick={saveAdjustment}
-                className="bg-primary-500 hover:bg-primary-solid-hover disabled:bg-ink-300 w-full rounded-md px-3 py-2 text-sm font-medium text-white sm:w-auto"
+                className="bg-primary-solid hover:bg-primary-solid-hover disabled:bg-ink-300 w-full rounded-md px-3 py-2 text-sm font-medium text-on-primary sm:w-auto"
               >
                 Save
               </button>

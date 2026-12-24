@@ -22,7 +22,7 @@ export default function ShortToggle(props: {
       className={clsx(
         'group relative inline-flex shrink-0 rounded-full border-2 border-transparent ring-offset-2 transition-colors duration-200 ease-in-out focus:outline-hidden focus:ring-2',
         'ring-primary-500 ring-offset-canvas-50',
-        on ? 'bg-primary-500' : 'bg-ink-300',
+        on ? 'bg-primary-control' : 'bg-ink-300',
         disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
         size === 'sm' ? 'h-5 w-9' : 'h-6 w-11',
         className

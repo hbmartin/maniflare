@@ -18,11 +18,12 @@ const SIZES = {
 }
 
 // Pastel initials until a Member adds a photo: each Member keeps one of these,
-// picked from their id. No purple, so it never reads as the accent or a badge.
+// picked from their id. No blue, which the
+// Club's palette leaves out, and no purple, so none reads as a badge.
 const PASTELS = [
-  'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100',
-  'bg-sky-100 text-sky-800 dark:bg-sky-900 dark:text-sky-100',
-  'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-100',
+  'bg-stone-200 text-stone-800 dark:bg-stone-700 dark:text-stone-100',
+  'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100',
+  'bg-stone-700 text-stone-50 dark:bg-stone-200 dark:text-stone-800',
   'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100',
   'bg-lime-100 text-lime-800 dark:bg-lime-900 dark:text-lime-100',
   'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-100',

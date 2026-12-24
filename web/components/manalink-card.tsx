@@ -170,7 +170,9 @@ function Claim(props: { claim: ManalinkClaim }) {
 
 // A Manalink still to claim is in the instance's colour; a used-up one is grey.
 function getManalinkFill(info: ManalinkInfo, numClaims: number) {
-  return linkClaimed(info, numClaims) ? 'bg-ink-200 text-ink-700' : 'bg-primary-500 text-white'
+  return linkClaimed(info, numClaims)
+    ? 'bg-ink-200 text-ink-700'
+    : 'bg-primary-solid text-on-primary'
 }
 
 function getManalinkAmountColor(info: ManalinkInfo, numClaims: number) {

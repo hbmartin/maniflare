@@ -460,7 +460,7 @@ const NoBets = ({ user }: { user: User }) => {
   return (
     <>
       {user.id === me?.id && (
-        <Link href="/" className="text-primary-500 mt-2 hover:underline">
+        <Link href="/" className="text-primary-600 mt-2 hover:underline">
           Find a market to bet on
         </Link>
       )}
@@ -705,7 +705,7 @@ function BetsTable(props: {
                       className={clsx(
                         'border-ink-200 border-b py-3',
                         'w-full min-w-[160px]',
-                        'bg-canvas-0 group-hover:bg-canvas-50 sticky left-0 z-10'
+                        'club-paper sticky left-0 z-10'
                       )}
                     >
                       <Link
@@ -1167,13 +1167,13 @@ function BetsTableHeaders(props: {
   const { visibleColumns, isDesktop, sortOption, handleHeaderClick } = props
 
   return (
-    <div className="bg-canvas-0 sticky top-0 flex w-full text-sm">
+    <div className="club-paper sticky top-0 flex w-full text-sm">
       {/* Question header */}
       <div
         className={clsx(
           'text-ink-500 border-ink-200 border-b px-2 py-2',
           'w-full min-w-[160px]',
-          'bg-canvas-0 sticky left-0 z-10'
+          'club-paper sticky left-0 z-10'
         )}
       >
         Market

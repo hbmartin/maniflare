@@ -200,7 +200,7 @@ export function PollPanel(props: {
         return (
           <AnswerBar
             key={option.id}
-            color={'#818cf8'} // indigo-400
+            color={'#f5a60a'} // highlight-500
             prob={prob}
             resolvedProb={
               contract.isResolved && contract.resolutions?.some((s) => s == option.id)
@@ -211,13 +211,13 @@ export function PollPanel(props: {
               <Row className="items-center gap-2">
                 {/* Show rank number for ranked-choice */}
                 {pollType === 'ranked-choice' && rank && !hasVoted && (
-                  <span className="bg-primary-500 flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold text-white">
+                  <span className="bg-primary-solid flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold text-on-primary">
                     {rank}
                   </span>
                 )}
                 {/* Show checkmark for multi-select */}
                 {pollType === 'multi-select' && isSelected && !hasVoted && (
-                  <CheckIcon className="text-primary-500 h-4 w-4" />
+                  <CheckIcon className="text-primary-600 h-4 w-4" />
                 )}
                 <div>{option.text}</div>
               </Row>
@@ -283,7 +283,7 @@ export function PollPanel(props: {
       {error && <div className="rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</div>}
 
       {optionsToShow.length < options.length && (
-        <Link className="text-ink-500 hover:text-primary-500" href={contractPath(contract)}>
+        <Link className="text-ink-500 hover:text-primary-600" href={contractPath(contract)}>
           See {options.length - optionsToShow.length} more options{' '}
           <ArrowRightIcon className="inline h-4 w-4" />
         </Link>

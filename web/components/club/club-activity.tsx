@@ -142,7 +142,7 @@ function FilterPill(props: { on: boolean; onClick: () => void; children: React.R
       className={clsx(
         'min-h-9 rounded-full border px-3 text-sm font-semibold transition-colors',
         on
-          ? 'border-primary-500 bg-primary-500 text-white'
+          ? 'border-primary-solid bg-primary-solid text-on-primary'
           : 'border-ink-300 text-ink-700 hover:bg-canvas-50 bg-canvas-0'
       )}
     >
@@ -304,7 +304,7 @@ function ActivityResults(props: {
           <button
             type="button"
             onClick={showNew}
-            className="motion-arrive bg-primary-500 hover:bg-primary-solid-hover min-h-11 rounded-full px-4 text-sm font-semibold text-white shadow-md"
+            className="motion-arrive bg-primary-solid hover:bg-primary-solid-hover min-h-11 rounded-full px-4 text-sm font-semibold text-on-primary shadow-md"
           >
             {pending.keys.length}
             {pending.hasMore ? '+' : ''} new

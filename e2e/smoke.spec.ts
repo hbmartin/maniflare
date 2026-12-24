@@ -67,7 +67,7 @@ test('renders instance branding before hydration', async ({ browser, baseURL, pa
       .locator('html')
       .evaluate((html) => getComputedStyle(html).getPropertyValue('--color-primary-500').trim())
     if (full) {
-      expect(shade).not.toBe('37 92 221')
+      expect(shade).not.toBe('176 116 8')
       await expect(signInPage.locator(BRANDING_LOGO)).toHaveJSProperty('complete', true)
       expect(
         await signInPage
@@ -75,7 +75,7 @@ test('renders instance branding before hydration', async ({ browser, baseURL, pa
           .evaluate((img: HTMLImageElement) => img.naturalWidth)
       ).toBeGreaterThan(0)
     } else {
-      expect(shade).toBe('37 92 221')
+      expect(shade).toBe('176 116 8')
     }
   } finally {
     await noJs.close()
@@ -124,7 +124,7 @@ test('renders instance branding before hydration', async ({ browser, baseURL, pa
       const colors = gradient.match(/rgb\([^)]+\)/g) ?? []
       // The button follows the instance's accent, not the default blue.
       expect(colors).toEqual(accent)
-      expect(colors[0]).not.toBe('rgb(23, 67, 171)')
+      expect(colors[0]).not.toBe('rgb(35, 31, 25)')
       for (const color of colors) expect(contrastRatio(text, color)).toBeGreaterThanOrEqual(4.5)
 
       await page.mouse.move(0, 0)

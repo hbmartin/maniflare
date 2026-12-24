@@ -89,13 +89,13 @@ export function loadSignInParticleEngine() {
 }
 
 // The button's gradient, from the instance's accent, with a lighter tint of
-// each stop. Blues if the stops can't be read.
+// each stop. Ink and marigold if the stops can't be read.
 const GRADIENT_STOPS = [
   '--color-primary-solid-from',
   '--color-primary-solid-via',
   '--color-primary-solid-to',
 ]
-const DEFAULT_COLORS = ['#1743ab', '#bfdbfe', '#255cdd', '#93c5fd', '#146bd3', '#7dd3fc']
+const DEFAULT_COLORS = ['#231f19', '#ffd057', '#3a2e1c', '#ffe18c', '#5c3e14', '#ffefc2']
 
 function sparkleColors(element: Element) {
   const style = getComputedStyle(element)

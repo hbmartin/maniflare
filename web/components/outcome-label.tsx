@@ -196,26 +196,26 @@ export function CancelLabel() {
 }
 
 function ProbLabel() {
-  return <span className="text-sky-600">PARTIAL</span>
+  return <span className="text-ink-900">PARTIAL</span>
 }
 
 export function MultiLabel() {
-  return <span className="text-sky-600">MANY</span>
+  return <span className="text-ink-900">MANY</span>
 }
 
 export function ProbPercentLabel(props: { prob: number }) {
   const { prob } = props
-  return <span className="text-sky-600">{formatPercent(prob)}</span>
+  return <span className="text-ink-900">{formatPercent(prob)}</span>
 }
 
 export function NumericValueLabel(props: { value: number }) {
   const { value } = props
-  return <span className="text-sky-600">{formatLargeNumber(value)}</span>
+  return <span className="text-ink-900">{formatLargeNumber(value)}</span>
 }
 
 export function MultiNumericValueLabel(props: { formattedValue: string }) {
   const { formattedValue } = props
-  return <span className="text-sky-600">{formattedValue}</span>
+  return <span className="text-ink-900">{formattedValue}</span>
 }
 
 export function BetOutcomeLabel(props: {

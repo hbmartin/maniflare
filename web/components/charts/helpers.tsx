@@ -201,10 +201,7 @@ const PositionMarker = (props: {
           stroke: color,
         }}
         className={clsx(
-          !color &&
-            (isHovered
-              ? 'dark:stroke-primary-300 stroke-primary-500 z-20'
-              : 'stroke-ink-300 dark:stroke-ink-600')
+          !color && (isHovered ? 'stroke-primary-500 z-20' : 'stroke-ink-300 dark:stroke-ink-600')
         )}
         x1={x}
         x2={x}
@@ -222,7 +219,7 @@ const PositionMarker = (props: {
         className={clsx(
           !color &&
             (isHovered
-              ? 'dark:fill-primary-300 dark:stroke-primary-300 fill-primary-500 stroke-primary-500'
+              ? 'fill-primary-500 stroke-primary-500'
               : 'fill-ink-300 stroke-ink-300 dark:fill-ink-600 dark:stroke-ink-600')
         )}
         strokeWidth={2}
@@ -255,11 +252,7 @@ const AnnotationMarker = (props: {
       <line
         strokeWidth={isHovered ? 3 : 2}
         strokeDasharray={isHovered ? undefined : '5, 5'}
-        className={
-          isHovered
-            ? 'dark:stroke-primary-300 stroke-primary-500 z-20'
-            : 'stroke-ink-300 dark:stroke-ink-600'
-        }
+        className={isHovered ? 'stroke-primary-500 z-20' : 'stroke-ink-300 dark:stroke-ink-600'}
         x1={x}
         x2={x}
         y1={y0 - 20}
@@ -268,11 +261,7 @@ const AnnotationMarker = (props: {
       <path
         transform={transform}
         d={pinPath}
-        className={clsx(
-          isHovered
-            ? 'dark:fill-primary-300 fill-primary-500 z-20'
-            : 'fill-ink-300 dark:fill-ink-600'
-        )}
+        className={clsx(isHovered ? 'fill-primary-500 z-20' : 'fill-ink-300 dark:fill-ink-600')}
         z={isHovered ? 20 : 0}
         strokeWidth={isHovered ? 2 : 1}
       />

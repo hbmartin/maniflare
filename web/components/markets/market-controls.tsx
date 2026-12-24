@@ -372,7 +372,7 @@ function Filters({
           <label className="flex min-h-10 items-center gap-2 font-semibold">
             <input
               type="checkbox"
-              className="text-primary-500 h-5 w-5 rounded-sm"
+              className="text-primary-600 h-5 w-5 rounded-sm"
               checked={draft.hb === '1'}
               onChange={(e) => setDraft({ ...draft, hb: e.target.checked ? '1' : '0' })}
             />
@@ -393,7 +393,7 @@ function Filters({
             Clear filters
           </button>
           <button
-            className="bg-primary-500 hover:bg-primary-solid-hover min-h-11 rounded-xl px-5 font-semibold text-white"
+            className="bg-primary-solid hover:bg-primary-solid-hover min-h-11 rounded-xl px-5 font-semibold text-on-primary"
             type="submit"
           >
             Apply filters

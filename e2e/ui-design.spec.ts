@@ -31,8 +31,8 @@ async function member(page: Page, fixture: keyof typeof visitors) {
   expect(joined.ok(), await joined.text()).toBe(true)
 }
 
-// The stock primary-500, which an instance without a valid accent keeps.
-const STOCK_PRIMARY = 'rgb(37, 92, 221)'
+// The stock primary-solid, which an instance without a valid accent keeps.
+const STOCK_PRIMARY = 'rgb(35, 31, 25)'
 
 test('the primary button wears the stock primary unless an accent is set', async ({ page }) => {
   await member(page, 'design-admin')
@@ -41,7 +41,7 @@ test('the primary button wears the stock primary unless an accent is set', async
   await expect(primary).toBeVisible()
   const [background, accent] = await primary.evaluate((button) => {
     const probe = document.createElement('div')
-    probe.style.backgroundColor = 'rgb(var(--color-primary-500))'
+    probe.style.backgroundColor = 'rgb(var(--color-primary-solid))'
     document.body.append(probe)
     const resolved = getComputedStyle(probe).backgroundColor
     probe.remove()

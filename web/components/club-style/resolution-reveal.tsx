@@ -165,7 +165,7 @@ export function ResolutionReveal(props: {
           className={clsx(
             'font-display min-h-11 rounded-full px-6 text-sm font-extrabold',
             stage === 'revealed'
-              ? 'bg-primary-700 dark:bg-primary-500 border-ink-1000 dark:border-ink-300 sticker-press border-2 text-white'
+              ? 'bg-primary-solid text-on-primary border-ink-1000 dark:border-ink-300 sticker-press border-2'
               : 'text-ink-700'
           )}
           onClick={dismiss}

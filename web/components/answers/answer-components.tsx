@@ -465,7 +465,7 @@ export const AnswerStatus = (props: {
       <Row className={clsx('items-center gap-1.5 font-semibold', className)}>
         <div className={'text-ink-800 text-base'}>Resolved</div>
         {answerResolution === 'MKT' && answer.resolutionProbability != null ? (
-          <span className="text-sky-600">
+          <span className="text-ink-600">
             {formatResolutionPercent(answer.resolutionProbability)}
           </span>
         ) : (

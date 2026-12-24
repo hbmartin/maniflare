@@ -50,7 +50,7 @@ const ShareBetCard = (props: ShareBetCardProps) => {
   const displayOrderAmount = orderAmount ? Math.abs(orderAmount) : undefined
 
   return (
-    <div className="w-full min-w-full max-w-xl overflow-hidden bg-primary-700 rounded-lg">
+    <div className="w-full min-w-full max-w-xl overflow-hidden bg-primary-seal rounded-lg">
       <div className="flex items-center justify-center pb-4 pt-5">
         <div className="flex items-center gap-2">
           <LogoIcon className="-mt-2 h-14 w-14 text-white" />

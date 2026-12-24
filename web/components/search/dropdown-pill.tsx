@@ -17,7 +17,7 @@ export function DropdownPill(props: {
       className={clsx(
         'flex cursor-pointer select-none flex-row items-center whitespace-nowrap rounded-full py-0.5 pl-3 pr-1 text-sm outline-hidden transition-colors',
         color === 'indigo'
-          ? 'hover:bg-primary-solid-hover focus-visible:bg-primary-solid-hover bg-primary-500 text-white'
+          ? 'hover:bg-primary-solid-hover focus-visible:bg-primary-solid-hover bg-primary-solid text-on-primary'
           : color === 'light-gray'
             ? 'bg-ink-100 hover:bg-ink-200 text-ink-600 dark:bg-ink-300 dark:hover:bg-ink-400'
             : 'bg-ink-200 hover:bg-ink-300 text-ink-600 dark:bg-ink-300 dark:hover:bg-ink-400',

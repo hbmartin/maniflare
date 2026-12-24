@@ -15,8 +15,8 @@ type EmailBranding = {
 
 type Body = (data: EmailData, branding: EmailBranding) => SafeHtml
 
-const INK = '#1f2937'
-const MUTED = '#6b7280'
+const INK = '#2c2720'
+const MUTED = '#645c51'
 
 const para = (content: SafeHtml | string) =>
   html`<p style="margin:0 0 16px;line-height:1.5">${content}</p>`
@@ -36,7 +36,7 @@ const button = (href: string, label: string, background: string) =>
 // The text's own line breaks become <br>s.
 const quote = (text: string) =>
   html`<blockquote
-    style="margin:0 0 16px;padding:8px 12px;border-left:3px solid #d1d5db;color:${INK}"
+    style="margin:0 0 16px;padding:8px 12px;border-left:3px solid #d3cabf;color:${INK}"
   >
     ${text.split('\n').map((line, i) => (i ? [html`<br />`, line] : line))}
   </blockquote>`
@@ -152,7 +152,7 @@ export const TEMPLATES = {
         ${numbered(data, (i) => `question${i}Title`, 6).map((i) => {
           const up = data[`question${i}Up`] === '1'
           return html`<tr>
-            <td style="padding:6px 0;border-bottom:1px solid #e5e7eb">
+            <td style="padding:6px 0;border-bottom:1px solid #e9e2da">
               ${link(data[`question${i}Url`], data[`question${i}Title`], accentText)}
               ${
                 data[`question${i}AnswerText`]
@@ -163,7 +163,7 @@ export const TEMPLATES = {
               }
             </td>
             <td
-              style="padding:6px 0 6px 12px;border-bottom:1px solid #e5e7eb;white-space:nowrap;text-align:right"
+              style="padding:6px 0 6px 12px;border-bottom:1px solid #e9e2da;white-space:nowrap;text-align:right"
             >
               ${data[`question${i}InitialProb`]} →
               <b style="color:${up ? '#0d9488' : '#dc2626'}">${data[`question${i}Prob`]}</b>
@@ -191,7 +191,7 @@ export function layout(
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </head>
-      <body style="margin:0;padding:0;background:#f3f4f6">
+      <body style="margin:0;padding:0;background:#f9f3e5">
         <div
           style="max-width:560px;margin:0 auto;padding:24px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;color:${INK}"
         >

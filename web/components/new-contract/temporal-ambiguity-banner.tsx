@@ -10,7 +10,7 @@ export function TemporalAmbiguityBanner(props: {
   const { match, onApplyReplacement, onDismiss } = props
 
   return (
-    <div className="relative rounded-lg border border-blue-300 bg-blue-50 p-3 text-sm dark:border-blue-800 dark:bg-blue-950">
+    <div className="relative rounded-lg border border-primary-200 bg-primary-50 p-3 text-sm">
       <Row className="items-start gap-2">
         <div className="flex-1">
           <div className="mb-1 font-semibold">Check the date</div>
@@ -22,7 +22,7 @@ export function TemporalAmbiguityBanner(props: {
                 <button
                   type="button"
                   onClick={() => onApplyReplacement(match.original, alt.replacement)}
-                  className="text-primary-600 hover:text-primary-700 font-medium underline hover:no-underline"
+                  className="text-primary-700 hover:text-primary-800 font-medium underline hover:no-underline"
                 >
                   {alt.label}
                 </button>

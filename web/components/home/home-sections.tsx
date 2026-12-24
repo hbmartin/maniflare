@@ -78,7 +78,7 @@ function YourLine({ summary }: { summary: HomeSummary | undefined }) {
             <>
               <span>Net worth</span>
               {summary?.rank !== undefined && summary.members !== undefined && (
-                <span className="text-ink-1000 bg-highlight-300 ml-1.5 rounded-full px-1.5 font-bold dark:text-[#15161f]">
+                <span className="text-ink-1000 bg-highlight-300 ml-1.5 rounded-full px-1.5 font-bold dark:text-[#1d1913]">
                   #{summary.rank}
                   <span className="sr-only"> of {summary.members} in the club</span>
                 </span>

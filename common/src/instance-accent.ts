@@ -1,5 +1,5 @@
-// Relative luminance of the stock primary ramp in globals.css. The middle
-// shade is slightly darker so white labels reach 4.5:1 on customized buttons.
+// The relative luminance of each shade made from an instance's accent. The
+// middle shade fills its buttons, dark enough for white labels at 4.5:1.
 const SHADE_LUMINANCE = {
   50: 0.889,
   100: 0.8022,

@@ -861,7 +861,7 @@ export const NoMoreResults = (props: {
       {showReset ? 'No more results under this filter. ' : 'No more results. '}
       {showReset && (
         <button
-          className="text-primary-500 hover:underline focus:underline"
+          className="text-primary-600 hover:underline focus:underline"
           onClick={() => {
             onChange({
               [FILTER_KEY]: 'all',

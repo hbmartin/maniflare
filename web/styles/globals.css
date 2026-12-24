@@ -81,7 +81,7 @@
      Same specificity as the plugin's rules, which come earlier. */
   [type='checkbox'],
   [type='radio'] {
-    color: rgb(var(--color-primary-500));
+    color: rgb(var(--color-primary-control));
   }
   :is(
     [type='text'],
@@ -151,46 +151,54 @@
     --sports-draw-vibrant: #7a8ca0;
 
     --color-ink-0: 255 255 255;
-    --color-ink-50: 247 249 252;
-    --color-ink-100: 236 241 248;
-    --color-ink-200: 220 228 240;
-    --color-ink-300: 193 204 223;
-    --color-ink-400: 138 154 179;
-    --color-ink-500: 94 112 137;
-    --color-ink-600: 75 94 121;
-    --color-ink-700: 51 72 100;
-    --color-ink-800: 34 54 80;
-    --color-ink-900: 20 40 66;
-    --color-ink-950: 15 32 55;
-    --color-ink-1000: 11 25 48;
+    --color-ink-50: 252 248 240;
+    --color-ink-100: 243 236 221;
+    --color-ink-200: 232 223 205;
+    --color-ink-300: 212 202 182;
+    --color-ink-400: 161 152 140;
+    --color-ink-500: 118 109 98;
+    --color-ink-600: 100 92 81;
+    --color-ink-700: 77 70 60;
+    --color-ink-800: 58 52 44;
+    --color-ink-900: 44 39 32;
+    --color-ink-950: 35 31 25;
+    --color-ink-1000: 29 25 19;
 
     /* Cream paper: cards on canvas-0, the page on canvas-50 (club.css). */
     --color-canvas-0: 255 252 245;
     --color-canvas-50: 249 243 229;
     --color-canvas-100: 236 226 204;
 
-    /* Ultramarine, the Club's colour: the shades the accent override makes
-       from #3340E0 (common/instance-accent.ts). */
-    --color-primary-50: 241 241 253;
-    --color-primary-100: 228 230 251;
-    --color-primary-200: 206 209 248;
-    --color-primary-300: 174 179 243;
-    --color-primary-400: 133 141 237;
-    --color-primary-500: 94 104 230;
-    --color-primary-600: 64 76 226;
-    --color-primary-700: 47 59 207;
-    --color-primary-800: 39 49 171;
-    --color-primary-900: 34 42 149;
-    --color-primary-950: 20 25 88;
-    --color-primary-solid-hover: 64 76 226;
-    /* A gradient behind white text, the same in light and dark mode, so these
-       stay out of .dark. An instance accent sets its own (instance-accent.ts). */
-    --color-primary-solid-from: 39 49 171;
-    --color-primary-solid-via: 47 59 207;
-    --color-primary-solid-to: 64 76 226;
+    /* The accent: marigold tints for what's selected, bronze for text. 500
+       is for marks (dots, bars, underlines); 600 and up can be text. An
+       instance accent replaces the ramp (instance-accent.ts). */
+    --color-primary-50: 255 242 207;
+    --color-primary-100: 255 235 180;
+    --color-primary-200: 250 220 146;
+    --color-primary-300: 236 195 100;
+    --color-primary-400: 214 158 40;
+    --color-primary-500: 176 116 8;
+    --color-primary-600: 138 88 6;
+    --color-primary-700: 116 72 6;
+    --color-primary-800: 92 56 8;
+    --color-primary-900: 70 42 8;
+    --color-primary-950: 40 24 6;
+    /* The main button and other filled controls, and what's written on
+       them: white on ink here, ink on cream in dark mode. */
+    --color-primary-solid: 35 31 25;
+    --color-primary-solid-hover: 77 66 50;
+    --color-on-primary: 255 255 255;
+    /* The sign-in button's gradient, behind the same text. */
+    --color-primary-solid-from: 35 31 25;
+    --color-primary-solid-via: 58 46 28;
+    --color-primary-solid-to: 92 62 20;
+    /* Behind a white tick or knob (checkboxes, switches), and the crest
+       behind its marigold initial: the same in light and dark mode. */
+    --color-primary-control: 176 116 8;
+    --color-primary-seal: 44 36 24;
 
     /* The Bet YES and Bet NO fills behind white text: teal-700 and rose-700
-       in both themes, so like the solid primary they stay out of .dark. */
+       in both themes, so they stay out of .dark. */
     --color-yes-solid: 15 118 110;
     --color-yes-solid-hover: 17 94 89;
     --color-no-solid: 190 18 60;
@@ -236,34 +244,40 @@
     color-scheme: dark;
 
     --color-ink-1000: 255 255 255;
-    --color-ink-950: 243 247 255;
-    --color-ink-900: 231 239 251;
-    --color-ink-800: 216 230 248;
-    --color-ink-700: 194 210 233;
-    --color-ink-600: 170 189 216;
-    --color-ink-500: 147 168 198;
-    --color-ink-400: 102 126 159;
-    --color-ink-300: 64 86 115;
-    --color-ink-200: 43 64 91;
-    --color-ink-100: 29 46 69;
-    --color-ink-50: 20 34 54;
-    --color-ink-0: 8 18 36;
+    --color-ink-950: 253 246 237;
+    --color-ink-900: 244 237 228;
+    --color-ink-800: 234 228 219;
+    --color-ink-700: 214 208 199;
+    --color-ink-600: 193 187 178;
+    --color-ink-500: 172 166 157;
+    --color-ink-400: 130 124 116;
+    --color-ink-300: 89 84 76;
+    --color-ink-200: 67 62 55;
+    --color-ink-100: 50 44 38;
+    --color-ink-50: 38 33 26;
+    --color-ink-0: 22 17 11;
 
-    --color-canvas-0: 16 30 50;
-    --color-canvas-50: 11 23 41;
-    --color-canvas-100: 42 59 84;
+    --color-canvas-0: 33 29 24;
+    --color-canvas-50: 26 22 17;
+    --color-canvas-100: 62 58 52;
 
-    --color-primary-950: 241 241 253;
-    --color-primary-900: 228 230 251;
-    --color-primary-800: 206 209 248;
-    --color-primary-700: 174 179 243;
-    --color-primary-600: 133 141 237;
-    --color-primary-500: 94 104 230;
-    --color-primary-400: 64 76 226;
-    --color-primary-300: 47 59 207;
-    --color-primary-200: 39 49 171;
-    --color-primary-100: 34 42 149;
-    --color-primary-50: 20 25 88;
+    --color-primary-950: 255 245 220;
+    --color-primary-900: 255 234 178;
+    --color-primary-800: 255 220 128;
+    --color-primary-700: 255 208 87;
+    --color-primary-600: 245 196 84;
+    --color-primary-500: 222 168 56;
+    --color-primary-400: 180 134 38;
+    --color-primary-300: 138 102 28;
+    --color-primary-200: 104 76 20;
+    --color-primary-100: 76 55 16;
+    --color-primary-50: 58 42 14;
+    --color-primary-solid: 243 236 222;
+    --color-primary-solid-hover: 255 255 255;
+    --color-on-primary: 29 25 19;
+    --color-primary-solid-from: 255 191 45;
+    --color-primary-solid-via: 255 208 87;
+    --color-primary-solid-to: 255 220 128;
 
     --color-no-950: 255 241 242;
     --color-no-900: 255 228 230;

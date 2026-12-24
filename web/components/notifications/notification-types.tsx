@@ -391,7 +391,7 @@ function LimitOrderCancelledNotification(props: {
       ? 'text-teal-700'
       : creatorOutcome === 'NO'
         ? 'text-scarlet-700'
-        : 'text-blue-600'
+        : 'text-ink-900'
   const description = (
     <span>
       Your{' '}
@@ -514,7 +514,7 @@ function LimitOrderExpiredNotification(props: {
       ? 'text-teal-700'
       : creatorOutcome === 'NO'
         ? 'text-scarlet-700'
-        : 'text-blue-600'
+        : 'text-ink-900'
   const description = (
     <span>
       Your{' '}
@@ -608,7 +608,7 @@ function BetFillNotification(props: {
       ? 'text-teal-700'
       : creatorOutcome === 'NO'
         ? 'text-scarlet-700'
-        : 'text-blue-600'
+        : 'text-ink-900'
   const description =
     creatorOutcome && probability ? (
       <span>
@@ -736,7 +736,7 @@ function MarketResolvedNotification(props: {
 
     // Free response market
     return (
-      <span className={'inline-block max-w-[200px] truncate align-bottom text-blue-600'}>
+      <span className={'inline-block max-w-[200px] truncate align-bottom text-ink-900'}>
         {sourceText}
       </span>
     )
