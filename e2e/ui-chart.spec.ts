@@ -217,4 +217,38 @@ test('a multiple choice chart draws one line per answer, in palette order', asyn
   await expect(lines).toHaveCount(1)
   await expect(lines).toHaveAttribute('data-chance', '5%')
   await expect(chart.getByRole('img', { name: 'Yew · 5%' })).toBeVisible()
+
+  // An answer added while the page is open starts where the chart ends: there
+  // is no length of line to draw yet, so a dot marks where it stands.
+  const created = await page.request.post('/api/v0/market', {
+    data: {
+      question: 'Which bulbs will come up this spring?',
+      outcomeType: 'MULTIPLE_CHOICE',
+      answers: ['Crocus', 'Tulip'],
+      shouldAnswersSumToOne: false,
+      addAnswersMode: 'ANYONE',
+      closeTime: Date.now() + 7 * DAY,
+      liquidityTier: 100,
+      description: 'We will look in the garden.',
+    },
+  })
+  expect(created.ok(), await created.text()).toBe(true)
+  const bulbs = await created.json()
+  await page.goto(new URL(bulbs.url, 'http://localhost').pathname)
+  await expect(legend).toHaveText(['Crocus', 'Tulip'])
+  await expect(chart.locator('[data-point]')).toHaveCount(0)
+  const added = await page.request.post(`/api/v0/market/${bulbs.id}/answer`, {
+    data: { text: 'Daffodil' },
+  })
+  expect(added.ok(), await added.text()).toBe(true)
+  await expect(legend).toHaveText(['Crocus', 'Tulip', 'Daffodil'])
+  const dot = chart.locator('[data-point]')
+  await expect(dot).toHaveCount(1)
+  await expect(dot).toBeVisible()
+  // At the plot's right edge, where the other answers' lines end.
+  const plot = (await chart.locator('svg[data-chart-lines]').boundingBox())!
+  const mark = (await dot.boundingBox())!
+  expect(Math.abs(mark.x + mark.width / 2 - (plot.x + plot.width))).toBeLessThanOrEqual(1)
+  expect(mark.y + mark.height / 2).toBeGreaterThan(plot.y)
+  expect(mark.y + mark.height / 2).toBeLessThan(plot.y + plot.height)
 })

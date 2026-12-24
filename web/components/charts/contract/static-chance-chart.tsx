@@ -17,6 +17,7 @@ import {
   getAreaPath,
   getBinaryChanceChart,
   getChoiceChanceChart,
+  getLonePoint,
   getStepPath,
   getTickOffset,
 } from './chance-lines'
@@ -40,9 +41,12 @@ export function StaticChanceLines(props: {
   // Fill under the line: the yes/no chart's look.
   area?: boolean
   gridlines?: boolean
+  // Mark a line that spans no time with a dot. For a chart that no drawn chart
+  // takes over, where a line with no length would otherwise not show.
+  lonePoints?: boolean
   className?: string
 }) {
-  const { chart, area, gridlines, className } = props
+  const { chart, area, gridlines, lonePoints, className } = props
   const { lines, frame } = chart
   const { timeZone, renderedAt } = useContext(DateContext)
   const ticks = getOptimalTickValues(frame.lo, frame.hi)
@@ -96,6 +100,27 @@ export function StaticChanceLines(props: {
             </g>
           ))}
         </svg>
+        {lonePoints &&
+          lines.map((line) => {
+            const point = getLonePoint(line.points, frame)
+            if (!point) return null
+            return (
+              <span
+                key={line.id}
+                aria-hidden
+                data-point={line.id}
+                className={clsx(
+                  'absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full',
+                  line.colorClass
+                )}
+                style={{
+                  left: `${point.left * 100}%`,
+                  top: `${point.top * 100}%`,
+                  backgroundColor: line.color,
+                }}
+              />
+            )
+          })}
         {ticks.map((tick) => (
           <span
             key={tick}

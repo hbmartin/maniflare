@@ -287,6 +287,8 @@ function MarketChartFrame(props: {
             chart={chart}
             area={isBinary}
             gridlines={isBinary}
+            // An answer added since the page was made has no length of line yet.
+            lonePoints={!hasBets}
             className={clsx(isDrawn && 'invisible')}
           />
           {hasBets && drawn(rangeProps)}
