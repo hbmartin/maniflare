@@ -201,4 +201,20 @@ test('a multiple choice chart draws one line per answer, in palette order', asyn
   } finally {
     await plain.context.close()
   }
+
+  // The page comes with lines for six answers. Before the first bet no drawn
+  // chart fetches another's, so one picked from the list gets its opening line.
+  const trees = { Ash: 30, Birch: 20, Cedar: 15, Elm: 12, Fir: 10, Oak: 8, Yew: 5 }
+  const many = await create(page, 'Which tree comes into leaf first?', trees)
+  await page.goto(many.path)
+  const chart = page.getByRole('region', { name: 'Chance over time' })
+  const lines = chart.locator('[data-chart-lines] path[data-line]')
+  const legend = chart.locator('figcaption li span[title]')
+  await expect(chart.getByText('No bets yet', { exact: true })).toBeVisible()
+  await expect(legend).toHaveText(['Ash', 'Birch', 'Cedar', 'Elm', 'Fir', 'Oak'])
+  await page.getByRole('button', { name: 'Chart Yew', exact: true }).click()
+  await expect(legend).toHaveText(['Yew'])
+  await expect(lines).toHaveCount(1)
+  await expect(lines).toHaveAttribute('data-chance', '5%')
+  await expect(chart.getByRole('img', { name: 'Yew · 5%' })).toBeVisible()
 })
