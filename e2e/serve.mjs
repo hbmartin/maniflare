@@ -152,6 +152,11 @@ const vars = {
     'ui-cover-retry@e2e.test',
     // Review fixes for #222 (e2e/ui-market.spec.ts).
     'ui-share-retry@e2e.test',
+    // The market page's design fixes (e2e/ui-chart.spec.ts, ui-create.spec.ts,
+    // ui-market.spec.ts).
+    'ui-chart-empty@e2e.test',
+    'ui-create-format-rules@e2e.test',
+    'ui-market-edges@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
   ANALYTICS_SQL_DISABLED: 'true',

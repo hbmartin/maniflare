@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import { QUESTION_TEMPLATES } from '../question-templates'
-import { canReplaceRules, hasRules } from './rules'
+import { canReplaceRules, hasRules, rulesForNewFormat } from './rules'
 
 const starter = QUESTION_TEMPLATES[0].rules
 
@@ -31,4 +31,19 @@ test('the Member’s own rules stay', () => {
   assert.equal(canReplaceRules('My own rules.'), false)
   assert.equal(canReplaceRules(starter + '\nMore.'), false)
   assert.equal(canReplaceRules(starter + '\nhttps://club.example/media/a.png'), false)
+})
+
+test('a starter doesn’t follow the question to another answer format', () => {
+  for (const { rules } of QUESTION_TEMPLATES) {
+    assert.equal(rulesForNewFormat(rules), '')
+    assert.equal(rulesForNewFormat(rules + '\n'), '')
+  }
+  assert.equal(rulesForNewFormat(undefined), '')
+  assert.equal(rulesForNewFormat('  '), '')
+})
+
+test('rules the Member wrote stay through a change of format', () => {
+  const own = starter + ' I’ll check the calendar.'
+  assert.equal(rulesForNewFormat(own), own)
+  assert.equal(rulesForNewFormat('My own rules.'), 'My own rules.')
 })

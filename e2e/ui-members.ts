@@ -110,6 +110,13 @@ const visitorAddresses = {
   'cover-retry': '10.0.24.1',
   // Review fixes for #222: Share that couldn't load, inside a bet ticket (ui-market.spec.ts).
   'share-retry': '10.0.25.1',
+  // The market page's design fixes: a chart before its first bet (ui-chart.spec.ts),
+  // rules that follow the answer format (ui-create.spec.ts), one gutter (ui-market.spec.ts).
+  'chart-empty': '10.0.26.1',
+  'create-format-rules': '10.0.26.2',
+  'market-edges': '10.0.26.3',
+  // Invited, so not an Admin: the market's menu is ⋯, not Manage.
+  'market-edges-member': '10.0.26.4',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {

@@ -49,7 +49,8 @@ export const getBinaryChanceChart = (
         id: 'YES',
         label: 'Yes',
         color: 'currentColor',
-        colorClass: 'text-primary-700',
+        // Yes is teal, as on its Bet button.
+        colorClass: 'text-teal-700',
         points: [...opening, ...points.map(({ x, y }) => ({ x, y })), { x: end, y: chance }],
       },
     ],

@@ -24,8 +24,14 @@ import {
 // The box a market chart is drawn in. The drawn chart takes the same box, so
 // nothing moves when it takes over from the server-rendered lines.
 export const CHART_BOX_CLASS = 'relative h-[200px] w-full sm:h-[260px]'
+// Before a market's first bet its chart is a level line: half the height.
+export const CHART_BOX_EMPTY_CLASS = 'relative h-[100px] w-full sm:h-[130px]'
 // The plot inside the box: the room left over goes to the axis labels.
 export const CHART_PLOT_CLASS = 'absolute inset-0 pb-4 pr-10'
+
+// A value-axis label, written as the drawn chart writes it (formatPct in
+// ../helpers, which comes with d3): a whole percent, 0% and 100% included.
+const formatTick = (tick: number) => `${(tick * 100).toFixed(0)}%`
 
 // The chart's lines as plain SVG, scaled by CSS: in the server's HTML, with no
 // script, measuring or d3. Fills a CHART_PLOT_CLASS box.
@@ -97,7 +103,7 @@ export function StaticChanceLines(props: {
             style={{ top: getTickOffset(tick, frame) * 100 + '%' }}
             aria-hidden
           >
-            {formatPercent(tick)}
+            {formatTick(tick)}
           </span>
         ))}
         <div

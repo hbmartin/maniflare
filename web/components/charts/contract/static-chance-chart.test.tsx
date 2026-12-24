@@ -99,6 +99,11 @@ test('a yes/no chart runs to now and ends at the exact current chance', () => {
   assert.match(html, /<td>50%<\/td><td>30%<\/td><td>61%<\/td><td>61%<\/td>/)
   assert.match(html, /role="img" aria-label="Yes · 50% to 61%"/)
   assert.doesNotMatch(html, /NaN|Infinity/)
+  // The line is Yes's teal, and the axis reads in whole percents, as the
+  // drawn chart's does.
+  assert.match(html, /<g class="text-teal-700">/)
+  for (const tick of ['0%', '50%', '100%']) assert.ok(html.includes(`>${tick}</span>`), tick)
+  assert.doesNotMatch(html, />(0|100)\.0%</)
 })
 
 test('a market resolved to a chance ends at that chance', () => {

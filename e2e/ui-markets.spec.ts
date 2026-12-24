@@ -221,7 +221,9 @@ test('Markets separates deadlines and personal follows and opens one link per ro
     await expect(page.getByText(rule)).toBeVisible()
     const history = page.getByRole('img', { name: /^Yes · / })
     await expect(history).toBeVisible()
-    await expect(page.getByRole('radio', { name: 'All', exact: true })).toBeChecked()
+    // The chart's range comes with the first bet, placed below.
+    await expect(page.getByText('No bets yet', { exact: true })).toBeVisible()
+    await expect(page.getByRole('radiogroup', { name: 'Chart range' })).toHaveCount(0)
     // Market tools load on demand and should still work on the first visit.
     // Members here are Admins, so the header's menu is Manage.
     await page.getByRole('button', { name: 'Manage', exact: true }).click()
@@ -254,6 +256,7 @@ test('Markets separates deadlines and personal follows and opens one link per ro
     await submit.click()
     await expect(ticket).toBeHidden()
     await expect(history).toBeVisible()
+    await expect(page.getByRole('radio', { name: 'All', exact: true })).toBeChecked()
     await page.setViewportSize({ width: 320, height: 720 })
     await page
       .getByRole('navigation', { name: 'Bottom navigation' })

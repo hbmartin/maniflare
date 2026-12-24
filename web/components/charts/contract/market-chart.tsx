@@ -23,6 +23,7 @@ import { ChanceChart, ChanceLine, getBinaryChanceChart, getChoiceChanceChart } f
 import { ChartRange, ChartRangeControl } from './chart-range'
 import {
   CHART_BOX_CLASS,
+  CHART_BOX_EMPTY_CLASS,
   ChanceHistoryTable,
   ChanceLegend,
   getChanceSummary,
@@ -33,6 +34,9 @@ import {
 // come in the server's HTML, so they show at once and without script. The
 // drawn chart (tooltips, crosshair, zoom) loads after the page and takes over
 // in the same box, so nothing moves.
+//
+// Before the first bet there is a level line and nothing to explore: the
+// chart is half as tall, with no range, no tools and no drawn chart.
 
 const BinaryInteractiveChart = dynamic(
   () => import('./interactive-market-chart').then((m) => m.BinaryInteractiveChart),
@@ -49,6 +53,8 @@ type ChartTools = {
   graphUser?: DisplayUser
   setGraphUser?: (user: DisplayUser | undefined) => void
   userHasBet: boolean
+  // Whether anyone has bet on the market.
+  hasBets: boolean
 }
 
 export function BinaryMarketChart(
@@ -195,11 +201,13 @@ function MarketChartFrame(props: {
   drawn: (range: RangeProps) => ReactNode
 }) {
   const { contract, tools, chart, info, drawn } = props
-  const { userHasBet } = props.props
+  const { userHasBet, hasBets } = props.props
   const { annotations, positions } = tools
   const isBinary = contract.outcomeType === 'BINARY'
   const currentUser = useUser()
   const headingId = useId()
+  const { renderedAt } = useContext(DateContext)
+  const open = !contract.isResolved && (!contract.closeTime || contract.closeTime > renderedAt)
 
   const [range, setRange] = useState<ChartRange>('allTime')
   const [loading, setLoading] = useState(false)
@@ -224,39 +232,50 @@ function MarketChartFrame(props: {
           <h2 id={headingId} className="text-ink-900 text-base font-semibold">
             Chance over time
           </h2>
-          <InfoTip title="Reading the chart">{info}</InfoTip>
+          {hasBets && <InfoTip title="Reading the chart">{info}</InfoTip>}
         </Row>
-        <Row className="min-w-0 flex-wrap items-center justify-end gap-1">
-          {loading && <LoadingIndicator spinnerColor="border-ink-400" size="sm" />}
-          <UserPositionSearchButton
-            userHasBet={userHasBet}
-            currentUser={currentUser}
-            displayUser={positions.displayUser}
-            contract={contract}
-            setDisplayUser={positions.setDisplayUser}
-          />
-          {annotations.enableAdd && (
-            <EditChartAnnotationsButton
-              pointerMode={annotations.pointerMode}
-              setPointerMode={annotations.setPointerMode}
-              modAction={annotations.addIsModAction}
+        {hasBets ? (
+          <Row className="min-w-0 flex-wrap items-center justify-end gap-1">
+            {loading && <LoadingIndicator spinnerColor="border-ink-400" size="sm" />}
+            <UserPositionSearchButton
+              userHasBet={userHasBet}
+              currentUser={currentUser}
+              displayUser={positions.displayUser}
+              contract={contract}
+              setDisplayUser={positions.setDisplayUser}
             />
-          )}
-          <ChartRangeControl range={range} setRange={setRange} />
-        </Row>
+            {annotations.enableAdd && (
+              <EditChartAnnotationsButton
+                pointerMode={annotations.pointerMode}
+                setPointerMode={annotations.setPointerMode}
+                modAction={annotations.addIsModAction}
+              />
+            )}
+            <ChartRangeControl range={range} setRange={setRange} />
+          </Row>
+        ) : (
+          // As tall as the controls, so the heading keeps its place when they come.
+          <p className="text-ink-600 flex min-h-11 items-center text-sm">
+            {open ? 'No bets yet' : 'No bets'}
+          </p>
+        )}
       </Row>
       <figure className="mt-2 min-w-0" aria-busy={loading}>
         <figcaption className="mb-4">
           <ChanceLegend lines={lines} />
         </figcaption>
-        <div className={CHART_BOX_CLASS} role="img" aria-label={getChanceSummary(lines)}>
+        <div
+          className={hasBets ? CHART_BOX_CLASS : CHART_BOX_EMPTY_CLASS}
+          role="img"
+          aria-label={getChanceSummary(lines)}
+        >
           <StaticChanceLines
             chart={chart}
             area={isBinary}
             gridlines={isBinary}
             className={clsx(isDrawn && 'invisible')}
           />
-          {drawn(rangeProps)}
+          {hasBets && drawn(rangeProps)}
         </div>
         <ChanceHistoryTable lines={lines} />
       </figure>

@@ -13,6 +13,7 @@ import { useEvent } from 'client-common/hooks/use-event'
 import { Avatar } from 'web/components/widgets/avatar'
 import { UserHovercard } from '../user/user-hovercard'
 import { DateTime } from 'web/components/widgets/date-time'
+import { Tooltip } from 'web/components/widgets/tooltip'
 import { type ChartAnnotation } from 'common/chart-annotation'
 import { formatPercent } from 'common/util/format'
 import { Col } from '../layout/col'
@@ -159,10 +160,11 @@ export const EditChartAnnotationsButton = (props: {
 }) => {
   const { pointerMode, setPointerMode, modAction } = props
   const annotating = pointerMode === 'annotate'
+  const label = annotating ? 'Stop adding an annotation' : 'Add an annotation'
   return (
     <Button
       color={annotating ? 'indigo' : 'gray-white'}
-      aria-label={annotating ? 'Stop adding an annotation' : 'Add an annotation'}
+      aria-label={label}
       aria-pressed={annotating}
       className="min-h-11 min-w-11"
       onClick={() => {
@@ -174,10 +176,14 @@ export const EditChartAnnotationsButton = (props: {
       }}
       size={'xs'}
     >
-      <PencilSquareIcon
-        aria-hidden
-        className={clsx('h-5 w-5', modAction && !annotating && MOD_ACTION_TEXT_CLASS)}
-      />
+      {/* The icon alone doesn't say what it does: named on hover, as the
+          positions button beside it is. */}
+      <Tooltip text={label}>
+        <PencilSquareIcon
+          aria-hidden
+          className={clsx('h-5 w-5', modAction && !annotating && MOD_ACTION_TEXT_CLASS)}
+        />
+      </Tooltip>
     </Button>
   )
 }

@@ -63,6 +63,9 @@ export function ContractTabs(props: {
 
   return (
     <ControlledTabs
+      // Until the first bet there is only Comments to show: a heading, not a
+      // row of one tab. The comments stay mounted when Holders and Bets come.
+      headingWhenAlone
       labelClassName="text-base! min-h-11"
       className="mb-4"
       activeIndex={activeIndex}
@@ -73,7 +76,9 @@ export function ContractTabs(props: {
       tabs={buildArray(
         {
           title: 'Comments',
-          titleElement: <TabTitle name="Comments" count={totalComments} showZero />,
+          titleElement: (
+            <TabTitle name="Comments" count={totalComments} showZero={tabNames.length > 1} />
+          ),
           content: (
             <CommentsTabContent
               staticContract={staticContract}
@@ -85,7 +90,6 @@ export function ContractTabs(props: {
               blockedUserIds={blockedUserIds}
               replyTo={replyTo}
               clearReply={clearReply}
-              className="-ml-2 -mr-1"
               highlightCommentId={highlightedCommentId}
             />
           ),
@@ -124,8 +128,9 @@ export function ContractTabs(props: {
   )
 }
 
-// A tab's name and its count beside it: "Comments 12". Comments shows 0
-// too, so an empty market says so; the others show a count once they have one.
+// A tab's name and its count beside it: "Comments 12". The Comments tab shows
+// 0 too, so a market with bets and no comments says so; the others, and the
+// Comments heading, show a count once they have one.
 function TabTitle(props: { name: string; count: number; showZero?: boolean }) {
   const { name, count, showZero } = props
   return (

@@ -194,7 +194,8 @@ export function HeaderActions(props: {
       ) : (
         <DropdownMenu
           closeOnClick
-          buttonClass="min-h-11 min-w-11 justify-center rounded-xl hover:bg-canvas-50"
+          // Out by the 12px its glyph sits in, so the glyph ends on the content's edge.
+          buttonClass="-mr-3 min-h-11 min-w-11 justify-center rounded-xl hover:bg-canvas-50"
           items={dropdownItems}
         />
       )}

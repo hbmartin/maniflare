@@ -39,6 +39,11 @@ const ZOOM_DRAG_THRESHOLD = 16
 
 export const Y_AXIS_MARGIN = 44
 
+// An axis's labels: ink, in the page's face and at the size of the
+// server-rendered chart's (StaticChanceLines), whatever colour the chart's
+// line is. d3 would set them 10px in the line's colour.
+const AXIS_CLASS = 'text-ink-600 font-main text-xs tabular-nums'
+
 const XAxis = <X,>(props: { w: number; h: number; axis: Axis<X> }) => {
   const { h, axis } = props
   const axisRef = useRef<SVGGElement>(null)
@@ -47,7 +52,7 @@ const XAxis = <X,>(props: { w: number; h: number; axis: Axis<X> }) => {
       select(axisRef.current).call(axis).select('.domain').remove()
     }
   }, [h, axis])
-  return <g ref={axisRef} transform={`translate(0, ${h})`} />
+  return <g ref={axisRef} transform={`translate(0, ${h})`} className={AXIS_CLASS} />
 }
 
 const YAxis = <Y,>(props: {
@@ -71,6 +76,7 @@ const YAxis = <Y,>(props: {
             tick
               .select('line')
               .attr('x2', w)
+              .attr('class', 'text-ink-1000')
               .attr('stroke-opacity', 0.1)
               .attr('transform', `translate(-${w}, 0)`)
           })
@@ -98,7 +104,7 @@ const YAxis = <Y,>(props: {
     }
   }, [w, axis])
 
-  return <g ref={axisRef} transform={`translate(${w}, 0)`} />
+  return <g ref={axisRef} transform={`translate(${w}, 0)`} className={AXIS_CLASS} />
 }
 
 export const LinePath = <P,>(
