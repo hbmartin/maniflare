@@ -19,7 +19,13 @@ import { DateContext } from 'web/lib/member-timezone'
 import { ChartAnnotations, EditChartAnnotationsButton } from '../chart-annotations'
 import { ChartPositionsCarousel } from '../chart-positions'
 import { UserPositionSearchButton } from '../user-position-search-button'
-import { ChanceChart, ChanceLine, getBinaryChanceChart, getChoiceChanceChart } from './chance-lines'
+import {
+  ChanceChart,
+  ChanceLine,
+  getBinaryChanceChart,
+  getChoiceChanceChart,
+  withOpeningLines,
+} from './chance-lines'
 import { ChartRange, ChartRangeControl } from './chart-range'
 import {
   CHART_BOX_CLASS,
@@ -110,13 +116,21 @@ export function ChoiceMarketChart(
     onPositionAnswerIds?: (answerIds: string[]) => void
   }
 ) {
-  const { contract, points, graphedAnswerIds, onPositionAnswerIds } = props
+  const { contract, points, graphedAnswerIds, onPositionAnswerIds, hasBets } = props
   const selectedAnswerIds = props.selectedAnswerIds ?? NO_ANSWER_IDS
   const { renderedAt } = useContext(DateContext)
   const graphedKey = graphedAnswerIds.join(',')
   const chart = useMemo(
-    () => getChoiceChanceChart(contract, points, graphedAnswerIds, renderedAt),
-    [contract, points, graphedKey, renderedAt]
+    () =>
+      getChoiceChanceChart(
+        contract,
+        // Before the first bet the drawn chart, which fetches the line of an
+        // answer picked from the list, isn't there to.
+        hasBets ? points : withOpeningLines(contract, points, graphedAnswerIds),
+        graphedAnswerIds,
+        renderedAt
+      ),
+    [contract, points, graphedKey, renderedAt, hasBets]
   )
   const ownHoverStore = useMemo(() => createValueStore<string | undefined>(undefined), [])
   const hoverStore = props.hoverStore ?? ownHoverStore

@@ -1,6 +1,10 @@
 import { sortBy } from 'lodash'
 
-import { getAnswerProbability, getDisplayProbability } from 'common/calculate'
+import {
+  getAnswerProbability,
+  getDisplayProbability,
+  getInitialAnswerProbability,
+} from 'common/calculate'
 import { HistoryPoint, MultiPoints } from 'common/chart'
 import { BinaryContract, MultiContract } from 'common/contract'
 import { getFittedProbDomain, getStepValueAt } from 'common/multi-chart'
@@ -102,6 +106,29 @@ export const getChoiceChanceChart = (
   }
   const [lo, hi] = getFittedProbDomain(min, max, GRAPH_Y_DIVISOR)
   return { lines, frame: { start, end, lo, hi } }
+}
+
+// A multiple choice market's lines before its first bet. The page comes with
+// the lines its chart draws first (getPageChartLines), and the drawn chart
+// fetches any other the Member picks. Before a bet there is no drawn chart and
+// nothing to fetch: such an answer's line starts where the answer did, as the
+// server starts the others (getPointsFromBetRows).
+export const withOpeningLines = (
+  contract: MultiContract,
+  history: MultiPoints,
+  answerIds: string[]
+): MultiPoints => {
+  const missing = contract.answers.filter(
+    (a) => answerIds.includes(a.id) && !history[a.id]?.some(isFinitePoint)
+  )
+  if (missing.length === 0) return history
+  const opening: MultiPoints = {}
+  for (const answer of missing) {
+    const y =
+      getInitialAnswerProbability(contract, answer) ?? getAnswerProbability(contract, answer.id)
+    opening[answer.id] = [{ x: Math.max(answer.createdTime, contract.createdTime), y }]
+  }
+  return { ...history, ...opening }
 }
 
 export const chanceLineIntersects = (points: ChanceLine['points'], start: number, end: number) =>

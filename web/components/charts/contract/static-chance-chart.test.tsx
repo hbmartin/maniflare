@@ -14,6 +14,7 @@ import {
   getBinaryChanceChart,
   getChoiceChanceChart,
   getStepPath,
+  withOpeningLines,
 } from './chance-lines'
 import { StaticMarketChart } from './static-chance-chart'
 
@@ -163,6 +164,36 @@ test('a multiple choice chart draws its graphed answers in palette order with th
   const legend = [...html.matchAll(/title="Answer (\w+)"/g)].map((m) => m[1])
   assert.deepEqual(legend, ['a', 'b', 'c'])
   assert.doesNotMatch(html, /NaN|Infinity/)
+})
+
+test('before the first bet, an answer the page has no line for gets its opening one', () => {
+  const answers = [answer('a', 0, 0.4), answer('b', 1, 0.35), answer('c', 2, 0.25)]
+  const contract = {
+    ...choice(answers),
+    addAnswersMode: 'DISABLED',
+    lastBetTime: undefined,
+    initialProbabilities: { a: 0.4, b: 0.35, c: 0.25 },
+  } as unknown as CPMMMultiContract
+  const history = { a: [{ x: opened, y: 0.4 }], b: [] }
+
+  // Only the answers asked for, and only where a line is missing.
+  const filled = withOpeningLines(contract, history, ['a', 'c'])
+  assert.equal(filled.a, history.a)
+  assert.deepEqual(filled.b, [])
+  assert.deepEqual(filled.c, [{ x: opened, y: 0.25 }])
+  assert.equal(withOpeningLines(contract, history, ['a']), history)
+
+  // The answer picked alone is a level line at its chance, not an empty chart.
+  const { lines, frame } = getChoiceChanceChart(contract, filled, ['c'], renderedAt)
+  assert.deepEqual(
+    lines.map((l) => l.id),
+    ['c']
+  )
+  assert.deepEqual(lines[0].points, [
+    { x: opened, y: 0.25 },
+    { x: renderedAt, y: getAnswerProbability(contract, 'c') },
+  ])
+  assert.ok(Number.isFinite(frame.lo) && Number.isFinite(frame.hi))
 })
 
 test('an answer without a line yet is left for the drawn chart to fetch', () => {
