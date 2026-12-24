@@ -90,6 +90,32 @@ describe('createMarketProps rules', () => {
   })
 })
 
+describe('createMarketProps cover image', () => {
+  const base = { question: 'Will it rain?', outcomeType: 'BINARY', liquidityTier: 100 }
+  const path = '/media/user-images/u1/a1b2c3.png'
+  const parses = (coverImageUrl: unknown) =>
+    createMarketProps.safeParse({ ...base, coverImageUrl }).success
+
+  it('takes the path an image upload gave', () => {
+    expect(createMarketProps.parse({ ...base, coverImageUrl: path }).coverImageUrl).toBe(path)
+    expect(createMarketProps.parse(base).coverImageUrl).toBeUndefined()
+  })
+
+  it('refuses a link, another site’s image, and an upload that isn’t an image', () => {
+    for (const url of [
+      'http://localhost:8787' + path,
+      'https://elsewhere.example/banner.jpg',
+      '//elsewhere.example' + path,
+      path + '?size=large',
+      '/media/user-images/u1/rules.pdf',
+      '/media/market-banners/m/a1b2c3.png',
+      '',
+      null,
+    ])
+      expect(parses(url), String(url)).toBe(false)
+  })
+})
+
 // A list's copy of a market's answers writes each answer within one SQL
 // statement, so an answer's own fields are capped at creation, as when an
 // answer is added or edited.

@@ -137,6 +137,19 @@ test('inherited server drafts survive API validation and restore without a pendi
   assert.deepEqual(getCreateMarketCloseParams(restored), {})
 })
 
+test('a draft keeps its own cover through the API, and never the cover of the form it replaces', () => {
+  const cover = { coverEmoji: '🎂', coverImageUrl: '/media/user-images/u1/cake.png' }
+  const saved = API['save-market-draft'].props.parse({ data: { ...draft, ...cover } }).data
+  assert.deepEqual({ coverEmoji: saved.coverEmoji, coverImageUrl: saved.coverImageUrl }, cover)
+  const restored = restoreMarketDraft(state, { ...draft, ...cover })
+  assert.equal(restored.coverEmoji, '🎂')
+  assert.equal(restored.coverImageUrl, cover.coverImageUrl)
+
+  const plain = restoreMarketDraft({ ...state, ...cover }, draft)
+  assert.equal(plain.coverEmoji, undefined)
+  assert.equal(plain.coverImageUrl, undefined)
+})
+
 test('native no-close types never preview an inherited deadline or wait for one', () => {
   for (const outcomeType of ['STONK', 'BOUNTIED_QUESTION'] as const) {
     const linked = { ...state, outcomeType, linkedToContractId: 'game' }

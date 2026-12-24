@@ -4,7 +4,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { join, signIn } from './ui-members'
 
 // Stage 5, Create (Q25, Q24, Q14b): the four templates, the nudge to add
-// rules, the Liquidity line, Add image and the topics empty state.
+// rules, the Liquidity line, Add image, the cover image and the topics empty
+// state.
 
 const templates = [
   {
@@ -186,6 +187,55 @@ test('publishing a market without rules asks first', async ({ page }) => {
     await publishButton(page).click()
     await expect(page).toHaveURL(new RegExp(`/${username}/where-should-we-go-for-the-picnic`))
     await expect(dialog).toHaveCount(0)
+  })
+})
+
+test('a cover image uploaded on Create stays with the form and tops the new market', async ({
+  page,
+}) => {
+  await signIn(page, 'create-cover')
+  const { username } = await join(page, 'create-cover')
+  await page.goto('/create')
+  await questionField(page).fill('Will the owls nest in the barn by June?')
+  await rulesField(page).click()
+  await page.keyboard.type('Resolves YES if an owl nests in the barn by June 1.')
+
+  const cover = page.getByRole('group', { name: 'Cover', exact: true })
+  const photo = cover.locator('img')
+  const upload = async (button: string, file: string) => {
+    const chooser = page.waitForEvent('filechooser')
+    await cover.getByRole('button', { name: button, exact: true }).click()
+    await (await chooser).setFiles(joinPath(__dirname, '../web/public', file))
+  }
+  const uploaded = /^\/media\/user-images\/[\w-]+\/[\w-]+\.png$/
+
+  await upload('Upload cover image', 'logo.png')
+  // The photo takes the emoji's place, as it will on the card.
+  await expect(photo).toHaveAttribute('src', uploaded)
+  const first = await photo.getAttribute('src')
+  await upload('Replace image', 'logo-banner.png')
+  await expect(photo).not.toHaveAttribute('src', first!)
+  await expect(photo).toHaveAttribute('src', uploaded)
+  const src = (await photo.getAttribute('src'))!
+
+  await test.step('it autosaves with the rest of the form, and can be removed', async () => {
+    await page.reload()
+    await expect(photo).toHaveAttribute('src', src)
+    await cover.getByRole('button', { name: 'Remove image', exact: true }).click()
+    await expect(photo).toHaveCount(0)
+    await expect(cover.getByRole('button', { name: 'Upload cover image' })).toBeVisible()
+  })
+
+  await test.step('the new market wears it, as its banner and beside its question', async () => {
+    await upload('Upload cover image', 'logo.png')
+    await expect(photo).toHaveAttribute('src', uploaded)
+    const published = (await photo.getAttribute('src'))!
+    await publishButton(page).click()
+    await expect(page).toHaveURL(new RegExp(`/${username}/will-the-owls-nest-in-the-barn`))
+    await expect(page.locator('[data-market-cover] img')).toHaveAttribute('src', published)
+    const banner = page.locator(`article img[src="${published}"]`).first()
+    await expect(banner).toBeVisible()
+    expect(await banner.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   })
 })
 

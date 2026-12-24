@@ -29,6 +29,7 @@ import { ActionBar } from './action-bar'
 import { AnswerFields, inputStyle } from './answer-fields'
 import { ContextualEditorPanel, FormState } from './contextual-editor-panel'
 import { CostSection } from './cost-section'
+import { CoverImageField, useCoverImageUpload } from './cover-image-field'
 import { LinkedMarketField } from './linked-market-field'
 import { MarketRules, MarketTopics, QuestionField } from './market-preview'
 import { ProminentTypeSelector } from './prominent-type-selector'
@@ -141,6 +142,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
     if (!params?.rand) return
     setFormState(initialState(params))
     setFieldErrors({})
+    coverImage.cancel()
   })
   useEffect(() => {
     if (ready) applyTemplate()
@@ -176,8 +178,11 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
     })
   }
 
+  const coverImage = useCoverImageUpload((url) => updateField('coverImageUrl', url))
+
   const handleReset = () => {
     setFormState(initialState())
+    coverImage.cancel()
     setPickedTemplate(undefined)
     setFieldErrors({})
     setSubmitError(undefined)
@@ -247,6 +252,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
 
   const loadDraftFromDb = (draft: MarketDraft) => {
     setFormState((prev) => restoreMarketDraft(prev, draft.data))
+    coverImage.cancel()
     setPickedTemplate(undefined)
     setFieldErrors({})
     setSubmitError(undefined)
@@ -515,6 +521,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
         liquidityTier: formState.liquidityTier,
         utcOffset: new Date().getTimezoneOffset(),
         coverEmoji: formState.coverEmoji,
+        coverImageUrl: formState.coverImageUrl,
       }
       if (formState.linkedToContractId) {
         payload.linkedToContractId = formState.linkedToContractId
@@ -803,7 +810,10 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
             question={formState.question}
             value={formState.coverEmoji}
             onChange={(emoji) => updateField('coverEmoji', emoji)}
-          />
+            photo={formState.coverImageUrl}
+          >
+            <CoverImageField value={formState.coverImageUrl} upload={coverImage} />
+          </CoverEmojiPicker>
           <hr className="border-ink-200" />
           <div className="grid items-center gap-2 sm:grid-cols-[1fr_auto]">
             <label htmlFor="market-audience" className="text-ink-1000 text-lg font-semibold">
@@ -844,6 +854,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
           submitError={submitError}
           onSaveDraft={saveDraftToDb}
           isSavingDraft={isSavingDraft}
+          isUploading={coverImage.uploading}
         />
       </form>
       {isCloseDateModalOpen && (

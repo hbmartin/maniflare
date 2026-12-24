@@ -32,6 +32,8 @@ export type MarketDraft = {
     linkRelation?: MarketLinkRelation
     visibility: Visibility
     selectedGroups: Group[]
+    coverEmoji?: string
+    coverImageUrl?: string
     savedAt: number
   }
   createdAt: string

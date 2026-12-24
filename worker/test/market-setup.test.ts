@@ -120,6 +120,22 @@ describe('market setup', () => {
       }
     })
 
+    it('takes a cover image uploaded here, and no other', async () => {
+      const coverImageUrl = `/media/user-images/${maker.id}/cover.png`
+      const market = await json(await create(maker, { coverImageUrl, coverEmoji: '🌨️' }))
+      expect(await contractOf(market.id)).toMatchObject({ coverImageUrl, coverEmoji: '🌨️' })
+      const read = await json(await apiCall(maker, 'get-contract', { contractId: market.id }))
+      expect(read.coverImageUrl).toBe(coverImageUrl)
+
+      const before = await balanceOf(maker)
+      for (const url of [
+        'https://images.example.test/banner.jpg',
+        `/media/user-images/${maker.id}/rules.pdf`,
+      ])
+        await json(await create(maker, { coverImageUrl: url }), 400)
+      expect(await balanceOf(maker)).toBe(before)
+    })
+
     it('refuses a Market its creator cannot pay for, writing nothing', async () => {
       const poor = await member('poor', { startingMana: 50 })
       await json(await create(poor, {}), 403)

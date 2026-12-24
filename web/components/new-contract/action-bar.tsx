@@ -11,6 +11,8 @@ export function ActionBar(props: {
   submitError?: string
   onSaveDraft: () => void
   isSavingDraft: boolean
+  /** A cover image is on its way: publishing or saving now would leave it out. */
+  isUploading: boolean
 }) {
   const {
     state,
@@ -21,6 +23,7 @@ export function ActionBar(props: {
     submitError,
     onSaveDraft,
     isSavingDraft,
+    isUploading,
   } = props
   const { question, outcomeType, probability, visibility } = state
   return (
@@ -54,7 +57,7 @@ export function ActionBar(props: {
           className="min-h-12 flex-1 whitespace-nowrap sm:flex-none"
           size="lg"
           onClick={onSaveDraft}
-          disabled={isSubmitting}
+          disabled={isSubmitting || isUploading}
           loading={isSavingDraft}
         >
           Save draft
@@ -65,7 +68,7 @@ export function ActionBar(props: {
           size="lg"
           onClick={onSubmit}
           loading={isSubmitting}
-          disabled={isSavingDraft}
+          disabled={isSavingDraft || isUploading}
         >
           {submitButtonText}
         </Button>

@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useId } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 
 import { COVER_EMOJI_CHOICES } from 'common/util/cover-emoji-choices'
 import { coverEmojiFor } from 'common/util/cover-emoji'
@@ -8,16 +8,22 @@ import { coverEmojiFor } from 'common/util/cover-emoji'
  * The market's cover emoji, shown big on its card. "From the title"
  * (`value` undefined) guesses it from the question, and follows the
  * question as it changes. An emoji picked stays put, even the one the
- * question would pick.
+ * question would pick. A `photo` shows in its place, as on the card, and
+ * `children` go under the choices.
  */
 export function CoverEmojiPicker(props: {
   question: string
   value: string | undefined
   onChange: (emoji: string | undefined) => void
+  photo?: string
+  children?: ReactNode
 }) {
-  const { question, value, onChange } = props
+  const { question, value, onChange, children } = props
   const guess = coverEmojiFor({ question })
   const shown = value ?? guess
+  // The emoji stands in for a photo that doesn't load, as on the card.
+  const [failed, setFailed] = useState<string>()
+  const photo = props.photo !== failed ? props.photo : undefined
   const name = useId()
   const choice = (checked: boolean) =>
     clsx(
@@ -35,9 +41,19 @@ export function CoverEmojiPicker(props: {
       <div className="flex items-start gap-3">
         <span
           aria-hidden
-          className="bg-highlight-100 border-ink-1000 dark:border-ink-300 grid h-14 w-14 shrink-0 place-items-center rounded-xl border-2 text-[30px]"
+          className="bg-highlight-100 border-ink-1000 dark:border-ink-300 grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border-2 text-[30px]"
         >
-          {shown}
+          {photo ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a small, uploaded cover
+            <img
+              alt=""
+              src={photo}
+              onError={() => setFailed(photo)}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            shown
+          )}
         </span>
         {/* Native radios: one Tab stop, and the arrow keys move the pick. */}
         <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Cover emoji">
@@ -72,6 +88,7 @@ export function CoverEmojiPicker(props: {
           ))}
         </div>
       </div>
+      {children}
     </fieldset>
   )
 }
