@@ -90,7 +90,10 @@ export function ManalinkCardFromView(props: {
           onClick={() => setShowDetails(!showDetails)}
         >
           {showDetails && (
-            <ClaimsList className="bg-canvas-0 absolute h-full w-full opacity-90" claims={claims} />
+            <ClaimsList
+              className="bg-canvas-0 text-ink-1000 absolute h-full w-full opacity-90"
+              claims={claims}
+            />
           )}
           <Col className="mx-4 -mb-4 mt-2 text-right text-sm">
             <div>
