@@ -288,7 +288,7 @@ export function ContractPageContent(
     setShowUnresolver(false)
     setShowResolver(true)
   })
-  // Home's Needs you sends a creator here with #resolve to resolve their
+  // Home's greeting sends a creator here with #resolve to resolve their
   // closed market: open the resolver for them.
   useEffect(() => {
     if (isCreator && !isResolved && window.location.hash === '#resolve') openResolver()

@@ -31,7 +31,7 @@ How martins.club writes what Members read. The words themselves are defined in `
 
 ## Voice
 
-The Club talks like a member at the table: short, warm, a little cheeky, never cruel. It names what's happening ("Your move", "Quiet", "Ouch. −Ṁ30. Next one’s yours.") rather than describing the interface. A joke goes where nothing is at stake (an empty list, the end of the list, a checklist hint), never in an error, a money figure or a resolution's rules. The glossary's terms still apply: a voice line says Net worth, not "stack".
+The Club talks like a member at the table: short, warm, a little cheeky, never cruel. It names what's happening ("Your call.", "Quiet", "Ouch. −Ṁ30. Next one’s yours.") rather than describing the interface. A joke goes where nothing is at stake (an empty list, the end of the list, a checklist hint), never in an error, a money figure or a resolution's rules. The glossary's terms still apply: a voice line says Net worth, not "stack".
 
 ## Look
 
@@ -44,7 +44,7 @@ The Club talks like a member at the table: short, warm, a little cheeky, never c
 
 ## Layout
 
-- On a 390×664 phone, a page's main content and its main action show on the first screen: Home's markets, a market's **Chance** and Bet buttons. Summaries, onboarding and activity fold or follow them. Home's Needs you shows two rows, then the rest on request; Get started starts folded to one line below 640px, and opens if a Member opens it; Latest in the Club comes after the fifth market, in the same list.
+- On a 390×664 phone, a page's main content and its main action show on the first screen: Home's markets, a market's **Chance** and Bet buttons. Summaries, onboarding and activity fold or follow them. Home's greeting asks a Member to resolve their closed market, in one line that links to it; Get started starts folded to one line below 640px, and opens if a Member opens it; Latest in the Club comes after the fifth market, in the same list.
 - A section a Member folds or opens stays as they left it in that browser, in a cookie the server reads (see Speed).
 - At most one row is pinned on a phone. On Markets it is the tabs; search and Sort scroll away, and Sort lives in Filters below 640px, where a sort other than the view's own shows with the filters. On a market it is the toolbar, and pinned it keeps only Back, the question, Follow (as its icon) and Manage or ⋯, so the question keeps its room; the heart and share wait at the top.
 - A market page reads top down as a Member decides: the question, who made it and when it closes, a closed note, the **Chance** and Bet buttons (or the answers, or the kind's own panel), how it resolves, their **Position**, then the chart. Kinds that draw their chart above their panel keep it there. The rules show two lines on a phone and four on wider screens, with More.

@@ -6,7 +6,7 @@ import type { HomeChoices } from 'web/lib/home-cookies'
 export const getServerSideProps = homePageProps
 
 export default function Home(props: HomePageProps) {
-  const { auth, initialMarkets, rowDetails, needsYou, summary, latest } = props
+  const { auth, initialMarkets, rowDetails, summary, latest } = props
   const user = useUser()
   if (auth === null || user === null)
     return (
@@ -22,7 +22,6 @@ export default function Home(props: HomePageProps) {
       cardPilot={theirs ? props.cardPilot : undefined}
       initialMarkets={initialMarkets}
       rowDetails={rowDetails}
-      needsYou={needsYou}
       summary={theirs ? summary : undefined}
       latest={theirs ? latest : undefined}
       choices={theirs ? homeChoices(props) : undefined}
@@ -30,8 +29,7 @@ export default function Home(props: HomePageProps) {
   )
 }
 
-const homeChoices = ({ getStartedDismissed, getStartedFolded, needsYouOpen }: HomeChoices) => ({
+const homeChoices = ({ getStartedDismissed, getStartedFolded }: HomeChoices) => ({
   getStartedDismissed,
   getStartedFolded,
-  needsYouOpen,
 })

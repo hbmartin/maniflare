@@ -132,7 +132,6 @@ test('Home seeds the default document without exposing market descriptions', asy
   // revision search reports, where search holds their stored copy.
   const answers = [{ id: 'answer', prob: 0.7 }]
   const row = { id: 'market', revision: 5, answersRevision: 5, answers }
-  const needsYou = { toResolve: [], closingSoon: [] }
   const summary = { netWorth: 1000 }
   const latest = {
     bets: [],
@@ -147,7 +146,6 @@ test('Home seeds the default document without exposing market descriptions', asy
   const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (request) => {
     const url = new URL((request as Request).url)
     if (url.pathname === '/api/v0/me') return Response.json(member)
-    if (url.pathname === '/api/home-needs-you') return Response.json(needsYou)
     if (url.pathname === '/api/home-summary') {
       // The instance's timezone, as the request has no timezone cookie.
       assert.ok(url.searchParams.get('timeZone'))
@@ -189,10 +187,9 @@ test('Home seeds the default document without exposing market descriptions', asy
   assert.equal(props.initialMarkets?.memberId, member.id)
   assert.deepEqual(props.initialMarkets?.contracts, [{ ...row, description: '' }])
   assert.equal(props.initialMarkets?.shouldLoadMore, false)
-  // What the rows show besides, Needs you, Your line and Latest in the club
-  // come in the same batch.
+  // What the rows show besides, Your line and Latest in the club come in the
+  // same batch.
   assert.deepEqual(props.rowDetails, details)
-  assert.deepEqual(props.needsYou, needsYou)
   assert.deepEqual(props.summary, summary)
   assert.deepEqual(props.latest, latestShown)
   assert.equal(props.getStartedDismissed, undefined)
@@ -201,9 +198,9 @@ test('Home seeds the default document without exposing market descriptions', asy
   const client = context(url)
   client.req.headers['x-nextjs-data'] = '1'
   assert.deepEqual(await homePageProps(client), {
-    props: { auth: member, needsYou, summary, latest: latestShown },
+    props: { auth: member, summary, latest: latestShown },
   })
-  assert.equal(fetch.mock.calls.length, 12)
+  assert.equal(fetch.mock.calls.length, 10)
 
   const pilot = context(url)
   pilot.req.headers.cookie += '; maniflare-market-cards=1'
@@ -220,7 +217,7 @@ test('Home seeds the default document without exposing market descriptions', asy
       /market-row-snapshots|search-markets-full/.test((request as Request).url)
     )
   )
-  assert.equal(fetch.mock.calls.length - before, 6)
+  assert.equal(fetch.mock.calls.length - before, 5)
 })
 
 test('Home leaves out Get started for a Member who dismissed it in this browser', async () => {
@@ -236,17 +233,16 @@ test('Home leaves out Get started for a Member who dismissed it in this browser'
   })
 })
 
-test('Home renders Get started and Needs you as the Member left them in this browser', async () => {
+test('Home renders Get started as the Member left it in this browser', async () => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (request) =>
     new URL((request as Request).url).pathname === '/api/v0/me'
       ? Response.json({ id: 'member' })
       : Response.json(DOWN.body, { status: DOWN.status })
   )
   const left = context('/home')
-  left.req.headers.cookie +=
-    '; maniflare-get-started-folded=member; maniflare-needs-you-open=other.member'
+  left.req.headers.cookie += '; maniflare-get-started-folded=other.member'
   assert.deepEqual(await homePageProps(left), {
-    props: { auth: { id: 'member' }, getStartedFolded: true, needsYouOpen: true },
+    props: { auth: { id: 'member' }, getStartedFolded: true },
   })
 
   // Opened by choice, it stays open on a phone too.
@@ -258,7 +254,7 @@ test('Home renders Get started and Needs you as the Member left them in this bro
 
   // Another Member's choices in the same browser aren't theirs.
   const other = context('/home')
-  other.req.headers.cookie += '; maniflare-get-started-folded=other; maniflare-needs-you-open=other'
+  other.req.headers.cookie += '; maniflare-get-started-folded=other'
   assert.deepEqual(await homePageProps(other), { props: { auth: { id: 'member' } } })
 })
 

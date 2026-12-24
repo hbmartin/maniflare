@@ -26,7 +26,7 @@ import {
   SESSION_COOKIE_NAMES,
 } from 'common/auth/session-cookie'
 import { applyMarketRowData, type MarketRowDetails } from 'common/api/market-row'
-import type { HomeSummary, NeedsYou } from 'common/home'
+import type { HomeSummary } from 'common/home'
 import { instanceTimezone } from 'common/instance-timezone'
 import type { User } from 'common/user'
 import { appendQuery, formatApiCall, type ApiCaller } from 'common/util/api'
@@ -158,7 +158,6 @@ export type HomePageProps = {
   cardPilot?: { memberId: string; renderedAt: number; initial?: MarketCardPage }
   initialMarkets?: InitialMarketPage
   rowDetails?: MarketRowDetails[]
-  needsYou?: NeedsYou
   summary?: HomeSummary
   /** Latest in the club, without what the Member blocked. */
   latest?: APIResponse<'get-site-activity'>
@@ -166,7 +165,7 @@ export type HomePageProps = {
 
 /**
  * Home's getServerSideProps: the signed-in User, so the page renders as them,
- * with Needs you and, for a document, the list's first page and what its rows
+ * with Your line and, for a document, the list's first page and what its rows
  * show, in one parallel batch. A session that has ended (or whose User is
  * deactivated) gives null, and the browser clears it and goes to sign-in,
  * replacing the history entry. If the API fails for a moment, the browser
@@ -218,14 +217,13 @@ export const homePageProps = withServerApi<HomePageProps>(async (ctx, api) => {
             () => undefined
           )
         : undefined
-    // Your line, Get started and Latest in the club render with the page,
+    // The greeting, Your line, Get started and Latest in the club render with the page,
     // so nothing moves when they arrive. The day and week are the Member's,
     // as the browser keeps.
     const timeZone = readTimezoneCookie(cookies)?.timeZone ?? instanceTimezone()
-    const [auth, page, needsYou, summary, latest, cards] = await Promise.all([
+    const [auth, page, summary, latest, cards] = await Promise.all([
       api('me', {}),
       firstPage,
-      api('home-needs-you', {}).catch(() => undefined),
       api('home-summary', { timeZone }).catch(() => undefined),
       api('me/private', {})
         .then((blocks) => api('get-site-activity', latestActivityParams(blocks)))
@@ -253,10 +251,9 @@ export const homePageProps = withServerApi<HomePageProps>(async (ctx, api) => {
           },
         }),
         ...(page?.details && { rowDetails: page.details }),
-        ...(needsYou && { needsYou }),
         ...(summary && { summary }),
         ...(latest && { latest: withoutDescriptions(latest) }),
-        // How the Member left Get started and Needs you in this browser.
+        // How the Member left Get started in this browser.
         ...readHomeChoices(cookies, auth.id),
       },
     }

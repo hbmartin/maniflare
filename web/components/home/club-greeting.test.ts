@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import type { CardMarket } from 'common/api/market-card'
-import type { NeedsYou } from 'common/home'
 import { DAY_MS, HOUR_MS } from 'common/util/time'
 
-import { clubLine, salutation } from './club-greeting'
+import { clubLine, resolveLine, salutation } from './club-greeting'
 
 // 2027-01-15, 8 AM in UTC.
 const now = 1_800_000_000_000
@@ -43,25 +42,25 @@ describe('the greeting', () => {
   })
 })
 
-describe('the club’s line', () => {
-  it('asks for the Member’s call first, naming who waits', () => {
-    const needsYou = {
-      toResolve: [{ question: 'Will the Chargers win?', waiting: 3 }],
-    } as unknown as NeedsYou
-    expect(clubLine({ needsYou, markets: [market({ change: 20 })], now, timeZone })).toBe(
+describe('the line about a market to resolve', () => {
+  it('names it and who waits on the Member’s call', () => {
+    const line = (waiting: number) => resolveLine({ question: 'Will the Chargers win?', waiting })
+    expect(line(3)).toBe(
       '“Will the Chargers win?” is closed and 3 members are waiting on your call.'
     )
+    expect(line(1)).toBe('“Will the Chargers win?” is closed and 1 member is waiting on your call.')
+    expect(line(0)).toBe('“Will the Chargers win?” is closed. Your call.')
   })
+})
 
+describe('the club’s line', () => {
   it('names the biggest swing of five points or more, on a market a day old', () => {
     const markets = [
       market({ id: 'a', question: 'Small move?', change: 4 }),
       market({ id: 'b', question: 'Big drop?', change: -12 }),
       market({ id: 'c', question: 'New today?', change: 30, createdTime: now - HOUR_MS }),
     ]
-    expect(clubLine({ needsYou: undefined, markets, now, timeZone })).toBe(
-      '“Big drop?” dropped 12 points today.'
-    )
+    expect(clubLine({ markets, now, timeZone })).toBe('“Big drop?” dropped 12 points today.')
   })
 
   it('then the next market to close this week', () => {
@@ -69,7 +68,7 @@ describe('the club’s line', () => {
       market({ id: 'a', question: 'Later?', closeTime: now + 5 * DAY_MS }),
       market({ id: 'b', question: 'Tomorrow?', closeTime: now + DAY_MS + HOUR_MS }),
     ]
-    expect(clubLine({ needsYou: undefined, markets, now, timeZone })).toBe(
+    expect(clubLine({ markets, now, timeZone })).toBe(
       '“Tomorrow?” closes tomorrow. Get your bets in.'
     )
   })
@@ -79,7 +78,6 @@ describe('the club’s line', () => {
     const late = Date.parse('2027-01-15T23:00:00-05:00')
     const closing = (closeTime: number, zone: string) =>
       clubLine({
-        needsYou: undefined,
         markets: [market({ closeTime })],
         now: late,
         timeZone: zone,
@@ -96,10 +94,9 @@ describe('the club’s line', () => {
   })
 
   it('and otherwise a nudge, cutting long titles at a word', () => {
-    expect(clubLine({ needsYou: undefined, markets: [], now, timeZone })).toMatch(/^Fresh markets/)
+    expect(clubLine({ markets: [], now, timeZone })).toMatch(/^Fresh markets/)
     const long = 'Will Grandma Jo finally beat everyone at Monopoly this Christmas Eve?'
     const line = clubLine({
-      needsYou: undefined,
       markets: [market({ question: long, change: 9 })],
       now,
       timeZone,

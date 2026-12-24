@@ -9,7 +9,7 @@ import { cardMarket } from 'common/api/market-card'
 import type { MarketRowDetails } from 'common/api/market-row'
 import { groupPath } from 'common/group'
 import type { APIResponse } from 'common/api/schema'
-import type { HomeSummary, NeedsYou } from 'common/home'
+import type { HomeSummary } from 'common/home'
 import type { User } from 'common/user'
 import { buildArray } from 'common/util/array'
 import { SEO } from 'web/components/SEO'
@@ -19,6 +19,7 @@ import { ClubTicker } from 'web/components/home/club-ticker'
 import { HomeSections } from 'web/components/home/home-sections'
 import { LatestInClub } from 'web/components/home/latest-in-club'
 import { useClubActivity } from 'web/components/home/use-club-activity'
+import { useHomeSummary } from 'web/components/home/use-home-summary'
 import { Page } from 'web/components/layout/page'
 import { DowntimeBanner } from 'web/components/nav/banner'
 import {
@@ -46,12 +47,11 @@ const TopicsDirectoryEmpty = dynamic(() =>
 )
 
 // What Home renders with: the first page of the list, what its rows show
-// besides, and Needs you.
+// besides, and Your line.
 type HomeData = {
   cardPilot?: HomePageProps['cardPilot']
   initialMarkets?: InitialMarketPage
   rowDetails?: MarketRowDetails[]
-  needsYou?: NeedsYou
   summary?: HomeSummary
   latest?: APIResponse<'get-site-activity'>
   choices?: HomeChoices
@@ -67,7 +67,7 @@ const LATEST_AFTER = 5
 const LIST_CLASS = 'flex flex-col gap-3 px-3 pt-2 sm:px-0 sm:pt-3'
 
 export function MarketsPage(props: HomeData) {
-  const { initialMarkets, rowDetails, needsYou, summary, latest, choices } = props
+  const { initialMarkets, rowDetails, summary, latest, choices } = props
   const user = useUser()
   const mine = initialMarkets?.memberId === user?.id
   const initialPage = mine ? initialMarkets : undefined
@@ -89,7 +89,6 @@ export function MarketsPage(props: HomeData) {
             cardPilot={pilot}
             initialMarkets={initialPage}
             rowDetails={mine ? rowDetails : undefined}
-            needsYou={needsYou}
             summary={summary}
             latest={latest}
             choices={choices}
@@ -101,8 +100,10 @@ export function MarketsPage(props: HomeData) {
 }
 
 function Markets(props: HomeData & { user: User }) {
-  const { user, initialMarkets, rowDetails, needsYou, summary, latest, choices } = props
+  const { user, initialMarkets, rowDetails, latest, choices } = props
   const memberId = user.id
+  // The greeting and Your line share it.
+  const summary = useHomeSummary(user, props.summary)
   const router = useRouter()
   const profile = usePrivateUser()
   const [params, update, routerReady, reset] = useBrowseSearchQueryState(
@@ -345,7 +346,7 @@ function Markets(props: HomeData & { user: User }) {
           <ClubTicker activity={activity} />
           <ClubGreeting
             name={user.username}
-            needsYou={needsYou}
+            toResolve={summary?.toResolve}
             markets={greetingMarkets}
             renderedAt={greetingTime}
             tip={<ChanceTip />}
@@ -355,7 +356,7 @@ function Markets(props: HomeData & { user: User }) {
       {/* Hidden rather than gone while searching or in the Topics view, so
           typing doesn't reload them and Back to markets finds them as left. */}
       <div hidden={!!params.q || directory}>
-        <HomeSections user={user} needsYou={needsYou} summary={summary} choices={choices} />
+        <HomeSections user={user} summary={summary} choices={choices} />
       </div>
       <div ref={listStart} />
       <div ref={controls} className="max-sm:contents sm:sticky sm:top-(--sticky-top) sm:z-10">

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { join, signIn } from './ui-members'
 
@@ -59,7 +59,7 @@ function paintedUnderControls(chance: HTMLElement | SVGElement) {
   return top?.closest('li[data-market-id]') ? 'card' : 'controls'
 }
 
-test('Home shows your line and what needs you above the markets, and the club’s latest after five', async ({
+test('Home shows your line above the markets, and the club’s latest after five', async ({
   page,
   browser,
   baseURL,
@@ -154,14 +154,8 @@ test('Home shows your line and what needs you above the markets, and the club’
       await expect(page.getByRole('region', { name: 'Club initiation' })).toHaveCount(0)
     })
 
-    await test.step('needs you lists your positions closing this week', async () => {
-      const needsYou = page.getByRole('region', { name: 'Your move' })
-      await expect(needsYou.getByRole('link', { name: soon.question })).toHaveAttribute(
-        'href',
-        soon.path
-      )
-      await expect(needsYou).toContainText(/Closes in .* · You hold Ṁ\d+ NO/)
-      await expect(needsYou.getByRole('link', { name: /^Resolve/ })).toHaveCount(0)
+    await test.step('someone else’s closed market asks nothing of a Member', async () => {
+      await expect(page.getByRole('link', { name: /on your call\.$/ })).toHaveCount(0)
     })
 
     await test.step('the club’s latest follows the fifth market and links to the rest', async () => {
@@ -256,6 +250,21 @@ test('Home shows your line and what needs you above the markets, and the club’
       const inline = page.getByRole('combobox', { name: 'Sort by' })
       await expect(inline).toHaveValue('newest')
       await expect(inline.locator('option:checked')).toHaveText('Newest')
+      // As wide as the name it shows, so the arrow sits beside it, though
+      // other sorts have longer names.
+      expect((await inline.boundingBox())!.width).toBeLessThan(110)
+      // The tabs start where the cards do, underline and all.
+      const left = async (locator: Locator) => (await locator.boundingBox())!.x
+      expect(await left(page.getByRole('button', { name: 'Open', exact: true }))).toBeCloseTo(
+        await left(rows.first()),
+        0
+      )
+      // The controls wear the page's paper, not a card's colour.
+      const [controls, paper] = await page.locator('[data-pinned]').evaluate((tabs) => {
+        const background = (element: Element) => getComputedStyle(element).backgroundColor
+        return [background(tabs.parentElement!), background(document.body)]
+      })
+      expect(controls).toBe(paper)
       await page.setViewportSize({ width: 390, height: 844 })
     })
 
@@ -287,13 +296,14 @@ test('Home shows your line and what needs you above the markets, and the club’
       await expect(dialog).toBeHidden()
     })
 
-    await test.step('Resolve opens the resolver on the creator’s closed market', async () => {
-      await creatorPage.setViewportSize({ width: 390, height: 844 })
+    await test.step('the greeting sends the creator of a closed market to resolve it', async () => {
+      await creatorPage.setViewportSize({ width: 390, height: 664 })
       await creatorPage.goto('/')
-      const needsYou = creatorPage.getByRole('region', { name: 'Your move' })
-      await expect(needsYou).toContainText('1 member is waiting')
-      const resolve = needsYou.getByRole('link', { name: 'Resolve ' + waiting.question })
+      const resolve = creatorPage.getByRole('link', {
+        name: `“${waiting.question}” is closed and 1 member is waiting on your call.`,
+      })
       await expect(resolve).toHaveAttribute('href', waiting.path + '#resolve')
+      await expect(resolve).toBeInViewport({ ratio: 1 })
       await resolve.click()
       await expect(creatorPage).toHaveURL(waiting.path + '#resolve')
       await expect(creatorPage.getByText('If you know the answer, resolve')).toBeVisible()
@@ -349,12 +359,6 @@ test('on a phone, Home keeps what a Member chose, where they were, and their foc
     await page.goto('/')
     const rows = page.locator('li[data-market-id]')
 
-    await test.step('“N more” moves focus to the first row it shows', async () => {
-      const needsYou = page.getByRole('region', { name: 'Your move' })
-      await needsYou.getByRole('button', { name: /^\d+ more$/ }).click()
-      await expect(needsYou.getByRole('listitem').nth(2).getByRole('link').first()).toBeFocused()
-    })
-
     await test.step('Club initiation stays as left, to Topics and back', async () => {
       const toggle = page
         .getByRole('region', { name: 'Club initiation' })
@@ -380,6 +384,8 @@ test('on a phone, Home keeps what a Member chose, where they were, and their foc
       const id = await fifth.getAttribute('data-market-id')
       const card = page.locator(`li[data-market-id="${id}"]`)
       const link = card.getByRole('link').first()
+      // A phone has no pointer: one left over the card would lift it 2px.
+      await page.mouse.move(0, 0)
       await link.scrollIntoViewIfNeeded()
       // At once: a wheel would land a frame later, after the reading below.
       await page.evaluate(() => window.scrollBy({ top: 120, behavior: 'instant' }))
