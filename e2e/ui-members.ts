@@ -68,6 +68,7 @@ const visitorAddresses = {
   'create-templates': '10.0.13.1',
   'create-rules': '10.0.13.2',
   'create-topics': '10.0.13.3',
+  'create-cover': '10.0.13.4',
   // Stage 5, motion (ui-motion.spec.ts).
   'motion-author': '10.0.15.1',
   'motion-winner': '10.0.15.2',

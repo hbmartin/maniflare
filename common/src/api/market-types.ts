@@ -12,6 +12,7 @@ import {
 import { MINIMUM_BOUNTY } from 'common/economy'
 import { instanceUrl } from 'common/instance-origin'
 import { MAX_ID_LENGTH } from 'common/group'
+import { uploadedImagePath } from 'common/market-banner'
 import { MARKET_LINK_RELATIONS } from 'common/market-links'
 import { MAX_MULTI_NUMERIC_ANSWERS } from 'common/multi-numeric'
 import { MAX_ANSWER_PROB, MIN_ANSWER_PROB } from 'common/new-contract'
@@ -336,7 +337,15 @@ const removedRichTextField = z
   .undefined({ invalid_type_error: 'Rules are plain text: send them as description.' })
   .optional()
 
-const coverEmojiSchema = z.string().refine(isCoverEmoji, 'Pick one of the cover emoji')
+export const coverEmojiSchema = z.string().refine(isCoverEmoji, 'Pick one of the cover emoji')
+
+// A new market's cover image is one uploaded here, as the path POST
+// /api/upload gave it: a card shows no other image, and a path names no
+// origin, so it outlasts a new domain.
+export const coverImageSchema = z
+  .string()
+  .max(300)
+  .refine((url) => uploadedImagePath(url) === url, 'Upload the cover image first')
 
 export const createMarketProps = z
   .object({
@@ -368,6 +377,7 @@ export const createMarketProps = z
     linkedToContractId: z.string().min(1).max(MAX_ID_LENGTH).optional(),
     linkRelation: z.enum(MARKET_LINK_RELATIONS).optional(),
     coverEmoji: coverEmojiSchema.optional(),
+    coverImageUrl: coverImageSchema.optional(),
   })
   .and(
     z.union([

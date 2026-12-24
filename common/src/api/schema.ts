@@ -77,6 +77,8 @@ import { BET_REACTION_TYPES } from '../reaction'
 import type { Welcome } from '../welcome'
 import {
   FullMarket,
+  coverEmojiSchema,
+  coverImageSchema,
   createMarketProps,
   resolveMarketProps,
   updateMarketProps,
@@ -2109,6 +2111,8 @@ export const API = (_apiTypeCheck = {
           linkRelation: z.enum(MARKET_LINK_RELATIONS).optional(),
           visibility: z.string(),
           selectedGroups: z.array(z.any()),
+          coverEmoji: coverEmojiSchema.optional(),
+          coverImageUrl: coverImageSchema.optional(),
           savedAt: z.number(),
         }),
       })

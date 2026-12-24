@@ -190,5 +190,8 @@ export function restoreMarketDraft(state: FormState, data: MarketDraft['data']):
     linkRelation: data.linkRelation,
     visibility: data.visibility,
     selectedGroups: data.selectedGroups,
+    // Assign even when absent: a draft without a cover must not take the form's.
+    coverEmoji: data.coverEmoji,
+    coverImageUrl: data.coverImageUrl,
   }
 }

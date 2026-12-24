@@ -23,6 +23,8 @@ export type FormState = {
   liquidityTier: number
   // The cover emoji the creator picked; unset, the card guesses one.
   coverEmoji?: string
+  // The cover image the creator uploaded, as the path the upload gave.
+  coverImageUrl?: string
   shouldAnswersSumToOne?: boolean
   addAnswersMode?: 'DISABLED' | 'ONLY_CREATOR' | 'ANYONE'
   // Starting probability of each answer, in percent. Undefined means an even split.

@@ -252,6 +252,7 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
         shouldAnswersSumToOne,
         isAutoBounty,
         token: 'MANA',
+        coverImageUrl: body.coverImageUrl,
         takerAPIOrdersDisabled,
         unit: unit ?? '',
         midpoints: midpoints,
