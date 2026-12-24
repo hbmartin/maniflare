@@ -260,7 +260,8 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
     toast.success('Draft opened')
   }
   const openDraft = useEvent((draft: MarketDraft) => {
-    if (!hasContents) loadDraftFromDb(draft)
+    // An uploaded cover is work to ask about too, though not enough to save as a draft.
+    if (!hasContents && !formState.coverImageUrl) loadDraftFromDb(draft)
     else {
       setPendingDraft(draft)
       setShowDraftsModal(true)
