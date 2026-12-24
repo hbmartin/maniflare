@@ -91,6 +91,29 @@ test('a Member banned from posting has no Create, and a visitor can only sign in
   )
 })
 
+test('the sidebar adds Invite for a Member who may invite, and the bottom bar keeps to five', async () => {
+  router.asPath = '/me/invitations'
+  const sidebar = await mount(<PrimaryNavigation layout="sidebar" className="" />, member, true)
+  assert.deepEqual(destinations(sidebar), [
+    ['Markets', '/', null],
+    ['My bets', '/me/bets', null],
+    ['Create', '/create', null],
+    ['Club', '/club', null],
+    ['Inbox', '/inbox', null],
+    ['Invite', '/me/invitations', 'page'],
+  ])
+  const bar = await mount(<PrimaryNavigation layout="bottom" className="" />, member, true)
+  assert.deepEqual(
+    destinations(bar).map(([name]) => name),
+    ['Markets', 'My bets', 'Create', 'Club', 'Inbox']
+  )
+  const cannot = await mount(<PrimaryNavigation layout="sidebar" className="" />, member, false)
+  assert.deepEqual(
+    destinations(cannot).map(([name]) => name),
+    ['Markets', 'My bets', 'Create', 'Club', 'Inbox']
+  )
+})
+
 async function openMenu(container: HTMLElement) {
   const button = container.querySelector<HTMLButtonElement>('button[data-avatar-menu]')!
   await act(async () => {

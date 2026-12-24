@@ -10,7 +10,8 @@ import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 
-// The navigation's answer, for the avatar menu and the footer under it.
+// The navigation's answer, for the sidebar, the avatar menu and the pages
+// under it: the footer and the Club page's banner.
 const ShowInvitesContext = createContext(false)
 export const ShowInvitesProvider = ShowInvitesContext.Provider
 export const useNavigationShowsInvites = () => useContext(ShowInvitesContext)

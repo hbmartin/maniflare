@@ -3,10 +3,10 @@ import { expect, test } from '@playwright/test'
 import { openAvatarMenu } from './navigation'
 import { join, signIn } from './ui-members'
 
-// Stage 3 of the UI review, the shell: five destinations, the avatar menu,
-// the footer, Manalinks in Admin, and the Inbox.
+// Stage 3 of the UI review, the shell: five destinations (and Invite in the
+// sidebar), the avatar menu, the footer, Manalinks in Admin, and the Inbox.
 
-test('the sidebar has five destinations, and the avatar menu works from the keyboard', async ({
+test('the sidebar has five destinations and Invite, and the avatar menu works from the keyboard', async ({
   page,
   browser,
   baseURL,
@@ -17,16 +17,22 @@ test('the sidebar has five destinations, and the avatar menu works from the keyb
   await page.goto('/')
 
   const sidebar = page.getByRole('navigation', { name: 'Sidebar' })
+  // Every e2e visitor joins as an Admin, so Invite shows.
   await expect(sidebar.getByRole('list').getByRole('link')).toHaveText([
     'Markets',
     'My bets',
     'Create',
     'Club',
     /Inbox/,
+    'Invite',
   ])
   await expect(sidebar.getByRole('link', { name: 'Club', exact: true })).toHaveAttribute(
     'href',
     '/club'
+  )
+  await expect(sidebar.getByRole('link', { name: 'Invite', exact: true })).toHaveAttribute(
+    'href',
+    '/me/invitations'
   )
   await expect(page.getByRole('button', { name: 'More', exact: true })).toHaveCount(0)
 

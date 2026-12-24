@@ -71,6 +71,10 @@ test('the Club lists activity by market, filters it and holds what is new', asyn
       'aria-current',
       'page'
     )
+    // The test Member joins as an Admin, who may invite.
+    await expect(
+      page.getByRole('complementary', { name: 'Invite' }).getByRole('link', { name: 'Invite' })
+    ).toHaveAttribute('href', '/me/invitations')
 
     const market = page.getByRole('listitem').filter({ hasText: question })
     await expect(market.getByText('created this market')).toBeVisible()
