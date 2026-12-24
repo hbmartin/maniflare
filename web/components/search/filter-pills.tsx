@@ -8,10 +8,8 @@ import DropdownMenu from '../widgets/dropdown-menu'
 import { getLabelFromValue } from './search-dropdown-helpers'
 import { DropdownPill } from 'web/components/search/dropdown-pill'
 
-export const minimalistIndigoSelectedClass =
-  'bg-indigo-200 hover:bg-indigo-400 text-ink-600 dark:text-ink-800 dark:bg-indigo-900 dark:hover:bg-indigo-500'
-export const unselectedClass =
-  'bg-ink-100 hover:bg-indigo-300 text-ink-600 dark:bg-ink-300 dark:hover:bg-indigo-800'
+export const minimalistIndigoSelectedClass = 'bg-primary-200 hover:bg-primary-300 text-ink-800'
+export const unselectedClass = 'bg-ink-100 hover:bg-primary-200 text-ink-600 dark:bg-ink-300'
 
 export function FilterPill(props: {
   selected: boolean
@@ -41,7 +39,7 @@ export function FilterPill(props: {
           : color === 'minimalist-indigo' && selected
             ? minimalistIndigoSelectedClass
             : selected
-              ? 'hover:bg-primary-solid-hover focus-visible:bg-primary-solid-hover bg-primary-500 text-white'
+              ? 'hover:bg-primary-solid-hover focus-visible:bg-primary-solid-hover bg-primary-solid text-on-primary'
               : unselectedClass,
         className
       )}
@@ -63,7 +61,7 @@ export function AdditionalFilterPill(props: {
     <Row
       className={clsx(
         'relative select-none items-center gap-1 whitespace-nowrap rounded-full py-0.5 pl-2 pr-1 text-sm outline-hidden transition-colors',
-        'bg-primary-500 text-white',
+        'bg-primary-solid text-on-primary',
         className
       )}
     >
@@ -71,7 +69,7 @@ export function AdditionalFilterPill(props: {
       <button
         type="button"
         aria-label="Remove filter"
-        className="text-ink-200 dark:text-ink-800 cursor-pointer rounded-full transition-colors hover:text-white dark:hover:text-white"
+        className="cursor-pointer rounded-full opacity-80 transition-opacity hover:opacity-100"
         onClick={onXClick}
       >
         <XCircleIcon className="h-4 w-4 " />

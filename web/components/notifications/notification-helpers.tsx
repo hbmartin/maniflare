@@ -57,7 +57,7 @@ export function NotificationUserLink(props: {
     <UserHovercard userId={userId ?? ''}>
       <UserLink
         user={{ id: userId || '', name: name || '', username: username || '' }}
-        className={clsx(className ?? 'hover:text-primary-500 relative shrink-0')}
+        className={clsx(className ?? 'hover:text-primary-600 relative shrink-0')}
         hideBadge={hideBadge}
       />
     </UserHovercard>
@@ -91,7 +91,7 @@ export function PrimaryNotificationLink(props: {
     textString = String(text)
   }
   return (
-    <span className="hover:text-primary-500 font-semibold transition-colors">
+    <span className="hover:text-primary-600 font-semibold transition-colors">
       {truncatedLength ? truncateText(textString, truncatedLength ?? 'xl') : textString}
     </span>
   )
@@ -121,7 +121,7 @@ export function QuestionOrGroupLink(props: {
     return <span className={'font-bold '}>{title}</span>
   return (
     <Link
-      className={'hover:text-primary-500 relative font-semibold'}
+      className={'hover:text-primary-600 relative font-semibold'}
       href={getSourceUrl(notification).split('#')[0]}
       onClick={(e) => {
         e.stopPropagation()

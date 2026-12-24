@@ -1,7 +1,9 @@
+import Link from 'next/link'
 import { type ReactNode, useContext } from 'react'
 
 import type { CardMarket } from 'common/api/market-card'
-import type { NeedsYou } from 'common/home'
+import { contractPath } from 'common/contract'
+import type { MarketToResolve } from 'common/home'
 import { calendarDaysBetween } from 'common/util/dates'
 import { DAY_MS } from 'common/util/time'
 import { useClubClock } from 'web/components/club-style/club-season'
@@ -9,18 +11,19 @@ import { DateContext } from 'web/lib/member-timezone'
 
 /**
  * Home's greeting, in place of a plain title: "Evening, Harold." and one
- * line about the Club right now. Its h1 stays "Markets", the page's name.
- * Everything it says comes with the page, so it renders the same on the
- * server and in the browser.
+ * line about the Club right now, or the Member's own closed market that waits
+ * for them to resolve it. Its h1 stays "Markets", the page's name. Everything
+ * it says comes with the page, so it renders the same on the server and in
+ * the browser.
  */
 export function ClubGreeting(props: {
   name: string
-  needsYou: NeedsYou | undefined
+  toResolve: MarketToResolve | undefined
   markets: CardMarket[]
   renderedAt: number
   tip?: ReactNode
 }) {
-  const { name, needsYou, markets, renderedAt, tip } = props
+  const { name, toResolve, markets, renderedAt, tip } = props
   const { hour } = useClubClock()
   const { timeZone } = useContext(DateContext)
   return (
@@ -39,11 +42,21 @@ export function ClubGreeting(props: {
           {salutation(hour)}, {name}.
         </p>
       </div>
-      {/* On a phone the ticker says what's happening, and Your move what's
-          waiting, so the first market still shows on the first screen. */}
-      <p className="text-ink-700 leading-snug max-sm:hidden">
-        {clubLine({ needsYou, markets, now: renderedAt, timeZone })}
-      </p>
+      {/* On a phone the ticker says what's happening, so the first market
+          shows on the first screen. A market to resolve shows on both. */}
+      {toResolve ? (
+        <Link
+          href={contractPath(toResolve) + '#resolve'}
+          prefetch={false}
+          className="text-primary-700 block py-1 font-semibold leading-snug hover:underline max-sm:min-h-11 max-sm:py-2.5"
+        >
+          {resolveLine(toResolve)}
+        </Link>
+      ) : (
+        <p className="text-ink-700 leading-snug max-sm:hidden">
+          {clubLine({ markets, now: renderedAt, timeZone })}
+        </p>
+      )}
     </header>
   )
 }
@@ -55,22 +68,21 @@ export function salutation(hour: number) {
   return 'Up late'
 }
 
-/** What's happening, in a line: a call to make, a swing, a deadline, or a nudge. */
+/** The Member's own closed market, and who waits for them to resolve it. */
+export function resolveLine({ question, waiting }: Pick<MarketToResolve, 'question' | 'waiting'>) {
+  return waiting > 0
+    ? `“${short(question)}” is closed and ${waiting === 1 ? '1 member is' : `${waiting} members are`} waiting on your call.`
+    : `“${short(question)}” is closed. Your call.`
+}
+
+/** What's happening, in a line: a swing, a deadline, or a nudge. */
 export function clubLine(props: {
-  needsYou: NeedsYou | undefined
   markets: CardMarket[]
   now: number
   /** The Member's, for which day a market closes on. */
   timeZone: string
 }) {
-  const { needsYou, markets, now, timeZone } = props
-  const toResolve = needsYou?.toResolve[0]
-  if (toResolve) {
-    const { waiting } = toResolve
-    return waiting > 0
-      ? `“${short(toResolve.question)}” is closed and ${waiting === 1 ? '1 member is' : `${waiting} members are`} waiting on your call.`
-      : `“${short(toResolve.question)}” is closed. Your call.`
-  }
+  const { markets, now, timeZone } = props
   const open = markets.filter(
     (m) => !m.isResolved && (m.closeTime === undefined || m.closeTime > now)
   )

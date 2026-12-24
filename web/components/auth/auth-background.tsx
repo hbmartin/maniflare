@@ -4,7 +4,7 @@ import { useInstance } from 'web/lib/instance'
 
 import styles from './auth-background.module.css'
 
-const DEFAULT_GLOW_COLOR = '#255cdd'
+const DEFAULT_GLOW_COLOR = '#ffbf2d'
 
 type GhostFibers = typeof import('./ghost-fibers/ghost-fibers').default
 

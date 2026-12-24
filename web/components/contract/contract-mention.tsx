@@ -38,11 +38,11 @@ export function ContractMention(props: {
     >
       <LogoIcon
         aria-hidden
-        className="mr-1 inline h-[1em] w-[1em] stroke-indigo-700 align-text-bottom dark:stroke-white"
+        className="mr-1 inline h-[1em] w-[1em] stroke-ink-1000 align-text-bottom"
       />
       <span
         className={clsx(
-          'break-anywhere group-hover/mention:text-primary-500 group-focus/mention:text-primary-500 text-primary-800  mr-0.5 whitespace-normal font-medium transition-colors',
+          'break-anywhere group-hover/mention:text-primary-600 group-focus/mention:text-primary-600 text-primary-800  mr-0.5 whitespace-normal font-medium transition-colors',
           textClassName
         )}
       >

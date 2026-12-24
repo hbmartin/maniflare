@@ -382,7 +382,7 @@ function ResolutionAnswerItem(props: {
           <>
             {showChoice === 'radio' && (
               <input
-                className="checked:bg-primary-600!"
+                className="checked:bg-primary-control!"
                 type="radio"
                 name="opt"
                 checked={isChosen}
@@ -392,7 +392,7 @@ function ResolutionAnswerItem(props: {
             )}
             {showChoice === 'checkbox' && (
               <input
-                className="checked:bg-primary-600!"
+                className="checked:bg-primary-control!"
                 type="checkbox"
                 name="opt"
                 checked={isChosen}
@@ -1411,7 +1411,7 @@ function IndependentUnresolveAnswerItem(props: {
         end={
           isResolved ? (
             <input
-              className="checked:bg-primary-600!"
+              className="checked:bg-primary-control!"
               type="checkbox"
               name="unresolve-opt"
               checked={isSelected}

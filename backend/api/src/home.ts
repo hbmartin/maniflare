@@ -1,16 +1,4 @@
-import { groupBy } from 'lodash'
-
-import type { Contract, CPMMMultiContract } from 'common/contract'
-import { isMultiCpmm, MULTI_CPMM_MECHANISMS_SQL } from 'common/contract'
-import type { ContractMetric } from 'common/contract-metric'
-import { convertAnswer, convertContract, convertContractMetric } from 'common/db/convert'
-import {
-  HISTORY_DAYS,
-  type HomeSummary,
-  NEEDS_YOU_CLOSING_DAYS,
-  NEEDS_YOU_LIMIT,
-  type NeedsYouMarket,
-} from 'common/home'
+import { HISTORY_DAYS, type HomeSummary } from 'common/home'
 import { instanceTimezone, isValidTimezone } from 'common/instance-timezone'
 import {
   DEFAULT_INVITATION_SETTINGS,
@@ -21,96 +9,35 @@ import { getQuestWeekStart } from 'common/quest'
 import { startOfDayMs } from 'common/streak-snapshot'
 import { type BanType, getBanTypesForAction } from 'common/ban-utils'
 import { addCalendarDays, calendarDay, startOfDay } from 'common/util/dates'
-import { DAY_MS } from 'common/util/time'
 import { getNetWorthStandings } from 'shared/club-standings'
 import { getMembersMoney } from 'shared/member-money'
 import { NOW_MS } from 'shared/db/sql'
 import { WAITING_HOLDER_CONDITION } from 'shared/supabase/contracts'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { contractColumnsToSelect, prefixedContractColumnsToSelect } from 'shared/utils'
 import type { APIHandler } from './helpers/endpoint'
-import { rowPosition } from './market-row-details'
 
-// Home's sections above the Markets list (decision Q22).
+// Home above the Markets list (decision Q22).
 
-/**
- * Needs you: the caller's closed Markets that wait for them to resolve, and
- * their Positions in Markets that close within a week. One read.
- */
-export const getHomeNeedsYou: APIHandler<'home-needs-you'> = async (_, auth) => {
-  const now = Date.now()
-  // The caller's open Positions closing within the week, as one condition
-  // each statement repeats, so the three read the same Markets. In a
-  // multiple choice market, shares count only in answers not yet settled:
-  // a market whose every held answer has resolved has nothing left to close.
-  const closing = `c.resolution_time is null and c.deleted = 0
-    and c.close_time > $2 and c.close_time <= $3
-    and exists (
-      select 1 from user_contract_metrics m
+// The last to close of the caller's own Markets that wait for them to resolve
+// it, with how many Members hold shares in it. What canBeResolved allows: not
+// a poll, bounty or stock.
+const toResolveSql = (now: string) => `select c.slug, c.question,
+    c.data ->> '$.creatorUsername' as creator_username,
+    (
+      select count(distinct m.user_id) from user_contract_metrics m
       left join answers a on a.id = m.answer_id
-      where m.contract_id = c.id and m.user_id = $1 and m.has_shares = 1
-        and case when c.mechanism in ${MULTI_CPMM_MECHANISMS_SQL}
-          then m.answer_id is not null and a.resolution_time is null
-          else m.answer_id is null end
-    )`
-  // What canBeResolved allows: not a poll, bounty or stock.
-  const toResolveIds = `select id from contracts
-      where creator_id = $1 and resolution_time is null and deleted = 0
-        and close_time <= $2 and mechanism != 'none' and outcome_type != 'STONK'
-      order by close_time desc
-      limit ${NEEDS_YOU_LIMIT}`
-  const [resolveRows, closingRows, answerRows, metricRows, waitingRows] =
-    await createSupabaseDirectClient().multi(
-      [
-        `select ${contractColumnsToSelect} from contracts
-      where id in (${toResolveIds})
-      order by close_time desc`,
-        `select ${prefixedContractColumnsToSelect} from contracts c
-      where ${closing}
-      order by c.close_time
-      limit ${NEEDS_YOU_LIMIT}`,
-        `select * from answers where contract_id in (select c.id from contracts c where ${closing})`,
-        `select data, loan, margin_loan from user_contract_metrics
-      where user_id = $1 and contract_id in (select c.id from contracts c where ${closing})`,
-        `select m.contract_id as id, count(distinct m.user_id) as count
-      from user_contract_metrics m
-      join contracts c on c.id = m.contract_id
-      left join answers a on a.id = m.answer_id
-      where (m.contract_id in (${toResolveIds})
-          or m.contract_id in (select c.id from contracts c where ${closing}))
-        and ${WAITING_HOLDER_CONDITION}
-      group by m.contract_id`,
-      ].join(';\n'),
-      [auth.uid, now, now + NEEDS_YOU_CLOSING_DAYS * DAY_MS]
-    )
-  const answers = groupBy(answerRows.map(convertAnswer), (a) => a.contractId)
-  const metrics = groupBy(
-    metricRows.map(convertContractMetric),
-    (m: ContractMetric) => m.contractId
-  )
-  const waiting = new Map(
-    (waitingRows as { id: string; count: number }[]).map((r) => [r.id, Number(r.count)])
-  )
-  const needsYouMarket = (c: Contract): NeedsYouMarket => ({
-    id: c.id,
-    slug: c.slug,
-    creatorUsername: c.creatorUsername,
-    question: c.question,
-    closeTime: c.closeTime ?? 0,
-    waiting: waiting.get(c.id) ?? 0,
-  })
-  const toResolve = (resolveRows.map(convertContract) as Contract[]).map(needsYouMarket)
-  const closingSoon = (closingRows.map(convertContract) as Contract[]).flatMap((contract) => {
-    if (isMultiCpmm(contract)) (contract as CPMMMultiContract).answers = answers[contract.id] ?? []
-    const position = rowPosition(contract, metrics[contract.id] ?? [])
-    return position ? [{ ...needsYouMarket(contract), position }] : []
-  })
-  return { toResolve, closingSoon }
-}
+      where m.contract_id = c.id and ${WAITING_HOLDER_CONDITION}
+    ) as waiting
+  from contracts c
+  where c.creator_id = $1 and c.resolution_time is null and c.deleted = 0
+    and c.close_time <= ${now} and c.mechanism != 'none' and c.outcome_type != 'STONK'
+  order by c.close_time desc
+  limit 1`
 
 /**
  * Your line (Net worth, and Betting profit today and this week, in the
- * caller's timezone, with their streak) and the Get started checklist.
+ * caller's timezone, with their streak), the Get started checklist and the
+ * Market the greeting asks them to resolve.
  */
 export const getHomeSummary: APIHandler<'home-summary'> = async ({ timeZone }, auth) => {
   const zone = isValidTimezone(timeZone) ? timeZone : instanceTimezone()
@@ -151,8 +78,9 @@ export const getHomeSummary: APIHandler<'home-summary'> = async ({ timeZone }, a
         where user_id = $1 and ts <= $4 order by ts desc limit 1`,
         `select ts, balance + investment_value as net_worth from user_portfolio_history
         where user_id = $1 and ts > $4 and ts <= $5 order by ts`,
+        toResolveSql('$6'),
       ].join(';\n'),
-      [auth.uid, dayStart, weekStart, ends[0], ends[ends.length - 1]]
+      [auth.uid, dayStart, weekStart, ends[0], ends[ends.length - 1], now.getTime()]
     ),
   ])
   const [atDay, atWeek, users, ...rest] = results
@@ -166,6 +94,9 @@ export const getHomeSummary: APIHandler<'home-summary'> = async ({ timeZone }, a
     rest[7] as { ts: number; net_worth: number }[],
     netWorth
   )
+  const toResolve = rest[8][0] as
+    | { slug: string; question: string; creator_username: string; waiting: number }
+    | undefined
   // The Member's place by Net worth, as of the last minute (shared/club-standings).
   const place = standings.places[auth.uid]
   // A step the Member is banned from isn't offered.
@@ -190,6 +121,14 @@ export const getHomeSummary: APIHandler<'home-summary'> = async ({ timeZone }, a
     },
     ...(place !== undefined && { rank: place, members: standings.members }),
     history,
+    ...(toResolve && {
+      toResolve: {
+        slug: toResolve.slug,
+        creatorUsername: toResolve.creator_username,
+        question: toResolve.question,
+        waiting: Number(toResolve.waiting),
+      },
+    }),
   } satisfies HomeSummary
 }
 

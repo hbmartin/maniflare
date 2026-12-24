@@ -60,18 +60,24 @@ export const ColorSection = () => {
           <Swatch color="bg-primary-900" />
           <Swatch color="bg-primary-950" />
         </Section>
-        <Section label="Indigo">
-          <Swatch color="bg-indigo-50" />
-          <Swatch color="bg-indigo-100" />
-          <Swatch color="bg-indigo-200" />
-          <Swatch color="bg-indigo-300" />
-          <Swatch color="bg-indigo-400" />
-          <Swatch color="bg-indigo-500" />
-          <Swatch color="bg-indigo-600" />
-          <Swatch color="bg-indigo-700" />
-          <Swatch color="bg-indigo-800" />
-          <Swatch color="bg-indigo-900" />
-          <Swatch color="bg-indigo-950" />
+        <Section label="Primary fills">
+          <Swatch color="bg-primary-solid" label="solid" />
+          <Swatch color="bg-primary-solid-hover" label="solid-hover" />
+          <Swatch color="bg-on-primary" label="on-primary" />
+          <Swatch color="bg-primary-control" label="control" />
+          <Swatch color="bg-primary-seal" label="seal" />
+        </Section>
+        <Section label="Highlight">
+          <Swatch color="bg-highlight-50" />
+          <Swatch color="bg-highlight-100" />
+          <Swatch color="bg-highlight-200" />
+          <Swatch color="bg-highlight-300" />
+          <Swatch color="bg-highlight-400" />
+          <Swatch color="bg-highlight-500" />
+          <Swatch color="bg-highlight-600" />
+          <Swatch color="bg-highlight-700" />
+          <Swatch color="bg-highlight-800" />
+          <Swatch color="bg-highlight-900" />
         </Section>
         <Section label="Teal">
           <Swatch color="bg-teal-50" />

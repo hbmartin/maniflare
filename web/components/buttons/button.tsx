@@ -5,7 +5,7 @@ import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 export type SizeType = '2xs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl'
 /**
  * The four button styles, and none:
- * - indigo: the primary action, filled with the accent
+ * - indigo: the primary action, filled with primary-solid
  * - gray-outline: a secondary action
  * - red: danger, in a danger zone behind a confirmation; also Bet NO
  * - green: Bet YES
@@ -33,14 +33,14 @@ const sizeClasses = {
 const baseButtonClasses =
   'action-button inline-flex max-sm:min-h-11 items-center justify-center rounded-md font-semibold text-center transition-colors disabled:cursor-not-allowed'
 
-const solid = 'text-white disabled:bg-ink-200 disabled:text-ink-500'
+const solid = 'disabled:bg-ink-200 disabled:text-ink-500'
 
 const colorClasses: Record<ButtonStyle, string> = {
-  indigo: clsx(solid, 'bg-primary-500 hover:bg-primary-solid-hover'),
+  indigo: clsx(solid, 'text-on-primary bg-primary-solid hover:bg-primary-solid-hover'),
   'gray-outline':
     'bg-canvas-0 text-ink-800 ring-1 ring-inset ring-ink-300 hover:bg-ink-100 disabled:bg-canvas-0 disabled:text-ink-400 disabled:ring-ink-200',
-  red: clsx(solid, 'bg-scarlet-solid hover:bg-scarlet-solid-hover'),
-  green: clsx(solid, 'bg-teal-solid hover:bg-teal-solid-hover'),
+  red: clsx(solid, 'text-white bg-scarlet-solid hover:bg-scarlet-solid-hover'),
+  green: clsx(solid, 'text-white bg-teal-solid hover:bg-teal-solid-hover'),
   'gray-white':
     'text-ink-700 hover:bg-ink-100 hover:text-ink-900 disabled:bg-transparent disabled:text-ink-300',
   none: '',

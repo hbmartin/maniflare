@@ -373,7 +373,7 @@ function EmptyBets({ view, user }: { view: RowView; user: User }) {
       <Link
         href={create ? '/create' : '/'}
         prefetch={false}
-        className="bg-primary-500 hover:bg-primary-solid-hover mt-5 inline-flex min-h-11 items-center rounded-xl px-5 font-semibold text-white motion-safe:transition-colors"
+        className="bg-primary-solid hover:bg-primary-solid-hover mt-5 inline-flex min-h-11 items-center rounded-xl px-5 font-semibold text-on-primary motion-safe:transition-colors"
       >
         {create ? 'Create a market' : 'Browse open markets'}
       </Link>

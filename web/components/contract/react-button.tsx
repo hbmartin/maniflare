@@ -328,7 +328,7 @@ function UserReactedPopup(props: {
       {displayInfos.length > shown.length && (
         <button
           type="button"
-          className="text-primary-300 hover:text-primary-200 w-full cursor-pointer text-left"
+          className="text-primary-300 dark:text-primary-100 w-full hover:underline cursor-pointer text-left"
           onClick={onRequestModal}
         >
           & {displayInfos.length - shown.length} more

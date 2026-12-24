@@ -8,7 +8,7 @@
   position: absolute;
   inset: 0;
   border-radius: 0.75rem;
-  background-image: linear-gradient(90deg, #8b5cf6, #ec4899, #f59e0b, #06b6d4, #8b5cf6);
+  background-image: linear-gradient(90deg, #ffbf2d, #e11d48, #f5a60a, #0d9488, #ffbf2d);
   background-size: 200% 100%;
   opacity: 0;
   pointer-events: none;
@@ -123,7 +123,7 @@
     rgb(var(--color-primary-solid-via) / 0.33),
     rgb(var(--color-primary-solid-to) / 0.33)
   );
-  color: white;
+  color: rgb(var(--color-on-primary));
 }
 
 .signInSubmitButton {
@@ -148,7 +148,7 @@
   gap: 0.5rem;
   padding: 0 1rem;
   border-radius: inherit;
-  /* The instance's accent; cobalt to sky on an instance without one. */
+  /* The instance's accent; ink, or marigold in dark mode, without one. */
   background-image: linear-gradient(
     90deg,
     rgb(var(--color-primary-solid-from)),

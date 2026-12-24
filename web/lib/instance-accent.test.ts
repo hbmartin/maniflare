@@ -4,11 +4,17 @@ import { readFileSync } from 'node:fs'
 
 import { instanceAccentStyles } from 'web/lib/instance-accent'
 
-const SOLID = ['hover', 'from', 'via', 'to'].map((name) => `--color-primary-solid-${name}`)
+const SOLID = [
+  '--color-primary-solid',
+  ...['hover', 'from', 'via', 'to'].map((name) => `--color-primary-solid-${name}`),
+]
+const ON_SOLID = '--color-on-primary'
+// The same in both themes, behind a white tick or knob, and behind the
+// crest's marigold initial.
+const CONTROL = '--color-primary-control'
+const SEAL = '--color-primary-seal'
 // The accent shades that colour text: links, selected tabs, labels.
 const TEXT_SHADES = [600, 700, 800].map((shade) => `--color-primary-${shade}`)
-// Filled buttons put white text on these, in both themes.
-const FILLS = ['--color-primary-500', ...SOLID]
 
 // The rules of each block, by selector (the comment lines before a selector dropped).
 function blocks(css: string) {
@@ -80,10 +86,21 @@ const OVERRIDES = [
 
 test('the stock palette keeps accent text and filled buttons readable in both themes', () => {
   for (const [name, theme] of Object.entries(themes)) {
-    for (const fill of FILLS) {
+    const text = resolve(theme, ON_SOLID)
+    assert.ok(text, ON_SOLID + ' is declared')
+    for (const fill of SOLID) {
       const rgb = resolve(theme, fill)
       assert.ok(rgb, fill + ' is declared')
-      assert.ok(contrast(rgb, WHITE) >= 4.5, `${name}: ${fill} with white button text`)
+      assert.ok(contrast(rgb, text) >= 4.5, `${name}: ${fill} with its button text`)
+    }
+    // Dots, bars and underlines, and a tick or a knob, need 3:1.
+    const marks = [
+      [CONTROL, WHITE],
+      ['--color-primary-500', resolve(theme, '--color-canvas-0')!],
+      ['--color-primary-500', resolve(theme, '--color-canvas-50')!],
+    ] as const
+    for (const [mark, other] of marks) {
+      assert.ok(contrast(resolve(theme, mark)!, other) >= 3, `${name}: ${mark} as a mark`)
     }
     for (const canvas of ['--color-canvas-0', '--color-canvas-50']) {
       for (const shade of [...TEXT_SHADES, '--color-ink-600', '--color-error']) {
@@ -113,9 +130,9 @@ test(`any valid accent keeps text and filled buttons readable in both themes (${
     ] as const) {
       const value = (variable: string) =>
         declared(theme, variable) ?? declared(light, variable) ?? resolve(stock, variable)
-      for (const fill of FILLS) {
-        const ratio = contrast(value(fill)!, WHITE)
-        assert.ok(ratio >= 4.5, `${accent} ${name}: ${fill} with white is ${ratio.toFixed(2)}:1`)
+      for (const fill of [...SOLID, CONTROL]) {
+        const ratio = contrast(value(fill)!, value(ON_SOLID)!)
+        assert.ok(ratio >= 4.5, `${accent} ${name}: ${fill} with its text is ${ratio.toFixed(2)}:1`)
       }
       for (const canvas of ['--color-canvas-0', '--color-canvas-50']) {
         for (const shade of TEXT_SHADES) {
@@ -129,9 +146,20 @@ test(`any valid accent keeps text and filled buttons readable in both themes (${
       const chip = contrast(value('--color-primary-700')!, value('--color-primary-50')!)
       assert.ok(chip >= 4.5, `${accent} ${name}: primary-700 on primary-50`)
     }
-    // Solid fills are not reversed in dark mode, so white text keeps its contrast there.
-    for (const name of SOLID) assert.equal(declared(dark, name), undefined)
+    // Its fills are the same in dark mode, so white text keeps its contrast
+    // there: the light block declares them all, over the stock dark ones.
+    for (const name of [...SOLID, ON_SOLID, CONTROL, SEAL]) {
+      assert.ok(declared(light, name), name + ' is set by the accent')
+      assert.equal(declared(dark, name), undefined)
+    }
   }
+})
+
+test('the crest’s marigold initial reads on its seal', () => {
+  const club = readFileSync(new URL('../styles/club.css', import.meta.url), 'utf8')
+  const initial = declared(club, '--color-highlight-300')!
+  assert.ok(contrast(declared(stockLight, SEAL)!, initial) >= 4.5)
+  assert.equal(declared(stockDark, SEAL), undefined)
 })
 
 test('Yes and No text have equal weight and reach 4.5:1 on both canvases in both themes', () => {

@@ -90,7 +90,10 @@ export function ManalinkCardFromView(props: {
           onClick={() => setShowDetails(!showDetails)}
         >
           {showDetails && (
-            <ClaimsList className="bg-canvas-0 absolute h-full w-full opacity-90" claims={claims} />
+            <ClaimsList
+              className="bg-canvas-0 text-ink-1000 absolute h-full w-full opacity-90"
+              claims={claims}
+            />
           )}
           <Col className="mx-4 -mb-4 mt-2 text-right text-sm">
             <div>
@@ -170,7 +173,9 @@ function Claim(props: { claim: ManalinkClaim }) {
 
 // A Manalink still to claim is in the instance's colour; a used-up one is grey.
 function getManalinkFill(info: ManalinkInfo, numClaims: number) {
-  return linkClaimed(info, numClaims) ? 'bg-ink-200 text-ink-700' : 'bg-primary-500 text-white'
+  return linkClaimed(info, numClaims)
+    ? 'bg-ink-200 text-ink-700'
+    : 'bg-primary-solid text-on-primary'
 }
 
 function getManalinkAmountColor(info: ManalinkInfo, numClaims: number) {

@@ -457,7 +457,7 @@ function SearchContent(
     <Col className="w-full">
       <Col
         ref={headerRef}
-        className={clsx('bg-canvas-0 sticky top-[var(--sticky-top,0px)] z-20', headerClassName)}
+        className={clsx('sticky top-[var(--sticky-top,0px)] z-20', headerClassName ?? 'club-paper')}
       >
         <Col className={clsx((showTopicRow || !showTopicsFilterPills) && 'mb-2')}>
           {showTopicRow && (
@@ -861,7 +861,7 @@ export const NoMoreResults = (props: {
       {showReset ? 'No more results under this filter. ' : 'No more results. '}
       {showReset && (
         <button
-          className="text-primary-500 hover:underline focus:underline"
+          className="text-primary-600 hover:underline focus:underline"
           onClick={() => {
             onChange({
               [FILTER_KEY]: 'all',

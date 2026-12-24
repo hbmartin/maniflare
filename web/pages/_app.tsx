@@ -88,7 +88,7 @@ function MyApp({
           <meta name="robots" content="noindex, nofollow" />
           <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
           {/* set safari overscroll/address bar to canvas-0. TODO: change based on site theme preference */}
-          <meta name="theme-color" content="#101e32" media="(prefers-color-scheme: dark)" />
+          <meta name="theme-color" content="#211d18" media="(prefers-color-scheme: dark)" />
           <meta name="theme-color" content="#f9f3e5" media="(prefers-color-scheme: light)" />
           <style key="font-main">
             {`html {
@@ -103,7 +103,7 @@ function MyApp({
         <ThemeProvider>
           <a
             href="#main-content"
-            className="focus:bg-primary-500 focus:text-white sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-9999 focus:rounded-sm focus:px-4 focus:py-2"
+            className="focus:bg-primary-solid focus:text-on-primary sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-9999 focus:rounded-sm focus:px-4 focus:py-2"
           >
             Skip to main content
           </a>

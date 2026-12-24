@@ -26,7 +26,7 @@ export function MobileClubHeader() {
           <Link
             href="/me/bets"
             prefetch={false}
-            className="font-display flex h-11 min-w-0 items-center text-sm font-extrabold tabular-nums text-[#15161f]"
+            className="font-display flex h-11 min-w-0 items-center text-sm font-extrabold tabular-nums text-[#1d1913]"
           >
             <span className="bg-highlight-300 border-ink-1000 truncate rounded-full border-2 px-3 py-1 shadow-[2px_2px_0_rgb(var(--color-ink-1000))]">
               <span className="sr-only">Balance </span>

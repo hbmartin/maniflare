@@ -71,7 +71,7 @@ import {
 import type { MarketCardPage } from './market-card'
 import type { MarketRowData, MarketRowDetails } from './market-row'
 import type { MarketPageDetails } from './market-page'
-import type { HomeSummary, NeedsYou } from '../home'
+import type { HomeSummary } from '../home'
 import { type ClubBadges, isBirthday } from '../club-badges'
 import { BET_REACTION_TYPES } from '../reaction'
 import type { Welcome } from '../welcome'
@@ -918,14 +918,8 @@ export const API = (_apiTypeCheck = {
     returns: {} as { rows: MarketRowData[]; heldIds: string[]; details: MarketRowDetails[] },
     props: z.object({ ids: z.array(z.string()).min(1).max(MARKET_LIST_PAGE_SIZE) }).strict(),
   },
-  // Home's sections above the list: Needs you, rendered with the page, and
-  // Your line with the Get started checklist, read in the browser.
-  'home-needs-you': {
-    method: 'GET',
-    visibility: 'undocumented',
-    returns: {} as NeedsYou,
-    props: z.object({}).strict(),
-  },
+  // Home's Your line, the Get started checklist and the Market the greeting
+  // asks the Member to resolve.
   'home-summary': {
     method: 'GET',
     visibility: 'undocumented',

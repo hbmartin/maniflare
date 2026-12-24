@@ -1,10 +1,10 @@
 /* The Club's look: cream paper, ink-outlined stickers, scoreboard chances,
    tickets and rubber stamps. Colours come from the theme's variables, so an
-   instance accent (INSTANCE_ACCENT_COLOR) recolours all of it. Motion lives
-   in web/components/motion/club-motion.css. */
+   instance accent (INSTANCE_ACCENT_COLOR) recolours the primary ones. Motion
+   lives in web/components/motion/club-motion.css. */
 
 :root {
-  /* Marigold, the Club's second colour: fills behind ink (badges, stubs,
+  /* Marigold, the Club's colour: fills behind ink (badges, stubs,
      the crown), never text on paper below 700. */
   --color-highlight-50: 255 248 225;
   --color-highlight-100: 255 239 194;
@@ -82,7 +82,7 @@
   border: 2px solid rgb(var(--sticker-line));
   border-radius: 999px;
   background: rgb(var(--color-highlight-400));
-  color: rgb(17 17 17);
+  color: rgb(29 25 19);
   font-family: var(--font-display), var(--font-main), sans-serif;
   font-size: 0.75rem;
   font-weight: 800;
@@ -105,7 +105,7 @@
   display: grid;
   place-items: center;
   border-radius: 0.75rem;
-  background: rgb(17 20 38);
+  background: rgb(29 25 19);
   color: rgb(var(--color-highlight-300));
   font-family: var(--font-display), var(--font-main), sans-serif;
   font-weight: 800;
@@ -176,7 +176,7 @@
   border-bottom: 2px dashed rgb(var(--sticker-line) / 0.6);
   border-radius: 0.875rem 0.875rem 0 0;
   background: rgb(var(--color-highlight-300));
-  color: rgb(17 17 17);
+  color: rgb(29 25 19);
 }
 .club-ticket-stub::before,
 .club-ticket-stub::after {

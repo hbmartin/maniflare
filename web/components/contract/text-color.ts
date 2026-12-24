@@ -4,14 +4,14 @@ const OUTCOME_TO_COLOR_TEXT = {
   YES: 'text-teal-700',
   NO: 'text-scarlet-700',
   CANCEL: 'text-ink-400',
-  MKT: 'text-blue-600 dark:text-blue-200',
+  MKT: 'text-ink-900',
 }
 
 export function getTextColor(contract: { resolution?: string; closeTime?: number }) {
   const { resolution } = contract
 
   if (resolution) {
-    return OUTCOME_TO_COLOR_TEXT[resolution as resolution] ?? 'text-blue-600 dark:text-blue-200'
+    return OUTCOME_TO_COLOR_TEXT[resolution as resolution] ?? 'text-ink-900'
   }
   if ((contract.closeTime ?? Infinity) < Date.now()) {
     return 'text-ink-600'

@@ -184,7 +184,7 @@ export function MultiNumericResolutionOrExpectation(props: {
             <CancelLabel />
           ) : (
             <>
-              <span className="text-sky-600">{!shouldAnswersSumToOne ? '~' : ''}</span>
+              <span className="text-ink-600">{!shouldAnswersSumToOne ? '~' : ''}</span>
               <MultiNumericValueLabel formattedValue={resolvedAnswer?.text ?? formattedValue} />
             </>
           )}

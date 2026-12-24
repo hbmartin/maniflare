@@ -56,7 +56,10 @@ export type QueuedEmailJob = EmailJob & {
 export type QueuedEmail = QueuedEmailJob | DigestMessage
 
 const DEFAULT_INSTANCE_NAME = 'Maniflare'
-const DEFAULT_EMAIL_ACCENT = '#4338ca'
+// The stock palette's link and button colours, primary-700 and primary-solid
+// (web/styles/globals.css).
+const DEFAULT_EMAIL_LINK = '#744806'
+const DEFAULT_EMAIL_BUTTON = '#231f19'
 
 export const emailLogMode = (env: Env) => env.EMAIL_DELIVERY === 'log' || !env.EMAIL_FROM?.trim()
 
@@ -112,8 +115,8 @@ function emailAccentColors(configuredColor?: string) {
   const color = getInstanceAccentColor(configuredColor)
   if (!color) {
     return {
-      accentText: DEFAULT_EMAIL_ACCENT,
-      accentButton: DEFAULT_EMAIL_ACCENT,
+      accentText: DEFAULT_EMAIL_LINK,
+      accentButton: DEFAULT_EMAIL_BUTTON,
     }
   }
 

@@ -5,6 +5,7 @@ import { test, vi } from 'vitest'
 
 import type { MarketRowDetails } from 'common/api/market-row'
 import type { Contract } from 'common/contract'
+import { avatarPastel } from 'web/components/widgets/avatar'
 import { DateContext } from 'web/lib/member-timezone'
 import { MarketCard, MarketResult, marketCardVariant } from './market-card'
 
@@ -64,8 +65,8 @@ test('an open row gives the deadline, latest bettors, comments and the Position 
         seen: false,
         comments: 1,
         bettors: [
-          { name: 'Bob', side: 'YES' },
-          { name: 'Cy', side: 'NO' },
+          { id: 'bob', name: 'Bob', side: 'YES' },
+          { id: 'cy', name: 'Cy', side: 'NO' },
         ],
         position: { value: 36, profit: 6, outcome: 'YES' },
       })}
@@ -80,6 +81,31 @@ test('an open row gives the deadline, latest bettors, comments and the Position 
   assert.match(html, /ring-teal-600/)
   assert.match(html, /ring-scarlet-600/)
   assert.equal(html.match(/<a /g)?.length, 1)
+})
+
+test('a Member without a photo keeps one colour, as creator, bettor and winner', () => {
+  const pastel = avatarPastel('creator-1').split(' ')[0]
+  // Another name's colour would show if a face weren't given its Member's id.
+  assert.notEqual(avatarPastel('Al').split(' ')[0], pastel)
+  const count = (html: string) => html.split(pastel).length - 1
+  const theirs = { creatorId: 'creator-1', creatorName: 'Al' }
+  const face = { id: 'creator-1', name: 'Al' }
+  const open = render(
+    <MarketCard
+      market={market(theirs)}
+      holding={false}
+      details={details({ bettors: [{ ...face, side: 'YES' }] })}
+    />
+  )
+  assert.equal(count(open), 2)
+  const resolved = render(
+    <MarketCard
+      market={market({ ...theirs, isResolved: true, resolution: 'YES', resolutionTime: 1 })}
+      holding={false}
+      details={details({ winner: { ...face, profit: 80 } })}
+    />
+  )
+  assert.equal(count(resolved), 2)
 })
 
 test('a market the Member has opened, or one closed, has no dot', () => {
@@ -107,7 +133,7 @@ test('a resolved row gives the outcome, the Member’s result and the biggest wi
       holding
       details={details({
         position: { value: 150, profit: 50, outcome: 'YES' },
-        winner: { name: 'Bob', profit: 80 },
+        winner: { id: 'bob', name: 'Bob', profit: 80 },
       })}
     />
   )
@@ -209,7 +235,7 @@ test('the compact result line names the Member’s result and the biggest winner
       market={market({ isResolved: true, resolution: 'CANCEL' })}
       details={details({
         position: { value: 0, profit: 0 },
-        winner: { name: 'Bob', profit: 12 },
+        winner: { id: 'bob', name: 'Bob', profit: 12 },
       })}
     />
   )

@@ -23,7 +23,7 @@ export function PageHeader(props: {
     <header
       className={clsx(
         'flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-3 pt-4 lg:pt-8',
-        sticky && 'bg-canvas-0/95 sticky top-(--sticky-top) z-20 backdrop-blur-sm',
+        sticky && 'club-paper sticky top-(--sticky-top) z-20',
         className
       )}
     >

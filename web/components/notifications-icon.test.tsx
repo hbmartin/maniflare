@@ -98,7 +98,7 @@ test('the icons under one provider fetch once and show the same count', async ()
     </UnseenNotificationsProvider>
   )
   assert.equal(notificationRequests, 1)
-  const bubbles = Array.from(container.querySelectorAll('.bg-primary-500'))
+  const bubbles = Array.from(container.querySelectorAll('.bg-primary-solid'))
   assert.deepEqual(
     bubbles.map((bubble) => bubble.textContent),
     ['2', '2']
@@ -108,13 +108,13 @@ test('the icons under one provider fetch once and show the same count', async ()
 test('an icon outside a provider counts for itself', async () => {
   const container = await mount(<NotificationsIcon />)
   assert.equal(notificationRequests, 1)
-  assert.equal(container.querySelector('.bg-primary-500')?.textContent, '2')
+  assert.equal(container.querySelector('.bg-primary-solid')?.textContent, '2')
 })
 
 // The badges as each commit leaves them: layout effects run after React has
 // changed the DOM, before the browser can paint.
 function badges(container: HTMLElement) {
-  return Array.from(container.querySelectorAll('.bg-primary-500'))
+  return Array.from(container.querySelectorAll('.bg-primary-solid'))
     .map((bubble) => bubble.textContent)
     .join(',')
 }

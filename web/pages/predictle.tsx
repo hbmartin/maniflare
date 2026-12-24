@@ -422,7 +422,7 @@ function PredictleGame(props: {
         <p>Try again to check for a saved game.</p>
         <button
           type="button"
-          className="bg-primary-500 hover:bg-primary-solid-hover min-h-12 rounded-xl px-6 font-semibold text-white"
+          className="bg-primary-solid hover:bg-primary-solid-hover min-h-12 rounded-xl px-6 font-semibold text-on-primary"
           onClick={() => {
             setLoadFailed(false)
             setRetry((attempt) => attempt + 1)
@@ -566,10 +566,10 @@ function PredictleGame(props: {
           onClick={handleSubmit}
           disabled={attemptNumber >= GUESS_LIMIT}
           className={clsx(
-            'min-h-12 w-full rounded-xl py-3 text-lg font-semibold text-white motion-safe:transition-colors',
+            'min-h-12 w-full rounded-xl py-3 text-lg font-semibold motion-safe:transition-colors',
             attemptNumber >= GUESS_LIMIT
-              ? 'bg-ink-300 cursor-not-allowed'
-              : 'bg-primary-500 hover:bg-primary-solid-hover'
+              ? 'bg-ink-200 text-ink-500 cursor-not-allowed'
+              : 'bg-primary-solid text-on-primary hover:bg-primary-solid-hover'
           )}
         >
           Submit guess
@@ -848,7 +848,7 @@ export default function PredictlePage() {
             <p>Check your connection and try again.</p>
             <button
               type="button"
-              className="bg-primary-500 hover:bg-primary-solid-hover min-h-12 rounded-xl px-6 font-semibold text-white"
+              className="bg-primary-solid hover:bg-primary-solid-hover min-h-12 rounded-xl px-6 font-semibold text-on-primary"
               onClick={refresh}
             >
               Retry

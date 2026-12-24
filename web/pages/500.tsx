@@ -24,7 +24,7 @@ export default function Custom500() {
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="bg-primary-500 hover:bg-primary-solid-hover min-h-11 rounded-md px-4 py-2 font-semibold text-white"
+            className="bg-primary-solid hover:bg-primary-solid-hover min-h-11 rounded-md px-4 py-2 font-semibold text-on-primary"
           >
             Try again
           </button>

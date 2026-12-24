@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type { MarketCardPage } from 'common/api/market-card'
 import type { MarketRowDetails } from 'common/api/market-row'
 import type { ClubBadges } from 'common/club-badges'
-import type { HomeSummary, NeedsYou } from 'common/home'
+import type { HomeSummary } from 'common/home'
 import { instanceTimezone } from 'common/instance-timezone'
 import { getQuestWeekStart } from 'common/quest'
 import { startOfDayMs } from 'common/streak-snapshot'
@@ -16,8 +16,8 @@ import { forgetClubStandings } from 'shared/club-standings'
 import { creatorOf, DAY_MS, HOUR_MS, seedBet, seedMarket, seedMetric } from './fixtures'
 import { apiCall, captureLogs, json, member, operatorMember, seed, type Member } from './helpers'
 
-// Home through the Worker: Needs you, Your line with the Get started
-// checklist, and what each row of the list shows. The steps share one
+// Home through the Worker: the Market the greeting asks to resolve, Your line
+// with the Get started checklist, and what each row of the list shows. The steps share one
 // database and run in order.
 
 const now = Date.now()
@@ -87,24 +87,19 @@ describe('home', () => {
     })
   })
 
-  it('lists what needs the Member: markets to resolve and positions closing soon', async () => {
-    const mine = await json<NeedsYou>(await apiCall(alice, 'home-needs-you'))
-    // A closed poll has no one to resolve it.
-    expect(mine.toResolve.map((m) => m.id)).toEqual(['waiting'])
-    expect(mine.toResolve[0]).toMatchObject({
+  const toResolve = async (who: Member) =>
+    (await json<HomeSummary>(await apiCall(who, 'home-summary', { timeZone: 'UTC' }))).toResolve
+
+  it('names the creator’s last closed market to resolve, and nothing to anyone else', async () => {
+    // A closed poll has no one to resolve it, though it closed as late.
+    expect(await toResolve(alice)).toEqual({
       slug: 'waiting',
       creatorUsername: 'homealice',
+      question: 'Will waiting happen?',
       waiting: 0,
     })
-    // Alice holds NO on the market closing soon, but no YES position elsewhere.
-    expect(mine.closingSoon.map((m) => m.id)).toEqual(['soon'])
-
-    const bobs = await json<NeedsYou>(await apiCall(bob, 'home-needs-you'))
-    expect(bobs.toResolve).toEqual([])
-    // Not the market closing in two weeks.
-    expect(bobs.closingSoon.map((m) => m.id)).toEqual(['soon'])
-    // 150 YES shares at a 50% chance are worth 75, for 100 spent.
-    expect(bobs.closingSoon[0].position).toEqual({ value: 75, profit: -25, outcome: 'YES' })
+    // Bob bet on Alice's markets, but none is his to resolve.
+    expect(await toResolve(bob)).toBeUndefined()
   })
 
   it('reads a page of rows with their bettors, comments, views and the caller’s position', async () => {
@@ -120,8 +115,8 @@ describe('home', () => {
 
     // The latest bettor first, ringed in the side they hold.
     expect(byId.soon.bettors).toEqual([
-      { name: 'homebob', side: 'YES' },
-      { name: 'homealice', side: 'NO' },
+      { id: bob.id, name: 'homebob', side: 'YES' },
+      { id: alice.id, name: 'homealice', side: 'NO' },
     ])
     expect(byId.soon.comments).toBe(1)
     expect(byId.soon.seen).toBe(false)
@@ -137,7 +132,7 @@ describe('home', () => {
       invested: 100,
       outcome: 'YES',
     })
-    expect(byId.settled.winner).toEqual({ name: 'homebob', profit: 50 })
+    expect(byId.settled.winner).toEqual({ id: bob.id, name: 'homebob', profit: 50 })
 
     // A creator has seen their own markets.
     const alices = await json<{ details: MarketRowDetails[] }>(
@@ -177,8 +172,7 @@ describe('home', () => {
     // Carol still holds shares in the market Alice must resolve; Dan sold his.
     await seedMetric(carol, 'waiting')
     await seedMetric(dan, 'waiting', { hasShares: false, hasYesShares: false, totalShares: {} })
-    const mine = await json<NeedsYou>(await apiCall(alice, 'home-needs-you'))
-    expect(mine.toResolve.map((m) => [m.id, m.waiting])).toEqual([['waiting', 1]])
+    expect(await toResolve(alice)).toMatchObject({ slug: 'waiting', waiting: 1 })
   })
 
   it('sums up the Member’s day and week, streak and first steps', async () => {

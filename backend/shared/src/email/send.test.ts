@@ -126,9 +126,9 @@ describe('renderEmail', () => {
   it.each([undefined, '  ', 'teal'])('uses default indigo for %j', (color) => {
     const { html } = renderEmail(job(), 'Test Markets', color)
     const styles = linkStyles(html)
-    expect(styles['TEST MARKETS'].color).toBe('#4338ca')
-    expect(styles['View market']['background-color']).toBe('#4338ca')
-    expect(styles['Notification settings'].color).toBe('#4338ca')
+    expect(styles['TEST MARKETS'].color).toBe('#744806')
+    expect(styles['View market']['background-color']).toBe('#231f19')
+    expect(styles['Notification settings'].color).toBe('#744806')
   })
 
   it('keeps brand text and button labels readable with a light accent', () => {
