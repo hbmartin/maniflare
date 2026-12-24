@@ -128,6 +128,48 @@ test('a yes/no chart is in the server HTML, runs to now and ends at the shown ch
   await expect(box.getByText('E2E MARKETS')).toHaveCount(0)
 })
 
+test('before its first bet a chart is a short level line, with no range or tools', async ({
+  page,
+}) => {
+  await signIn(page, 'chart-empty')
+  await join(page, 'chart-empty')
+  const market = await create(page, 'Will the lake be warm enough to swim in by June?')
+  await page.goto(market.path)
+  const chart = page.getByRole('region', { name: 'Chance over time' })
+  const box = chart.getByRole('img', { name: /^Yes · / })
+  const range = chart.getByRole('radiogroup', { name: 'Chart range' })
+
+  await expect(box).toHaveAccessibleName('Yes · 40%')
+  await expect(chart.getByText('No bets yet', { exact: true })).toBeVisible()
+  // The server's line is the whole chart: no drawn chart takes over. A level
+  // line has no height of its own to be seen by, so read where it runs.
+  const lines = box.locator('svg[data-chart-lines]')
+  await expect(lines).toBeVisible()
+  await expect(lines.locator('path[data-line="YES"]')).toHaveAttribute('d', /^M0 600H1000(V600)?$/)
+  await expect(box.locator('svg:not([data-chart-lines])')).toHaveCount(0)
+  await expect(range).toHaveCount(0)
+  await expect(chart.getByRole('button')).toHaveCount(0)
+  expect((await box.boundingBox())!.height).toBeLessThanOrEqual(130)
+
+  // The first bet brings the full chart and its controls, and the tabs below
+  // it. A comment being written as it lands keeps its words and the caret.
+  await page.locator('#discussion').scrollIntoViewIfNeeded()
+  await page.getByRole('button', { name: 'Write the first comment' }).click()
+  const comment = page.getByRole('textbox', { name: 'Comment', exact: true })
+  await comment.pressSequentially('It was warm by May last year')
+  await bet(page, market.id, { outcome: 'YES', amount: 30 })
+  await expect(page.getByRole('tab', { name: /^Bets/ })).toBeVisible()
+  await expect(range).toBeVisible()
+  await expect(comment).toBeFocused()
+  await expect(comment).toHaveText('It was warm by May last year')
+
+  await page.reload()
+  await expect(range).toBeVisible()
+  await expect(chart.getByRole('button', { name: 'Graph member positions' })).toBeVisible()
+  await expect(chart.getByText('No bets yet', { exact: true })).toHaveCount(0)
+  expect((await box.boundingBox())!.height).toBeGreaterThanOrEqual(200)
+})
+
 test('a multiple choice chart draws one line per answer, in palette order', async ({
   page,
   browser,

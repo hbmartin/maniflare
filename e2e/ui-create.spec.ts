@@ -136,6 +136,30 @@ test('each template fills the question, answer format, rules and example', async
   })
 })
 
+test('a template’s starter rules go when the answer format changes, the Member’s stay', async ({
+  page,
+}) => {
+  await signIn(page, 'create-format-rules')
+  await join(page, 'create-format-rules')
+  await page.goto('/create')
+  const rules = rulesField(page)
+  const yesNo = page.getByRole('radio', { name: 'Yes or no', exact: true })
+  const choice = page.getByRole('radio', { name: 'Multiple choice', exact: true })
+
+  // "Resolves to the answer that does it" says nothing of a yes/no market.
+  await page.getByRole('button', { name: templates[2].name, exact: true }).click()
+  await expect(choice).toBeChecked()
+  await expect(rules).toHaveValue(templates[2].rules)
+  await yesNo.click()
+  await expect(yesNo).toBeChecked()
+  await expect(rules).toHaveValue('')
+
+  await rules.fill('Resolves YES if the home team wins.')
+  await choice.click()
+  await expect(choice).toBeChecked()
+  await expect(rules).toHaveValue('Resolves YES if the home team wins.')
+})
+
 test('publishing a market without rules asks first', async ({ page }) => {
   await signIn(page, 'create-rules')
   const { username } = await join(page, 'create-rules')

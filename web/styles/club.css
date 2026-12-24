@@ -105,7 +105,9 @@
   display: grid;
   place-items: center;
   border-radius: 0.75rem;
-  background: rgb(29 25 19);
+  /* Two flaps: the upper half a shade lighter, behind the figures. A seam
+     drawn across would only show as a dash either side of them. */
+  background: linear-gradient(rgb(40 35 27) 50%, rgb(29 25 19) 50%);
   color: rgb(var(--color-highlight-300));
   font-family: var(--font-display), var(--font-main), sans-serif;
   font-weight: 800;
@@ -116,14 +118,6 @@
     var(--sticker-shadow-sm);
   border: 2px solid rgb(var(--sticker-line));
   overflow: hidden;
-}
-.scoreboard::after {
-  position: absolute;
-  inset: 50% 0 auto;
-  height: 2px;
-  content: '';
-  background: rgb(0 0 0 / 0.55);
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.08);
 }
 
 /* A thick answer bar with the answer and its chance written on it. */

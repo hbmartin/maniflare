@@ -69,7 +69,7 @@ export function BinaryInteractiveChart(
   useReportDrawnLines(lines, range, zoomParams.viewXScale, props.onDrawnLines)
 
   return (
-    <SizedContainer className={CHART_PLOT_CLASS + ' text-primary-700'}>
+    <SizedContainer className={CHART_PLOT_CLASS + ' text-teal-700'}>
       {(w, h) => (
         <>
           <BinaryContractChart

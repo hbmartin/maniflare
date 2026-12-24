@@ -14,6 +14,10 @@ const rules =
   'is postponed past the deadline, this resolves NO. Photos posted by members count as evidence ' +
   'when the official announcement is late.'
 
+// Until a market has a bet, Comments is all there is below it: a heading,
+// not a row of one tab.
+const commentsHeading = (page: Page) => page.getByRole('heading', { name: /^Comments/ })
+
 async function post(page: Page, path: string, data: object) {
   const response = await page.request.post(path, { data })
   expect(response.ok(), await response.text()).toBe(true)
@@ -134,8 +138,9 @@ test('the market page: your position, Follow, comments and the rules', async ({
       )
     })
 
-    await test.step('the Comments tab shows its count and prompts for the first', async () => {
-      await expect(page.getByRole('tab', { name: 'Comments 0', exact: true })).toBeVisible()
+    await test.step('with no bets, Comments is a heading that prompts for the first', async () => {
+      await expect(page.getByRole('heading', { name: 'Comments', exact: true })).toBeVisible()
+      await expect(page.getByRole('tab')).toHaveCount(0)
       await expect(page.getByText('No comments yet')).toBeVisible()
       await page.getByRole('button', { name: 'Write the first comment' }).click()
       await expect(page.getByRole('textbox', { name: 'Comment', exact: true })).toBeFocused()
@@ -144,7 +149,7 @@ test('the market page: your position, Follow, comments and the rules', async ({
         content: 'The beds are planted already',
       })
       await page.reload()
-      await expect(page.getByRole('tab', { name: 'Comments 1', exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Comments 1', exact: true })).toBeVisible()
     })
 
     await test.step('Follow saves the market and toggles back', async () => {
@@ -188,11 +193,73 @@ test('the market page: your position, Follow, comments and the rules', async ({
     })
 
     await test.step('without API bets, the Bets tab has no API filter', async () => {
+      // The bet brought the tabs, Comments among them with its count.
+      await expect(page.getByRole('tab', { name: 'Comments 1', exact: true })).toBeVisible()
       await page.getByRole('tab', { name: /^Bets/ }).click()
       await expect(page.getByRole('switch', { name: 'Hide API bets' })).toHaveCount(0)
     })
   } finally {
     await author.close()
+  }
+})
+
+test('on a wide screen the market page keeps one left and one right edge, clear of the sidebar', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, 'market-edges')
+  await join(page, 'market-edges')
+  const market = await create(page, 'Will the footpath be resurfaced by autumn?')
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(market.path)
+
+  const box = async (locator: Locator) => {
+    await locator.scrollIntoViewIfNeeded()
+    const { x, width } = (await locator.boundingBox())!
+    return { left: Math.round(x), right: Math.round(x + width) }
+  }
+  const rulesBox = await box(page.locator('section').filter({ hasText: 'How this resolves' }))
+  const blocks = [
+    page.getByRole('region', { name: 'Chance over time' }),
+    // The Comments heading's row, ruled off from the comments.
+    commentsHeading(page).locator('xpath=..'),
+    // The dashed box that asks for the first comment.
+    page.getByText('No comments yet').locator('xpath=..'),
+  ]
+  for (const block of blocks) expect(await box(block)).toEqual(rulesBox)
+
+  // The toolbar's ends sit on the same edges: the back arrow, and Manage.
+  const arrow = await box(page.getByRole('link', { name: 'Back to Markets' }).locator('svg'))
+  expect(Math.abs(arrow.left - rulesBox.left)).toBeLessThanOrEqual(1)
+  const manage = await box(page.getByRole('button', { name: 'Manage' }))
+  expect(Math.abs(manage.right - rulesBox.right)).toBeLessThanOrEqual(1)
+
+  const sidebar = await box(page.getByRole('navigation', { name: 'Sidebar' }))
+  expect(rulesBox.left - sidebar.right).toBeGreaterThanOrEqual(16)
+
+  // For another Member the toolbar ends in a menu of dots. The dots end on the
+  // edge, their button reaches past it, and the page still doesn't scroll sideways.
+  await post(page, '/api/admin-create-invitation', {
+    email: 'ui-market-edges-member@e2e.test',
+    send: false,
+  })
+  const member = await browser.newPage({ baseURL })
+  try {
+    await signIn(member, 'market-edges-member')
+    await join(member, 'market-edges-member')
+    for (const width of [1280, 390]) {
+      await member.setViewportSize({ width, height: 900 })
+      await member.goto(market.path)
+      const rules = await box(member.locator('section').filter({ hasText: 'How this resolves' }))
+      const dots = await box(
+        member.getByRole('button', { name: 'Open options', exact: true }).first().locator('svg')
+      )
+      expect(Math.abs(dots.right - rules.right), `dots at ${width}px`).toBeLessThanOrEqual(1)
+      expect(await member.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    }
+  } finally {
+    await member.close()
   }
 })
 
@@ -278,7 +345,7 @@ test('on a phone, a bar keeps the bet in reach, and two answers are rows', async
       await page.goto(market.path)
       await expect(page.getByRole('button', { name: 'Bet YES', exact: true })).toBeInViewport()
       await expect(bar).toHaveCount(0)
-      await page.getByRole('tab', { name: /^Comments/ }).scrollIntoViewIfNeeded()
+      await commentsHeading(page).scrollIntoViewIfNeeded()
       await page.mouse.wheel(0, 600)
       await expect(bar).toBeInViewport()
       await expect(bar).toContainText('50% chance')
@@ -309,7 +376,7 @@ test('on a phone, a bar keeps the bet in reach, and two answers are rows', async
       await expect(rye.first()).toBeInViewport()
       await rye.first().click()
       await opensOn(/^Bet .*10 on Rye loaf$/)
-      await page.getByRole('tab', { name: /^Comments/ }).scrollIntoViewIfNeeded()
+      await commentsHeading(page).scrollIntoViewIfNeeded()
       await page.mouse.wheel(0, 600)
       await expect(bar).toBeInViewport()
       await bar.getByRole('button', { name: /^Bet on Lemon tart, \d+%$/ }).click()
@@ -483,7 +550,7 @@ test('a link alone on its line in a comment shows what it points at', async ({ p
     ].join('\n'),
   })
   await page.goto(market.path)
-  const comments = page.getByRole('tabpanel', { name: /^Comments/ })
+  const comments = page.getByRole('region', { name: /^Comments/ })
   await comments.getByText('Everything I found about the bridge:').scrollIntoViewIfNeeded()
 
   await test.step('an image and a video load natively, the video only once played', async () => {
@@ -696,7 +763,7 @@ test('in a bet ticket, Share that couldn’t load offers to try again, in reach 
   const market = await create(page, 'Will the orchard sell out of cider by New Year?')
   await page.setViewportSize({ width: 390, height: 664 })
   await page.goto(market.path)
-  await page.getByRole('tab', { name: /^Comments/ }).scrollIntoViewIfNeeded()
+  await commentsHeading(page).scrollIntoViewIfNeeded()
   await page.mouse.wheel(0, 600)
   const bar = page.getByRole('region', { name: 'Bet on this market' })
   await bar.getByRole('button', { name: 'Bet YES', exact: true }).click()
@@ -798,7 +865,7 @@ test('a market’s tabs load as the reader nears them, or at once for a link int
     content: 'The cake stall alone should do it.',
   })
   await page.setViewportSize({ width: 390, height: 664 })
-  const comments = page.getByRole('tab', { name: /^Comments/ })
+  const comments = commentsHeading(page)
 
   await page.goto(market.path)
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))

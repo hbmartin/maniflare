@@ -369,6 +369,7 @@ function BinaryOverview(props: BinaryOverviewProps) {
       graphUser={props.graphUser}
       setGraphUser={props.setGraphUser}
       userHasBet={props.userHasBet}
+      hasBets={props.totalBets > 0}
     />
   )
   if (contract.isResolved && props.renderResults)
@@ -622,6 +623,7 @@ const ChoiceOverview = (
       graphUser={graphUser}
       setGraphUser={setGraphUser}
       userHasBet={props.userHasBet}
+      hasBets={props.totalBets > 0}
     />
   )
   const results = contract.isResolved ? props.renderResults?.(chart) : undefined
@@ -1010,6 +1012,7 @@ const BinaryChoiceOverview = (
       graphedAnswerIds={graphedAnswerIds}
       chartAnnotations={props.chartAnnotations}
       userHasBet={props.userHasBet}
+      hasBets={props.totalBets > 0}
     />
   )
   const results = contract.isResolved ? props.renderResults?.(chart) : undefined

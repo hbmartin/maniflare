@@ -9,3 +9,11 @@ export const hasRules = (rules: string | undefined) => !!rules?.trim()
  */
 export const canReplaceRules = (rules: string | undefined) =>
   !hasRules(rules) || isTemplateRules(rules!.trim())
+
+/**
+ * The rules once the answer format changes. A template's starter is written
+ * for its own format ("Resolves to the answer that does it" says nothing of a
+ * yes/no market), so it goes; anything the Member wrote stays.
+ */
+export const rulesForNewFormat = (rules: string | undefined) =>
+  canReplaceRules(rules) ? '' : rules

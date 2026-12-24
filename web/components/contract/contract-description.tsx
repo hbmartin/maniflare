@@ -33,9 +33,9 @@ export function ContractDescription(props: {
   if (!hasCriteria && !canEdit && empty && !creatorBannedFromBetting) return null
 
   return (
-    <section className="border-primary-300 bg-primary-50 text-ink-800 rounded-r-xl border-l-[3px] px-4 py-3 [&_p]:my-0">
+    <section className="border-ink-200 bg-canvas-0 text-ink-800 rounded-xl border px-4 py-3 [&_p]:my-0">
       <Row className="mb-1 min-w-0 items-center gap-1">
-        <h2 className="text-primary-800 font-semibold">
+        <h2 className="text-ink-900 font-semibold">
           {hasCriteria ? 'How this resolves' : 'Description'}
         </h2>
         {hasCriteria && (
@@ -148,7 +148,7 @@ function RulesText(props: { content: string }) {
               : // Over the end of the last line shown: More is only known once
                 // the page has measured the rules, so it takes no room and
                 // nothing moves when it appears. Its target is 44px tall.
-                'bg-primary-50 absolute bottom-0 right-0 pl-1 before:absolute before:inset-x-0 before:-inset-y-[9px]'
+                'bg-canvas-0 absolute bottom-0 right-0 pl-1 before:absolute before:inset-x-0 before:-inset-y-[9px]'
           )}
           onClick={() => setExpanded((open) => !open)}
         >

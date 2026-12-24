@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { useRouter } from 'next/router'
 import { parseAsString, useQueryState } from 'nuqs'
 
-import { KeyboardEvent, ReactNode, useEffect, useRef } from 'react'
+import { KeyboardEvent, ReactNode, useEffect, useId, useRef } from 'react'
 import { track } from 'web/lib/service/analytics'
 import { Col } from './col'
 import { Tooltip } from 'web/components/widgets/tooltip'
@@ -34,6 +34,10 @@ type TabProps = {
   trackingName?: string
   // Default is to lazy render tabs as they are selected. If true, it will render all tabs at once.
   renderAllTabs?: boolean
+  // A tab with no other to switch to is a heading over what it shows. The row
+  // of tabs takes the heading's place when a second tab comes, and what the
+  // first shows stays mounted through the change.
+  headingWhenAlone?: boolean
 }
 
 const SELECTED_TAB = '[role="tab"][aria-selected="true"]'
@@ -72,12 +76,17 @@ export function ControlledTabs(props: TabProps & { activeIndex: number }) {
     renderAllTabs,
     labelsParentClassName,
     trackingName,
+    headingWhenAlone,
   } = props
 
+  const alone = !!headingWhenAlone && tabs.length === 1
+  // The only tab there is, is the one shown.
+  const shownIndex = alone ? 0 : activeIndex
+  const headingId = useId()
   const hasRenderedIndexRef = useRef(new Set<number>())
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
   const underline = useRef<HTMLSpanElement>(null)
-  hasRenderedIndexRef.current.add(activeIndex)
+  hasRenderedIndexRef.current.add(shownIndex)
   useSlidingIndicator(underline, SELECTED_TAB, activeIndex)
 
   const focusTab = (index: number) => {
@@ -86,8 +95,19 @@ export function ControlledTabs(props: TabProps & { activeIndex: number }) {
 
   return (
     <>
+      {alone && (
+        // As tall as the row of tabs, so nothing moves when they come.
+        <div className={clsx('border-ink-200 flex min-h-11 items-center border-b', className)}>
+          <h2 id={headingId} className="text-ink-900 text-base font-semibold">
+            {tabs[0].titleElement ?? tabs[0].title}
+          </h2>
+        </div>
+      )}
       <Carousel
         role="tablist"
+        // Kept in the page while the heading stands in for it, so the panel
+        // below keeps its place in the tree, and its state.
+        hidden={alone}
         className={clsx('border-ink-200 border-b', className)}
         // Positioned, for the underline that slides between the tabs.
         labelsParentClassName={clsx('relative', labelsParentClassName ?? 'gap-4')}
@@ -161,11 +181,11 @@ export function ControlledTabs(props: TabProps & { activeIndex: number }) {
         )
         .map(({ tab, i }) => (
           <div
-            role="tabpanel"
+            role={alone ? 'region' : 'tabpanel'}
             id={`controlled-tabpanel-${i}`}
-            aria-labelledby={`controlled-tab-${i}`}
+            aria-labelledby={alone ? headingId : `controlled-tab-${i}`}
             key={i}
-            className={clsx(i === activeIndex ? 'contents' : 'hidden', tab.className)}
+            className={clsx(i === shownIndex ? 'contents' : 'hidden', tab.className)}
           >
             {tab.content}
           </div>

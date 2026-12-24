@@ -44,7 +44,7 @@ import {
   type QuestionTemplate,
 } from './question-templates'
 import { getMarketType } from './create-contract-types'
-import { canReplaceRules, hasRules } from './utils/rules'
+import { canReplaceRules, hasRules, rulesForNewFormat } from './utils/rules'
 import { formatDeadline } from './utils/format-deadline'
 import { scrollToFirstError } from './utils/scroll-to-error'
 import { getAnteAnswerCount } from './utils/get-ante-answer-count'
@@ -411,6 +411,9 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
     setFormState((prev) => ({
       ...prev,
       outcomeType: newType,
+      // A template's starter rules don't follow the question to another format.
+      description:
+        newType === prev.outcomeType ? prev.description : rulesForNewFormat(prev.description),
       // The explicit Never option is only available for polls.
       neverCloses: newType === 'POLL' && prev.neverCloses,
       shouldAnswersSumToOne: defaultShouldAnswersSumToOne,
