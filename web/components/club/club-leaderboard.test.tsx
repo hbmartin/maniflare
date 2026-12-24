@@ -11,12 +11,10 @@ import { ClubLeaderboardView } from './club-leaderboard'
 const state = vi.hoisted(() => ({
   topic: undefined as { id: string; slug: string; name: string } | undefined,
   hasTopics: true as boolean | undefined,
-  showInvites: false,
   requests: [] as unknown[],
 }))
 
 vi.mock('web/hooks/use-user', () => ({ useUser: () => ({ id: 'me', username: 'me' }) }))
-vi.mock('web/hooks/use-show-invites', () => ({ useShowInvites: () => state.showInvites }))
 vi.mock('web/lib/member-timezone', () => ({ useMemberTimezone: () => 'UTC' }))
 vi.mock('web/hooks/use-topic-from-router', () => ({
   useTopicFromRouter: () => ({
@@ -68,7 +66,6 @@ function render(initial: ClubLeaderboard = board) {
     host.remove()
     state.topic = undefined
     state.hasTopics = true
-    state.showInvites = false
     state.requests = []
   })
   act(() => root.render(<ClubLeaderboardView initial={initial} />))
@@ -89,12 +86,9 @@ test('lists every Member, linking each name to their profile', () => {
   assert.deepEqual(state.requests, [undefined])
 })
 
-test('shows the Member their rank, and an Invite button when they can invite', () => {
-  state.showInvites = true
+test('shows the Member their rank', () => {
   const host = render()
   assert.match(host.textContent ?? '', /Your rank\s*#2 of 3/)
-  const invite = [...host.querySelectorAll('a')].find((a) => a.textContent === 'Invite')
-  assert.equal(invite?.getAttribute('href'), '/me/invitations')
 })
 
 test('ranks a topic by Betting profit, all time only', () => {

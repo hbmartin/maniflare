@@ -4,6 +4,7 @@ import { useRouter } from 'next/router'
 import type { MouseEvent } from 'react'
 
 import { NotificationsIcon } from 'web/components/notifications-icon'
+import { useNavigationShowsInvites } from 'web/hooks/use-show-invites'
 import { useUser } from 'web/hooks/use-user'
 import { goToSignIn } from 'web/lib/auth/client'
 import { PlayMoneyNote } from 'web/components/widgets/play-money-note'
@@ -29,21 +30,27 @@ const create = {
 } as const
 const club = { name: 'Club', icon: 'club', href: '/club' } as const
 const inbox = { name: 'Inbox', icon: 'bell', href: '/inbox' } as const
+const invite = { name: 'Invite', icon: 'invite', href: '/me/invitations' } as const
 const signIn = { name: 'Sign in', icon: 'enter' } as const
 
 export function PrimaryNavigation(props: { layout: 'sidebar' | 'bottom'; className: string }) {
   const { layout, className } = props
   const user = useUser()
+  const showInvites = useNavigationShowsInvites()
   const router = useRouter()
   const path = router.asPath.split(/[?#]/, 1)[0]
   const desktop = layout === 'sidebar'
   const loading = user === undefined
-  const items =
+  const destinations =
     user === null
       ? [markets, signIn]
       : user?.isBannedFromPosting
         ? [markets, myBets, club, inbox]
         : [markets, myBets, create, club, inbox]
+  // The sidebar has room for Invite, for a Member who may. It comes last, so
+  // nothing moves when the answer arrives. The bottom bar keeps to five, and
+  // a phone reaches Invite from the avatar menu.
+  const items = desktop && user && showInvites ? [...destinations, invite] : destinations
 
   const current =
     path === '/' || router.pathname === '/[username]/[contractSlug]'

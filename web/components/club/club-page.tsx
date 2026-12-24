@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import Link from 'next/link'
 import { ReactNode } from 'react'
 
+import { InviteBanner } from 'web/components/club/invite-banner'
 import { Page } from 'web/components/layout/page'
 import { PageHeader } from 'web/components/layout/page-header'
 import { SEO } from 'web/components/SEO'
@@ -16,8 +17,8 @@ const CLUB_TABS = [
 type ClubTab = (typeof CLUB_TABS)[number]['tab']
 
 /**
- * The Club page: its heading and tabs, each tab at its own address, around
- * the tab's content.
+ * The Club page: its heading, the Invite banner and its tabs, each tab at its
+ * own address, around the tab's content.
  */
 export function ClubPage(props: {
   tab: ClubTab
@@ -39,6 +40,7 @@ export function ClubPage(props: {
         <PageHeader title="Club" className="pb-0">
           <ClubLinks />
         </PageHeader>
+        <InviteBanner />
         <ClubTabs tab={tab} />
         {children}
       </div>

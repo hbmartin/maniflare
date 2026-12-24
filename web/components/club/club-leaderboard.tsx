@@ -13,14 +13,12 @@ import {
 import { clearAPIGetterCache } from 'client-common/hooks/use-api-getter'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { formatMoneyChange, formatWithCommas } from 'common/util/format'
-import { buttonClass } from 'web/components/buttons/button'
 import { TopicPillSelector } from 'web/components/topics/topic-selector'
 import { NoTopicsYet, useClubHasTopics } from 'web/components/topics/no-topics'
 import { Avatar } from 'web/components/widgets/avatar'
 import { ChoicesToggleGroup } from 'web/components/widgets/choices-toggle-group'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { usePageShownCount } from 'web/hooks/use-page-visible'
-import { useShowInvites } from 'web/hooks/use-show-invites'
 import { useTopicFromRouter } from 'web/hooks/use-topic-from-router'
 import { useUser } from 'web/hooks/use-user'
 import { useMemberTimezone } from 'web/lib/member-timezone'
@@ -44,7 +42,6 @@ export function ClubLeaderboardView(props: { initial: ClubLeaderboard }) {
   const { initial } = props
   const user = useUser()
   const timeZone = useMemberTimezone()
-  const showInvites = useShowInvites(true)
   const hasTopics = useClubHasTopics()
   const { topic, setTopicSlug, topicLoading } = useTopicFromRouter()
   const [chosenKind, setKind] = usePersistentInMemoryState<ClubLeaderboardKind>(
@@ -88,28 +85,21 @@ export function ClubLeaderboardView(props: { initial: ClubLeaderboard }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="text-ink-600 max-w-md text-sm">
-          {topic ? (
-            <>
-              <span className="text-ink-1000 font-semibold">
-                Betting profit on {topic.name} markets:
-              </span>{' '}
-              what each member who bet on them has won or lost, all time. Total gain covers all of a
-              member’s Mana, so it isn’t split by topic.
-            </>
-          ) : kind === 'profit' ? (
-            `What each member has won or lost betting${period === 'month' ? ', this month.' : '.'}`
-          ) : (
-            `How much each member’s net worth has grown since they joined, from bets and everything else${period === 'month' ? ', this month.' : '.'}`
-          )}
-        </p>
-        {showInvites && (
-          <Link href="/me/invitations" className={buttonClass('sm', 'indigo')}>
-            Invite
-          </Link>
+      <p className="text-ink-600 max-w-md text-sm">
+        {topic ? (
+          <>
+            <span className="text-ink-1000 font-semibold">
+              Betting profit on {topic.name} markets:
+            </span>{' '}
+            what each member who bet on them has won or lost, all time. Total gain covers all of a
+            member’s Mana, so it isn’t split by topic.
+          </>
+        ) : kind === 'profit' ? (
+          `What each member has won or lost betting${period === 'month' ? ', this month.' : '.'}`
+        ) : (
+          `How much each member’s net worth has grown since they joined, from bets and everything else${period === 'month' ? ', this month.' : '.'}`
         )}
-      </div>
+      </p>
 
       <div className="flex flex-wrap items-center gap-3">
         <ChoicesToggleGroup
