@@ -61,10 +61,8 @@ test(
       const seen = codesSentTo(EMAIL)
       await requester.bringToFront()
       const send = requester.getByRole('button', { name: 'Email me a code' })
-      await expect(async () => {
-        await requester.getByLabel('Email').fill(EMAIL)
-        await expect(send).toBeEnabled({ timeout: 1000 })
-      }).toPass()
+      await requester.getByLabel('Email').fill(EMAIL)
+      await expect(send).toBeEnabled()
       await send.click()
       await expect(requester.getByLabel('Code')).toBeVisible()
 
@@ -85,10 +83,8 @@ test(
         const username = member.getByLabel('Username')
         const join = member.getByRole('button', { name: 'Join' })
         const paddedUsername = `  ${USERNAME}  `
-        await expect(async () => {
-          await username.fill(paddedUsername)
-          await expect(join).toBeEnabled({ timeout: 1000 })
-        }).toPass()
+        await username.fill(paddedUsername)
+        await expect(join).toBeEnabled()
         await expect(username).toHaveValue(paddedUsername)
         await expect(member.getByLabel('Display name', { exact: false })).toHaveCount(0)
         // WebKit's default tab order can skip buttons.

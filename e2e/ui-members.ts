@@ -120,6 +120,8 @@ const visitorAddresses = {
   // Mentions (ui-mentions.spec.ts).
   'mention-author': '10.0.27.1',
   'mention-friend': '10.0.27.2',
+  // Typing before the page is ready (early-input.spec.ts).
+  'early-typist': '10.0.28.1',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {

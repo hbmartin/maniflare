@@ -88,7 +88,7 @@ test('renders instance branding before hydration', async ({ browser, baseURL, pa
   if (full) {
     const button = page.getByRole('button', { name: 'Email me a code' })
     const email = page.getByLabel('Email')
-    await fillUntilEnabled(page, 'Email', 'visitor@e2e.test', 'Email me a code')
+    await fillAndExpectEnabled(page, 'Email', 'visitor@e2e.test', 'Email me a code')
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme })
       await expect
@@ -147,15 +147,9 @@ function contrastRatio(first: string, second: string) {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
 }
 
-// Typing before React hydrates the page is lost when it does, so a field is
-// filled until the form's button takes it.
-async function fillUntilEnabled(page: Page, label: string, value: string, button: string) {
-  await expect(async () => {
-    await page.getByLabel(label).fill(value)
-    await expect(page.getByRole('button', { name: button })).toBeEnabled({
-      timeout: 1000,
-    })
-  }).toPass({ timeout: 15_000 })
+async function fillAndExpectEnabled(page: Page, label: string, value: string, button: string) {
+  await page.getByLabel(label).fill(value)
+  await expect(page.getByRole('button', { name: button })).toBeEnabled()
 }
 
 // One Invitation's row on /admin/invitations. Other specs leave theirs pending
@@ -169,7 +163,7 @@ async function signIn(page: Page, email: string, from = '/') {
   await page.goto(from)
   await expect(page).toHaveURL(/\/sign-in/)
   const seen = codesSentTo(email)
-  await fillUntilEnabled(page, 'Email', email, 'Email me a code')
+  await fillAndExpectEnabled(page, 'Email', email, 'Email me a code')
   await page.getByRole('button', { name: 'Email me a code' }).click()
   await page.getByLabel('Code').fill(await nextCode(email, seen))
 }
@@ -196,7 +190,7 @@ async function onboard(
   landsOn: RegExp | ((url: URL) => boolean) = (url) => url.pathname === '/'
 ) {
   await expect(page).toHaveURL(/\/onboarding/)
-  await fillUntilEnabled(page, 'Username', username, 'Join')
+  await fillAndExpectEnabled(page, 'Username', username, 'Join')
   await page.getByRole('button', { name: 'Join' }).click()
   // A new Member sees the welcome page once, on the way (decision Q29).
   await expect(page).toHaveURL(/\/welcome/)
@@ -345,7 +339,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     }
   })
   const previousInvitations = invitationsSentTo(MEMBER)
-  await fillUntilEnabled(operator, 'Email', MEMBER, 'Invite')
+  await fillAndExpectEnabled(operator, 'Email', MEMBER, 'Invite')
   await operator.getByRole('button', { name: 'Invite' }).click()
   await expect(
     operator.getByText('Invitation created. The email was written to Workers Logs.')
@@ -1093,7 +1087,7 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     // Mana shows rounded, as every amount does: 12.345 reads Ṁ12.
     await expect(user.getByText(/The current amount is Ṁ12\./)).toBeVisible()
     await expectInvitesInMenu(user, true, true)
-    await fillUntilEnabled(user, 'Email', nomineeEmail, 'Nominate')
+    await fillAndExpectEnabled(user, 'Email', nomineeEmail, 'Nominate')
     await updatePolicy(admin, 'users')
     await user.getByRole('button', { name: 'Nominate', exact: true }).click()
     await expect(user.getByRole('alert').getByText(/Invitation permissions changed/)).toBeVisible()
@@ -1116,7 +1110,7 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
       .click()
     await expect(operator).toHaveURL(/\/inbox/)
     await user.reload()
-    await fillUntilEnabled(user, 'Email', nomineeEmail, 'Nominate')
+    await fillAndExpectEnabled(user, 'Email', nomineeEmail, 'Nominate')
     await user.getByRole('button', { name: 'Nominate', exact: true }).click()
     await expect(user.getByText(/An Admin will decide/)).toBeVisible()
     await expect(operator.getByText(nomineeEmail, { exact: true })).toBeVisible()

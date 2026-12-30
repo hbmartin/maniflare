@@ -1,8 +1,17 @@
 import clsx from 'clsx'
-import { type ComponentType, type ReactNode, type Ref, useId, useState } from 'react'
+import {
+  type ComponentType,
+  type ReactNode,
+  type Ref,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react'
 import { CheckCircleIcon, EnvelopeIcon } from '@heroicons/react/20/solid'
 
 import { Button } from 'web/components/buttons/button'
+import { useEarlyInput } from 'web/hooks/use-early-input'
 
 type IconType = ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
 
@@ -81,6 +90,9 @@ export function TextField(props: TextFieldProps) {
   const generatedId = useId()
   const id = props.id ?? generatedId
   const helperId = `${id}-helper`
+  const input = useRef<HTMLInputElement>(null)
+  useImperativeHandle(inputRef, () => input.current!, [])
+  useEarlyInput(input, value, onChange)
   const Icon =
     props.icon === null ? undefined : (props.icon ?? (type === 'email' ? EnvelopeIcon : undefined))
   const [left, setLeft] = useState(false)
@@ -112,7 +124,7 @@ export function TextField(props: TextFieldProps) {
             />
           )}
           <input
-            ref={inputRef}
+            ref={input}
             id={id}
             name={name}
             type={type}
