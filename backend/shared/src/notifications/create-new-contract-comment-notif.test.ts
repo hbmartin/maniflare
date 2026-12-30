@@ -9,7 +9,7 @@ import {
 } from 'common/user-notification-preferences'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { bulkInsertNotifications } from 'shared/supabase/notifications'
-import { getUniqueBettorIds, getUniqueVoterIds } from 'shared/supabase/contracts'
+import { getTraderIds, getUniqueBettorIds } from 'shared/supabase/contracts'
 import { getNewCommentEmail } from '../emails'
 import {
   createCommentOnContractNotification,
@@ -24,7 +24,7 @@ vi.mock('shared/utils', () => ({
 }))
 vi.mock('shared/supabase/contracts', () => ({
   getUniqueBettorIds: vi.fn(),
-  getUniqueVoterIds: vi.fn(),
+  getTraderIds: vi.fn(),
 }))
 vi.mock('shared/supabase/notifications', () => ({
   bulkInsertNotifications: vi.fn(),
@@ -55,7 +55,7 @@ beforeEach(() => {
     map,
   } as unknown as ReturnType<typeof createSupabaseDirectClient>)
   vi.mocked(getUniqueBettorIds).mockResolvedValue(['trader'])
-  vi.mocked(getUniqueVoterIds).mockResolvedValue([])
+  vi.mocked(getTraderIds).mockResolvedValue(['trader'])
 })
 
 const insertedAlerts = () => vi.mocked(bulkInsertNotifications).mock.calls[0][0]
@@ -109,11 +109,10 @@ it('does not send @traders alerts when only direct tags are enabled', async () =
   expect(insertedAlerts()).toEqual([])
 })
 
-it('delivers @traders to those who voted in a poll', async () => {
-  vi.mocked(getUniqueBettorIds).mockResolvedValue([])
-  vi.mocked(getUniqueVoterIds).mockResolvedValue(['trader'])
+it('does not deliver @traders to those whose orders have not filled', async () => {
+  vi.mocked(getTraderIds).mockResolvedValue([])
   await notify([], ['browser'])
-  expect(insertedAlerts()).toEqual([expect.objectContaining({ reason: 'tagged_all_traders' })])
+  expect(insertedAlerts()).toEqual([])
 })
 
 it('ignores @traders from a Member who is neither the creator nor a Mod or Admin', async () => {

@@ -13,7 +13,7 @@ import {
 } from 'common/user-notification-preferences'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { type MentionRecipients } from 'shared/mentions'
-import { getUniqueBettorIds, getUniqueVoterIds } from 'shared/supabase/contracts'
+import { getTraderIds, getUniqueBettorIds } from 'shared/supabase/contracts'
 import { bulkInsertNotifications } from 'shared/supabase/notifications'
 import { nanoid } from 'common/util/random'
 import { replied_users_info } from 'shared/create-notification'
@@ -91,10 +91,7 @@ export const createCommentOnContractNotification = async (
   // these off and still hear when someone mentions them by name.
   const mentionedTraderIds =
     mentions.traders && (sourceUser.id === sourceContract.creatorId || !!sourceUser.role)
-      ? difference(
-          uniq([...bettorIds, ...(await getUniqueVoterIds(sourceContract.id, pg))]),
-          mentions.memberIds
-        )
+      ? difference(await getTraderIds(sourceContract.id, pg), mentions.memberIds)
       : []
 
   const allRelevantUserIds = uniq([

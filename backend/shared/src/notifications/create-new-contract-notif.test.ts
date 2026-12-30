@@ -84,6 +84,21 @@ it('tells a mentioned follower once, of the mention, and still emails them', asy
   expect(getNewFollowedMarketEmail).toHaveBeenCalledTimes(1)
 })
 
+it('marks which mentions the Inbox also lists as new markets from followed Members', async () => {
+  readRecipients({
+    bob: { follows: true },
+    dan: { follows: true, preferences: { contract_from_followed_user: ['email'] } },
+    fay: {},
+  })
+  await createNewContractNotification(creator, market, 'key', ['bob', 'dan', 'fay'])
+  const [sent] = vi.mocked(bulkInsertNotifications).mock.calls[0]
+  expect(sent.map((n) => [n.userId, n.reason, n.data])).toEqual([
+    ['bob', 'tagged_user', { isNewFromFollowedUser: true }],
+    ['dan', 'tagged_user', undefined],
+    ['fay', 'tagged_user', undefined],
+  ])
+})
+
 it('tells a mentioned follower with mentions off of the market', async () => {
   readRecipients({ bob: { follows: true, preferences: { tagged_user: [] } } })
   await createNewContractNotification(creator, market, 'key', ['bob'])

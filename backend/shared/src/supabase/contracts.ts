@@ -31,9 +31,11 @@ export const getUniqueBettorIds = async (contractId: string, pg: SupabaseDirectC
   return res.map((r) => r.user_id as string)
 }
 
-export const getUniqueVoterIds = async (contractId: string, pg: SupabaseDirectClient) =>
+/** Those "@traders" reaches: Members who voted or bet, once a limit order has filled in part. */
+export const getTraderIds = async (contractId: string, pg: SupabaseDirectClient) =>
   await pg.map(
-    `select distinct user_id from votes where contract_id = $1`,
+    `select user_id from contract_bets where contract_id = $1 and amount <> 0
+     union select user_id from votes where contract_id = $1`,
     [contractId],
     (r) => r.user_id as string
   )

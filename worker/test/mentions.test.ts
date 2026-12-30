@@ -3,7 +3,16 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { ContractComment } from 'common/comment'
 import { creatorOf, seedBet, seedMarket } from './fixtures'
-import { apiCall, captureLogs, json, member, operatorMember, settle, type Member } from './helpers'
+import {
+  apiCall,
+  captureLogs,
+  json,
+  member,
+  operatorMember,
+  seed,
+  settle,
+  type Member,
+} from './helpers'
 
 // "@name" in comments and rules through the Worker: the names saved with the
 // text, and who hears of them. The steps share one database and run in order.
@@ -76,12 +85,23 @@ describe('mentions', () => {
 
     it("tells everyone who bet with @traders, from the market's creator or a Mod", async () => {
       await seedBet(bob, 'mkt')
+      // Carol's order hasn't filled, so they haven't bet yet.
+      await seedBet(carol, 'mkt', { amount: 0, orderAmount: 10, limitProb: 0.1, isFilled: false })
       for (const who of [alice, moddy]) {
         const posted = await comment(who, 'News for @traders')
         expect(posted).not.toHaveProperty('mentions')
         expect(await told(posted.id)).toEqual([[bob.id, 'tagged_all_traders']])
       }
       expect(await told((await comment(carol, 'News for @traders')).id)).toEqual([])
+    })
+
+    it('tells those who voted in a poll with @traders', async () => {
+      await seedMarket(creatorOf(alice, 'alice'), 'poll', { question: 'Which day?' })
+      await seed('votes', { id: 'v1', contract_id: 'poll', user_id: carol.id })
+      const posted = await json<ContractComment>(
+        await apiCall(alice, 'comment', { contractId: 'poll', content: 'Closing soon, @traders' })
+      )
+      expect(await told(posted.id)).toEqual([[carol.id, 'tagged_all_traders']])
     })
 
     it('tells the Members an edit adds, and clears the names it removes', async () => {

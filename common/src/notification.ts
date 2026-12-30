@@ -417,6 +417,12 @@ export type ReviewNotificationData = {
   review: string
 }
 
+/** On a mention in a new market's rules. */
+export type NewMarketMentionData = {
+  // The Member follows its creator, so it's under New markets in the Inbox too.
+  isNewFromFollowedUser: true
+}
+
 export type CommentNotificationData = {
   isReply: boolean
 }
