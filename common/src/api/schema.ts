@@ -263,7 +263,7 @@ export const API = (_apiTypeCheck = {
   'edit-comment': {
     method: 'POST',
     visibility: 'undocumented',
-    returns: {} as { success: boolean },
+    returns: {} as { success: boolean; mentions: string[] },
     props: z
       .object({
         contractId: z.string(),

@@ -31,6 +31,13 @@ export const getUniqueBettorIds = async (contractId: string, pg: SupabaseDirectC
   return res.map((r) => r.user_id as string)
 }
 
+export const getUniqueVoterIds = async (contractId: string, pg: SupabaseDirectClient) =>
+  await pg.map(
+    `select distinct user_id from votes where contract_id = $1`,
+    [contractId],
+    (r) => r.user_id as string
+  )
+
 // The Members still waiting on a market's resolution: those holding shares
 // in an outcome that hasn't settled. That is the market's own Position on a
 // yes/no or numeric market, and each answer not yet resolved on a market of

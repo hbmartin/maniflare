@@ -1,5 +1,6 @@
 import { DEV_CONFIG } from './dev'
 import { EnvConfig, PROD_CONFIG } from './prod'
+import { TRADERS_MENTION } from '../util/mentions'
 
 // DEV turns on features still in development (see common/contract.ts).
 export const ENV = (process.env.NEXT_PUBLIC_ENV ?? 'PROD') as 'PROD' | 'DEV'
@@ -184,6 +185,6 @@ const RESERVED_PATHS = [
   'yc-s23',
 ]
 
-/** Whether `username` would take a page's path, whatever its case. */
+/** Whether `username` would take a page's path or "@traders", whatever its case. */
 export const isReservedUsername = (username: string) =>
-  RESERVED_PATHS.some((path) => path.toLowerCase() === username.toLowerCase())
+  [...RESERVED_PATHS, TRADERS_MENTION].some((name) => name.toLowerCase() === username.toLowerCase())

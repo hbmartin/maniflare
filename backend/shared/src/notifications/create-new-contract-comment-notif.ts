@@ -3,7 +3,7 @@ import { CommentNotificationData, Notification, NotificationReason } from 'commo
 import { User } from 'common/user'
 import { Contract } from 'common/contract'
 import { log } from 'shared/utils'
-import { uniq } from 'lodash'
+import { difference, uniq } from 'lodash'
 import { removeUndefinedProps } from 'common/util/object'
 import { sendBulkEmails, getNewCommentEmail, EmailAndTemplateEntry } from '../emails'
 import {
@@ -12,19 +12,35 @@ import {
   userIsBlocked,
 } from 'common/user-notification-preferences'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { getUniqueBettorIds } from 'shared/supabase/contracts'
+import { type MentionRecipients } from 'shared/mentions'
+import { getUniqueBettorIds, getUniqueVoterIds } from 'shared/supabase/contracts'
 import { bulkInsertNotifications } from 'shared/supabase/notifications'
 import { nanoid } from 'common/util/random'
 import { replied_users_info } from 'shared/create-notification'
 
-// Mentions are off for now (dev-docs/mentions-composer.md): no comment tags
-// anyone, so these notices reach followers, bettors and those replied to.
+// A mention reaches a Member whether or not they follow the market.
+const MENTION_REASONS: NotificationReason[] = ['tagged_user', 'tagged_all_traders']
+
+/** Tells the Members an edit to a comment mentions for the first time, and no one else. */
+export const createMentionInCommentNotification = async (
+  commentId: string,
+  editor: User,
+  text: string,
+  contract: Contract,
+  mentions: MentionRecipients
+) => {
+  if (!mentions.memberIds.length && !mentions.traders) return
+  await createCommentOnContractNotification(commentId, editor, text, contract, {}, mentions, true)
+}
+
 export const createCommentOnContractNotification = async (
   sourceId: string,
   sourceUser: User,
   sourceText: string,
   sourceContract: Contract,
-  repliedUsersInfo: replied_users_info
+  repliedUsersInfo: replied_users_info,
+  mentions: MentionRecipients,
+  onlyMentions = false
 ) => {
   // Bots deliver silently. Temporary blanket mute until the per-user bot
   // notification level ships; see PR #4001. isBot is the users.is_bot column
@@ -70,7 +86,20 @@ export const createCommentOnContractNotification = async (
 
   const bettorIds = await getUniqueBettorIds(sourceContract.id, pg)
 
+  // Only the market's creator, a Mod or an Admin can mention everyone who bet.
+  // Those reached only that way get their own preference, so they can turn
+  // these off and still hear when someone mentions them by name.
+  const mentionedTraderIds =
+    mentions.traders && (sourceUser.id === sourceContract.creatorId || !!sourceUser.role)
+      ? difference(
+          uniq([...bettorIds, ...(await getUniqueVoterIds(sourceContract.id, pg))]),
+          mentions.memberIds
+        )
+      : []
+
   const allRelevantUserIds = uniq([
+    ...mentions.memberIds,
+    ...mentionedTraderIds,
     ...followerIds,
     sourceContract.creatorId,
     ...(repliedUsersInfo ? Object.keys(repliedUsersInfo) : []),
@@ -93,7 +122,7 @@ export const createCommentOnContractNotification = async (
       !privateUser ||
       sourceUser.id == userId ||
       userIsBlocked(privateUser, sourceUser.id) ||
-      !followerIds.some((id) => id === userId)
+      (!followerIds.some((id) => id === userId) && !MENTION_REASONS.includes(reason))
     )
       return
 
@@ -130,7 +159,7 @@ export const createCommentOnContractNotification = async (
   }
 
   log('notifying replies')
-  if (repliedUsersInfo) {
+  if (repliedUsersInfo && !onlyMentions) {
     await Promise.all(
       Object.keys(repliedUsersInfo).map(async (userId) =>
         sendNotificationsIfSettingsPermit(
@@ -142,20 +171,31 @@ export const createCommentOnContractNotification = async (
       )
     )
   }
-  log('notifying creator')
-  await sendNotificationsIfSettingsPermit(sourceContract.creatorId, 'all_comments_on_my_markets')
-  log('notifying bettors')
+  log('notifying mentioned members')
   await Promise.all(
-    bettorIds.map(async (userId) =>
-      sendNotificationsIfSettingsPermit(userId, 'comment_on_contract_with_users_shares_in')
+    mentions.memberIds.map((userId) => sendNotificationsIfSettingsPermit(userId, 'tagged_user'))
+  )
+  await Promise.all(
+    mentionedTraderIds.map((userId) =>
+      sendNotificationsIfSettingsPermit(userId, 'tagged_all_traders')
     )
   )
-  log('notifying followers')
-  await Promise.all(
-    followerIds.map(async (userId) =>
-      sendNotificationsIfSettingsPermit(userId, 'comment_on_contract_you_follow')
+  if (!onlyMentions) {
+    log('notifying creator')
+    await sendNotificationsIfSettingsPermit(sourceContract.creatorId, 'all_comments_on_my_markets')
+    log('notifying bettors')
+    await Promise.all(
+      bettorIds.map(async (userId) =>
+        sendNotificationsIfSettingsPermit(userId, 'comment_on_contract_with_users_shares_in')
+      )
     )
-  )
+    log('notifying followers')
+    await Promise.all(
+      followerIds.map(async (userId) =>
+        sendNotificationsIfSettingsPermit(userId, 'comment_on_contract_you_follow')
+      )
+    )
+  }
   await bulkInsertNotifications(bulkNotifications, pg)
   await sendBulkEmails(
     `Comment on ${sourceContract.question}`,

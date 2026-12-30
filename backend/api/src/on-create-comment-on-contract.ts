@@ -3,7 +3,9 @@ import { Bet } from 'common/bet'
 import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
 import { User } from 'common/user'
+import { mentionedUsernames } from 'common/util/mentions'
 import { replied_users_info } from 'shared/create-notification'
+import { getMentionRecipients, type MentionedMember } from 'shared/mentions'
 import { createCommentOnContractNotification } from 'shared/notifications/create-new-contract-comment-notif'
 import { getAnswer } from 'shared/supabase/answers'
 import { updateContract } from 'shared/supabase/contracts'
@@ -14,8 +16,9 @@ export const onCreateCommentOnContract = async (props: {
   comment: ContractComment
   creator: User
   bet?: Bet
+  mentionedMembers: MentionedMember[]
 }) => {
-  const { contract, comment, creator, bet } = props
+  const { contract, comment, creator, bet, mentionedMembers } = props
   const pg = createSupabaseDirectClient()
   const lastCommentTime = comment.createdTime
   await updateContract(pg, contract.id, {
@@ -24,7 +27,7 @@ export const onCreateCommentOnContract = async (props: {
   })
   await followContractInternal(pg, contract.id, true, creator.id)
 
-  await handleCommentNotifications(pg, comment, contract, creator, bet)
+  await handleCommentNotifications(pg, comment, contract, creator, bet, mentionedMembers)
 }
 
 const getReplyInfo = async (
@@ -78,7 +81,8 @@ const handleCommentNotifications = async (
   comment: ContractComment,
   contract: Contract,
   commentCreator: User,
-  bet: Bet | undefined
+  bet: Bet | undefined,
+  mentionedMembers: MentionedMember[]
 ) => {
   const replyInfo = await getReplyInfo(pg, comment, contract)
 
@@ -115,7 +119,8 @@ const handleCommentNotifications = async (
     commentCreator,
     comment.content,
     contract,
-    repliedUsers
+    repliedUsers,
+    getMentionRecipients(mentionedUsernames(comment.content), mentionedMembers)
   )
   return Object.keys(repliedUsers)
 }
