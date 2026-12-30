@@ -168,7 +168,7 @@ export function usePlainTextComposer(props: {
   }
 }
 
-/** What PlainTextInput gives its textarea. */
+/** What PlainTextInput gives its textarea, which grows with its text. */
 export type PlainTextareaProps = Pick<
   ComponentPropsWithoutRef<'textarea'>,
   | 'id'
@@ -241,14 +241,6 @@ export function PlainTextInput(props: {
   } = props
   const { value, setValue, textareaRef, uploadImages } = composer
   const [gifOpen, setGifOpen] = useState(false)
-
-  // Grow with the text, up to the container's max height.
-  useLayoutEffect(() => {
-    const textarea = textareaRef.current
-    if (!textarea) return
-    textarea.style.height = 'auto'
-    textarea.style.height = `${textarea.scrollHeight}px`
-  }, [value])
 
   useEffect(() => {
     if (autoFocus) composer.focus()
@@ -336,6 +328,15 @@ export function PlainTextInput(props: {
 
 function PlainTextarea(props: PlainTextareaProps) {
   const { onValueChange, textareaRef, ...textareaProps } = props
+
+  // Grow with the text, up to the container's max height.
+  useLayoutEffect(() => {
+    const textarea = textareaRef.current
+    if (!textarea) return
+    textarea.style.height = 'auto'
+    textarea.style.height = `${textarea.scrollHeight}px`
+  }, [props.value])
+
   return (
     <textarea
       {...textareaProps}

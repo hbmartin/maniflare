@@ -117,6 +117,9 @@ const visitorAddresses = {
   'market-edges': '10.0.26.3',
   // Invited, so not an Admin: the market's menu is ⋯, not Manage.
   'market-edges-member': '10.0.26.4',
+  // Mentions (ui-mentions.spec.ts).
+  'mention-author': '10.0.27.1',
+  'mention-friend': '10.0.27.2',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {

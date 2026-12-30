@@ -59,13 +59,17 @@ export function MentionsTextarea(
       onMentionsChange={(change) => onValueChange(change.value)}
       inputRef={textareaRef}
       spellCheck
+      autoResize
       suggestionsPortalHost={listHost}
       suggestionsPlacement="auto"
+      // At the caret, the list is placed as if it were as wide as the input.
+      anchorMode="left"
       a11ySuggestionsListLabel="Members"
       classNames={{
-        input: className,
+        // Resizing hides what overflows, but at its max height the text scrolls.
+        input: clsx(className, 'overflow-auto!'),
         suggestions:
-          'bg-canvas-0 ring-ink-300 z-50 mt-1 w-64 overflow-hidden rounded-md shadow-lg ring-1',
+          'bg-canvas-0 ring-ink-300 z-50 mt-1 max-w-xs overflow-hidden rounded-md shadow-lg ring-1',
         suggestionsList: 'max-h-60 overflow-y-auto overscroll-contain py-1',
         suggestionItem: ({ focused }) =>
           clsx(
