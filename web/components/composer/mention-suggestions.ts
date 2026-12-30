@@ -45,18 +45,19 @@ export function createMentionSuggestions(options: MentionOptions) {
     if (!PART_OF_USERNAME.test(query)) return []
     const letters = query.toLowerCase()
     const [found, priority] = await Promise.all([
-      searchUsers(query, MAX_SUGGESTIONS),
+      // One more than fit, since it may find the Member writing.
+      searchUsers(query, MAX_SUGGESTIONS + 1, true),
       loadPriorityMembers(),
     ])
     const members = uniqBy(
       [
-        ...sortBy(priority, (member) => priorityUserIds.indexOf(member.id)).filter((member) =>
-          member.username.toLowerCase().includes(letters)
+        ...sortBy(priority, (member) => priorityUserIds.indexOf(member.id)).filter(
+          (member) => !member.isDeactivated && member.username.toLowerCase().includes(letters)
         ),
         ...sortBy(found, (member) => !member.username.toLowerCase().startsWith(letters)),
       ],
       'id'
-    ).filter((member) => member.id !== selfId && !member.userDeleted)
+    ).filter((member) => member.id !== selfId)
 
     // Last, so that Enter doesn't pick it for someone whose name starts the same.
     const traders = offerTraders && TRADERS_MENTION.startsWith(letters)

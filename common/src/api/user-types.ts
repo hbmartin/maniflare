@@ -9,8 +9,7 @@ export type DisplayUser = {
   avatarUrl: string
   isBot?: boolean
   isBannedFromPosting?: boolean
-  /** Deactivated. */
-  userDeleted?: boolean
+  isDeactivated?: boolean
   role?: UserRole
 }
 

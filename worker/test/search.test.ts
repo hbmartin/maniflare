@@ -277,6 +277,25 @@ describe('search', () => {
       expect(await json(await apiCall(bob, 'search-users', { term: 'zzz' }))).toEqual([])
     })
 
+    it('leaves out Deactivated Members when asked for active ones', async () => {
+      const db = env.DB
+      const setDeactivated = (time: number | null) =>
+        db.prepare('update users set deactivated_time = ? where id = ?').bind(time, carol.id).run()
+      const find = async (params: object) =>
+        ids(await json(await apiCall(bob, 'search-users', { term: 'caro', ...params })))
+      await setDeactivated(Date.now())
+      try {
+        // Admins still find them, to reactivate them.
+        expect(await find({})).toEqual([carol.id])
+        expect(await find({ activeOnly: true })).toEqual([])
+        const [shown] = await json(await apiCall(bob, 'users/by-id', { ids: [carol.id] }))
+        expect(shown).toMatchObject({ id: carol.id, isDeactivated: true })
+      } finally {
+        await setDeactivated(null)
+      }
+      expect(await find({ activeOnly: true })).toEqual([carol.id])
+    })
+
     it('puts the Users you follow first', async () => {
       await json(await apiCall(bob, 'follow-user', { userId: carol.id, follow: true }))
       const found = await json(await apiCall(bob, 'search-users', { term: '' }))
