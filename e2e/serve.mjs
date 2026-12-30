@@ -160,6 +160,8 @@ const vars = {
     // Mentions (e2e/ui-mentions.spec.ts).
     'ui-mention-author@e2e.test',
     'ui-mention-friend@e2e.test',
+    // Typing before the page is ready (e2e/early-input.spec.ts).
+    'ui-early-typist@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
   ANALYTICS_SQL_DISABLED: 'true',

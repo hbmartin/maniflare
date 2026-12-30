@@ -30,10 +30,8 @@ async function expectScrubbed(page: Page) {
 async function requestCodeFromPage(page: Page, email: string, next?: string) {
   await page.goto(next ? '/sign-in?next=' + encodeURIComponent(next) : '/sign-in')
   const send = page.getByRole('button', { name: 'Email me a code' })
-  await expect(async () => {
-    await page.getByLabel('Email').fill(email)
-    await expect(send).toBeEnabled({ timeout: 1000 })
-  }).toPass()
+  await page.getByLabel('Email').fill(email)
+  await expect(send).toBeEnabled()
   const sent = page.waitForRequest(SEND_CODE)
   await send.click()
   await expect(page.getByLabel('Code')).toBeVisible()
@@ -67,10 +65,8 @@ test('sparkles a sign-in button while the mouse is over it', async ({ page }) =>
   })
   await page.goto('/sign-in')
   const send = page.getByRole('button', { name: 'Email me a code' })
-  await expect(async () => {
-    await page.getByLabel('Email').fill(EMAIL)
-    await expect(send).toBeEnabled({ timeout: 1000 })
-  }).toPass()
+  await page.getByLabel('Email').fill(EMAIL)
+  await expect(send).toBeEnabled()
 
   await send.hover()
   const canvas = send.locator('canvas')
@@ -120,10 +116,8 @@ test('sends and submits codes without confetti', async ({ page }) => {
   // Confetti drew on a canvas of its own, straight in the body.
   const confetti = page.locator('body > canvas')
   const send = page.getByRole('button', { name: 'Email me a code' })
-  await expect(async () => {
-    await page.getByLabel('Email').fill(EMAIL)
-    await expect(send).toBeEnabled({ timeout: 1000 })
-  }).toPass()
+  await page.getByLabel('Email').fill(EMAIL)
+  await expect(send).toBeEnabled()
 
   try {
     await send.click()
@@ -158,10 +152,8 @@ test('sends nothing for a form the browser stops', async ({ page }) => {
   await page.goto('/sign-in')
   const email = page.getByLabel('Email', { exact: true })
   const send = page.getByRole('button', { name: 'Email me a code' })
-  await expect(async () => {
-    await email.fill('invalid-email')
-    await expect(send).toBeEnabled({ timeout: 1000 })
-  }).toPass()
+  await email.fill('invalid-email')
+  await expect(send).toBeEnabled()
   await send.click()
   await email.press('Enter')
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)))
@@ -201,10 +193,8 @@ test(
     const email = page.getByLabel('Email', { exact: true })
     const send = page.getByRole('button', { name: 'Email me a code' })
     await expect(email).toHaveAttribute('autocomplete', 'email')
-    await expect(async () => {
-      await email.fill('invalid-email')
-      await expect(send).toBeEnabled({ timeout: 1000 })
-    }).toPass()
+    await email.fill('invalid-email')
+    await expect(send).toBeEnabled()
     await email.press('Enter')
     expect(await email.evaluate((el: HTMLInputElement) => el.validity.typeMismatch)).toBe(true)
     expect(sends).toBe(0)
@@ -599,10 +589,8 @@ test('forgets the cached profile when no one is signed in', async ({ page }) => 
 
 async function onboardLinkFixture(page: Page, username: string, next: string) {
   const join = page.getByRole('button', { name: 'Join' })
-  await expect(async () => {
-    await page.getByLabel('Username').fill(username)
-    await expect(join).toBeEnabled({ timeout: 1000 })
-  }).toPass()
+  await page.getByLabel('Username').fill(username)
+  await expect(join).toBeEnabled()
   await join.click()
   // A new Member sees the welcome page once, on the way (decision Q29).
   await expect(page).toHaveURL('/welcome?next=' + encodeURIComponent(next))

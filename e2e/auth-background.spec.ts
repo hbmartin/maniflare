@@ -45,10 +45,8 @@ test('keeps sign-in, code entry, and onboarding in the visual viewport', async (
 
   const email = page.getByLabel('Email', { exact: true })
   const send = page.getByRole('button', { name: 'Email me a code' })
-  await expect(async () => {
-    await email.fill(address)
-    await expect(send).toBeEnabled({ timeout: 1000 })
-  }).toPass()
+  await email.fill(address)
+  await expect(send).toBeEnabled()
   await expectKeyboardFit(page, email, send)
   // Starting with reduced motion should use the static background throughout.
   const canvas = page.getByTestId('auth-background').locator('canvas')
