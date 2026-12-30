@@ -86,9 +86,9 @@ export const createCommentOnContractNotification = async (
 
   const bettorIds = await getUniqueBettorIds(sourceContract.id, pg)
 
-  // Only the market's creator, a Mod or an Admin can mention everyone who bet.
-  // Those reached only that way get their own preference, so they can turn
-  // these off and still hear when someone mentions them by name.
+  // Only the market's creator, a Mod or an Admin can mention everyone who bet or
+  // voted. Those reached only that way get their own preference, so they can
+  // turn these off and still hear when someone mentions them by name.
   const mentionedTraderIds =
     mentions.traders && (sourceUser.id === sourceContract.creatorId || !!sourceUser.role)
       ? difference(await getTraderIds(sourceContract.id, pg), mentions.memberIds)

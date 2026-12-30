@@ -248,9 +248,10 @@ export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
     verb: 'mentioned you',
   },
   tagged_all_traders: {
-    simple: 'A market creator mentioned everyone who bet (@traders)',
-    detailed: 'When a market creator or Mod mentions everyone who bet on a market with @traders',
-    verb: 'mentioned everyone who bet',
+    simple: 'A market creator mentioned everyone who bet or voted (@traders)',
+    detailed:
+      'When a market creator or Mod mentions everyone who bet or voted in a market with @traders',
+    verb: 'mentioned everyone who bet or voted',
   },
   league_changed: {
     simple: 'Your league changed',

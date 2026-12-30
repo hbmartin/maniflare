@@ -20,7 +20,7 @@ export type MentionOptions = {
   priorityUserIds?: string[]
   /** The Member writing, who isn't suggested. */
   selfId?: string
-  /** Suggests "@traders", everyone who bet. */
+  /** Suggests "@traders", everyone who bet or voted. */
   offerTraders?: boolean
 }
 

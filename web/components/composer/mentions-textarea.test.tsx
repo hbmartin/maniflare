@@ -6,7 +6,7 @@ import { createPlainTextSerializer } from 'react-mentions-ts-core'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { findMentions, USERNAME_IN_TEXT } from 'common/util/mentions'
-import { DialogPanelContext } from 'web/components/layout/in-dialog'
+import { Modal } from 'web/components/layout/modal'
 import { MentionsTextarea } from './mentions-textarea'
 import { PlainTextInput, usePlainTextComposer } from './plain-text-composer'
 
@@ -32,7 +32,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-async function open({ onSubmit, panel }: { onSubmit?: () => void; panel?: HTMLElement } = {}) {
+async function open({ onSubmit, inDialog }: { onSubmit?: () => void; inDialog?: boolean } = {}) {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
@@ -50,12 +50,16 @@ async function open({ onSubmit, panel }: { onSubmit?: () => void; panel?: HTMLEl
   }
   await act(async () =>
     root.render(
-      <DialogPanelContext.Provider value={panel ? { current: panel } : null}>
+      inDialog ? (
+        <Modal open setOpen={() => {}}>
+          <Composer />
+        </Modal>
+      ) : (
         <Composer />
-      </DialogPanelContext.Provider>
+      )
     )
   )
-  return host.querySelector('textarea')!
+  return document.querySelector('textarea')!
 }
 
 async function type(textarea: HTMLTextAreaElement, text: string) {
@@ -135,12 +139,11 @@ test('Escape closes the names, and only then reaches what is around the composer
   }
 })
 
-test('in a dialog, the names show inside its panel', async () => {
-  const panel = document.createElement('div')
-  document.body.append(panel)
-  const textarea = await open({ panel })
+test('in a dialog that mounts open, the names show inside it', async () => {
+  const textarea = await open({ inDialog: true })
   await type(textarea, '@al')
-  expect(options(panel)).toHaveLength(2)
+  expect(options()).toHaveLength(2)
+  expect(options(document.querySelector('[role="dialog"]')!)).toHaveLength(2)
 })
 
 test('the browser still checks spelling', async () => {

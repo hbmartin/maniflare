@@ -99,6 +99,8 @@ test('a Member mentions another in a comment, an edit and the rules', async ({
       await expect(field).toBeVisible()
 
       await field.pressSequentially('r')
+      // Inside the dialog, where its focus trap lets the keyboard and touch reach.
+      await expect(dialog.getByRole('listbox', { name: 'Members' })).toBeVisible()
       await suggested.click()
       await expect(field).toHaveValue(`Nobody here is @${friend.username} `)
       await expect(field).toBeFocused()
