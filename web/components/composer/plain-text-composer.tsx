@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentPropsWithoutRef,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
@@ -167,6 +168,27 @@ export function usePlainTextComposer(props: {
   }
 }
 
+/** What PlainTextInput gives its textarea, which grows with its text. */
+export type PlainTextareaProps = Pick<
+  ComponentPropsWithoutRef<'textarea'>,
+  | 'id'
+  | 'aria-label'
+  | 'aria-invalid'
+  | 'aria-describedby'
+  | 'onPaste'
+  | 'onDrop'
+  | 'placeholder'
+  | 'disabled'
+  | 'rows'
+  | 'className'
+> & {
+  value: string
+  onValueChange: (value: string) => void
+  textareaRef: RefObject<HTMLTextAreaElement | null>
+  onKeyDown?: (event: KeyboardEvent) => void
+  onBlur?: () => void
+}
+
 /**
  * A textarea that grows with its text, with buttons to add an image or a GIF
  * and room for the caller's own (`children`, at the end of the toolbar).
@@ -192,6 +214,8 @@ export function PlainTextInput(props: {
   describedBy?: string
   className?: string
   onBlur?: () => void
+  /** Renders another textarea in the plain one's place (MentionsTextarea). */
+  renderTextarea?: (props: PlainTextareaProps) => ReactNode
   children?: ReactNode
 }) {
   const {
@@ -212,30 +236,21 @@ export function PlainTextInput(props: {
     describedBy,
     className,
     onBlur,
+    renderTextarea = (props) => <PlainTextarea {...props} />,
     children,
   } = props
   const { value, setValue, textareaRef, uploadImages } = composer
   const [gifOpen, setGifOpen] = useState(false)
 
-  // Grow with the text, up to the container's max height.
-  useLayoutEffect(() => {
-    const textarea = textareaRef.current
-    if (!textarea) return
-    textarea.style.height = 'auto'
-    textarea.style.height = `${textarea.scrollHeight}px`
-  }, [value])
-
   useEffect(() => {
     if (autoFocus) composer.focus()
   }, [autoFocus])
 
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+  const submitOnKey = (event: KeyboardEvent) => {
     if (!onSubmit || event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing)
       return
-    if (submitOnEnter || event.ctrlKey || event.metaKey) {
-      event.preventDefault()
-      onSubmit()
-    }
+    event.preventDefault()
+    onSubmit()
   }
 
   const over = max !== undefined && value.length > max
@@ -248,38 +263,44 @@ export function PlainTextInput(props: {
         (invalid || over) && 'border-error!',
         className
       )}
+      // Before the textarea sees it: with a name suggested, Enter would pick it.
+      onKeyDownCapture={(e) => {
+        if (e.target !== textareaRef.current || !(e.ctrlKey || e.metaKey)) return
+        submitOnKey(e)
+        if (e.defaultPrevented) e.stopPropagation()
+      }}
     >
-      <textarea
-        ref={textareaRef}
-        id={id}
-        aria-label={label}
-        aria-invalid={invalid || over || undefined}
-        aria-describedby={describedBy}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={onKeyDown}
-        onBlur={onBlur}
-        onPaste={(e) => {
+      {renderTextarea({
+        textareaRef,
+        id,
+        'aria-label': label,
+        'aria-invalid': invalid || over || undefined,
+        'aria-describedby': describedBy,
+        value,
+        onValueChange: setValue,
+        onKeyDown: submitOnEnter ? submitOnKey : undefined,
+        onBlur,
+        onPaste: (e) => {
           const images = imagesIn(e.clipboardData)
           if (!images.length) return
           e.preventDefault()
           uploadImages(images)
-        }}
-        onDrop={(e) => {
+        },
+        onDrop: (e) => {
           const images = imagesIn(e.dataTransfer)
           if (!images.length) return
           e.preventDefault()
           uploadImages(images)
-        }}
-        placeholder={placeholder}
-        disabled={disabled}
-        rows={rows}
-        className={clsx(
+        },
+        placeholder,
+        disabled,
+        rows,
+        className: clsx(
           proseClass(size),
           'placeholder:text-ink-500 block max-h-[69vh] w-full resize-none overflow-auto border-0 bg-transparent px-4 py-2 focus:ring-0 focus:outline-hidden',
           disabled && 'text-ink-400'
-        )}
-      />
+        ),
+      })}
       {!hideToolbar && (
         <Row className="text-ink-600 h-8 items-center gap-1 pl-2">
           <ImageButton composer={composer} labelled={labelImageButton} />
@@ -302,6 +323,26 @@ export function PlainTextInput(props: {
       )}
       <GIFModal open={gifOpen} setOpen={setGifOpen} onPick={composer.insertLine} />
     </div>
+  )
+}
+
+function PlainTextarea(props: PlainTextareaProps) {
+  const { onValueChange, textareaRef, ...textareaProps } = props
+
+  // Grow with the text, up to the container's max height.
+  useLayoutEffect(() => {
+    const textarea = textareaRef.current
+    if (!textarea) return
+    textarea.style.height = 'auto'
+    textarea.style.height = `${textarea.scrollHeight}px`
+  }, [props.value])
+
+  return (
+    <textarea
+      {...textareaProps}
+      ref={textareaRef}
+      onChange={(e) => onValueChange(e.target.value)}
+    />
   )
 }
 

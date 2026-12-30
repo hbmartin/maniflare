@@ -4,7 +4,7 @@ Comments, a Market's rules, Topic descriptions and reviews are plain text, writt
 
 Rich text went in one step, with no reading of the old format left in the app. Migration `0029_plain_text_content.sql` rewrote every stored document once, in SQL. Each paragraph, heading and list item became a line, with "- " or "3. " before a list item. A link kept its text with its address after it, and a mention kept "@name". An image, embed, link preview or tweet became its address on a line of its own, so the reader shows it again. The API takes plain strings only: `html`, `markdown`, `descriptionHtml`, `descriptionMarkdown`, `descriptionJson` and a JSON document in place of the text all get a 400, so a client still sending rich text hears about it. Browser drafts moved to new storage keys, so an old draft isn't read.
 
-Mentions are off until a composer that suggests names exists: "@name" is text, links nowhere and notifies no one, and @traders went with it (`dev-docs/mentions-composer.md`). X posts show as a link card, since X is cut (ADR 0005).
+Mentions were off until a composer that suggests names existed: "@name" was text, linked nowhere and notified no one, and @traders went with it. [ADR 0010](0010-mentions-saved-with-the-text.md) brought them back. X posts show as a link card, since X is cut (ADR 0005).
 
 ## Considered Options
 

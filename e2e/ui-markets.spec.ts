@@ -199,7 +199,7 @@ test('Markets separates deadlines and personal follows and opens one link per ro
       .getByRole('button', { name: 'Open options' })
       .click()
     await page.getByRole('menuitem', { name: 'Comment' }).click()
-    const reply = page.getByRole('textbox', { name: 'Comment', exact: true })
+    const reply = page.getByRole('combobox', { name: 'Comment', exact: true })
     await reply.click()
     await page.keyboard.type('Otters swim fastest')
     await page.getByRole('button', { name: 'Stop replying to this answer' }).click()

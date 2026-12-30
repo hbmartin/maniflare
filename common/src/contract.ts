@@ -41,6 +41,8 @@ export type Contract<T extends AnyContractType = AnyContractType> = {
   question: string
   /** The rules, or a poll's context: plain text (ADR 0008). */
   description: string
+  /** The Members `description` mentions, as a comment's `mentions`. */
+  mentions?: string[]
   visibility: Visibility
 
   createdTime: number // Milliseconds since epoch

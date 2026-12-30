@@ -325,3 +325,51 @@ test("a day's Transfers are one group, whatever title each was stored with", asy
     act(() => root.unmount())
   }
 })
+
+test('the Mentions tab has every comment that names the Member, however it ends', async () => {
+  clearPersistentLocalState()
+  const user = { id: 'mentioned', username: 'Ada' } as User
+  const comment = (id: string, sourceText: string, reason = 'comment_on_contract_you_follow') =>
+    ({
+      id,
+      userId: user.id,
+      createdTime: 100,
+      sourceType: 'comment',
+      reason,
+      sourceText,
+      // Each in a group of its own.
+      sourceTitle: `Market ${id}`,
+      sourceContractId: id,
+      isSeen: false,
+    }) as unknown as Notification
+  let current!: ReturnType<typeof useGroupedNotifications>
+  const fetchNotifications = vi
+    .fn()
+    .mockResolvedValue([
+      comment('end', 'Ask @Ada'),
+      comment('comma', '@ada, you in?'),
+      comment('longer', 'Ask @Adam'),
+      comment('address', 'ada@ada.test'),
+      comment('traders', '@traders it’s closing', 'tagged_all_traders'),
+    ])
+  function Inbox() {
+    current = useGroupedNotifications(
+      user,
+      fetchNotifications,
+      usePersistentLocalState,
+      true,
+      'UTC'
+    )
+    return null
+  }
+  const root = createRoot(document.createElement('div'))
+  try {
+    await act(async () => root.render(<Inbox />))
+    const ids = current.groupedMentionNotifications
+      ?.flatMap((g) => g.notifications)
+      .map((n) => n.id)
+    assert.deepEqual(ids?.sort(), ['comma', 'end', 'traders'])
+  } finally {
+    act(() => root.unmount())
+  }
+})

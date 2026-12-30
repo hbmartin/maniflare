@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { Bet } from 'common/bet'
 import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
+import { uniq } from 'lodash'
 import { useState } from 'react'
 import TriangleDownFillIcon from 'web/lib/icons/triangle-down-fill-icon.svg'
 import TriangleFillIcon from 'web/lib/icons/triangle-fill-icon.svg'
@@ -135,6 +136,7 @@ export function FeedCommentThread(props: {
             commentTypes={['comment']}
             // eslint-disable-next-line jsx-a11y/no-autofocus -- the field just opened
             autoFocus
+            commenterUserIds={uniq([parentComment, ...threadComments].map((c) => c.userId))}
           />
         )}
       </div>

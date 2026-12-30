@@ -157,6 +157,9 @@ const vars = {
     'ui-chart-empty@e2e.test',
     'ui-create-format-rules@e2e.test',
     'ui-market-edges@e2e.test',
+    // Mentions (e2e/ui-mentions.spec.ts).
+    'ui-mention-author@e2e.test',
+    'ui-mention-friend@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
   ANALYTICS_SQL_DISABLED: 'true',

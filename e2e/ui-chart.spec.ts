@@ -155,7 +155,7 @@ test('before its first bet a chart is a short level line, with no range or tools
   // it. A comment being written as it lands keeps its words and the caret.
   await page.locator('#discussion').scrollIntoViewIfNeeded()
   await page.getByRole('button', { name: 'Write the first comment' }).click()
-  const comment = page.getByRole('textbox', { name: 'Comment', exact: true })
+  const comment = page.getByRole('combobox', { name: 'Comment', exact: true })
   await comment.pressSequentially('It was warm by May last year')
   await bet(page, market.id, { outcome: 'YES', amount: 30 })
   await expect(page.getByRole('tab', { name: /^Bets/ })).toBeVisible()

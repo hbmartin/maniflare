@@ -3,6 +3,7 @@ import { Bet } from 'common/bet'
 import { ContractComment, MAX_COMMENT_LENGTH } from 'common/comment'
 import { type Contract } from 'common/contract'
 import { FLAT_COMMENT_FEE } from 'common/fees'
+import { mentionedUsernames } from 'common/util/mentions'
 import { removeUndefinedProps } from 'common/util/object'
 import { first } from 'lodash'
 import { MINUTE_MS } from 'common/util/time'
@@ -11,6 +12,7 @@ import {
   SupabaseDirectClient,
   SupabaseTransaction,
 } from 'shared/supabase/init'
+import { lookUpMentions } from 'shared/mentions'
 import { updateData } from 'shared/supabase/utils'
 import { transfer } from 'shared/txn/transfer'
 import { getContract, getUser, log } from 'shared/utils'
@@ -91,10 +93,12 @@ export const createCommentOnContractInternal = async (
     : undefined
 
   const isApi = auth.creds.kind === 'key'
+  const mentionedMembers = await lookUpMentions(db, mentionedUsernames(text))
 
   const comment = removeUndefinedProps({
     id: id ?? newCommentId(),
     content: text,
+    mentions: mentionedMembers.length ? mentionedMembers.map((m) => m.username) : undefined,
     createdTime: now,
 
     userId: creator.id,
@@ -187,6 +191,7 @@ export const createCommentOnContractInternal = async (
         comment: updatedComment,
         creator,
         bet,
+        mentionedMembers,
       })
     },
   }

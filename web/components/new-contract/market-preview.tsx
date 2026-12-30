@@ -8,6 +8,7 @@ import { Modal } from 'web/components/layout/modal'
 import { ContractTopicsList } from 'web/components/topics/contract-topics-list'
 import { NoTopicsYet, useClubHasTopics } from 'web/components/topics/no-topics'
 import { TopicTag } from 'web/components/topics/topic-tag'
+import { MentionsTextarea } from 'web/components/composer/mentions-textarea'
 import { PlainTextInput, type PlainTextComposer } from 'web/components/composer/plain-text-composer'
 import { InfoTip } from 'web/components/widgets/info-tip'
 import { detectAmbiguousDates } from 'web/lib/util/date-ambiguity'
@@ -208,6 +209,7 @@ export function MarketRules(props: {
             labelImageButton
             invalid={!!errors.description}
             describedBy={errors.description ? 'description-error' : 'rule-hint'}
+            renderTextarea={(props) => <MentionsTextarea {...props} />}
           />
         </div>
         {errors.description && (

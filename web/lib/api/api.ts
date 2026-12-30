@@ -22,7 +22,7 @@ export function untilSignedOut<T>(request: Promise<T>): Promise<T> {
   })
 }
 
-export async function call(
+async function call(
   url: string,
   method: 'POST' | 'GET',
   params?: any

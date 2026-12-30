@@ -10,9 +10,15 @@ type Block = { text: string } | { embed: LineEmbed }
 /**
  * Plain text as its author wrote it (ADR 0008): line breaks kept, links
  * linked, and a line that is nothing but a link shown as what it points at.
+ * The names in `mentions`, saved with a comment or a market's rules, link too.
  */
-export function Content(props: { content: string; size: 'sm' | 'md' | 'lg'; className?: string }) {
-  const { content, size, className } = props
+export function Content(props: {
+  content: string
+  mentions?: string[]
+  size: 'sm' | 'md' | 'lg'
+  className?: string
+}) {
+  const { content, mentions, size, className } = props
   const blocks = useMemo(() => toBlocks(content), [content])
 
   return (
@@ -22,7 +28,7 @@ export function Content(props: { content: string; size: 'sm' | 'md' | 'lg'; clas
           <LineEmbedView key={index} embed={block.embed} />
         ) : (
           <p key={index} className="whitespace-pre-line">
-            <Linkify text={block.text} />
+            <Linkify text={block.text} mentions={mentions} />
           </p>
         )
       )}

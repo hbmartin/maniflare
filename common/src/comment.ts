@@ -13,6 +13,11 @@ export type Comment<T extends AnyCommentType = AnyCommentType> = {
 
   /** Plain text (ADR 0008). */
   content: string
+  /**
+   * The Members `content` mentions, by username as spelled when it was saved
+   * (ADR 0010). None on text from before that.
+   */
+  mentions?: string[]
   createdTime: number
 
   // Denormalized, for rendering comments

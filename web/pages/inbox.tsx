@@ -350,7 +350,7 @@ const emptyStates = {
   all: ['No updates yet', 'Bets, replies and results will appear here.', '/', 'Browse markets'],
   mentions: [
     'No mentions yet',
-    'When someone comments on your market, you’ll see it here.',
+    'When someone writes @yourname or comments on your market, you’ll see it here.',
     '/',
     'Browse markets',
   ],

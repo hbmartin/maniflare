@@ -47,6 +47,7 @@ export function getNewContract(
     | 'slug'
     | 'question'
     | 'description'
+    | 'mentions'
     | 'closeTime'
     | 'visibility'
     | 'token'
@@ -99,6 +100,7 @@ export function getNewContract(
     question,
     outcomeType,
     description,
+    mentions,
     initialProb,
     ante,
     closeTime,
@@ -184,6 +186,7 @@ export function getNewContract(
 
     question: question.trim(),
     description,
+    mentions,
     visibility,
     isResolved: false,
     createdTime,

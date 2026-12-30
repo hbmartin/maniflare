@@ -3,6 +3,9 @@ import { APIError, type APIHandler } from 'api/helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from 'api/helpers/rate-limit'
 import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
+import { addedMentions, mentionedUsernames } from 'common/util/mentions'
+import { getMentionRecipients, lookUpMentions } from 'shared/mentions'
+import { createMentionInCommentNotification } from 'shared/notifications/create-new-contract-comment-notif'
 import { getComment } from 'shared/supabase/contract-comments'
 import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 import { updateData } from 'shared/supabase/utils'
@@ -15,7 +18,9 @@ export const editComment: APIHandler<'edit-comment'> = onlyUsersWhoCanPerformAct
     const { you: editor, contract, text } = await validateComment(contractId, auth.uid, content)
 
     const pg = createSupabaseDirectClient()
-    await pg
+    const mentionedMembers = await lookUpMentions(pg, mentionedUsernames(text))
+    const mentions = mentionedMembers.map((member) => member.username)
+    const comment = await pg
       .tx(async (tx) => {
         const comment = await getComment(tx, commentId)
         if (comment.contractId !== contractId)
@@ -31,7 +36,8 @@ export const editComment: APIHandler<'edit-comment'> = onlyUsersWhoCanPerformAct
              and data ->> '$.editedTime' is not $2`,
           [comment.id, comment.editedTime ?? null]
         )
-        await editCommentContentInternal(tx, contract, comment, editor.id, text)
+        await editCommentContentInternal(tx, contract, comment, editor.id, text, mentions)
+        return comment
       })
       .catch((e) => {
         if (e instanceof DbError && e.code === '23514')
@@ -42,7 +48,19 @@ export const editComment: APIHandler<'edit-comment'> = onlyUsersWhoCanPerformAct
         throw e
       })
 
-    return { success: true }
+    return {
+      result: { success: true, mentions },
+      continue: async () => {
+        if (comment.deleted || comment.hidden) return
+        await createMentionInCommentNotification(
+          comment.id,
+          editor,
+          text,
+          contract,
+          getMentionRecipients(addedMentions(comment.content, text), mentionedMembers)
+        )
+      },
+    }
   }
 )
 
@@ -52,11 +70,13 @@ const editCommentContentInternal = async (
   contract: Contract,
   comment: ContractComment,
   editorId: string,
-  content: string
+  content: string,
+  mentions: string[]
 ) => {
   await updateData(pg, 'contract_comments', 'comment_id', {
     comment_id: comment.id,
     content,
+    mentions,
     editedTime: Date.now(),
   })
   await pg.none(

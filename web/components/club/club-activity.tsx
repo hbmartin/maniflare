@@ -478,7 +478,12 @@ function CommentLine(props: { contract: Contract; comment: CommentWithTotalRepli
         </Link>
         <RelativeTimestamp time={comment.createdTime} />
       </div>
-      <Content size="sm" className="line-clamp-4 pl-8" content={comment.content} />
+      <Content
+        size="sm"
+        className="line-clamp-4 pl-8"
+        content={comment.content}
+        mentions={comment.mentions}
+      />
     </div>
   )
 }

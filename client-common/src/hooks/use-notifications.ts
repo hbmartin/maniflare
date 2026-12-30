@@ -9,6 +9,7 @@ import {
   unseenNotificationGroupKey,
 } from 'common/notification'
 import { calendarDay } from 'common/util/dates'
+import { findMentions } from 'common/util/mentions'
 import { User } from 'common/user'
 import { Dictionary, first, groupBy, sortBy } from 'lodash'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -418,7 +419,9 @@ export function useGroupedNotifications(
         n.reason === 'tagged_all_traders' ||
         (n.sourceType === 'comment' &&
           n.sourceText &&
-          n.sourceText.includes('@' + username + ' ')) ||
+          findMentions(n.sourceText).some(
+            (mention) => mention.username.toLowerCase() === username.toLowerCase()
+          )) ||
         ((n.reason === 'all_comments_on_my_markets' || n.reason === 'comment_on_your_contract') &&
           !(n.data as CommentNotificationData)?.isReply)
     )

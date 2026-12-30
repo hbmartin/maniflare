@@ -3,18 +3,21 @@ import { Contract } from 'common/contract'
 import { coverEmojiFor } from 'common/util/cover-emoji'
 import { DAY_MS } from 'common/util/time'
 import { buildArray } from 'common/util/array'
+import { addedMentions, mentionedUsernames } from 'common/util/mentions'
 import { removeUndefinedProps } from 'common/util/object'
 import { isEmpty } from 'lodash'
 import { trackPublicEvent } from 'shared/analytics'
 import { trackAuditEvent } from 'shared/audit-events'
 import { throwErrorIfNotMod, isAdmin, isMod } from 'shared/helpers/auth'
+import { getMentionRecipients, lookUpMentions } from 'shared/mentions'
+import { createMentionInRulesNotification } from 'shared/notifications/create-new-contract-notif'
 import { recordContractEdit } from 'shared/record-contract-edit'
 import { createSupabaseDirectClient, type SupabaseDirectClient } from 'shared/supabase/init'
 import { getOpenLimitOrdersForUser } from 'shared/expire-limit-orders'
 import { cancelLimitOrdersQuery } from 'shared/supabase/bets'
 import { broadcastOrders, broadcastUpdatedContract } from 'shared/websockets/helpers'
 import { FieldVal, updateData } from 'shared/supabase/utils'
-import { getContract, log } from 'shared/utils'
+import { getContract, getUser, log } from 'shared/utils'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
 import { advanceMarketRevision } from 'shared/market-revision'
 
@@ -109,6 +112,8 @@ export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWh
       throw new APIError(403, "A resolved market's close time can't be changed")
     }
 
+    const mentionedMembers = await lookUpMentions(pg, mentionedUsernames(description ?? ''))
+
     const update = removeUndefinedProps({
       question,
       coverImageUrl,
@@ -118,6 +123,8 @@ export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWh
       addAnswersMode,
       sort,
       description,
+      // An empty list replaces the last one, as leaving it out wouldn't.
+      mentions: description === undefined ? undefined : mentionedMembers.map((m) => m.username),
       display,
       creatorBannedFromBetting,
       coverEmoji: coverEmoji || undefined,
@@ -178,8 +185,8 @@ export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWh
 
     return {
       result: { success: true },
-      continue: async () =>
-        updateMarketContinuation(
+      continue: async () => {
+        await updateMarketContinuation(
           contract,
           auth.uid,
           visibility,
@@ -191,7 +198,20 @@ export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWh
           homePageScoreAdjustment,
           homePageScoreAdjustmentExpiresAt ?? undefined,
           creatorBannedFromBetting
-        ),
+        )
+        if (description === undefined || contract.deleted) return
+        const { memberIds } = getMentionRecipients(
+          addedMentions(contract.description, description),
+          mentionedMembers
+        )
+        const editor = memberIds.length ? await getUser(auth.uid, pg) : undefined
+        if (editor)
+          await createMentionInRulesNotification(
+            editor,
+            { ...contract, ...(question && { question }), description },
+            memberIds
+          )
+      },
     }
   }
 )

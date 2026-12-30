@@ -35,6 +35,7 @@ import { getPseudoProbability } from 'common/pseudo-numeric'
 import { STONK_INITIAL_PROB } from 'common/stonk'
 import { removeUndefinedProps } from 'common/util/object'
 import { formatMoney, formatMoneyPrecise } from 'common/util/format'
+import { mentionedUsernames } from 'common/util/mentions'
 import { randomString } from 'common/util/random'
 import { slugify } from 'common/util/slugify'
 import { coverEmojiFor } from 'common/util/cover-emoji'
@@ -46,6 +47,7 @@ import {
 } from 'common/market-links'
 import { planAntes } from 'shared/create-contract-helpers'
 import { NO_OP_SQL } from 'shared/db/statements'
+import { lookUpMentions } from 'shared/mentions'
 import { answerToRow } from 'shared/supabase/answers'
 import { getContractsDirect } from 'shared/supabase/contracts'
 import { SupabaseDirectClient, createSupabaseDirectClient, pgp } from 'shared/supabase/init'
@@ -71,7 +73,7 @@ export const createMarket: APIHandler<'market'> = onlyUsersWhoCanPerformAction(
       ? await Promise.all(groupIds.map(async (gId) => getGroupCheckPermissions(pg, gId, auth)))
       : null
 
-    const { contract: market, user } = await createMarketHelper(body, auth)
+    const { contract: market, user, mentionedMembers } = await createMarketHelper(body, auth)
     // TODO upload answer images to GCP if provided
     // The market exists by now, so a Topic that can't be added is logged
     // rather than failing the request.
@@ -93,7 +95,7 @@ export const createMarket: APIHandler<'market'> = onlyUsersWhoCanPerformAction(
           // A new market's page reads its answers: these go with no revision.
           market.answers.forEach((answer) => broadcastNewAnswer(answer, undefined))
         }
-        await onCreateMarket(market)
+        await onCreateMarket(market, mentionedMembers)
       },
     }
   }
@@ -185,6 +187,7 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
 
   const isFree = userId === FREE_MARKET_USER_ID && totalMarketCost <= 100
   const providerId = isFree ? HOUSE_LIQUIDITY_PROVIDER_ID : userId
+  const mentionedMembers = await lookUpMentions(pg, mentionedUsernames(description ?? ''))
   // In the write coordinator: reads, then the Market and its antes, written
   // in one batch.
   return pg.tx(async (tx) => {
@@ -237,6 +240,7 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
         question,
         outcomeType,
         description: description ?? '',
+        mentions: mentionedMembers.length ? mentionedMembers.map((m) => m.username) : undefined,
         initialProb: initialProb ?? 50,
         ante,
         closeTime,
@@ -319,7 +323,7 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
       })
     }
 
-    return { contract, user }
+    return { contract, user, mentionedMembers }
   })
 }
 

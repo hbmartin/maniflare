@@ -214,7 +214,7 @@ export const ReadChartAnnotationModal = (props: {
         <Row className={'w-full'}>
           {comment_id ? (
             comment ? (
-              <Content size="sm" content={comment.content} />
+              <Content size="sm" content={comment.content} mentions={comment.mentions} />
             ) : (
               <LoadingIndicator />
             )

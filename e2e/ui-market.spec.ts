@@ -143,7 +143,7 @@ test('the market page: your position, Follow, comments and the rules', async ({
       await expect(page.getByRole('tab')).toHaveCount(0)
       await expect(page.getByText('No comments yet')).toBeVisible()
       await page.getByRole('button', { name: 'Write the first comment' }).click()
-      await expect(page.getByRole('textbox', { name: 'Comment', exact: true })).toBeFocused()
+      await expect(page.getByRole('combobox', { name: 'Comment', exact: true })).toBeFocused()
       await post(author, '/api/v0/comment', {
         contractId: market.id,
         content: 'The beds are planted already',
@@ -353,7 +353,7 @@ test('on a phone, a bar keeps the bet in reach, and two answers are rows', async
       await opensOn(/^Bet .*10 on NO$/)
       // Typing a comment, it gives way.
       await page.getByRole('button', { name: 'Write the first comment' }).click()
-      const comment = page.getByRole('textbox', { name: 'Comment', exact: true })
+      const comment = page.getByRole('combobox', { name: 'Comment', exact: true })
       await expect(comment).toBeFocused()
       await expect(bar).toHaveCount(0)
       await comment.blur()
@@ -642,13 +642,13 @@ test('a Rules draft survives the market closing while it is open', async ({ page
   await page.goto(new URL(url, 'http://localhost').pathname)
   await page.getByRole('button', { name: 'Manage', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Rules', exact: true }).click()
-  const editor = page.getByRole('textbox', { name: 'Rules' })
+  const editor = page.getByRole('combobox', { name: 'Rules' })
   await editor.fill('Resolves YES if the keeper hands over the lamp before the first snow.')
   // The market closes while the Rules are open.
   await expect(page.getByRole('button', { name: 'Bet YES', exact: true })).toHaveCount(0, {
     timeout: 30_000,
   })
-  await expect(page.getByRole('textbox', { name: 'Rules' })).toHaveValue(
+  await expect(page.getByRole('combobox', { name: 'Rules' })).toHaveValue(
     'Resolves YES if the keeper hands over the lamp before the first snow.'
   )
 })
