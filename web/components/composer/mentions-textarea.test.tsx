@@ -119,6 +119,22 @@ test('Ctrl+Enter posts, even with a name suggested', async () => {
   expect(textarea.value).toBe('hi @al')
 })
 
+test('Escape closes the names, and only then reaches what is around the composer', async () => {
+  const onEscape = vi.fn()
+  document.addEventListener('keydown', onEscape)
+  try {
+    const textarea = await open()
+    await type(textarea, 'hi @al')
+    await press(textarea, 'Escape')
+    expect(options()).toEqual([])
+    expect(onEscape).not.toHaveBeenCalled()
+    await press(textarea, 'Escape')
+    expect(onEscape).toHaveBeenCalledTimes(1)
+  } finally {
+    document.removeEventListener('keydown', onEscape)
+  }
+})
+
 test('in a dialog, the names show inside its panel', async () => {
   const panel = document.createElement('div')
   document.body.append(panel)
