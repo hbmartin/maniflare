@@ -1,5 +1,6 @@
 import {
   CommentNotificationData,
+  NewMarketMentionData,
   Notification,
   notification_source_types,
   NotificationGroup,
@@ -408,7 +409,9 @@ export function useGroupedNotifications(
     const groupedNewMarketNotifications = groupSpecificNotifications(
       regularNotifications,
       timeZone,
-      (n) => n.reason === 'contract_from_followed_user',
+      (n) =>
+        n.reason === 'contract_from_followed_user' ||
+        !!(n.data as NewMarketMentionData | undefined)?.isNewFromFollowedUser,
       unseenNotificationGroupKey
     )
     const groupedMentionNotifications = groupSpecificNotifications(

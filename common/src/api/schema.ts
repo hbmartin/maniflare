@@ -1417,6 +1417,8 @@ export const API = (_apiTypeCheck = {
         term: z.string(),
         limit: z.coerce.number().gte(0).lte(1000).default(500),
         page: z.coerce.number().gte(0).default(0),
+        // Leaves out Deactivated Members.
+        activeOnly: coerceBoolean.optional(),
       })
       .strict(),
   },

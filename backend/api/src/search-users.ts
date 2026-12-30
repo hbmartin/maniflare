@@ -7,14 +7,14 @@ import { toUserAPIResponse } from 'common/api/user-types'
 import { uniqBy } from 'lodash'
 
 export const searchUsers: APIHandler<'search-users'> = async (props, auth) => {
-  const { term, page, limit } = props
+  const { term, page, limit, activeOnly } = props
 
   const pg = createSupabaseDirectClient()
 
   const offset = page * limit
   const userId = auth.uid
-  const searchFollowersSQL = getSearchUserSQL({ term, offset, limit, userId })
-  const searchAllSQL = getSearchUserSQL({ term, offset, limit })
+  const searchFollowersSQL = getSearchUserSQL({ term, offset, limit, activeOnly, userId })
+  const searchAllSQL = getSearchUserSQL({ term, offset, limit, activeOnly })
   const [followers, all] = await Promise.all([
     pg.map(searchFollowersSQL, null, convertUser),
     pg.map(searchAllSQL, null, convertUser),
@@ -29,9 +29,10 @@ function getSearchUserSQL(props: {
   term: string
   offset: number
   limit: number
+  activeOnly?: boolean
   userId?: string // search only this user's followers
 }) {
-  const { term, userId } = props
+  const { term, activeOnly, userId } = props
   // The last word can match a username prefix.
   const query = ftsQuery(searchWords(term), {
     prefix: true,
@@ -45,6 +46,7 @@ function getSearchUserSQL(props: {
       join('user_follows on user_follows.follow_id = users.id'),
       where('user_follows.user_id = $1', [userId]),
     ],
+    activeOnly && where('users.deactivated_time is null'),
     term
       ? query
         ? [

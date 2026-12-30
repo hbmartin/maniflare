@@ -71,3 +71,33 @@ test('groups the notifications again only when the list changes', async () => {
   assert.equal(results.at(-1), loaded)
   act(() => root.unmount())
 })
+
+test("lists a followed Member's new market under New markets when its rules mention you", async () => {
+  clearPersistentLocalState()
+  const mention = (id: string, createdTime: number, data?: Notification['data']) => ({
+    ...notification(id, createdTime),
+    reason: 'tagged_user' as const,
+    sourceType: 'contract' as const,
+    data,
+  })
+  let grouped: ReturnType<typeof useGroupedNotifications> | undefined
+  function Notifications() {
+    grouped = useGroupedNotifications(
+      user,
+      async () => [mention('followed', 2, { isNewFromFollowedUser: true }), mention('edit', 1)],
+      usePersistentLocalState,
+      true,
+      'UTC'
+    )
+    return null
+  }
+
+  const root = createRoot(document.createElement('div'))
+  await act(async () => root.render(<Notifications />))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+  const ids = (groups?: { notifications: Notification[] }[]) =>
+    groups?.flatMap((g) => g.notifications.map((n) => n.id))
+  assert.deepEqual(ids(grouped?.groupedNewMarketNotifications), ['followed'])
+  assert.deepEqual(ids(grouped?.groupedMentionNotifications), ['followed', 'edit'])
+  act(() => root.unmount())
+})

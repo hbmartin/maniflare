@@ -19,8 +19,13 @@ export async function getPrivateUserSafe() {
   }
 }
 
-export async function searchUsers(prompt: string, limit: number) {
-  return api('search-users', { term: prompt, limit: limit })
+export async function searchUsers(
+  prompt: string,
+  limit: number,
+  /** Leaves out Deactivated Members. */
+  activeOnly?: boolean
+) {
+  return api('search-users', { term: prompt, limit, activeOnly })
 }
 
 export async function getDisplayUsers(userIds: string[]) {

@@ -1,6 +1,6 @@
 import { UsersIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
-import { useContext, useLayoutEffect, useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react'
 import { createPlainTextSerializer, Mention, MentionsInput } from 'react-mentions-ts-core'
 
 import { USERNAME_IN_TEXT } from 'common/util/mentions'
@@ -48,7 +48,9 @@ export function MentionsTextarea(
 
   const dialogPanel = useContext(DialogPanelContext)
   const [listHost, setListHost] = useState<HTMLElement>()
-  useLayoutEffect(() => {
+  // Not a layout effect: when the dialog mounts with this inside, those run
+  // before its panel's ref is set.
+  useEffect(() => {
     setListHost(dialogPanel?.current ?? undefined)
   }, [dialogPanel])
 
@@ -113,7 +115,7 @@ function SuggestionRow(props: MentionSuggestion) {
         )}
       </span>
       <span className="truncate">@{id}</span>
-      {!member && <span className="text-ink-600 truncate">Everyone who bet</span>}
+      {!member && <span className="text-ink-600 truncate">Everyone who bet or voted</span>}
     </>
   )
 }

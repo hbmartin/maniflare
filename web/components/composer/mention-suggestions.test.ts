@@ -28,13 +28,15 @@ test('the creator and commenters come first, then names that start with the lett
 })
 
 test('neither the Member writing nor a Deactivated Member is suggested', async () => {
-  users.searchUsers.mockResolvedValue([member('me'), member('meg', { userDeleted: true })])
-  users.getDisplayUsers.mockResolvedValue([member('mel', { userDeleted: true }), member('mean')])
+  users.searchUsers.mockResolvedValue([member('me'), member('meg')])
+  users.getDisplayUsers.mockResolvedValue([member('mel', { isDeactivated: true }), member('mean')])
   const suggest = createMentionSuggestions({
     priorityUserIds: ['id-mel', 'id-mean'],
     selfId: 'id-me',
   })
-  expect(names(await suggest('me'))).toEqual(['mean'])
+  expect(names(await suggest('me'))).toEqual(['mean', 'meg'])
+  // The search leaves out Deactivated Members itself.
+  expect(users.searchUsers).toHaveBeenLastCalledWith('me', expect.any(Number), true)
 })
 
 test('nothing is suggested once the text is past a username', async () => {

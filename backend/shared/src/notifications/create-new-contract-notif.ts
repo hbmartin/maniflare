@@ -1,5 +1,5 @@
 import { convertPrivateUser } from 'common/db/convert'
-import { Notification, NotificationReason } from 'common/notification'
+import { NewMarketMentionData, Notification, NotificationReason } from 'common/notification'
 import { User } from 'common/user'
 import { Contract } from 'common/contract'
 import { nanoid } from 'common/util/random'
@@ -17,7 +17,8 @@ const buildNotification = (
   userId: string,
   reason: NotificationReason,
   sourceUser: User,
-  contract: Contract
+  contract: Contract,
+  data?: NewMarketMentionData
 ): Notification => ({
   id,
   userId,
@@ -38,12 +39,14 @@ const buildNotification = (
   sourceContractId: contract.id,
   sourceContractTitle: contract.question,
   sourceContractCreatorUsername: contract.creatorUsername,
+  ...(data && { data }),
 })
 
 /**
  * Tells the creator's followers of a new market, and the Members its rules
- * mention, who needn't follow anyone. A follower who's mentioned hears of the
- * mention instead, unless they turned mentions off. Mentions send no email.
+ * mention, who needn't follow anyone. A follower who's mentioned gets one
+ * notice, of the mention, unless they turned mentions off. Mentions send no
+ * email.
  */
 export const createNewContractNotification = async (
   contractCreator: User,
@@ -88,7 +91,8 @@ export const createNewContractNotification = async (
           privateUser.id,
           mention ? 'tagged_user' : 'contract_from_followed_user',
           contractCreator,
-          contract
+          contract,
+          mention && followNotice?.sendToBrowser ? { isNewFromFollowedUser: true } : undefined
         )
       )
     if (followNotice?.sendToEmail) {

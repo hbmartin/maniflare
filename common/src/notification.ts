@@ -248,9 +248,10 @@ export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
     verb: 'mentioned you',
   },
   tagged_all_traders: {
-    simple: 'A market creator mentioned everyone who bet (@traders)',
-    detailed: 'When a market creator or Mod mentions everyone who bet on a market with @traders',
-    verb: 'mentioned everyone who bet',
+    simple: 'A market creator mentioned everyone who bet or voted (@traders)',
+    detailed:
+      'When a market creator or Mod mentions everyone who bet or voted in a market with @traders',
+    verb: 'mentioned everyone who bet or voted',
   },
   league_changed: {
     simple: 'Your league changed',
@@ -415,6 +416,12 @@ export type UniqueBettorData = {
 export type ReviewNotificationData = {
   rating: number
   review: string
+}
+
+/** On a mention in a new market's rules. */
+export type NewMarketMentionData = {
+  // The Member follows its creator, so it's under New markets in the Inbox too.
+  isNewFromFollowedUser: true
 }
 
 export type CommentNotificationData = {

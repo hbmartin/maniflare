@@ -149,7 +149,7 @@ type CommentType = 'comment'
 type CommentMentionOptions = {
   /** Members to suggest first after an "@", in this order. */
   priorityUserIds: string[]
-  /** Whether "@traders" would reach everyone who bet: from the creator, a Mod or an Admin. */
+  /** Whether "@traders" would reach everyone who bet or voted: from the creator, a Mod or an Admin. */
   offerTraders: boolean
 }
 export function CommentInputTextArea(props: {

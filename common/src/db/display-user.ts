@@ -13,14 +13,14 @@ export const displayUserColumns = (alias?: string) => {
     `${p}is_bot as "isBot"`,
     `${p}data ->> '$.avatarUrl' as "avatarUrl"`,
     `${p}data ->> '$.isBannedFromPosting' as "isBannedFromPosting"`,
-    `${p}deactivated_time is not null as "userDeleted"`,
+    `${p}deactivated_time is not null as "isDeactivated"`,
     `${p}role`,
   ].join(', ')
 }
 
-export type DisplayUserRow = Omit<DisplayUser, 'name' | 'isBannedFromPosting' | 'userDeleted'> & {
+export type DisplayUserRow = Omit<DisplayUser, 'name' | 'isBannedFromPosting' | 'isDeactivated'> & {
   isBannedFromPosting?: number | boolean | null
-  userDeleted?: number | null
+  isDeactivated?: number | null
 }
 
 export const toDisplayUser = (row: DisplayUserRow): DisplayUser =>
@@ -29,5 +29,5 @@ export const toDisplayUser = (row: DisplayUserRow): DisplayUser =>
     name: row.username,
     isBot: row.isBot == null ? undefined : !!row.isBot,
     isBannedFromPosting: row.isBannedFromPosting == null ? undefined : !!row.isBannedFromPosting,
-    userDeleted: row.userDeleted ? true : undefined,
+    isDeactivated: row.isDeactivated ? true : undefined,
   }) as DisplayUser
