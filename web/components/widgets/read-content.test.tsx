@@ -5,7 +5,8 @@ import { expect, test } from 'vitest'
 
 import { Content } from './read-content'
 
-const render = (content: string) => renderToStaticMarkup(<Content content={content} size="md" />)
+const render = (content: string, mentions?: string[]) =>
+  renderToStaticMarkup(<Content content={content} mentions={mentions} size="md" />)
 const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html').body
 
 test('plain text keeps its line breaks and escapes markup', () => {
@@ -95,6 +96,24 @@ test('a lone video link shows a video that loads nothing until played', () => {
   expect(html).toContain('preload="none"')
 })
 
-test('@names are text while mentions are off', () => {
+test('only the names saved with the text link, to the username as its Member spells it', () => {
+  const page = parse(render('Thanks @alice, @bob: ask @ALICE.\nalice@x.test', ['Alice']))
+  const links = [...page.querySelectorAll('a')]
+  expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+    ['@alice', '/Alice'],
+    ['@ALICE', '/Alice'],
+  ])
+  expect(page.textContent).toBe('Thanks @alice, @bob: ask @ALICE.\nalice@x.test')
+})
+
+test('a name inside a link stays part of the link', () => {
+  const page = parse(render('See https://example.com/@alice or @alice', ['alice']))
+  expect([...page.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+    'https://example.com/@alice',
+    '/alice',
+  ])
+})
+
+test('text saved before mentions, with no names, has no links', () => {
   expect(render('Thanks @alice')).not.toContain('href')
 })

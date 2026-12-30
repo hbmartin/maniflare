@@ -2,6 +2,7 @@ import { type RefObject, useEffect, useState } from 'react'
 import { toast } from 'react-hot-toast'
 
 import { MAX_DESCRIPTION_LENGTH, type Contract } from 'common/contract'
+import { MentionsTextarea } from 'web/components/composer/mentions-textarea'
 import { PlainTextInput, usePlainTextComposer } from 'web/components/composer/plain-text-composer'
 import { updateMarket } from 'web/lib/api/api'
 import { Button } from '../buttons/button'
@@ -47,6 +48,7 @@ export function DescriptionEditor({
         max={MAX_DESCRIPTION_LENGTH}
         // eslint-disable-next-line jsx-a11y/no-autofocus -- the Member chose to edit
         autoFocus
+        renderTextarea={(props) => <MentionsTextarea {...props} />}
       />
       <Row className="mt-2 justify-end gap-2">
         <Button color="gray-outline" disabled={saving} onClick={onClose}>

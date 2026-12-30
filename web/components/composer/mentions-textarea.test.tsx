@@ -1,0 +1,132 @@
+// @vitest-environment happy-dom
+
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { createPlainTextSerializer } from 'react-mentions-ts-core'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import { findMentions, USERNAME_IN_TEXT } from 'common/util/mentions'
+import { DialogPanelContext } from 'web/components/layout/in-dialog'
+import { MentionsTextarea } from './mentions-textarea'
+import { PlainTextInput, usePlainTextComposer } from './plain-text-composer'
+
+vi.mock('web/hooks/use-user', () => ({ useUser: () => ({ id: 'me', username: 'me' }) }))
+vi.mock('web/components/widgets/avatar', () => ({ Avatar: () => null }))
+vi.mock('web/lib/api/users', () => ({
+  searchUsers: async () => [
+    { id: 'u1', username: 'alice' },
+    { id: 'u2', username: 'alan' },
+  ],
+  getDisplayUsers: async () => [],
+}))
+vi.mock('./gif-modal', () => ({ GIFModal: () => null }))
+
+let roots: Root[] = []
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+})
+afterEach(() => {
+  act(() => roots.forEach((root) => root.unmount()))
+  roots = []
+  document.body.replaceChildren()
+  vi.useRealTimers()
+})
+
+async function open({ onSubmit, panel }: { onSubmit?: () => void; panel?: HTMLElement } = {}) {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  roots.push(root)
+  function Composer() {
+    const composer = usePlainTextComposer({})
+    return (
+      <PlainTextInput
+        composer={composer}
+        label="Comment"
+        onSubmit={onSubmit}
+        renderTextarea={(textareaProps) => <MentionsTextarea {...textareaProps} />}
+      />
+    )
+  }
+  await act(async () =>
+    root.render(
+      <DialogPanelContext.Provider value={panel ? { current: panel } : null}>
+        <Composer />
+      </DialogPanelContext.Provider>
+    )
+  )
+  return host.querySelector('textarea')!
+}
+
+async function type(textarea: HTMLTextAreaElement, text: string) {
+  await act(async () => {
+    textarea.focus()
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
+      textarea,
+      text
+    )
+    textarea.setSelectionRange(text.length, text.length)
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(500)
+  })
+}
+const press = (textarea: HTMLTextAreaElement, key: string, init: KeyboardEventInit = {}) =>
+  act(async () => {
+    textarea.dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
+    )
+  })
+const options = (within: ParentNode = document) =>
+  [...within.querySelectorAll('[role="option"]')].map((option) => option.textContent)
+
+// What the composer highlights is what the server saves and the page links.
+test('the library and findMentions agree on what a mention is', () => {
+  const serializer = createPlainTextSerializer('@', { idPattern: USERNAME_IN_TEXT })
+  for (const text of [
+    '@alice',
+    'hi @alice, ok',
+    '(@bob) "@al" \'@al\' [@al] “@al” «@al»',
+    '@alice.com @alice-b @alice’s',
+    'a@b.com bob@example.com x/@al @@al -@al',
+    `@${'a'.repeat(25)} @${'b'.repeat(26)}`,
+    '@aliceé @éa @al@bo',
+    'one\n@al\ntwo\t@bo',
+    'https://example.com/@al https://example.com/(@al',
+  ])
+    expect(findMentions(text).map((mention) => [mention.index, mention.username])).toEqual(
+      serializer.findAll(text).map((match) => [match.index, match.id])
+    )
+})
+
+test('Enter picks a suggested name, as plain text and a space', async () => {
+  const textarea = await open()
+  await type(textarea, 'hi @al')
+  expect(options()).toEqual(['@alice', '@alan'])
+  await press(textarea, 'Enter')
+  expect(textarea.value).toBe('hi @alice ')
+  expect(options()).toEqual([])
+})
+
+test('Ctrl+Enter posts, even with a name suggested', async () => {
+  const onSubmit = vi.fn()
+  const textarea = await open({ onSubmit })
+  await type(textarea, 'hi @al')
+  expect(options()).toHaveLength(2)
+  await press(textarea, 'Enter', { ctrlKey: true })
+  expect(onSubmit).toHaveBeenCalledTimes(1)
+  expect(textarea.value).toBe('hi @al')
+})
+
+test('in a dialog, the names show inside its panel', async () => {
+  const panel = document.createElement('div')
+  document.body.append(panel)
+  const textarea = await open({ panel })
+  await type(textarea, '@al')
+  expect(options(panel)).toHaveLength(2)
+})
+
+test('the browser still checks spelling', async () => {
+  expect((await open()).getAttribute('spellcheck')).toBe('true')
+})

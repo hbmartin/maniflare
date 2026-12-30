@@ -81,7 +81,7 @@ export function ContractDescription(props: {
           )}
         </p>
       ) : (
-        <RulesText key={contract.id} content={description} />
+        <RulesText key={contract.id} content={description} mentions={contract.mentions} />
       )}
       {creatorBannedFromBetting && (
         <CreatorBannedFromBettingInfo contract={contract} creatorId={creatorId} />
@@ -94,8 +94,8 @@ export function ContractDescription(props: {
  * The rules, cut to two lines on phones and to four on wider screens, with
  * More to read the rest. More shows only when there is more.
  */
-function RulesText(props: { content: string }) {
-  const { content } = props
+function RulesText(props: { content: string; mentions?: string[] }) {
+  const { content, mentions } = props
   const id = useId()
   const [expanded, setExpanded] = useState(false)
   const [overflows, setOverflows] = useState(false)
@@ -133,7 +133,7 @@ function RulesText(props: { content: string }) {
         }}
       >
         <div ref={text}>
-          <Content size="md" content={content} />
+          <Content size="md" content={content} mentions={mentions} />
         </div>
       </div>
       {(overflows || expanded) && (

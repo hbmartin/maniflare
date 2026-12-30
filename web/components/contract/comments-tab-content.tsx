@@ -11,7 +11,7 @@ import { Contract } from 'common/contract'
 import { TRADE_TERM } from 'common/envs/constants'
 import { buildArray } from 'common/util/array'
 import { MINUTE_MS } from 'common/util/time'
-import { groupBy, keyBy, mapValues, sortBy, sumBy, uniqBy } from 'lodash'
+import { groupBy, keyBy, mapValues, sortBy, sumBy, uniq, uniqBy } from 'lodash'
 import { memo, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { ParentFeedComment } from 'web/components/comments/comment'
 import { ContractCommentInput } from './market-editors'
@@ -280,6 +280,7 @@ export const CommentsTabContent = memo(function CommentsTabContent(props: {
         resolved={liveContract.isResolved}
         replyTo={replyTo}
         clearReply={clearReply}
+        commenterUserIds={uniq(allComments.map((c) => c.userId))}
         empty={totalComments === 0 && allComments.length === 0}
       />
 
@@ -384,10 +385,11 @@ function DiscussionComposer(props: {
   resolved: boolean
   replyTo?: Answer | Bet
   clearReply?: () => void
+  commenterUserIds: string[]
   // No comments yet: the composer prompts for the first.
   empty: boolean
 }) {
-  const { contract, resolved, replyTo, clearReply, empty } = props
+  const { contract, resolved, replyTo, clearReply, commenterUserIds, empty } = props
   const user = useUser()
   const privateUser = usePrivateUser()
   const [active, setActive] = useState(false)
@@ -416,6 +418,7 @@ function DiscussionComposer(props: {
         onSubmit={() => setKeptOpen(false)}
         trackingLocation="contract page"
         commentTypes={['comment']}
+        commenterUserIds={commenterUserIds}
       />
     )
   if (empty)

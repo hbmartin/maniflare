@@ -1,7 +1,7 @@
 import { useContext } from 'react'
 import { createPortal } from 'react-dom'
 
-import { InDialogContext } from 'web/components/layout/in-dialog'
+import { DialogPanelContext } from 'web/components/layout/in-dialog'
 
 /**
  * What a lazily loaded part shows while its code loads, or if it couldn't:
@@ -23,7 +23,7 @@ export function LoadingContent({
   pastDelay?: boolean
   floating?: boolean
 }) {
-  const inDialog = useContext(InDialogContext)
+  const inDialog = !!useContext(DialogPanelContext)
   if (!error && !pastDelay) return null
   const content = (
     <span

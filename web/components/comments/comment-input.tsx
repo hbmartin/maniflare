@@ -19,6 +19,7 @@ import { track } from 'web/lib/service/analytics'
 import { CommentOnAnswer } from '../feed/comment-on-answer'
 import { Row } from '../layout/row'
 import { commentKey } from 'web/components/composer/draft-keys'
+import { MentionsTextarea } from 'web/components/composer/mentions-textarea'
 import {
   PlainTextInput,
   usePlainTextComposer,
@@ -51,6 +52,7 @@ function CommentInput(props: {
   canPostAsMod?: boolean
   /** The id of the text saying what this replies to. */
   describedBy?: string
+  mentions: CommentMentionOptions
 }) {
   const {
     parentCommentId,
@@ -65,6 +67,7 @@ function CommentInput(props: {
     onClearInput,
     canPostAsMod,
     describedBy,
+    mentions,
   } = props
   const user = useUser()
 
@@ -137,11 +140,18 @@ function CommentInput(props: {
         commentTypes={commentTypes}
         modComment={canPostAsMod ? { on: isModComment, setOn: setIsModComment } : undefined}
         describedBy={describedBy}
+        mentions={mentions}
       />
     </Row>
   )
 }
 type CommentType = 'comment'
+type CommentMentionOptions = {
+  /** Members to suggest first after an "@", in this order. */
+  priorityUserIds: string[]
+  /** Whether "@traders" would reach everyone who bet: from the creator, a Mod or an Admin. */
+  offerTraders: boolean
+}
 export function CommentInputTextArea(props: {
   user: User | undefined | null
   replyTo?: { id: string; username: string }
@@ -155,6 +165,7 @@ export function CommentInputTextArea(props: {
   commentTypes?: CommentType[]
   modComment?: { on: boolean; setOn: (on: boolean) => void }
   describedBy?: string
+  mentions: CommentMentionOptions
 }) {
   const {
     hideToolbar,
@@ -168,6 +179,7 @@ export function CommentInputTextArea(props: {
     commentTypes = ['comment'],
     modComment,
     describedBy,
+    mentions,
   } = props
   const modCommentOn = !!modComment?.on
 
@@ -186,6 +198,7 @@ export function CommentInputTextArea(props: {
       hideToolbar={hideToolbar}
       describedBy={describedBy}
       className={clsx(modCommentOn && 'border-ink-500!')}
+      renderTextarea={(props) => <MentionsTextarea {...props} {...mentions} />}
     >
       <Row className={''}>
         {modComment && !isSubmitting && submit && (
@@ -250,6 +263,8 @@ export function ContractCommentInput(props: {
   onSubmit?: (comment: ContractComment) => void
   commentTypes: CommentType[]
   onClearInput?: () => void
+  /** Who commented here, to suggest after the creator when mentioning someone. */
+  commenterUserIds?: string[]
 }) {
   const {
     playContract,
@@ -263,6 +278,7 @@ export function ContractCommentInput(props: {
     onSubmit,
     commentTypes,
     onClearInput,
+    commenterUserIds = [],
   } = props
   const user = useUser()
   const privateUser = usePrivateUser()
@@ -343,6 +359,10 @@ export function ContractCommentInput(props: {
         onClearInput={onClearInput}
         canPostAsMod={isAdminOrMod}
         describedBy={replyTo ? replyTextId : undefined}
+        mentions={{
+          priorityUserIds: [playContract.creatorId, ...commenterUserIds],
+          offerTraders: isAdminOrMod || user?.id === playContract.creatorId,
+        }}
       />
     </>
   )

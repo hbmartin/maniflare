@@ -953,7 +953,7 @@ function CommentNotification(props: {
 }) {
   const { notification, isChildOfGroup, highlighted } = props
   const {
-    sourceId,
+    sourceUserId,
     sourceUserName,
     sourceUserUsername,
     reason,
@@ -965,7 +965,11 @@ function CommentNotification(props: {
   const reasonText =
     reason === 'reply_to_users_answer' || reason === 'reply_to_users_comment'
       ? 'replied to you '
-      : `commented `
+      : reason === 'tagged_user'
+        ? 'mentioned you '
+        : reason === 'tagged_all_traders'
+          ? 'mentioned everyone who bet '
+          : 'commented '
 
   const comment = sourceText
 
@@ -1005,7 +1009,7 @@ function CommentNotification(props: {
     >
       <div className="line-clamp-3">
         <NotificationUserLink
-          userId={notification.data?.sourceUserId ?? sourceId}
+          userId={sourceUserId}
           name={sourceUserName}
           username={sourceUserUsername}
         />{' '}
@@ -1109,7 +1113,7 @@ function TaggedUserNotification(props: {
   isChildOfGroup?: boolean
 }) {
   const { notification, isChildOfGroup, highlighted } = props
-  const { sourceId, sourceUserName, sourceUserUsername, sourceTitle } = notification
+  const { sourceUserId, sourceUserName, sourceUserUsername, sourceTitle } = notification
 
   return (
     <NotificationFrame
@@ -1126,7 +1130,7 @@ function TaggedUserNotification(props: {
     >
       <div className="line-clamp-3">
         <NotificationUserLink
-          userId={notification.data?.sourceUserId ?? sourceId}
+          userId={sourceUserId}
           name={sourceUserName}
           username={sourceUserUsername}
         />{' '}
