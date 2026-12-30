@@ -74,8 +74,9 @@ describe('mentions', () => {
       expect(await told(self.id)).toEqual([])
     })
 
-    it("tells everyone who bet with @traders, from the market's creator or a Mod", async () => {
+    it("tells everyone who bet with @traders, from the market's creator or a Mod, excluding deactivated Members", async () => {
       await seedBet(bob, 'mkt')
+      await seedBet(gone, 'mkt')
       for (const who of [alice, moddy]) {
         const posted = await comment(who, 'News for @traders')
         expect(posted).not.toHaveProperty('mentions')
@@ -138,6 +139,18 @@ describe('mentions', () => {
       expect((await storedMarket(marketId)).mentions).toEqual([])
       expect(await told(marketId)).toHaveLength(2)
     })
+  })
+
+  it('excludes deactivated Members from search-users unless an Admin opts in', async () => {
+    const admin = await operatorMember()
+    expect(await json(await apiCall(bob, 'search-users', { term: 'gon' }))).toEqual([])
+    expect(
+      await json(await apiCall(bob, 'search-users', { term: 'gon', includeDeactivated: true }))
+    ).toEqual([])
+    const adminFound = await json<Array<{ id: string }>>(
+      await apiCall(admin, 'search-users', { term: 'gon', includeDeactivated: true })
+    )
+    expect(adminFound.map((u) => u.id)).toEqual([gone.id])
   })
 
   it('lets no Member take the name @traders uses', async () => {

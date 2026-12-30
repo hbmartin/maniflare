@@ -51,11 +51,13 @@ export const createCommentOnContractNotification = async (
 
   const usersToReceivedNotifications: Record<string, notification_destination_types[]> = {}
 
-  const followerIds = await pg.map(
-    `select follow_id from contract_follows where contract_id = $1`,
-    [sourceContract.id],
-    (r) => r.follow_id
-  )
+  const followerIds = onlyMentions
+    ? []
+    : await pg.map(
+        `select follow_id from contract_follows where contract_id = $1`,
+        [sourceContract.id],
+        (r) => r.follow_id
+      )
   const isReply = Object.keys(repliedUsersInfo).length > 0
   const buildNotification = (userId: string, reason: NotificationReason) => {
     return removeUndefinedProps({
@@ -84,33 +86,39 @@ export const createCommentOnContractNotification = async (
     }) as Notification
   }
 
-  const bettorIds = await getUniqueBettorIds(sourceContract.id, pg)
-
   // Only the market's creator, a Mod or an Admin can mention everyone who bet.
   // Those reached only that way get their own preference, so they can turn
   // these off and still hear when someone mentions them by name.
-  const mentionedTraderIds =
+  const canMentionTraders =
     mentions.traders && (sourceUser.id === sourceContract.creatorId || !!sourceUser.role)
-      ? difference(
-          uniq([...bettorIds, ...(await getUniqueVoterIds(sourceContract.id, pg))]),
-          mentions.memberIds
-        )
-      : []
+  const bettorIds =
+    !onlyMentions || canMentionTraders ? await getUniqueBettorIds(sourceContract.id, pg) : []
 
-  const allRelevantUserIds = uniq([
-    ...mentions.memberIds,
-    ...mentionedTraderIds,
-    ...followerIds,
-    sourceContract.creatorId,
-    ...(repliedUsersInfo ? Object.keys(repliedUsersInfo) : []),
-    ...bettorIds,
-  ])
+  const mentionedTraderIds = canMentionTraders
+    ? difference(
+        uniq([...bettorIds, ...(await getUniqueVoterIds(sourceContract.id, pg))]),
+        mentions.memberIds
+      )
+    : []
+
+  const allRelevantUserIds = onlyMentions
+    ? uniq([...mentions.memberIds, ...mentionedTraderIds])
+    : uniq([
+        ...mentions.memberIds,
+        ...mentionedTraderIds,
+        ...followerIds,
+        sourceContract.creatorId,
+        ...(repliedUsersInfo ? Object.keys(repliedUsersInfo) : []),
+        ...bettorIds,
+      ])
+  if (!allRelevantUserIds.length) return
   const bulkNotifications: Notification[] = []
   const bulkEmails: EmailAndTemplateEntry[] = []
   const privateUsers = await pg.map(
     `select private_users.*, users.username as name from private_users
            join users on private_users.id = users.id
-           where private_users.id in ($1:list)`,
+           where private_users.id in ($1:list)
+             and users.deactivated_time is null`,
     [allRelevantUserIds],
     (r) => ({ ...convertPrivateUser(r), name: r.name })
   )

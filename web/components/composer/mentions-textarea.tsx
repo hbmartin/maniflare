@@ -1,6 +1,6 @@
 import { UsersIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
-import { useContext, useLayoutEffect, useMemo, useState } from 'react'
+import { useContext, useMemo } from 'react'
 import { createPlainTextSerializer, Mention, MentionsInput } from 'react-mentions-ts-core'
 
 import { USERNAME_IN_TEXT } from 'common/util/mentions'
@@ -42,15 +42,15 @@ export function MentionsTextarea(
   const priorityKey = priorityUserIds?.join(',')
   const suggest = useMemo(
     () =>
-      createMentionSuggestions({ priorityUserIds: priorityKey?.split(','), selfId, offerTraders }),
+      createMentionSuggestions({
+        priorityUserIds: priorityKey ? priorityKey.split(',') : undefined,
+        selfId,
+        offerTraders,
+      }),
     [priorityKey, selfId, offerTraders]
   )
 
-  const dialogPanel = useContext(DialogPanelContext)
-  const [listHost, setListHost] = useState<HTMLElement>()
-  useLayoutEffect(() => {
-    setListHost(dialogPanel?.current ?? undefined)
-  }, [dialogPanel])
+  const listHost = useContext(DialogPanelContext)?.panel ?? undefined
 
   return (
     <MentionsInput<Pick<MentionSuggestion, 'member'>>
@@ -113,7 +113,7 @@ function SuggestionRow(props: MentionSuggestion) {
         )}
       </span>
       <span className="truncate">@{id}</span>
-      {!member && <span className="text-ink-600 truncate">Everyone who bet</span>}
+      {!member && <span className="text-ink-600 truncate">Everyone who bet or voted</span>}
     </>
   )
 }

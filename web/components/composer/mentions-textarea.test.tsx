@@ -6,24 +6,28 @@ import { createPlainTextSerializer } from 'react-mentions-ts-core'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { findMentions, USERNAME_IN_TEXT } from 'common/util/mentions'
-import { DialogPanelContext } from 'web/components/layout/in-dialog'
+import { Modal } from 'web/components/layout/modal'
 import { MentionsTextarea } from './mentions-textarea'
 import { PlainTextInput, usePlainTextComposer } from './plain-text-composer'
 
+const userApi = vi.hoisted(() => ({
+  searchUsers: vi.fn(),
+  getDisplayUsers: vi.fn(),
+}))
 vi.mock('web/hooks/use-user', () => ({ useUser: () => ({ id: 'me', username: 'me' }) }))
 vi.mock('web/components/widgets/avatar', () => ({ Avatar: () => null }))
-vi.mock('web/lib/api/users', () => ({
-  searchUsers: async () => [
-    { id: 'u1', username: 'alice' },
-    { id: 'u2', username: 'alan' },
-  ],
-  getDisplayUsers: async () => [],
-}))
+vi.mock('web/lib/api/users', () => userApi)
 vi.mock('./gif-modal', () => ({ GIFModal: () => null }))
 
 let roots: Root[] = []
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  vi.clearAllMocks()
+  userApi.searchUsers.mockResolvedValue([
+    { id: 'u1', username: 'alice' },
+    { id: 'u2', username: 'alan' },
+  ])
+  userApi.getDisplayUsers.mockResolvedValue([])
 })
 afterEach(() => {
   act(() => roots.forEach((root) => root.unmount()))
@@ -32,7 +36,17 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-async function open({ onSubmit, panel }: { onSubmit?: () => void; panel?: HTMLElement } = {}) {
+async function open({
+  onSubmit,
+  inModal,
+  priorityUserIds,
+  offerTraders,
+}: {
+  onSubmit?: () => void
+  inModal?: boolean
+  priorityUserIds?: string[]
+  offerTraders?: boolean
+} = {}) {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
@@ -44,18 +58,28 @@ async function open({ onSubmit, panel }: { onSubmit?: () => void; panel?: HTMLEl
         composer={composer}
         label="Comment"
         onSubmit={onSubmit}
-        renderTextarea={(textareaProps) => <MentionsTextarea {...textareaProps} />}
+        renderTextarea={(textareaProps) => (
+          <MentionsTextarea
+            {...textareaProps}
+            priorityUserIds={priorityUserIds}
+            offerTraders={offerTraders}
+          />
+        )}
       />
     )
   }
   await act(async () =>
     root.render(
-      <DialogPanelContext.Provider value={panel ? { current: panel } : null}>
+      inModal ? (
+        <Modal open setOpen={() => {}}>
+          <Composer />
+        </Modal>
+      ) : (
         <Composer />
-      </DialogPanelContext.Provider>
+      )
     )
   )
-  return host.querySelector('textarea')!
+  return document.querySelector('textarea')!
 }
 
 async function type(textarea: HTMLTextAreaElement, text: string) {
@@ -135,12 +159,24 @@ test('Escape closes the names, and only then reaches what is around the composer
   }
 })
 
-test('in a dialog, the names show inside its panel', async () => {
-  const panel = document.createElement('div')
-  document.body.append(panel)
-  const textarea = await open({ panel })
+test('in a dialog mounted open, the names still show inside its panel', async () => {
+  const textarea = await open({ inModal: true })
   await type(textarea, '@al')
-  expect(options(panel)).toHaveLength(2)
+  const dialog = document.querySelector('[role="dialog"]')!
+  expect(options(dialog)).toEqual(['@alice', '@alan'])
+})
+
+test('an empty priorityUserIds list passes no blank id to getDisplayUsers', async () => {
+  const textarea = await open({ priorityUserIds: [] })
+  await type(textarea, '@al')
+  expect(userApi.getDisplayUsers).toHaveBeenCalledWith([])
+})
+
+test('@traders suggestion explains it reaches everyone who bet or voted', async () => {
+  userApi.searchUsers.mockResolvedValue([])
+  const textarea = await open({ offerTraders: true })
+  await type(textarea, '@tr')
+  expect(options()).toEqual(['@tradersEveryone who bet or voted'])
 })
 
 test('the browser still checks spelling', async () => {

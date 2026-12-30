@@ -1,4 +1,4 @@
-import { createContext, type RefObject } from 'react'
+import { createContext } from 'react'
 
 /**
  * The panel of the open dialog (Modal) that what renders here is inside, or
@@ -6,4 +6,4 @@ import { createContext, type RefObject } from 'react'
  * part shown from inside one stays inside its panel, so the keyboard can
  * still reach it, and a tap on it isn't taken for one outside the dialog.
  */
-export const DialogPanelContext = createContext<RefObject<HTMLElement | null> | null>(null)
+export const DialogPanelContext = createContext<{ panel: HTMLElement | null } | null>(null)

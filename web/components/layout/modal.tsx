@@ -1,7 +1,7 @@
 import { Dialog, DialogBackdrop, DialogPanel } from '@headlessui/react'
 import { XMarkIcon } from '@heroicons/react/24/outline'
 import clsx from 'clsx'
-import { CSSProperties, ReactNode, useEffect, useRef } from 'react'
+import { CSSProperties, ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useVisualViewport } from 'web/hooks/use-visual-viewport'
 import { DialogPanelContext } from './in-dialog'
 
@@ -73,7 +73,8 @@ export function Modal(props: {
     bottom: 'self-end sm:mb-8',
   }[position]
 
-  const panelRef = useRef<HTMLDivElement>(null)
+  const [panel, setPanel] = useState<HTMLElement | null>(null)
+  const dialogContext = useMemo(() => ({ panel }), [panel])
   const wasOpenRef = useRef(open)
 
   useEffect(() => {
@@ -114,7 +115,7 @@ export function Modal(props: {
       >
         <div className="flex min-h-full justify-center overflow-hidden">
           <DialogPanel
-            ref={panelRef}
+            ref={setPanel}
             transition
             className={clsx(
               'transition-opacity data-closed:opacity-0 data-enter:duration-300 data-leave:duration-200 data-enter:ease-out data-leave:ease-in',
@@ -124,7 +125,9 @@ export function Modal(props: {
               className
             )}
           >
-            <DialogPanelContext.Provider value={panelRef}>{children}</DialogPanelContext.Provider>
+            <DialogPanelContext.Provider value={dialogContext}>
+              {children}
+            </DialogPanelContext.Provider>
 
             {setOpen && !hideCloseButton && (
               <button

@@ -968,7 +968,7 @@ function CommentNotification(props: {
       : reason === 'tagged_user'
         ? 'mentioned you '
         : reason === 'tagged_all_traders'
-          ? 'mentioned everyone who bet '
+          ? 'mentioned everyone who bet or voted '
           : 'commented '
 
   const comment = sourceText

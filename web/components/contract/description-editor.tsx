@@ -48,7 +48,9 @@ export function DescriptionEditor({
         max={MAX_DESCRIPTION_LENGTH}
         // eslint-disable-next-line jsx-a11y/no-autofocus -- the Member chose to edit
         autoFocus
-        renderTextarea={(props) => <MentionsTextarea {...props} />}
+        renderTextarea={(props) => (
+          <MentionsTextarea {...props} priorityUserIds={[contract.creatorId]} />
+        )}
       />
       <Row className="mt-2 justify-end gap-2">
         <Button color="gray-outline" disabled={saving} onClick={onClose}>

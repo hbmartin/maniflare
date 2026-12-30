@@ -60,8 +60,9 @@ export const createNewContractNotification = async (
            private_users.id in (select user_id from user_follows where follow_id = $1) as follows
            from private_users
            join users on private_users.id = users.id
-           where private_users.id in (select user_id from user_follows where follow_id = $1)
-             or private_users.id in ($2:list)`,
+           where users.deactivated_time is null
+             and (private_users.id in (select user_id from user_follows where follow_id = $1)
+               or private_users.id in ($2:list))`,
     [contractCreator.id, mentionedMemberIds],
     (r) => ({
       privateUser: { ...convertPrivateUser(r), name: r.name as string },

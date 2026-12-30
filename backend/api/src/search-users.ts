@@ -1,4 +1,5 @@
 import { convertUser } from 'common/db/convert'
+import { isAdmin } from 'shared/helpers/auth'
 import { ftsQuery, searchWords } from 'shared/helpers/search'
 import { from, join, limit, orderBy, renderSql, select, where } from 'shared/supabase/sql-builder'
 import { type APIHandler } from './helpers/endpoint'
@@ -8,13 +9,14 @@ import { uniqBy } from 'lodash'
 
 export const searchUsers: APIHandler<'search-users'> = async (props, auth) => {
   const { term, page, limit } = props
+  const includeDeactivated = !!props.includeDeactivated && isAdmin(auth)
 
   const pg = createSupabaseDirectClient()
 
   const offset = page * limit
   const userId = auth.uid
-  const searchFollowersSQL = getSearchUserSQL({ term, offset, limit, userId })
-  const searchAllSQL = getSearchUserSQL({ term, offset, limit })
+  const searchFollowersSQL = getSearchUserSQL({ term, offset, limit, userId, includeDeactivated })
+  const searchAllSQL = getSearchUserSQL({ term, offset, limit, includeDeactivated })
   const [followers, all] = await Promise.all([
     pg.map(searchFollowersSQL, null, convertUser),
     pg.map(searchAllSQL, null, convertUser),
@@ -30,8 +32,9 @@ function getSearchUserSQL(props: {
   offset: number
   limit: number
   userId?: string // search only this user's followers
+  includeDeactivated: boolean
 }) {
-  const { term, userId } = props
+  const { term, userId, includeDeactivated } = props
   // The last word can match a username prefix.
   const query = ftsQuery(searchWords(term), {
     prefix: true,
@@ -41,6 +44,7 @@ function getSearchUserSQL(props: {
   return renderSql(
     select('users.*'),
     from('users'),
+    !includeDeactivated && where('users.deactivated_time is null'),
     userId && [
       join('user_follows on user_follows.follow_id = users.id'),
       where('user_follows.user_id = $1', [userId]),

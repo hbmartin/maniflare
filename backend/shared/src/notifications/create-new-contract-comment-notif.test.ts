@@ -134,14 +134,14 @@ it('tells no one who blocked the commenter', async () => {
 })
 
 it("sends an edit's new mentions to those Members only", async () => {
-  // Someone who follows the market, bet in it and has every notice on.
-  const follower = { ...trader(['browser'], ['browser']), id: 'follower', name: 'Follower' }
-  vi.mocked(getUniqueBettorIds).mockResolvedValue(['follower'])
-  map.mockResolvedValueOnce(['follower']).mockResolvedValueOnce([trader(['browser'], []), follower])
+  map.mockResolvedValueOnce([trader(['browser'], [])])
   await createMentionInCommentNotification('comment', sourceUser, '@trader', contract, {
     memberIds: ['trader'],
     traders: false,
   })
+  expect(getUniqueBettorIds).not.toHaveBeenCalled()
+  expect(map).toHaveBeenCalledTimes(1)
+  expect(map.mock.calls[0][1]).toEqual([['trader']])
   expect(insertedAlerts()).toEqual([
     expect.objectContaining({ userId: 'trader', reason: 'tagged_user' }),
   ])

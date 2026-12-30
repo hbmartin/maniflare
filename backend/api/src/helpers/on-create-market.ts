@@ -1,8 +1,7 @@
 import { getUser } from 'shared/utils'
 import { Contract } from 'common/contract'
-import { mentionedUsernames } from 'common/util/mentions'
 import { completeMarketCreationQuests } from 'shared/complete-quest-internal'
-import { getMentionRecipients, type MentionedMember } from 'shared/mentions'
+import { type MentionedMember } from 'shared/mentions'
 import { createNewContractNotification } from 'shared/notifications/create-new-contract-notif'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { isContractNonPredictive } from 'shared/supabase/contracts'
@@ -25,7 +24,7 @@ export const onCreateMarket = async (contract: Contract, mentionedMembers: Menti
     contractCreator,
     contract,
     eventId,
-    getMentionRecipients(mentionedUsernames(contract.description), mentionedMembers).memberIds
+    mentionedMembers.map((m) => m.id)
   )
   if (isContractNonPredictive(contract)) {
     await addGroupToContract(

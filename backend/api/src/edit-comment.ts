@@ -18,9 +18,7 @@ export const editComment: APIHandler<'edit-comment'> = onlyUsersWhoCanPerformAct
     const { you: editor, contract, text } = await validateComment(contractId, auth.uid, content)
 
     const pg = createSupabaseDirectClient()
-    const mentionedMembers = await lookUpMentions(pg, mentionedUsernames(text))
-    const mentions = mentionedMembers.map((member) => member.username)
-    const comment = await pg
+    const { comment, mentionedMembers, mentions } = await pg
       .tx(async (tx) => {
         const comment = await getComment(tx, commentId)
         if (comment.contractId !== contractId)
@@ -28,6 +26,9 @@ export const editComment: APIHandler<'edit-comment'> = onlyUsersWhoCanPerformAct
 
         if (editor.id !== comment.userId && editor.role !== 'admin')
           throw new APIError(403, 'You can only edit your own comments.')
+
+        const mentionedMembers = await lookUpMentions(tx, mentionedUsernames(text))
+        const mentions = mentionedMembers.map((member) => member.username)
 
         // The edit log keeps the version this edit replaces, so the edit
         // applies only if no other edit landed since it was read.
@@ -37,7 +38,7 @@ export const editComment: APIHandler<'edit-comment'> = onlyUsersWhoCanPerformAct
           [comment.id, comment.editedTime ?? null]
         )
         await editCommentContentInternal(tx, contract, comment, editor.id, text, mentions)
-        return comment
+        return { comment, mentionedMembers, mentions }
       })
       .catch((e) => {
         if (e instanceof DbError && e.code === '23514')

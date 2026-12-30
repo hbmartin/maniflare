@@ -118,7 +118,7 @@ async function findMembers(term: string): Promise<MemberResult[]> {
     const found = await api('admin-search-users-by-email', { email: term, limit: 10 })
     return found.map(({ user, matchedEmail }) => ({ ...user, matchedEmail }))
   }
-  return api('search-users', { term, limit: 10 })
+  return api('search-users', { term, limit: 10, includeDeactivated: true })
 }
 
 /** `value`, once it has stopped changing for `delay` ms. */
