@@ -5,18 +5,20 @@ import { createRoot, type Root } from 'react-dom/client'
 import { createPlainTextSerializer } from 'react-mentions-ts-core'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import type { FullUser } from 'common/api/user-types'
 import { findMentions, USERNAME_IN_TEXT } from 'common/util/mentions'
 import { Modal } from 'web/components/layout/modal'
+import { searchUsers } from 'web/lib/api/users'
 import { MentionsTextarea } from './mentions-textarea'
 import { PlainTextInput, usePlainTextComposer } from './plain-text-composer'
 
 vi.mock('web/hooks/use-user', () => ({ useUser: () => ({ id: 'me', username: 'me' }) }))
 vi.mock('web/components/widgets/avatar', () => ({ Avatar: () => null }))
 vi.mock('web/lib/api/users', () => ({
-  searchUsers: async () => [
+  searchUsers: vi.fn(async () => [
     { id: 'u1', username: 'alice' },
     { id: 'u2', username: 'alan' },
-  ],
+  ]),
   getDisplayUsers: async () => [],
 }))
 vi.mock('./gif-modal', () => ({ GIFModal: () => null }))
@@ -113,14 +115,30 @@ test('Enter picks a suggested name, as plain text and a space', async () => {
   expect(options()).toEqual([])
 })
 
-test('Ctrl+Enter posts, even with a name suggested', async () => {
+test.each([
+  ['Ctrl', { ctrlKey: true }],
+  ['⌘', { metaKey: true }],
+])('%s+Enter posts, even with a name suggested', async (_, held) => {
   const onSubmit = vi.fn()
   const textarea = await open({ onSubmit })
   await type(textarea, 'hi @al')
   expect(options()).toHaveLength(2)
-  await press(textarea, 'Enter', { ctrlKey: true })
+  await press(textarea, 'Enter', held)
   expect(onSubmit).toHaveBeenCalledTimes(1)
   expect(textarea.value).toBe('hi @al')
+})
+
+test('while names load, no list shows, and a screen reader is told', async () => {
+  let found = (_: FullUser[]) => {}
+  vi.mocked(searchUsers).mockReturnValueOnce(new Promise((resolve) => (found = resolve)))
+  const textarea = await open()
+  await type(textarea, '@al')
+  expect(textarea.getAttribute('aria-expanded')).toBe('false')
+  expect(document.body.textContent).toContain('Loading suggestions')
+  await act(async () => found([{ id: 'u1', username: 'alice' } as FullUser]))
+  expect(options()).toEqual(['@alice'])
+  expect(textarea.getAttribute('aria-expanded')).toBe('true')
+  expect(document.body.textContent).not.toContain('Loading suggestions')
 })
 
 test('Escape closes the names, and only then reaches what is around the composer', async () => {
@@ -147,5 +165,6 @@ test('in a dialog that mounts open, the names show inside it', async () => {
 })
 
 test('the browser still checks spelling', async () => {
-  expect((await open()).getAttribute('spellcheck')).toBe('true')
+  // Left out, the browser decides, as in any textarea.
+  expect((await open()).getAttribute('spellcheck')).not.toBe('false')
 })
