@@ -32,7 +32,7 @@ Use the command-line path below in the meantime.
 
 ## Deploy from the command line
 
-Install Node.js 22 and enable the pinned pnpm version with `corepack enable`.
+Install Node.js 24 and enable the pinned pnpm version with `corepack enable`.
 Run these commands from a checkout of the Cloudflare port.
 
 ```shell

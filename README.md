@@ -8,7 +8,7 @@ bounties and managrams. Nobody signs up: an Admin sends Invitations.
 
 ## Quickstart
 
-You'll need Node.js 22 with Corepack and a Cloudflare account with Workers
+You'll need Node.js 24 with Corepack and a Cloudflare account with Workers
 Paid, R2 enabled, a registered `workers.dev` subdomain, and an active zone
 using Cloudflare DNS.
 
