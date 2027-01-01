@@ -8,7 +8,7 @@ when deployed, so Admin → Analytics says it's unavailable locally.
 
 ## Prerequisites
 
-- Node.js 22 and [pnpm](https://pnpm.io/installation) (version pinned in `package.json`)
+- Node.js 24 and [pnpm](https://pnpm.io/installation) (version pinned in `package.json`)
 
 ## Start
 

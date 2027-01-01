@@ -1,6 +1,6 @@
 import { UsersIcon } from '@heroicons/react/20/solid'
 import clsx from 'clsx'
-import { useContext, useEffect, useMemo, useState } from 'react'
+import { useContext, useMemo } from 'react'
 import { createPlainTextSerializer, Mention, MentionsInput } from 'react-mentions-ts-core'
 
 import { USERNAME_IN_TEXT } from 'common/util/mentions'
@@ -18,7 +18,6 @@ import type { PlainTextareaProps } from './plain-text-composer'
 // Stored as "@name", which is all the text holds (ADR 0010). findMentions reads
 // it back by the same rule.
 const MENTION = {
-  kind: 'member',
   serializer: createPlainTextSerializer('@', { idPattern: USERNAME_IN_TEXT }),
 }
 
@@ -47,29 +46,20 @@ export function MentionsTextarea(
   )
 
   const dialogPanel = useContext(DialogPanelContext)
-  const [listHost, setListHost] = useState<HTMLElement>()
-  // Not a layout effect: when the dialog mounts with this inside, those run
-  // before its panel's ref is set.
-  useEffect(() => {
-    setListHost(dialogPanel?.current ?? undefined)
-  }, [dialogPanel])
 
   return (
-    <MentionsInput<Pick<MentionSuggestion, 'member'>>
+    <MentionsInput
       {...textareaProps}
       value={value}
       onMentionsChange={(change) => onValueChange(change.value)}
       inputRef={textareaRef}
-      spellCheck
       autoResize
-      suggestionsPortalHost={listHost}
+      // Undefined is the page's body. Null would be this box, which would clip the list.
+      suggestionsPortalHost={() => dialogPanel?.current ?? undefined}
       suggestionsPlacement="auto"
-      // At the caret, the list is placed as if it were as wide as the input.
-      anchorMode="left"
       a11ySuggestionsListLabel="Members"
       classNames={{
-        // Resizing hides what overflows, but at its max height the text scrolls.
-        input: clsx(className, 'overflow-auto!'),
+        input: className,
         suggestions:
           'bg-canvas-0 ring-ink-300 z-50 mt-1 max-w-xs overflow-hidden rounded-md shadow-lg ring-1',
         suggestionsList: 'max-h-60 overflow-y-auto overscroll-contain py-1',
@@ -78,16 +68,17 @@ export function MentionsTextarea(
             'flex min-h-11 cursor-pointer select-none items-center gap-2 px-3 text-sm sm:min-h-9',
             focused ? 'bg-primary-50 text-ink-1000' : 'text-ink-900'
           ),
-        loadingIndicator: 'hidden',
       }}
     >
-      <Mention<Pick<MentionSuggestion, 'member'>>
+      <Mention
         trigger="@"
         definition={MENTION}
         data={suggest}
         renderSuggestion={(suggestion) => (
-          <SuggestionRow id={String(suggestion.id)} member={suggestion.member} />
+          <SuggestionRow id={suggestion.id} member={suggestion.member} />
         )}
+        // Screen readers still hear that names are loading.
+        renderLoading={() => null}
         appendSpaceOnAdd
         maxSuggestions={MAX_SUGGESTIONS}
         debounceMs={150}

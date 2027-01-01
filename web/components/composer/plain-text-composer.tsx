@@ -263,12 +263,6 @@ export function PlainTextInput(props: {
         (invalid || over) && 'border-error!',
         className
       )}
-      // Before the textarea sees it: with a name suggested, Enter would pick it.
-      onKeyDownCapture={(e) => {
-        if (e.target !== textareaRef.current || !(e.ctrlKey || e.metaKey)) return
-        submitOnKey(e)
-        if (e.defaultPrevented) e.stopPropagation()
-      }}
     >
       {renderTextarea({
         textareaRef,
@@ -278,7 +272,9 @@ export function PlainTextInput(props: {
         'aria-describedby': describedBy,
         value,
         onValueChange: setValue,
-        onKeyDown: submitOnEnter ? submitOnKey : undefined,
+        onKeyDown: (e) => {
+          if (submitOnEnter || e.ctrlKey || e.metaKey) submitOnKey(e)
+        },
         onBlur,
         onPaste: (e) => {
           const images = imagesIn(e.clipboardData)

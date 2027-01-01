@@ -41,6 +41,11 @@ test('a Member mentions another in a comment, an edit and the rules', async ({
     await test.step('Enter picks a suggested name, and the posted comment links it', async () => {
       await comment.pressSequentially('Ask @ui_mention_f')
       await expect(suggested).toBeVisible()
+      // The list opens where the name is typed, past the words before it, and fits on the screen.
+      const box = (await comment.boundingBox())!
+      const list = (await suggestions.boundingBox())!
+      expect(list.x).toBeGreaterThan(box.x + 30)
+      expect(list.x + list.width).toBeLessThanOrEqual(page.viewportSize()!.width)
       await page.keyboard.press('Enter')
       await expect(comment).toHaveValue(`Ask @${friend.username} `)
       await expect(suggestions).toHaveCount(0)
